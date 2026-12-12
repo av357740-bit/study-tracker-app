@@ -109,21 +109,14 @@ object AlarmGuidance {
         openAppDetails(a)
     }
 
-    /** Opens the battery setting so the user can pick "Unrestricted". */
+    /** Opens the battery setting so the user can pick "Unrestricted" (Play Protect clean). */
     fun openBatterySettings(a: Activity) {
         try {
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
-                val i = Intent(Settings.ACTION_REQUEST_IGNORE_BATTERY_OPTIMIZATIONS)
-                i.data = Uri.parse("package:" + a.packageName)
+                val i = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
                 a.startActivity(i)
                 return
             }
-        } catch (e: Exception) {
-        }
-        try {
-            val i = Intent(Settings.ACTION_IGNORE_BATTERY_OPTIMIZATION_SETTINGS)
-            a.startActivity(i)
-            return
         } catch (e: Exception) {
         }
         openAppDetails(a)

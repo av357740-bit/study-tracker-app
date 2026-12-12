@@ -31,25 +31,33 @@ class ReminderReceiver : BroadcastReceiver() {
             } catch (e: Exception) {
                 2
             }
+            val toneUri = intent?.getStringExtra(ReminderScheduler.EXTRA_TONE_URI).orEmpty()
+            val toneSource = intent?.getStringExtra(ReminderScheduler.EXTRA_TONE_SOURCE).orEmpty()
             val snoozeDefault = try {
                 ClassMate.settings(WidgetData.study(app)).defaultSnooze
             } catch (e: Exception) {
                 10
             }
 
-            // 1. ring: full-screen, high-priority notification with actions
+            // 1. ring: full-screen, high-priority notification with actions + custom per-item audio
             try {
-                AlarmNotifier.show(app, id, title, time, notes, level, snoozeDefault)
+                AlarmNotifier.show(app, id, title, time, notes, level, snoozeDefault, toneUri, toneSource)
             } catch (e: Exception) {
             }
+            try {
+                if (toneUri.isNotBlank() || level >= 3) {
+                    AlarmAudioPlayer.play(app, toneUri, toneSource, loop = level >= 3)
+                }
+            } catch (_: Exception) {
+            }
 
-            // 2. repeating reminders: put the next occurrence back on the alarm
-            //    queue. The test alarm and snoozes are one-off, so they are skipped.
+            // 2. repeating reminders & official clock alarms: put the next occurrence back on the queue.
             try {
                 val isTest = id == ReminderScheduler.TEST_ID
                 val isSnooze = intent?.hasExtra(ReminderScheduler.EXTRA_MINUTES) == true
                 if (!isTest && !isSnooze) {
                     ReminderScheduler.reschedule(app)
+                    SmartNotificationEngine.scheduleClockItems(app)
                 }
             } catch (e: Exception) {
             }

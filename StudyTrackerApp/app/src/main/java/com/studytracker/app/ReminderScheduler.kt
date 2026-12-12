@@ -38,6 +38,8 @@ object ReminderScheduler {
     const val EXTRA_DAYS = "cm_days"
     const val EXTRA_MINUTES = "cm_snooze_minutes"
     const val EXTRA_TEST = "cm_test"
+    const val EXTRA_TONE_URI = "cm_tone_uri"
+    const val EXTRA_TONE_SOURCE = "cm_tone_source"
 
     /** Id used by the "ring a test alarm now" bridge call. */
     const val TEST_ID = "__classmate_test__"
@@ -116,6 +118,8 @@ object ReminderScheduler {
                 putExtra(EXTRA_REPEAT, r.repeat)
                 putExtra(EXTRA_DATE, r.date)
                 putExtra(EXTRA_DAYS, r.customDays.joinToString(","))
+                putExtra(EXTRA_TONE_URI, r.toneUri)
+                putExtra(EXTRA_TONE_SOURCE, r.toneSource)
             }
             val pi = pendingIntent(ctx, intent, requestCode(r.id), true) ?: return false
             setAlarmRaw(ctx, at, pi)
@@ -132,7 +136,9 @@ object ReminderScheduler {
         time: String,
         notes: String,
         level: Int,
-        minutes: Int
+        minutes: Int,
+        toneUri: String = "",
+        toneSource: String = "builtin"
     ) {
         try {
             val app = ctx.applicationContext
@@ -146,6 +152,8 @@ object ReminderScheduler {
                 putExtra(EXTRA_NOTES, notes)
                 putExtra(EXTRA_LEVEL, level)
                 putExtra(EXTRA_MINUTES, mins)
+                putExtra(EXTRA_TONE_URI, toneUri)
+                putExtra(EXTRA_TONE_SOURCE, toneSource)
             }
             val pi = pendingIntent(app, intent, requestCode(id + "_snooze_" + mins), true) ?: return
             setAlarmRaw(app, at, pi)
@@ -192,6 +200,7 @@ object ReminderScheduler {
             val at = System.currentTimeMillis() + clamped * 1000L
             val safeTitle = title.trim().ifBlank { "ClassMate Study Timer" }
             val safeNotes = notes.trim().ifBlank { "Your study timer session is complete!" }
+            val (timerToneUri, timerToneSrc) = SmartNotificationEngine.getTimerTone(app)
             val intent = Intent(app, ReminderReceiver::class.java).apply {
                 action = ACTION_FIRE
                 putExtra(EXTRA_ID, TIMER_ID)
@@ -200,6 +209,8 @@ object ReminderScheduler {
                 putExtra(EXTRA_NOTES, safeNotes)
                 putExtra(EXTRA_LEVEL, 3)
                 putExtra(EXTRA_TEST, true)
+                putExtra(EXTRA_TONE_URI, timerToneUri)
+                putExtra(EXTRA_TONE_SOURCE, timerToneSrc)
             }
             val pi = pendingIntent(app, intent, requestCode(TIMER_ID), true) ?: return false
             setAlarmRaw(app, at, pi)
@@ -524,9 +535,13 @@ object ReminderScheduler {
             val o = JSONObject()
             o.put("scheduled", scheduledCount(ctx))
             o.put("next", nextLabel(ctx))
-            o.put("exact", canExact(ctx))
+            val exactOk = canExact(ctx)
+            val notifOk = AlarmGuidance.notificationsEnabled(ctx)
+            o.put("exact", exactOk)
+            o.put("exactAlarmAllowed", exactOk)
             o.put("inexactFallbackUsed", inexactFallbackUsed(ctx))
-            o.put("notifications", AlarmGuidance.notificationsEnabled(ctx))
+            o.put("notifications", notifOk)
+            o.put("notificationsAllowed", notifOk)
             o.put("batteryUnrestricted", AlarmGuidance.batteryUnrestricted(ctx))
             o.put("quietHoursEnabled", s.quietEnabled)
             o.put("quietHoursStart", s.quietStart)

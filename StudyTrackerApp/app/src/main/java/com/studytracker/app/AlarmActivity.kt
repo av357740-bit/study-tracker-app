@@ -27,6 +27,8 @@ class AlarmActivity : AppCompatActivity() {
     private var reminderNotes: String = ""
     private var reminderLevel: Int = 2
     private var defaultSnooze: Int = 10
+    private var reminderToneUri: String = ""
+    private var reminderToneSource: String = "builtin"
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -65,6 +67,8 @@ class AlarmActivity : AppCompatActivity() {
         } catch (e: Exception) {
             10
         }
+        reminderToneUri = i?.getStringExtra(ReminderScheduler.EXTRA_TONE_URI).orEmpty()
+        reminderToneSource = i?.getStringExtra(ReminderScheduler.EXTRA_TONE_SOURCE).orEmpty().ifBlank { "builtin" }
     }
 
     /** Keeps the screen on and shows over the lock screen where Android allows it. */
@@ -108,9 +112,11 @@ class AlarmActivity : AppCompatActivity() {
     }
 
     private fun snooze(minutes: Int) {
+        try { AlarmAudioPlayer.stop() } catch (_: Exception) {}
         try {
             ReminderScheduler.snooze(
-                this, reminderId, reminderTitle, reminderTime, reminderNotes, reminderLevel, minutes
+                this, reminderId, reminderTitle, reminderTime, reminderNotes, reminderLevel, minutes,
+                reminderToneUri, reminderToneSource
             )
         } catch (e: Exception) {
         }
@@ -122,10 +128,16 @@ class AlarmActivity : AppCompatActivity() {
     }
 
     private fun dismiss() {
+        try { AlarmAudioPlayer.stop() } catch (_: Exception) {}
         try {
             AlarmNotifier.cancel(this, reminderId)
         } catch (e: Exception) {
         }
         finish()
+    }
+
+    override fun onDestroy() {
+        try { AlarmAudioPlayer.stop() } catch (_: Exception) {}
+        super.onDestroy()
     }
 }

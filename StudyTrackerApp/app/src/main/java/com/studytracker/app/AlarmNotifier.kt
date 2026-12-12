@@ -81,7 +81,9 @@ object AlarmNotifier {
         time: String,
         notes: String,
         level: Int,
-        snoozeDefault: Int
+        snoozeDefault: Int,
+        toneUri: String = "",
+        toneSource: String = "builtin"
     ): Boolean {
         return try {
             ensureChannel(ctx)
@@ -100,6 +102,8 @@ object AlarmNotifier {
                 putExtra(ReminderScheduler.EXTRA_NOTES, notes)
                 putExtra(ReminderScheduler.EXTRA_LEVEL, level)
                 putExtra(ReminderScheduler.EXTRA_MINUTES, snoozeDefault)
+                putExtra(ReminderScheduler.EXTRA_TONE_URI, toneUri)
+                putExtra(ReminderScheduler.EXTRA_TONE_SOURCE, toneSource)
             }
             val fullPi = PendingIntent.getActivity(
                 app, notificationId(id), fullIntent, piFlags()
@@ -126,13 +130,13 @@ object AlarmNotifier {
                 builder.addAction(
                     0,
                     "Snooze $minutes min",
-                    actionPendingIntent(app, ReminderScheduler.ACTION_SNOOZE, id, title, time, notes, level, minutes)
+                    actionPendingIntent(app, ReminderScheduler.ACTION_SNOOZE, id, title, time, notes, level, minutes, toneUri, toneSource)
                 )
             }
             builder.addAction(
                 0,
                 "Dismiss",
-                actionPendingIntent(app, ReminderScheduler.ACTION_DISMISS, id, title, time, notes, level, 0)
+                actionPendingIntent(app, ReminderScheduler.ACTION_DISMISS, id, title, time, notes, level, 0, toneUri, toneSource)
             )
 
             val notification = builder.build()
@@ -178,7 +182,9 @@ object AlarmNotifier {
         time: String,
         notes: String,
         level: Int,
-        minutes: Int
+        minutes: Int,
+        toneUri: String = "",
+        toneSource: String = "builtin"
     ): PendingIntent {
         val intent = Intent(app, AlarmActionReceiver::class.java).apply {
             this.action = action
@@ -188,6 +194,8 @@ object AlarmNotifier {
             putExtra(ReminderScheduler.EXTRA_NOTES, notes)
             putExtra(ReminderScheduler.EXTRA_LEVEL, level)
             putExtra(ReminderScheduler.EXTRA_MINUTES, minutes)
+            putExtra(ReminderScheduler.EXTRA_TONE_URI, toneUri)
+            putExtra(ReminderScheduler.EXTRA_TONE_SOURCE, toneSource)
         }
         val code = (action + "|" + id + "|" + minutes).hashCode() and 0x3FFFFFFF
         return PendingIntent.getBroadcast(app, code, intent, piFlags())

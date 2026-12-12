@@ -128,7 +128,7 @@ object WidgetData {
 
     fun resetAllWidgetTextScales(ctx: Context) {
         val ed = prefs(ctx).edit().putInt(KEY_TEXTSCALE, 100)
-        for (k in arrayOf("day", "exam", "recruit", "other", "progress", "today", "todaytask")) {
+        for (k in arrayOf("day", "exam", "recruit", "other", "progress", "today", "todaytask", "clock")) {
             ed.remove("text_scale_$k")
         }
         ed.apply()
@@ -1123,7 +1123,8 @@ object WidgetData {
             OtherTasksWidgetProvider::class.java,
             ProgressWidgetProvider::class.java,
             TodayWidgetProvider::class.java,
-            TodayTaskWidgetProvider::class.java
+            TodayTaskWidgetProvider::class.java,
+            ClockWidgetProvider::class.java
         )
         val renders: List<(Context, Int) -> RemoteViews> = listOf(
             WidgetRenderer::day,
@@ -1132,7 +1133,8 @@ object WidgetData {
             WidgetRenderer::otherTasks,
             WidgetRenderer::progress,
             WidgetRenderer::today,
-            WidgetRenderer::todayTask
+            WidgetRenderer::todayTask,
+            WidgetRenderer::clock
         )
         for (i in classes.indices) {
             // a failure in one widget class must never stop the others
@@ -1173,6 +1175,8 @@ object WidgetData {
         // break the widget refresh.
         try {
             ReminderScheduler.reschedule(ctx)
+            SmartNotificationEngine.scheduleClockItems(ctx)
+            SmartNotificationEngine.evaluateBackgroundAlerts(ctx)
         } catch (e: Exception) {
         }
     }

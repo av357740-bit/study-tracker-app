@@ -20,10 +20,13 @@ class BootReceiver : BroadcastReceiver() {
                 "android.intent.action.LOCKED_BOOT_COMPLETED" -> {
                     try {
                         AlarmNotifier.ensureChannel(ctx.applicationContext)
+                        SmartNotificationEngine.ensureChannels(ctx.applicationContext)
                     } catch (e: Exception) {
                     }
                     try {
                         ReminderScheduler.reschedule(ctx.applicationContext)
+                        SmartNotificationEngine.scheduleClockItems(ctx.applicationContext)
+                        SmartNotificationEngine.schedulePeriodicWatcher(ctx.applicationContext)
                     } catch (e: Exception) {
                     }
                 }

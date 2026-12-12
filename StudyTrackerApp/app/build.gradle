@@ -11,12 +11,15 @@ android {
         applicationId "com.studytracker.app"
         minSdk 24
         targetSdk 34
-        versionCode 2
-        versionName "2.18.45"
+        versionCode 3
+        versionName "2.18.46"
     }
 
     signingConfigs {
         release {
+            enableV1Signing = true
+            enableV2Signing = true
+            enableV3Signing = true
             def ksPath = System.getenv("ANDROID_KEYSTORE_PATH")
             if (ksPath != null && !ksPath.isEmpty() && file(ksPath).exists()) {
                 storeFile file(ksPath)

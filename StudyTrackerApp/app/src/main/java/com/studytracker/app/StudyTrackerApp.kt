@@ -117,5 +117,14 @@ class StudyTrackerApp : Application() {
             cm?.registerDefaultNetworkCallback(networkCallback)
         } catch (e: Exception) {
         }
+
+        // Initialize Smart Notification Channels, periodic watcher & Clock alarms
+        try {
+            AlarmNotifier.ensureChannel(this)
+            SmartNotificationEngine.ensureChannels(this)
+            SmartNotificationEngine.schedulePeriodicWatcher(this)
+            SmartNotificationEngine.scheduleClockItems(this)
+        } catch (_: Exception) {
+        }
     }
 }

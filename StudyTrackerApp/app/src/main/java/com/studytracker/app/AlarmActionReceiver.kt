@@ -28,8 +28,14 @@ class AlarmActionReceiver : BroadcastReceiver() {
             } catch (e: Exception) {
                 10
             }
+            val toneUri = intent?.getStringExtra(ReminderScheduler.EXTRA_TONE_URI).orEmpty()
+            val toneSource = intent?.getStringExtra(ReminderScheduler.EXTRA_TONE_SOURCE).orEmpty().ifBlank { "builtin" }
 
-            // the ringing notification goes away in both cases
+            // the ringing notification and custom ringtone stop in both cases
+            try {
+                AlarmAudioPlayer.stop()
+            } catch (_: Exception) {
+            }
             try {
                 AlarmNotifier.cancel(app, id)
             } catch (e: Exception) {
@@ -37,7 +43,7 @@ class AlarmActionReceiver : BroadcastReceiver() {
 
             if (action == ReminderScheduler.ACTION_SNOOZE) {
                 try {
-                    ReminderScheduler.snooze(app, id, title, time, notes, level, minutes)
+                    ReminderScheduler.snooze(app, id, title, time, notes, level, minutes, toneUri, toneSource)
                 } catch (e: Exception) {
                 }
             }

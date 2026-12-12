@@ -304,4 +304,40 @@ object WidgetRenderer {
         applyList(ctx, v, kind)
         return v
     }
+
+    // ----------------------------------------------------- Clock & Next Alarm (8th Widget)
+    fun clock(ctx: Context, appWidgetId: Int = 0): RemoteViews {
+        val kind = "clock"
+        val v = RemoteViews(ctx.packageName, R.layout.widget_clock)
+        val (minW, minH) = WidgetData.widgetSize(ctx, appWidgetId)
+        val isCompact = minW in 1..155 || minH in 1..100
+        v.setInt(R.id.w_root, "setBackgroundResource", cardRes(ctx))
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val basePadDp = when (WidgetData.cardDensity(ctx)) {
+                "compact" -> 8
+                "large" -> 18
+                else -> 14
+            }
+            val padPx = dp(ctx, if (isCompact) basePadDp.coerceAtMost(7) else basePadDp)
+            v.setViewPadding(R.id.w_root, padPx, padPx, padPx, padPx)
+        }
+
+        size(v, R.id.w_clock_title, ctx, if (isCompact) 8.5f else 10f, kind)
+        size(v, R.id.w_clock_time, ctx, if (isCompact) 22f else 28f, kind)
+        size(v, R.id.w_clock_date, ctx, if (isCompact) 9.5f else 11f, kind)
+        size(v, R.id.w_clock_next, ctx, if (isCompact) 10.5f else 12f, kind)
+        size(v, R.id.w_clock_label, ctx, if (isCompact) 9.5f else 11f, kind)
+        size(v, R.id.w_credit, ctx, 7f, kind)
+        v.setViewVisibility(R.id.w_credit, if (isCompact) View.GONE else View.VISIBLE)
+
+        val (nextTimeLine, nextLabelLine) = SmartNotificationEngine.nextClockWidgetSummary(ctx)
+        v.setTextViewText(R.id.w_clock_next, nextTimeLine)
+        v.setTextViewText(R.id.w_clock_label, nextLabelLine)
+
+        WidgetData.openAppPendingIntent(ctx, "clock")?.let {
+            v.setOnClickPendingIntent(R.id.w_root, it)
+        }
+        return v
+    }
 }

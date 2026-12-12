@@ -22,7 +22,9 @@ data class ClassMateReminder(
     val enabled: Boolean,
     val notes: String,
     val type: String,
-    val customDays: List<Int>    // 1 = Monday ... 7 = Sunday; empty = no day information
+    val customDays: List<Int>,    // 1 = Monday ... 7 = Sunday; empty = no day information
+    val toneUri: String = "",
+    val toneSource: String = "builtin"
 )
 
 /** The ClassMate settings that change how the alarm engine behaves. */
@@ -131,6 +133,13 @@ object ClassMate {
             val title = str(o, *TITLE_KEYS.toTypedArray()).trim()
             val id = str(o, *ID_KEYS.toTypedArray()).trim()
                 .ifBlank { "cm_" + Integer.toHexString(o.toString().hashCode()) }
+            val toneObj = o.optJSONObject("customTone")
+            val tSrc = toneObj?.optString("source", "builtin").orEmpty().ifBlank { "builtin" }
+            val tUri = if (tSrc == "builtin") {
+                toneObj?.optString("id", "").orEmpty()
+            } else {
+                toneObj?.optString("uri", "").orEmpty()
+            }
             ClassMateReminder(
                 id = id,
                 title = title.ifBlank { "ClassMate reminder" },
@@ -141,7 +150,9 @@ object ClassMate {
                 enabled = boolOf(o, true, *ENABLED_KEYS.toTypedArray()),
                 notes = str(o, *NOTES_KEYS.toTypedArray()),
                 type = str(o, "type", "category", "kind"),
-                customDays = dayList(o, *DAY_KEYS.toTypedArray())
+                customDays = dayList(o, *DAY_KEYS.toTypedArray()),
+                toneUri = tUri,
+                toneSource = tSrc
             )
         } catch (e: Exception) {
             null

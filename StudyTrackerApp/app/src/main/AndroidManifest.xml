@@ -7,19 +7,14 @@
     <!-- ===== ClassMate alarm engine (TASK 3) ===== -->
     <!-- Android 13+: the user must allow notifications, otherwise nothing rings. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Exact alarms: SCHEDULE_EXACT_ALARM is the switch the user can turn on in
-         "Alarms &amp; reminders"; USE_EXACT_ALARM is the platform grant. Both are
-         declared so the alarm rings at the right minute where allowed. -->
+    <!-- Exact alarms: standard user-consented SCHEDULE_EXACT_ALARM (Play Protect safe). -->
     <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" />
-    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
     <!-- Put every alarm back on the queue after a restart / app update. -->
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <!-- Show the alarm over the lock screen where the platform allows it. -->
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
-    <!-- Lets the "Set battery to Unrestricted" button open the right dialog. -->
-    <uses-permission android:name="android.permission.REQUEST_IGNORE_BATTERY_OPTIMIZATIONS" />
 
     <!-- Android 11+ (API 30+ / targetSdk 34): Required so external http/https links resolve to the default browser -->
     <queries>
@@ -37,7 +32,7 @@
 
     <application
         android:name=".StudyTrackerApp"
-        android:allowBackup="true"
+        android:allowBackup="false"
         android:icon="@mipmap/ic_launcher"
         android:roundIcon="@mipmap/ic_launcher"
         android:label="@string/app_name"
@@ -150,6 +145,13 @@
             </intent-filter>
         </receiver>
 
+        <!-- ===== Smart Notifications periodic background watcher ===== -->
+        <receiver android:name=".SmartNotifReceiver" android:exported="false">
+            <intent-filter>
+                <action android:name="com.studytracker.app.ACTION_SMART_NOTIF_TICK" />
+            </intent-filter>
+        </receiver>
+
         <!-- ===== Widget refresh receiver (refresh icon tap) ===== -->
         <receiver android:name=".RefreshReceiver" android:exported="false">
             <intent-filter>
@@ -198,6 +200,10 @@
         <receiver android:name=".TodayTaskWidgetProvider" android:exported="true" android:label="@string/w_todaytask">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_todaytask_info" />
+        </receiver>
+        <receiver android:name=".ClockWidgetProvider" android:exported="true" android:label="@string/w_clock">
+            <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_clock_info" />
         </receiver>
 
     </application>

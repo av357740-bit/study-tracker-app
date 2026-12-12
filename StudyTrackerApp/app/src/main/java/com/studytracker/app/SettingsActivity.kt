@@ -57,7 +57,7 @@ class SettingsActivity : AppCompatActivity() {
 
     private data class WidgetEntry(val labelRes: Int, val kind: String, val provider: Class<*>)
 
-    /** The seven widgets, each with its label, kind key (for per-widget text size) and provider. */
+    /** The eight widgets, each with its label, kind key (for per-widget text size) and provider. */
     private val widgets = listOf(
         WidgetEntry(R.string.w_day, "day", DayWidgetProvider::class.java),
         WidgetEntry(R.string.w_exam, "exam", ExamWidgetProvider::class.java),
@@ -65,7 +65,8 @@ class SettingsActivity : AppCompatActivity() {
         WidgetEntry(R.string.w_other, "other", OtherTasksWidgetProvider::class.java),
         WidgetEntry(R.string.w_progress, "progress", ProgressWidgetProvider::class.java),
         WidgetEntry(R.string.w_today, "today", TodayWidgetProvider::class.java),
-        WidgetEntry(R.string.w_todaytask, "todaytask", TodayTaskWidgetProvider::class.java)
+        WidgetEntry(R.string.w_todaytask, "todaytask", TodayTaskWidgetProvider::class.java),
+        WidgetEntry(R.string.w_clock, "clock", ClockWidgetProvider::class.java)
     )
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -138,7 +139,7 @@ class SettingsActivity : AppCompatActivity() {
             updateTextPreview(100)
             buildWidgetButtons()
             WidgetData.updateAllWidgets(this)
-            Toast.makeText(this, "All 7 widgets reset to 100% text size", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "All 8 widgets reset to 100% text size", Toast.LENGTH_SHORT).show()
         }
 
         bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -176,7 +177,7 @@ class SettingsActivity : AppCompatActivity() {
 
         findViewById<Button>(R.id.btn_save).setOnClickListener {
             saveAll(bar, tsBar)
-            Toast.makeText(this, "Saved & applied to all 7 widgets", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "Saved & applied to all 8 widgets", Toast.LENGTH_SHORT).show()
             WidgetData.updateAllWidgets(this)
             status.text = WidgetData.statusLine(this)
         }

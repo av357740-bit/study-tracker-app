@@ -6,6 +6,7 @@ import android.content.ClipboardManager
 import android.content.ContentValues
 import android.content.Context
 import android.content.Intent
+import android.media.RingtoneManager
 import android.net.ConnectivityManager
 import android.net.NetworkCapabilities
 import android.net.Uri
@@ -13,6 +14,7 @@ import android.os.Build
 import android.os.Bundle
 import android.os.Environment
 import android.provider.MediaStore
+import android.provider.OpenableColumns
 import android.util.Base64
 import android.view.HapticFeedbackConstants
 import android.view.View
@@ -59,6 +61,8 @@ class WebAppActivity : AppCompatActivity() {
     /** Throttle for the "a change was made inside the app" widget refresh. */
     @Volatile private var lastWidgetPush = 0L
 
+    private var pendingToneCallbackId: String = ""
+
     private val pickFile = registerForActivityResult(
         ActivityResultContracts.StartActivityForResult()
     ) { result ->
@@ -70,6 +74,72 @@ class WebAppActivity : AppCompatActivity() {
                 WebChromeClient.FileChooserParams.parseResult(result.resultCode, data)
             else null
         )
+    }
+
+    private val pickCustomAudio = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val cbId = pendingToneCallbackId
+        pendingToneCallbackId = ""
+        if (cbId.isBlank()) return@registerForActivityResult
+        val uri = if (result.resultCode == RESULT_OK) result.data?.data else null
+        if (uri == null) {
+            deliverTonePickToWeb(cbId, "android_mp3", "", "")
+            return@registerForActivityResult
+        }
+        try {
+            contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
+        } catch (_: Exception) {
+        }
+        val name = queryDisplayName(uri).ifBlank { "Custom Audio.mp3" }
+        deliverTonePickToWeb(cbId, "android_mp3", uri.toString(), name)
+    }
+
+    private val pickSystemRingtone = registerForActivityResult(
+        ActivityResultContracts.StartActivityForResult()
+    ) { result ->
+        val cbId = pendingToneCallbackId
+        pendingToneCallbackId = ""
+        if (cbId.isBlank()) return@registerForActivityResult
+        val uri: Uri? = if (result.resultCode == RESULT_OK) {
+            @Suppress("DEPRECATION")
+            result.data?.getParcelableExtra(RingtoneManager.EXTRA_RINGTONE_PICKED_URI)
+        } else null
+        if (uri == null) {
+            deliverTonePickToWeb(cbId, "android_ringtone", "", "")
+            return@registerForActivityResult
+        }
+        val name = try {
+            RingtoneManager.getRingtone(this, uri)?.getTitle(this).orEmpty().ifBlank { "Phone Ringtone" }
+        } catch (_: Exception) {
+            "Phone Ringtone"
+        }
+        deliverTonePickToWeb(cbId, "android_ringtone", uri.toString(), name)
+    }
+
+    private fun queryDisplayName(uri: Uri): String {
+        return try {
+            contentResolver.query(uri, arrayOf(OpenableColumns.DISPLAY_NAME), null, null, null)?.use { c ->
+                if (c.moveToFirst()) c.getString(0).orEmpty() else ""
+            }.orEmpty()
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    private fun deliverTonePickToWeb(cbId: String, source: String, uri: String, name: String) {
+        runOnUiThread {
+            try {
+                if (!this::web.isInitialized) return@runOnUiThread
+                val js = "window.__stOnAndroidTonePicked && window.__stOnAndroidTonePicked(" +
+                    org.json.JSONObject.quote(cbId) + "," +
+                    org.json.JSONObject.quote(source) + "," +
+                    org.json.JSONObject.quote(uri) + "," +
+                    org.json.JSONObject.quote(name) + ");"
+                web.evaluateJavascript(js, null)
+            } catch (_: Exception) {
+            }
+        }
     }
 
     @SuppressLint("SetJavaScriptEnabled")
@@ -394,12 +464,14 @@ class WebAppActivity : AppCompatActivity() {
 
     /** The labels (in order of preference) that identify each widget's page. */
     private fun tabLabels(tab: String): List<String> = when (tab) {
-        "day" -> listOf("Day", "Dashboard", "Home")
-        "exam" -> listOf("Exams", "Exam", "Upcoming Exam", "Exam Tracker")
-        "recruit" -> listOf("Recruitment", "Recruitments", "Jobs", "Upcoming Recruitment")
+        "day", "home" -> listOf("Home", "Day", "Dashboard")
+        "exam", "exams" -> listOf("Career", "Exams", "Exam", "Upcoming Exam")
+        "recruit" -> listOf("Career", "Recruitment", "Recruitments", "Jobs")
         "other" -> listOf("Other Tasks", "Other Task", "Tasks", "To-Do")
-        "progress" -> listOf("Progress", "Syllabus", "Progress Tracker")
+        "progress" -> listOf("Progress", "Syllabus", "Subjects")
         "today", "todaytask" -> listOf("Today's Task", "Today's Plan", "Today", "Home")
+        "clock" -> listOf("Clock")
+        "mcp" -> listOf("AI / MCP Connect", "AI/MCP")
         else -> emptyList()
     }
 
@@ -708,6 +780,123 @@ class WebAppActivity : AppCompatActivity() {
                 ReminderScheduler.cancelStudyTimer(this@WebAppActivity)
             } catch (_: Exception) {
                 false
+            }
+        }
+
+        @JavascriptInterface
+        fun syncClockAndNotify(json: String?) {
+            val payload = json?.trim().orEmpty()
+            if (payload.isEmpty()) return
+            Thread {
+                try {
+                    SmartNotificationEngine.ensureChannels(this@WebAppActivity.applicationContext)
+                    SmartNotificationEngine.saveSyncedPayload(this@WebAppActivity.applicationContext, payload)
+                } catch (_: Exception) {
+                }
+            }.start()
+        }
+
+        @JavascriptInterface
+        fun setTimerTone(toneJson: String?) {
+            val raw = toneJson?.trim().orEmpty()
+            if (raw.isEmpty()) return
+            try {
+                SmartNotificationEngine.saveTimerTone(this@WebAppActivity.applicationContext, raw)
+            } catch (_: Exception) {
+            }
+        }
+
+        @JavascriptInterface
+        fun sendSmartNotification(category: String?, title: String?, body: String?, tab: String?): Boolean {
+            return try {
+                SmartNotificationEngine.sendSmartNotification(
+                    this@WebAppActivity.applicationContext,
+                    category.orEmpty().ifBlank { "morningPlan" },
+                    title.orEmpty().ifBlank { "Study Tracker" },
+                    body.orEmpty(),
+                    tab.orEmpty().ifBlank { "home" },
+                    bypassLimits = true
+                )
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        @JavascriptInterface
+        fun pickAudioFile(callbackId: String?) {
+            val cb = callbackId?.trim().orEmpty()
+            if (cb.isEmpty()) return
+            runOnUiThread {
+                try {
+                    pendingToneCallbackId = cb
+                    val intent = Intent(Intent.ACTION_OPEN_DOCUMENT).apply {
+                        addCategory(Intent.CATEGORY_OPENABLE)
+                        type = "audio/*"
+                        addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION or Intent.FLAG_GRANT_PERSISTABLE_URI_PERMISSION)
+                    }
+                    pickCustomAudio.launch(intent)
+                } catch (_: Exception) {
+                    deliverTonePickToWeb(cb, "android_mp3", "", "")
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun pickSystemRingtone(callbackId: String?) {
+            val cb = callbackId?.trim().orEmpty()
+            if (cb.isEmpty()) return
+            runOnUiThread {
+                try {
+                    pendingToneCallbackId = cb
+                    val intent = Intent(RingtoneManager.ACTION_RINGTONE_PICKER).apply {
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_TYPE, RingtoneManager.TYPE_ALL)
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_DEFAULT, true)
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_SHOW_SILENT, false)
+                        putExtra(RingtoneManager.EXTRA_RINGTONE_TITLE, "Choose Ringtone / Alarm Tone")
+                    }
+                    pickSystemRingtone.launch(intent)
+                } catch (_: Exception) {
+                    deliverTonePickToWeb(cb, "android_ringtone", "", "")
+                }
+            }
+        }
+
+        @JavascriptInterface
+        fun previewRingtone(uri: String?, source: String?, loop: Boolean) {
+            try {
+                AlarmAudioPlayer.play(this@WebAppActivity.applicationContext, uri, source, loop)
+            } catch (_: Exception) {
+            }
+        }
+
+        @JavascriptInterface
+        fun stopPreview() {
+            try {
+                AlarmAudioPlayer.stop()
+            } catch (_: Exception) {
+            }
+        }
+
+        @JavascriptInterface
+        fun requestNotificationSetup() {
+            runOnUiThread {
+                try {
+                    SmartNotificationEngine.ensureChannels(this@WebAppActivity)
+                    AlarmNotifier.ensureChannel(this@WebAppActivity)
+                    if (!AlarmGuidance.notificationsEnabled(this@WebAppActivity)) {
+                        AlarmGuidance.requestNotifications(this@WebAppActivity)
+                        AlarmGuidance.openNotificationSettings(this@WebAppActivity)
+                    } else if (!ReminderScheduler.canExact(this@WebAppActivity)) {
+                        AlarmGuidance.openExactAlarmSettings(this@WebAppActivity)
+                    } else {
+                        Toast.makeText(
+                            this@WebAppActivity,
+                            "Notifications & Alarms are already enabled!",
+                            Toast.LENGTH_SHORT
+                        ).show()
+                    }
+                } catch (_: Exception) {
+                }
             }
         }
     }
