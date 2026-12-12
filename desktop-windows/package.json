@@ -1,0 +1,54 @@
+{
+  "name": "study-tracker-desktop",
+  "productName": "Study Tracker",
+  "version": "2.18.45",
+  "description": "Study Tracker Windows Desktop App with System Tray, Native Notifications & ClassMate Study Timer Alerts",
+  "main": "main.js",
+  "scripts": {
+    "start": "electron .",
+    "build:win": "electron-builder --win nsis portable --x64"
+  },
+  "devDependencies": {
+    "electron": "^32.2.0",
+    "electron-builder": "^25.1.8"
+  },
+  "build": {
+    "appId": "com.studytracker.desktop",
+    "productName": "Study Tracker",
+    "directories": {
+      "output": "dist",
+      "buildResources": "build"
+    },
+    "files": [
+      "main.js",
+      "preload.js",
+      "build/icon.png",
+      "package.json"
+    ],
+    "win": {
+      "icon": "build/icon.png",
+      "target": [
+        {
+          "target": "nsis",
+          "arch": ["x64"]
+        },
+        {
+          "target": "portable",
+          "arch": ["x64"]
+        }
+      ]
+    },
+    "nsis": {
+      "artifactName": "StudyTracker-Windows-${version}-Setup.${ext}",
+      "oneClick": false,
+      "perMachine": false,
+      "allowToChangeInstallationDirectory": true,
+      "createDesktopShortcut": true,
+      "createStartMenuShortcut": true,
+      "shortcutName": "Study Tracker"
+    },
+    "portable": {
+      "artifactName": "StudyTracker-Windows-${version}-Portable.${ext}"
+    }
+  }
+}
