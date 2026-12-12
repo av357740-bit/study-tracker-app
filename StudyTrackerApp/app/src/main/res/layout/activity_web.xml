@@ -1,0 +1,23 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The website stays the main thing: the WebView fills the whole screen.
+     The floating gear icon was REMOVED - it used to sit on top of the app's
+     own "Day N" counter. The widget-settings screen is now reached from the
+     web app's own "Widget Settings" button, which navigates to the custom
+     URL scheme stwidget://settings; WebAppActivity intercepts that and opens
+     SettingsActivity. The app still shows only one icon in the drawer. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent">
+
+    <androidx.swiperefreshlayout.widget.SwipeRefreshLayout
+        android:id="@+id/swipe"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:background="@color/splash_bg">
+
+        <WebView android:id="@+id/web"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="@color/splash_bg" />
+    </androidx.swiperefreshlayout.widget.SwipeRefreshLayout>
+</FrameLayout>

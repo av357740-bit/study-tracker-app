@@ -1,0 +1,64 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The full-screen ClassMate alarm. Shown over the lock screen where the
+     platform allows it, with the same choices as the notification:
+     Snooze 5 / 10 / 15 / 30 minutes, or Dismiss. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:orientation="vertical"
+    android:gravity="center"
+    android:padding="24dp"
+    android:background="@color/alarm_bg">
+
+    <TextView android:id="@+id/alarm_time"
+        android:layout_width="wrap_content"
+        android:layout_height="wrap_content"
+        android:textColor="@color/alarm_accent"
+        android:textSize="18sp"
+        android:text="@string/alarm_ringing" />
+
+    <TextView android:id="@+id/alarm_title"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:gravity="center"
+        android:textColor="@color/alarm_text"
+        android:textSize="26sp"
+        android:textStyle="bold"
+        android:text="@string/alarm_default_title" />
+
+    <TextView android:id="@+id/alarm_notes"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="10dp"
+        android:gravity="center"
+        android:textColor="@color/alarm_text_dim"
+        android:textSize="15sp"
+        android:text="" />
+
+    <Button android:id="@+id/btn_snooze5"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="26dp"
+        android:text="@string/btn_snooze5" />
+    <Button android:id="@+id/btn_snooze10"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/btn_snooze10" />
+    <Button android:id="@+id/btn_snooze15"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/btn_snooze15" />
+    <Button android:id="@+id/btn_snooze30"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="8dp"
+        android:text="@string/btn_snooze30" />
+    <Button android:id="@+id/btn_alarm_dismiss"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_marginTop="20dp"
+        android:text="@string/btn_dismiss" />
+</LinearLayout>

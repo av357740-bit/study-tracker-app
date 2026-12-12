@@ -1,0 +1,32 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/row_root"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:clickable="true"
+    android:focusable="false"
+    android:descendantFocusability="blocksDescendants"
+    android:paddingTop="4dp"
+    android:paddingBottom="4dp">
+
+    <ImageView android:id="@+id/row_check"
+        android:layout_width="30dp" android:layout_height="30dp"
+        android:padding="5dp"
+        android:layout_marginEnd="7dp"
+        android:src="@drawable/ic_ring_off"
+        android:contentDescription="Mark complete" />
+
+    <TextView android:id="@+id/row_text"
+        android:layout_width="0dp" android:layout_height="wrap_content"
+        android:layout_weight="1"
+        android:maxLines="2" android:ellipsize="end"
+        android:textColor="#C8D6EC" android:textSize="12sp" android:text="" />
+
+    <TextView android:id="@+id/row_state"
+        android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_marginStart="6dp"
+        android:textColor="#34D399" android:textSize="9sp" android:textStyle="bold"
+        android:text="COMPLETED" android:visibility="gone" />
+</LinearLayout>

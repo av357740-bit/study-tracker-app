@@ -1,0 +1,11 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <color name="status_bar_color">#FFFFFF</color>
+    <color name="nav_bar_color">#FFFFFF</color>
+    <color name="splash_bg">#FFFFFF</color>
+    <color name="brand">#0EA5E9</color>
+    <color name="alarm_bg">#05041A</color>
+    <color name="alarm_text">#FFFFFF</color>
+    <color name="alarm_text_dim">#9FB0CC</color>
+    <color name="alarm_accent">#0EA5E9</color>
+</resources>

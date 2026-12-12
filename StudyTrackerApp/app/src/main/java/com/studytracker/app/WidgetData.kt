@@ -1,0 +1,1357 @@
+package com.studytracker.app
+
+import android.app.PendingIntent
+import android.appwidget.AppWidgetManager
+import android.content.ComponentName
+import android.content.Context
+import android.content.Intent
+import android.widget.RemoteViews
+import org.json.JSONArray
+import org.json.JSONObject
+import java.net.HttpURLConnection
+import java.net.URL
+import java.net.URLEncoder
+import java.text.SimpleDateFormat
+import java.util.Calendar
+import java.util.Date
+import java.util.Locale
+import java.util.concurrent.TimeUnit
+
+/** One line inside a widget (with its tick-box state). */
+data class RowItem(
+    val text: String,
+    val done: Boolean,
+    val kind: String,      // "other" = otherTasks entry, "today" = today's plan task, "" = info line
+    val id: String,        // otherTasks id, or subjectId for today tasks
+    val chapterId: String = "",
+    val header: Boolean = false,   // a small section heading (no tick-box)
+    val marker: String = "",       // "" = default for kind, "bullet" = show a dot, "none" = show nothing
+    val big: Boolean = false       // true = drawn LARGER than the body text (exam countdown)
+)
+
+/** One day of the last-7-days graph. */
+data class DayStat(val label: String, val pct: Int, val done: Int, val total: Int)
+
+/** Shared data layer for all widgets: fetches /api/user-data/<syncKey> and caches it. */
+object WidgetData {
+
+    private const val PREFS = "st_widget_prefs"
+    private const val KEY_URL = "base_url"
+    private const val KEY_SYNC = "sync_key"
+    private const val KEY_JSON = "cached_json"
+    private const val KEY_TS = "cached_ts"
+    private const val KEY_OPACITY = "opacity"          // 30..100 (%)
+    private const val KEY_TEXTSCALE = "text_scale"     // 60..180 (%)
+    private const val KEY_DENSITY = "card_density"     // compact | normal | large
+    private const val KEY_BUSY = "refreshing"
+
+    fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
+
+    /** Keeps only scheme://host - drops any "#fragment" and trailing slashes. */
+    fun cleanBase(raw: String): String {
+        var s = raw.trim()
+        val hash = s.indexOf('#')
+        if (hash >= 0) s = s.substring(0, hash)
+        return s.trimEnd('/')
+    }
+
+    /**
+     * The app URL. Whatever was saved, otherwise the built-in launch_url string
+     * resource - so the URL is always filled in automatically and the user never
+     * has to type it.
+     */
+    fun baseUrl(ctx: Context): String {
+        val saved = cleanBase(prefs(ctx).getString(KEY_URL, "") ?: "")
+        if (saved.isNotEmpty()) return saved
+        return try {
+            cleanBase(ctx.getString(R.string.launch_url))
+        } catch (e: Exception) {
+            ""
+        }
+    }
+
+    fun syncKey(ctx: Context): String = prefs(ctx).getString(KEY_SYNC, "") ?: ""
+
+    /** Saves the sync key that was read automatically from the web page. */
+    fun saveSyncKey(ctx: Context, key: String) {
+        val k = key.trim()
+        if (k.isEmpty()) return
+        prefs(ctx).edit().putString(KEY_SYNC, k).apply()
+    }
+    fun lastSync(ctx: Context): Long = prefs(ctx).getLong(KEY_TS, 0L)
+    fun opacity(ctx: Context): Int = prefs(ctx).getInt(KEY_OPACITY, 100).coerceIn(30, 100)
+    fun textScale(ctx: Context): Int = prefs(ctx).getInt(KEY_TEXTSCALE, 100).coerceIn(60, 180)
+
+    /** Effective text scale for a specific widget kind (falls back to global scale). */
+    fun textScale(ctx: Context, kind: String): Int {
+        if (kind.isNotBlank()) {
+            val ov = widgetTextScaleOverride(ctx, kind)
+            if (ov in 60..180) return ov
+        }
+        return textScale(ctx)
+    }
+
+    /** Per-widget override text scale: 0 = Auto (Global), otherwise 60..180. */
+    fun widgetTextScaleOverride(ctx: Context, kind: String): Int {
+        if (kind.isBlank()) return 0
+        val v = prefs(ctx).getInt("text_scale_$kind", 0)
+        return if (v in 60..180) v else 0
+    }
+
+    fun saveWidgetTextScaleOverride(ctx: Context, kind: String, value: Int) {
+        if (kind.isBlank()) return
+        val ed = prefs(ctx).edit()
+        if (value <= 0) ed.remove("text_scale_$kind")
+        else ed.putInt("text_scale_$kind", value.coerceIn(60, 180))
+        ed.apply()
+    }
+
+    fun cardDensity(ctx: Context): String {
+        val v = prefs(ctx).getString(KEY_DENSITY, "normal") ?: "normal"
+        return if (v == "compact" || v == "large") v else "normal"
+    }
+
+    fun saveCardDensity(ctx: Context, value: String) {
+        val clean = if (value == "compact" || value == "large") value else "normal"
+        prefs(ctx).edit().putString(KEY_DENSITY, clean).apply()
+    }
+
+    fun saveWidgetSize(ctx: Context, widgetId: Int, minW: Int, minH: Int) {
+        if (widgetId <= 0) return
+        prefs(ctx).edit().putString("w_size_$widgetId", "$minW,$minH").apply()
+    }
+
+    fun removeWidgetSize(ctx: Context, widgetId: Int) {
+        if (widgetId <= 0) return
+        prefs(ctx).edit().remove("w_size_$widgetId").apply()
+    }
+
+    fun resetAllWidgetTextScales(ctx: Context) {
+        val ed = prefs(ctx).edit().putInt(KEY_TEXTSCALE, 100)
+        for (k in arrayOf("day", "exam", "recruit", "other", "progress", "today", "todaytask")) {
+            ed.remove("text_scale_$k")
+        }
+        ed.apply()
+    }
+
+    fun widgetSize(ctx: Context, widgetId: Int): Pair<Int, Int> {
+        if (widgetId <= 0) return 0 to 0
+        val raw = prefs(ctx).getString("w_size_$widgetId", "") ?: ""
+        val parts = raw.split(",")
+        if (parts.size == 2) {
+            val w = parts[0].toIntOrNull() ?: 0
+            val h = parts[1].toIntOrNull() ?: 0
+            if (w > 0 || h > 0) return w to h
+        }
+        return try {
+            val opts = AppWidgetManager.getInstance(ctx).getAppWidgetOptions(widgetId)
+            val w = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 0)
+            val h = opts.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 0)
+            w to h
+        } catch (_: Exception) {
+            0 to 0
+        }
+    }
+
+    /** True while a refresh is running, so the widget can show the spinner. */
+    fun isRefreshing(ctx: Context): Boolean = prefs(ctx).getBoolean(KEY_BUSY, false)
+    fun setRefreshing(ctx: Context, busy: Boolean) { prefs(ctx).edit().putBoolean(KEY_BUSY, busy).apply() }
+
+    fun saveTextScale(ctx: Context, value: Int) {
+        prefs(ctx).edit().putInt(KEY_TEXTSCALE, value.coerceIn(60, 180)).apply()
+    }
+
+    fun save(ctx: Context, base: String, key: String) {
+        prefs(ctx).edit()
+            .putString(KEY_URL, cleanBase(base))
+            .putString(KEY_SYNC, key.trim())
+            .apply()
+    }
+
+    fun saveOpacity(ctx: Context, value: Int) {
+        prefs(ctx).edit().putInt(KEY_OPACITY, value.coerceIn(30, 100)).apply()
+    }
+
+    private fun endpoint(ctx: Context): String? {
+        val base = baseUrl(ctx)
+        val key = syncKey(ctx)
+        if (base.isEmpty() || key.isEmpty()) return null
+        return "$base/api/user-data/" + URLEncoder.encode(key, "UTF-8")
+    }
+
+    /** Fetch the latest data from the Study Tracker server. Returns true on success. */
+    fun refresh(ctx: Context): Boolean {
+        val urlStr = endpoint(ctx) ?: return false
+        return try {
+            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 12000
+                readTimeout = 12000
+                setRequestProperty("Accept", "application/json")
+            }
+            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            conn.disconnect()
+            JSONObject(body)                       // must be valid JSON
+            prefs(ctx).edit().putString(KEY_JSON, body).putLong(KEY_TS, System.currentTimeMillis()).apply()
+            true
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /** Cached study data (the inner "data" object). */
+    fun study(ctx: Context): JSONObject? {
+        val s = prefs(ctx).getString(KEY_JSON, null) ?: return null
+        return try {
+            val root = JSONObject(s)
+            root.optJSONObject("data") ?: root
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    // ---------------------------------------------------------- today's plan
+
+    /**
+     * The app stores today's plan in data.dailyPlan["yyyy-MM-dd"].
+     *
+     * This is deliberately forgiving: it first tries today's exact key, then a
+     * key that merely starts with today's date (a timezone/format slip), then
+     * yesterday and tomorrow, so a small clock/timezone difference never leaves
+     * the two "Today" widgets empty.
+     */
+    fun todayPlan(ctx: Context): JSONObject? {
+        val plans = study(ctx)?.optJSONObject("dailyPlan") ?: return null
+        val today = todayStr()
+        plans.optJSONObject(today)?.let { return it }
+        for (k in neighbourDates()) plans.optJSONObject(k)?.let { return it }
+        val keys = plans.keys()
+        while (keys.hasNext()) {
+            val k = keys.next()
+            if (k.length >= 10 && k.substring(0, 10) == today) plans.optJSONObject(k)?.let { return it }
+        }
+        return null
+    }
+
+    /** yesterday, today, tomorrow as "yyyy-MM-dd". */
+    private fun neighbourDates(): List<String> {
+        val f = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val out = ArrayList<String>()
+        for (delta in intArrayOf(-1, 0, 1)) {
+            val c = Calendar.getInstance()
+            c.add(Calendar.DAY_OF_YEAR, delta)
+            out.add(f.format(c.time))
+        }
+        return out
+    }
+
+    /** The subject object with this id, or null. Mirrors the web app's getSubjectById(). */
+    fun subjectObj(root: JSONObject?, subjectId: String): JSONObject? {
+        val subjects = arr(root, "subjects")
+        for (i in 0 until subjects.length()) {
+            val s = subjects.optJSONObject(i) ?: continue
+            if (s.optString("id", "") == subjectId) return s
+        }
+        return null
+    }
+
+    fun subjectName(root: JSONObject?, subjectId: String): String {
+        val s = subjectObj(root, subjectId) ?: return subjectId
+        return s.optString("name", subjectId)
+    }
+
+    /**
+     * The chapter objects of one subject, tolerating EVERY shape the web app can
+     * realistically store under subject.chapters:
+     *   - the normal ARRAY form:            chapters: [ {id, name, ...}, ... ]
+     *   - the LEGACY object form:           chapters: { notes: [...], book: [...] }
+     *   - a generic object of chapter objs: chapters: { <anyKey>: {id, name}, ... }
+     *
+     * The web app migrates the legacy object form to the array form on load
+     * (sanitizeAndMigrateClientData), but the widget reads the RAW server copy,
+     * so if the page has not been opened since the change the raw copy can still
+     * be the object form. That is exactly why the chapter could not be found and
+     * only the subject showed. Reading all three shapes fixes it.
+     */
+    fun chaptersOf(subject: JSONObject?): List<JSONObject> {
+        val out = ArrayList<JSONObject>()
+        if (subject == null) return out
+        try {
+            val arrForm = subject.optJSONArray("chapters")
+            if (arrForm != null) {
+                for (i in 0 until arrForm.length()) arrForm.optJSONObject(i)?.let { out.add(it) }
+                return out
+            }
+            val objForm = subject.optJSONObject("chapters") ?: return out
+            // legacy { notes:[], book:[] }
+            for (bucket in arrayOf("notes", "book")) {
+                val a = objForm.optJSONArray(bucket) ?: continue
+                for (i in 0 until a.length()) a.optJSONObject(i)?.let { out.add(it) }
+            }
+            // generic object of chapter objects (skip anything already added)
+            val keys = objForm.keys()
+            while (keys.hasNext()) {
+                val v = objForm.opt(keys.next())
+                if (v is JSONObject && (v.has("name") || v.has("id")) && !out.contains(v)) out.add(v)
+            }
+        } catch (e: Exception) {
+            // never throw - return whatever we have
+        }
+        return out
+    }
+
+    /** The chapter object (subjectId, chapterId) as stored, or null. Mirrors getChapterByIds(). */
+    fun chapterObj(root: JSONObject?, subjectId: String, chapterId: String): JSONObject? {
+        if (chapterId.isBlank()) return null
+        for (c in chaptersOf(subjectObj(root, subjectId))) {
+            if (c.optString("id", "") == chapterId) return c
+        }
+        return null
+    }
+
+    /**
+     * The chapter NAME for (subjectId, chapterId). Returns "" only when the
+     * chapter genuinely cannot be found, so callers can fall back to the subject
+     * or the raw id rather than showing nothing.
+     */
+    fun chapterName(root: JSONObject?, subjectId: String, chapterId: String): String {
+        val c = chapterObj(root, subjectId, chapterId) ?: return ""
+        return c.optString("name", "")
+    }
+
+    /** true when the chapter is marked Completed in the subject's own chapter list. */
+    private fun chapterCompleted(root: JSONObject?, subjectId: String, chapterId: String): Boolean {
+        val c = chapterObj(root, subjectId, chapterId) ?: return false
+        return c.optString("status", "") == "Completed" || c.optBoolean("completed", false)
+    }
+
+    /**
+     * The row label, exactly the way the web app renders it: "Subject - Chapter"
+     * (the app's renderTaskItemHTML / completed-tasks dropdown both use
+     * `${subject} - ${chapter.name}`). Never collapses to the subject only while
+     * a chapter name is available; if the chapter cannot be resolved it still
+     * shows whatever IS available (subject, then the raw id).
+     */
+    fun taskLabel(root: JSONObject?, subjectId: String, chapterId: String, suffix: String = ""): String {
+        val subName = subjectName(root, subjectId)
+        val chapName = chapterName(root, subjectId, chapterId)
+        val base = when {
+            subName.isNotBlank() && chapName.isNotBlank() -> "$subName — $chapName"
+            chapName.isNotBlank() -> chapName
+            subName.isNotBlank() -> subName
+            chapterId.isNotBlank() -> chapterId
+            else -> "Task"
+        }
+        return if (suffix.isBlank()) base else "$base $suffix"
+    }
+
+    /**
+     * Pull (subjectId, chapterId) pairs out of one day's plan object.
+     *
+     * The plan is documented as { tasks: { <key>: {subjectId, chapterId} },
+     * manualTasks: [ {subjectId, chapterId} ] }, but this tolerates the other
+     * shapes the web app can realistically send so a shape mismatch can never
+     * again leave the "Today" widgets blank:
+     *   - tasks as an OBJECT (usual) OR as an ARRAY of {subjectId, chapterId};
+     *   - each task value as an object, or a [subjectId, chapterId] array, or a
+     *     bare string (then the map key is used as the subject id);
+     *   - manualTasks as an array, or (defensively) as an object.
+     */
+    private fun tasksPairs(plan: JSONObject?): List<Pair<String, String>> {
+        val out = ArrayList<Pair<String, String>>()
+        if (plan == null) return out
+
+        val tasksObj = plan.optJSONObject("tasks")
+        if (tasksObj != null) {
+            val keys = tasksObj.keys()
+            while (keys.hasNext()) {
+                val k = keys.next()
+                when (val t = tasksObj.opt(k)) {
+                    is JSONObject -> out.add(t.optString("subjectId", k) to t.optString("chapterId", ""))
+                    is JSONArray -> out.add(t.optString(0, k) to t.optString(1, ""))
+                    else -> out.add(k to "")
+                }
+            }
+        } else {
+            val tasksArr = plan.optJSONArray("tasks")
+            if (tasksArr != null) {
+                for (i in 0 until tasksArr.length()) {
+                    when (val t = tasksArr.opt(i)) {
+                        is JSONObject -> out.add(t.optString("subjectId", "") to t.optString("chapterId", ""))
+                        is JSONArray -> out.add(t.optString(0, "") to t.optString(1, ""))
+                        else -> {}
+                    }
+                }
+            }
+        }
+        return out
+    }
+
+    private fun manualPairs(plan: JSONObject?): List<Pair<String, String>> {
+        val out = ArrayList<Pair<String, String>>()
+        if (plan == null) return out
+        val manualArr = plan.optJSONArray("manualTasks")
+        if (manualArr != null) {
+            for (i in 0 until manualArr.length()) {
+                val t = manualArr.optJSONObject(i) ?: continue
+                out.add(t.optString("subjectId", "") to t.optString("chapterId", ""))
+            }
+        } else {
+            val manualObj = plan.optJSONObject("manualTasks")
+            if (manualObj != null) {
+                val keys = manualObj.keys()
+                while (keys.hasNext()) {
+                    val t = manualObj.optJSONObject(keys.next()) ?: continue
+                    out.add(t.optString("subjectId", "") to t.optString("chapterId", ""))
+                }
+            }
+        }
+        return out
+    }
+
+    private fun planTaskPairs(plan: JSONObject?): List<Pair<String, String>> =
+        tasksPairs(plan) + manualPairs(plan)
+
+    /** true when the subject id is in the day's completedSubjects list. */
+    private fun isSubjectDone(plan: JSONObject?, sub: String): Boolean {
+        if (sub.isBlank()) return false
+        val done = plan?.optJSONArray("completedSubjects") ?: return false
+        for (i in 0 until done.length()) if (done.optString(i) == sub) return true
+        return false
+    }
+
+    /** P8 (v2.11.0): Check whether a subject is enabled on the Subjects page for Today's Task & 6 Android Widgets. */
+    private fun isSubjectActiveOnDashboard(root: JSONObject?, subjectId: String): Boolean {
+        if (root == null || subjectId.isBlank()) return false
+        val sObj = subjectObj(root, subjectId)
+        val toggles = root.optJSONObject("settings")?.optJSONObject("subjectDashboardToggles")
+        val tEntry = toggles?.optJSONObject(subjectId)
+        if (tEntry != null) {
+            val sUp = sObj?.optLong("updatedAt", 0L) ?: 0L
+            val tUp = tEntry.optLong("updatedAt", 0L)
+            if (tUp >= sUp) {
+                val inc = tEntry.optBoolean("includeInDailyTasks", true)
+                val src = tEntry.optString("dashboardSource", "chapters")
+                return inc && src != "none" && src != "lectures"
+            }
+        }
+        if (sObj == null) return true
+        val inc = sObj.optBoolean("includeInDailyTasks", true)
+        val src = sObj.optString("dashboardSource", "chapters")
+        return inc && src != "none" && src != "lectures"
+    }
+
+    /**
+     * The STUDY part of the web app's "Today's Task" tab, in the app's own order:
+     *   1. upcoming priority tasks (due in 1-3 days)
+     *   2. chapters from the plan's `tasks` map (filtered by active subjects, plus P8 active subjects fallback)
+     *   3. lectures from the plan's `lectureTasks` map
+     *   4. pending chapter revisions for today
+     *   5. manual chapter tasks from the plan's `manualTasks`
+     */
+    fun todayStudyRows(ctx: Context): List<RowItem> {
+        val out = ArrayList<RowItem>()
+        val root = study(ctx) ?: return out
+        val plan = todayPlan(ctx) ?: return out
+        val seen = HashSet<String>()
+
+        try {
+            // 1. upcoming priority other tasks (tomorrow .. 3 days ahead)
+            val others = arr(root, "otherTasks")
+            for (i in 0 until others.length()) {
+                val t = others.optJSONObject(i) ?: continue
+                if (!t.optBoolean("priority", false)) continue
+                if (t.optString("status", "") == "Completed") continue
+                val d = t.optString("date", "")
+                if (d.length < 10) continue
+                val days = daysBetween(todayStr(), d.substring(0, 10)) ?: continue
+                if (days < 1 || days > 3) continue
+                val id = t.optString("id", "")
+                if (!seen.add("p|$id")) continue
+                val desc = t.optString("description", "Task")
+                out.add(RowItem("$desc  ·  In $days days", false, "other", id))
+            }
+
+            // 2. chapters from the plan's tasks map (respecting P8 subject toggles)
+            val scheduledSubjects = HashSet<String>()
+            for ((rawSub, rawCh) in tasksPairs(plan)) {
+                val sub = rawSub.trim()
+                val ch = rawCh.trim()
+                if (sub.isBlank() || sub == "fill-form") continue
+                if (!isSubjectActiveOnDashboard(root, sub)) continue
+                scheduledSubjects.add(sub)
+                val chapter = chapterObj(root, sub, ch)
+                if (chapter == null) {
+                    if (ch.isNotBlank() && seen.add("c|$sub|$ch")) {
+                        out.add(RowItem(taskLabel(root, sub, ch), isSubjectDone(plan, sub), "today", sub, ch))
+                    }
+                    continue
+                }
+                if (!seen.add("c|$sub|$ch")) continue
+                val completed = chapter.optString("status", "") == "Completed" || isSubjectDone(plan, sub)
+                out.add(RowItem(taskLabel(root, sub, ch), completed, "today", sub, ch))
+            }
+
+            // P8 Fallback: If user explicitly turned OFF subjects leaving <= 7 active subjects (e.g., Physics, Chemistry, Biology),
+            // ensure every active subject has its next pending chapter shown on the widget even before dailyPlan regenerates!
+            val subjectsArr = arr(root, "subjects")
+            val activeSubjectsList = ArrayList<JSONObject>()
+            var disabledCount = 0
+            for (i in 0 until subjectsArr.length()) {
+                val s = subjectsArr.optJSONObject(i) ?: continue
+                val sid = s.optString("id", "")
+                if (sid.isBlank()) continue
+                if (isSubjectActiveOnDashboard(root, sid)) activeSubjectsList.add(s) else disabledCount++
+            }
+            if (disabledCount > 0 && activeSubjectsList.isNotEmpty() && activeSubjectsList.size <= 7) {
+                for (s in activeSubjectsList) {
+                    val sid = s.optString("id", "")
+                    if (scheduledSubjects.contains(sid)) continue
+                    val chs = s.optJSONArray("chapters") ?: continue
+                    var nextCh: JSONObject? = null
+                    for (j in 0 until chs.length()) {
+                        val c = chs.optJSONObject(j) ?: continue
+                        val st = c.optString("status", "Not Started")
+                        if (st != "Completed" && st != "Postpone" && st != "Postponed") {
+                            nextCh = c
+                            break
+                        }
+                    }
+                    if (nextCh != null) {
+                        val cid = nextCh.optString("id", "")
+                        if (cid.isNotBlank() && seen.add("c|$sid|$cid")) {
+                            out.add(RowItem(taskLabel(root, sid, cid), isSubjectDone(plan, sid), "today", sid, cid))
+                        }
+                    }
+                }
+            }
+
+            // 3. lectures from the plan's lectureTasks map
+            val lectureTasks = plan.optJSONObject("lectureTasks")
+            if (lectureTasks != null) {
+                val keys = lectureTasks.keys()
+                while (keys.hasNext()) {
+                    val subjectId = keys.next()
+                    val task = lectureTasks.optJSONObject(subjectId) ?: continue
+                    val subject = subjectObj(root, subjectId) ?: continue
+                    if (subject.optString("dashboardSource", "") != "lectures") continue
+                    val lectureId = task.optString("lectureId", "")
+                    val lecture = findLecture(subject, lectureId) ?: continue
+                    if (lecture.optBoolean("isRevised", false) || lecture.optString("status", "") == "Skipped") continue
+                    if (!seen.add("l|$subjectId|$lectureId")) continue
+                    val lecName = lecture.optString("name", "Lecture")
+                    val subName = subjectName(root, subjectId)
+                    val label = if (subName.isNotBlank()) "$subName — $lecName" else lecName
+                    out.add(RowItem(label, isSubjectDone(plan, subjectId), "today", subjectId, ""))
+                }
+            }
+
+            // 4. pending chapter revisions due today
+            val settings = root.optJSONObject("settings")
+            val revisionsEnabled = settings?.optBoolean("enableRevisions", true) ?: true
+            if (revisionsEnabled) {
+                val subjects = arr(root, "subjects")
+                for (i in 0 until subjects.length()) {
+                    val s = subjects.optJSONObject(i) ?: continue
+                    val sid = s.optString("id", "")
+                    for (c in chaptersOf(s)) {
+                        val cid = c.optString("id", "")
+                        val revs = c.optJSONArray("revisions") ?: continue
+                        for (j in 0 until revs.length()) {
+                            val r = revs.optJSONObject(j) ?: continue
+                            if (r.optString("status", "") != "Pending") continue
+                            if (r.optString("date", "") != todayStr()) continue
+                            if (!seen.add("r|$sid|$cid")) continue
+                            out.add(RowItem(taskLabel(root, sid, cid, "(Revision)"), isSubjectDone(plan, sid), "today", sid, cid))
+                        }
+                    }
+                }
+            }
+
+            // 5. manual chapter tasks
+            for ((sub, ch) in manualPairs(plan)) {
+                val s = sub.trim()
+                val c = ch.trim()
+                if (s.isBlank()) continue
+                val chapter = chapterObj(root, s, c)
+                // A chapter that cannot be resolved is NOT dropped: the row still
+                // shows "Subject — Chapter" (or the raw id) so a task never
+                // silently disappears from the widget.
+                if (chapter != null && chapter.optString("status", "") == "Completed") continue
+                if (!seen.add("m|$s|$c")) continue
+                out.add(RowItem(taskLabel(root, s, c), isSubjectDone(plan, s), "today", s, c))
+            }
+        } catch (e: Exception) {
+            // never throw - return whatever was collected
+        }
+        return out
+    }
+
+    /** The lecture object with this id inside a subject's savedLectures array. */
+    private fun findLecture(subject: JSONObject?, lectureId: String): JSONObject? {
+        if (subject == null || lectureId.isBlank()) return null
+        val list = subject.optJSONArray("savedLectures") ?: return null
+        for (i in 0 until list.length()) {
+            val l = list.optJSONObject(i) ?: continue
+            if (l.optString("id", "") == lectureId) return l
+        }
+        return null
+    }
+
+    /**
+     * The OTHER-TASKS part of the web app's "Today's Task" tab, using the web app's
+     * own filter (renderTodaysPlan -> otherTasksForToday + postponedOtherTasks):
+     *   - skip exam forms, skip Deleted/Completed, skip deletedInstances[today];
+     *   - repeating tasks: only on their repeat days, and not already done today;
+     *   - one-off tasks: only when dated today AND still Pending.
+     */
+    fun otherTasksTodayRows(ctx: Context): List<RowItem> {
+        val out = ArrayList<RowItem>()
+        val root = study(ctx) ?: return out
+        val today = todayStr()
+        try {
+            val tasks = arr(root, "otherTasks")
+            val seen = HashSet<String>()
+            for (i in 0 until tasks.length()) {
+                val t = tasks.optJSONObject(i) ?: continue
+                if (t.optBoolean("isExamForm", false)) continue
+                val st = t.optString("status", "Pending")
+                if (st == "Deleted" || st == "Completed") continue
+                val del = t.optJSONArray("deletedInstances")
+                if (del != null) {
+                    var gone = false
+                    for (k in 0 until del.length()) if (del.optString(k) == today) gone = true
+                    if (gone) continue
+                }
+                val show = if (t.optBoolean("isRepeating", false)) {
+                    val days = t.optJSONArray("repeatDays")
+                    var onDay = days == null
+                    if (days != null) for (k in 0 until days.length()) if (days.optInt(k, -1) == dayOfWeek(today)) onDay = true
+                    onDay && t.optString("lastCompletedDate", "") != today
+                } else {
+                    t.optString("date", "") == today && st == "Pending"
+                }
+                if (!show) continue
+                val id = t.optString("id", "")
+                if (!seen.add(id)) continue
+                out.add(RowItem(t.optString("description", "Task"), false, "other", id))
+            }
+            // postponed other tasks for today
+            val postponed = arr(root, "postponedOtherTasks")
+            for (i in 0 until postponed.length()) {
+                val t = postponed.optJSONObject(i) ?: continue
+                if (t.optBoolean("isExamForm", false)) continue
+                if (t.optString("date", "") != today) continue
+                if (t.optString("status", "") != "Pending") continue
+                val id = t.optString("id", "")
+                if (!seen.add(id)) continue
+                out.add(RowItem(t.optString("description", "Task"), false, "other", id))
+            }
+        } catch (e: Exception) {
+        }
+        return out
+    }
+
+    private fun dayOfWeek(ymd: String): Int {
+        return try {
+            val d = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(ymd) ?: return -1
+            val c = Calendar.getInstance(); c.time = d; c.get(Calendar.DAY_OF_WEEK) - 1
+        } catch (e: Exception) { -1 }
+    }
+
+    /**
+     * Everything the web app's "Today's Task" tab shows, in the app's exact order
+     * (study tasks first, then other tasks). Used by the "Today's Task" widget.
+     */
+    fun todayRows(ctx: Context): List<RowItem> {
+        val out = ArrayList<RowItem>()
+        try {
+            out.addAll(todayStudyRows(ctx))
+            out.addAll(otherTasksTodayRows(ctx))
+        } catch (e: Exception) {
+        }
+        return out
+    }
+
+    /** How many reading tasks are planned for today (0 when none / no data yet). */
+    fun todayTaskCount(ctx: Context): Int = todayRows(ctx).size
+
+    /**
+     * One-line sync status for the settings screen, e.g.
+     * "Last sync: 2 min ago - today's tasks found: 4".
+     */
+    fun statusLine(ctx: Context): String {
+        val whenTxt = if (lastSync(ctx) <= 0L) "not synced yet" else lastUpdateLabel(ctx)
+        return "Last sync: $whenTxt - today's tasks found: ${todayTaskCount(ctx)}"
+    }
+
+    // ------------------------------------------------------------ other tasks
+
+    fun otherRows(ctx: Context): List<RowItem> {
+        val out = ArrayList<RowItem>()
+        val tasks = arr(study(ctx), "otherTasks")
+        for (i in 0 until tasks.length()) {
+            val t = tasks.optJSONObject(i) ?: continue
+            if (t.optBoolean("isExamForm", false)) continue
+            if (t.optBoolean("deleted", false)) continue
+            val st = t.optString("status", "Pending")
+            if (st == "Deleted") continue
+            out.add(RowItem(t.optString("description", "Task"), st == "Completed", "other", t.optString("id", "")))
+        }
+        return out
+    }
+
+    fun recruitmentRows(ctx: Context): List<RowItem> {
+        val out = ArrayList<RowItem>()
+        val tasks = arr(study(ctx), "otherTasks")
+        val today = todayStr()
+        val list = ArrayList<Pair<Int, RowItem>>()
+        for (i in 0 until tasks.length()) {
+            val t = tasks.optJSONObject(i) ?: continue
+            if (!t.optBoolean("isExamForm", false)) continue
+            if (t.optBoolean("deleted", false)) continue
+            if (t.optBoolean("isExpired", false) || t.optBoolean("isMissedRecruitment", false)) continue
+            val st = t.optString("status", "Pending")
+            if (st == "Completed" || st == "Deleted") continue
+            // the form deadline is formEndDate; when a form has no end date the
+            // exam date is used, so the form is never silently left out
+            var d = t.optString("formEndDate", "")
+            if (d.length < 10) d = t.optString("examDate", "")
+            if (d.length < 10) continue
+            val days = daysBetween(today, d.substring(0, 10)) ?: continue
+            if (days < 0) continue
+            val label = t.optString("description", t.optString("name", "Recruitment"))
+            list.add(days to RowItem("$label  ·  $days d", false, "other", t.optString("id", "")))
+        }
+        list.sortBy { it.first }
+        list.forEach { out.add(it.second) }
+        return out
+    }
+
+    fun examRows(ctx: Context): List<RowItem> {
+        val out = ArrayList<RowItem>()
+        val exams = arr(study(ctx), "exams")
+        val today = todayStr()
+        val list = ArrayList<Pair<Int, RowItem>>()
+        val tbaList = ArrayList<RowItem>()
+        for (i in 0 until exams.length()) {
+            val e = exams.optJSONObject(i) ?: continue
+            val st = e.optString("status", "")
+            val resSt = e.optString("resultStatus", "")
+            if (st == "Recruitment Completed" || st == "Not Qualified" || resSt == "Not Qualified") continue
+            val name = e.optString("name", "Exam")
+            val d = e.optString("examDate", "")
+            if (d.length >= 10) {
+                val days = daysBetween(today, d.substring(0, 10))
+                if (days != null && days >= 0) {
+                    list.add(days to RowItem("$name  ·  $days d", false, "", "", marker = "bullet"))
+                    continue
+                }
+            }
+            val stageBadge = if (st.isNotBlank()) st else "Applied"
+            tbaList.add(RowItem("$name  ·  $stageBadge", false, "", "", marker = "bullet"))
+        }
+        list.sortBy { it.first }
+        list.forEach { out.add(it.second) }
+        tbaList.forEach { out.add(it) }
+        return out
+    }
+
+    // --------------------------------------------------------- mark complete
+
+    /**
+     * Optimistically mark a task complete in the LOCAL cache only - no network.
+     * Called the instant the user taps a tick-box, so the widget redraws the row
+     * as completed immediately (no spinner, no waiting). Returns true when the
+     * cached data actually changed.
+     */
+    fun markCompleteLocal(ctx: Context, kind: String, id: String, chapterId: String): Boolean {
+        if (id.isBlank()) return false
+        return try {
+            val cached = prefs(ctx).getString(KEY_JSON, null) ?: return false
+            val root = JSONObject(cached)
+            val data = root.optJSONObject("data") ?: root
+            val today = todayStr()
+            var changed = false
+            if (kind == "other") {
+                val tasks = data.optJSONArray("otherTasks")
+                if (tasks != null) {
+                    for (i in 0 until tasks.length()) {
+                        val t = tasks.optJSONObject(i) ?: continue
+                        if (t.optString("id", "") == id) {
+                            t.put("status", "Completed")
+                            t.put("completedDate", today)
+                            changed = true
+                        }
+                    }
+                }
+            } else {
+                val plan = data.optJSONObject("dailyPlan")?.optJSONObject(today)
+                if (plan != null) {
+                    val done = plan.optJSONArray("completedSubjects") ?: JSONArray()
+                    var has = false
+                    for (i in 0 until done.length()) if (done.optString(i) == id) has = true
+                    if (!has) {
+                        done.put(id)
+                        plan.put("completedSubjects", done)
+                        changed = true
+                    }
+                    // also record it in the app's "completed tasks" list
+                    val ct = plan.optJSONArray("completedTasks") ?: JSONArray()
+                    var dup = false
+                    for (i in 0 until ct.length()) {
+                        val o = ct.optJSONObject(i) ?: continue
+                        if (o.optString("subjectId", "") == id && o.optString("chapterId", "") == chapterId) dup = true
+                    }
+                    if (!dup) {
+                        ct.put(JSONObject().put("type", "chapter").put("subjectId", id).put("chapterId", chapterId))
+                        plan.put("completedTasks", ct)
+                    }
+                }
+                // Also mark the chapter Completed in subjects[] and completedChaptersLedger
+                val subjects = data.optJSONArray("subjects")
+                if (subjects != null) {
+                    for (sIdx in 0 until subjects.length()) {
+                        val s = subjects.optJSONObject(sIdx) ?: continue
+                        if (s.optString("id", "") == id || s.optString("name", "") == id) {
+                            val chapters = s.optJSONArray("chapters") ?: continue
+                            for (cIdx in 0 until chapters.length()) {
+                                val ch = chapters.optJSONObject(cIdx) ?: continue
+                                if (chapterId.isBlank() || ch.optString("id", "") == chapterId) {
+                                    ch.put("status", "Completed")
+                                    ch.put("completed", true)
+                                    ch.put("dateCompleted", today)
+                                    changed = true
+                                    break
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+            if (changed) prefs(ctx).edit().putString(KEY_JSON, root.toString()).apply()
+            changed
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    /**
+     * Removes any cached server data and clears a stuck "refreshing" flag (used by
+     * the Repair action). The saved URL and sync key are kept.
+     */
+    fun clearCache(ctx: Context) {
+        try {
+            prefs(ctx).edit()
+                .remove(KEY_JSON)
+                .remove(KEY_TS)
+                .putBoolean(KEY_BUSY, false)
+                .apply()
+        } catch (e: Exception) {
+        }
+    }
+
+    /**
+     * v2.18.24: Full reset wipe for Android Studio app — clears cached study JSON,
+     * saved account sync key, and redraws all home-screen widgets to empty immediately.
+     */
+    fun clearForReset(ctx: Context) {
+        try {
+            prefs(ctx).edit()
+                .remove(KEY_JSON)
+                .remove(KEY_TS)
+                .remove(KEY_SYNC)
+                .putBoolean(KEY_BUSY, false)
+                .apply()
+            updateAllWidgets(ctx)
+            try {
+                ReminderScheduler.clearForReset(ctx)
+            } catch (_: Exception) {
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    /** Tick a task from the widget: GET the data, flip it, POST it back. */
+    fun markComplete(ctx: Context, kind: String, id: String, chapterId: String): Boolean {
+        val urlStr = endpoint(ctx) ?: return false
+        if (id.isBlank()) return false
+        return try {
+            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 12000
+                readTimeout = 12000
+                setRequestProperty("Accept", "application/json")
+            }
+            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            conn.disconnect()
+            val root = JSONObject(body).optJSONObject("data") ?: JSONObject(body)
+            val today = todayStr()
+
+            if (kind == "other") {
+                val tasks = root.optJSONArray("otherTasks") ?: JSONArray()
+                for (i in 0 until tasks.length()) {
+                    val t = tasks.optJSONObject(i) ?: continue
+                    if (t.optString("id", "") == id) {
+                        t.put("status", "Completed")
+                        t.put("completedDate", today)
+                    }
+                }
+            } else {
+                val plan = root.optJSONObject("dailyPlan")?.optJSONObject(today)
+                if (plan != null) {
+                    val done = plan.optJSONArray("completedSubjects") ?: JSONArray()
+                    var has = false
+                    for (i in 0 until done.length()) if (done.optString(i) == id) has = true
+                    if (!has) done.put(id)
+                    plan.put("completedSubjects", done)
+                    val ct = plan.optJSONArray("completedTasks") ?: JSONArray()
+                    var dup = false
+                    for (i in 0 until ct.length()) {
+                        val o = ct.optJSONObject(i) ?: continue
+                        if (o.optString("subjectId", "") == id && o.optString("chapterId", "") == chapterId) dup = true
+                    }
+                    if (!dup) {
+                        ct.put(JSONObject().put("type", "chapter").put("subjectId", id).put("chapterId", chapterId))
+                        plan.put("completedTasks", ct)
+                    }
+                }
+                val subjects = root.optJSONArray("subjects")
+                if (subjects != null) {
+                    for (sIdx in 0 until subjects.length()) {
+                        val s = subjects.optJSONObject(sIdx) ?: continue
+                        val sId = s.optString("id", "")
+                        val sName = s.optString("name", "")
+                        if (sId == id || sName == id) {
+                            val chapters = s.optJSONArray("chapters") ?: continue
+                            for (cIdx in 0 until chapters.length()) {
+                                val ch = chapters.optJSONObject(cIdx) ?: continue
+                                val chId = ch.optString("id", "")
+                                if (chapterId.isBlank() || chId == chapterId) {
+                                    ch.put("status", "Completed")
+                                    ch.put("completed", true)
+                                    ch.put("dateCompleted", today)
+                                    val ledger = root.optJSONObject("completedChaptersLedger") ?: JSONObject()
+                                    val ledgerEntry = JSONObject()
+                                        .put("subjectId", sId)
+                                        .put("subjectName", sName)
+                                        .put("chapterId", chId)
+                                        .put("chapterName", ch.optString("name", ""))
+                                        .put("dateCompleted", today)
+                                        .put("lockedAt", System.currentTimeMillis())
+                                    ledger.put("$sId::$chId", ledgerEntry)
+                                    root.put("completedChaptersLedger", ledger)
+                                    break
+                                }
+                            }
+                        }
+                    }
+                }
+            }
+
+            root.put("updatedAt", System.currentTimeMillis())
+            val payload = JSONObject().put("data", root)
+            val post = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                requestMethod = "POST"
+                doOutput = true
+                connectTimeout = 12000
+                readTimeout = 12000
+                setRequestProperty("Content-Type", "application/json")
+            }
+            post.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+            val code = post.responseCode
+            post.disconnect()
+            val ok = code in 200..299
+            if (ok) {
+                try {
+                    val wrapped = JSONObject().put("success", true).put("data", root)
+                    prefs(ctx).edit().putString(KEY_JSON, wrapped.toString()).apply()
+                } catch (e: Exception) {
+                }
+            }
+            ok
+        } catch (e: Exception) {
+            false
+        }
+    }
+
+    // ------------------------------------------------------------- helpers
+
+    fun todayStr(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
+
+    /**
+     * Day N of the user's own routine.
+     *
+     * A guest / fresh install has no start date at all, so it must show Day 1.
+     * A signed-in account counts from ITS OWN start date, which the web app can
+     * store under a few different keys depending on its version - so every known
+     * key is tried, and if none is present we fall back to the EARLIEST day that
+     * exists in the user's own dailyPlan history. That way the number is always
+     * the account's real day number and never a wrong 1.
+     */
+    fun dayOfRoutine(ctx: Context): Int {
+        try {
+            val s = study(ctx) ?: return 1
+            val settings = s.optJSONObject("settings")
+            val candidates = ArrayList<String>()
+            for (k in arrayOf("startDate", "studyStartDate", "start_date", "routineStartDate")) {
+                val v = settings?.optString(k, "") ?: ""
+                if (v.length >= 10) candidates.add(v.substring(0, 10))
+            }
+            val topLevel = s.optString("startDate", "")
+            if (topLevel.length >= 10) candidates.add(topLevel.substring(0, 10))
+            for (start in candidates) {
+                val d = daysBetween(start, todayStr())
+                if (d != null) return (d + 1).coerceAtLeast(1)
+            }
+            // fallback: the first day this account has a plan for
+            val plans = s.optJSONObject("dailyPlan")
+            if (plans != null) {
+                val keys = plans.keys()
+                var earliest = ""
+                while (keys.hasNext()) {
+                    val k = keys.next()
+                    if (k.length < 10) continue
+                    if (earliest.isEmpty() || k.substring(0, 10) < earliest) earliest = k.substring(0, 10)
+                }
+                if (earliest.isNotEmpty()) {
+                    val d = daysBetween(earliest, todayStr())
+                    if (d != null) return (d + 1).coerceAtLeast(1)
+                }
+            }
+        } catch (e: Exception) {
+        }
+        return 1
+    }
+
+    fun daysBetween(fromYmd: String, toYmd: String): Int? {
+        return try {
+            val f = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            val a = f.parse(fromYmd) ?: return null
+            val b = f.parse(toYmd) ?: return null
+            TimeUnit.MILLISECONDS.toDays(b.time - a.time).toInt()
+        } catch (e: Exception) {
+            null
+        }
+    }
+
+    fun prettyDate(ymd: String?): String {
+        if (ymd.isNullOrBlank() || ymd.length < 10) return ""
+        return try {
+            val f = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            val d = f.parse(ymd.substring(0, 10)) ?: return ""
+            SimpleDateFormat("d MMM", Locale.US).format(d)
+        } catch (e: Exception) { "" }
+    }
+
+    fun relTime(ts: Long): String {
+        if (ts <= 0L) return "not synced"
+        val mins = TimeUnit.MILLISECONDS.toMinutes(System.currentTimeMillis() - ts)
+        return when {
+            mins < 1 -> "just now"
+            mins < 60 -> "$mins min ago"
+            mins < 1440 -> "${mins / 60} hr ago"
+            else -> "${mins / 1440} d ago"
+        }
+    }
+
+    fun refreshPendingIntent(ctx: Context, requestCode: Int): PendingIntent {
+        val i = Intent(ctx, RefreshReceiver::class.java).setAction(RefreshReceiver.ACTION_REFRESH)
+        var flags = PendingIntent.FLAG_UPDATE_CURRENT
+        flags = flags or PendingIntent.FLAG_IMMUTABLE
+        return PendingIntent.getBroadcast(ctx, requestCode, i, flags)
+    }
+
+    /** Tapping a row's tick-box marks that task complete on the server. */
+    fun tickPendingIntent(ctx: Context, row: RowItem, requestCode: Int): PendingIntent {
+        val i = Intent(ctx, TaskActionReceiver::class.java)
+            .setAction(TaskActionReceiver.ACTION_TICK)
+            .putExtra(TaskActionReceiver.EXTRA_KIND, row.kind)
+            .putExtra(TaskActionReceiver.EXTRA_ID, row.id)
+            .putExtra(TaskActionReceiver.EXTRA_CHAPTER, row.chapterId)
+        var flags = PendingIntent.FLAG_UPDATE_CURRENT
+        flags = flags or PendingIntent.FLAG_IMMUTABLE
+        return PendingIntent.getBroadcast(ctx, requestCode, i, flags)
+    }
+
+    /**
+     * Opens the app. When [tab] is given the app is opened on THAT page inside the
+     * web app (deep link to the right tab) instead of just the home screen.
+     */
+    fun openAppPendingIntent(ctx: Context, tab: String = ""): PendingIntent? {
+        return try {
+            val i = Intent(ctx, WebAppActivity::class.java).apply {
+                addFlags(
+                    Intent.FLAG_ACTIVITY_NEW_TASK or
+                        Intent.FLAG_ACTIVITY_CLEAR_TOP or
+                        Intent.FLAG_ACTIVITY_SINGLE_TOP
+                )
+                if (tab.isNotBlank()) putExtra(WebAppActivity.EXTRA_TAB, tab)
+            }
+            var flags = PendingIntent.FLAG_UPDATE_CURRENT
+            flags = flags or PendingIntent.FLAG_IMMUTABLE
+            PendingIntent.getActivity(ctx, 9001 + tab.hashCode(), i, flags)
+        } catch (e: Exception) {
+            // fall back to a plain launch
+            try {
+                val launch = ctx.packageManager.getLaunchIntentForPackage(ctx.packageName)
+                    ?: return null
+                var flags = PendingIntent.FLAG_UPDATE_CURRENT
+                flags = flags or PendingIntent.FLAG_IMMUTABLE
+                PendingIntent.getActivity(ctx, 9001, launch, flags)
+            } catch (e2: Exception) {
+                null
+            }
+        }
+    }
+
+    /** true when there is real cached data to draw (otherwise the widgets say so). */
+    fun hasData(ctx: Context): Boolean = study(ctx) != null
+
+    /**
+     * Push fresh RemoteViews straight to every widget instance. We update the
+     * widgets DIRECTLY (instead of broadcasting ACTION_APPWIDGET_UPDATE) so the
+     * data that was just fetched actually reaches the screen, and so a refresh
+     * can never loop back into the update receiver.
+     */
+    fun updateAllWidgets(ctx: Context) {
+        val mgr = AppWidgetManager.getInstance(ctx)
+        val classes = listOf(
+            DayWidgetProvider::class.java,
+            ExamWidgetProvider::class.java,
+            RecruitWidgetProvider::class.java,
+            OtherTasksWidgetProvider::class.java,
+            ProgressWidgetProvider::class.java,
+            TodayWidgetProvider::class.java,
+            TodayTaskWidgetProvider::class.java
+        )
+        val renders: List<(Context, Int) -> RemoteViews> = listOf(
+            WidgetRenderer::day,
+            WidgetRenderer::exam,
+            WidgetRenderer::recruit,
+            WidgetRenderer::otherTasks,
+            WidgetRenderer::progress,
+            WidgetRenderer::today,
+            WidgetRenderer::todayTask
+        )
+        for (i in classes.indices) {
+            // a failure in one widget class must never stop the others
+            try {
+                val ids = mgr.getAppWidgetIds(ComponentName(ctx, classes[i]))
+                if (ids.isNotEmpty()) {
+                    for (id in ids) {
+                        try {
+                            mgr.updateAppWidget(id, renders[i](ctx, id))
+                        } catch (e: Exception) {
+                            // one bad widget must not stop the others
+                        }
+                    }
+                    try {
+                        mgr.notifyAppWidgetViewDataChanged(ids, R.id.w_list)
+                    } catch (e: Exception) {
+                    }
+                }
+            } catch (e: Exception) {
+                // ignore - keep updating the remaining widgets
+            }
+        }
+    }
+
+    /**
+     * Fetch fresh data from the server and redraw every widget. Shows the
+     * in-flight refresh icon first, then the "N min ago" text once it is done.
+     */
+    fun refreshAndUpdate(ctx: Context) {
+        setRefreshing(ctx, true)
+        updateAllWidgets(ctx)
+        refresh(ctx)
+        setRefreshing(ctx, false)
+        updateAllWidgets(ctx)
+        // TASK 3: every time the app refreshes its data, the ClassMate reminders
+        // are mirrored into native alarms again (a reminder may have been added,
+        // removed or re-timed on the website). Guarded: a failure here must never
+        // break the widget refresh.
+        try {
+            ReminderScheduler.reschedule(ctx)
+        } catch (e: Exception) {
+        }
+    }
+
+    /** "2 min ago" style text shown next to the refresh icon on every widget. */
+    fun lastUpdateLabel(ctx: Context): String {
+        val ts = lastSync(ctx)
+        if (ts <= 0L) return "not synced"
+        val mins = TimeUnit.MILLISECONDS.toMinutes(System.currentTimeMillis() - ts)
+        return when {
+            mins < 1 -> "just now"
+            mins < 60 -> "$mins min ago"
+            mins < 1440 -> "${mins / 60} hr ago"
+            else -> "${mins / 1440} d ago"
+        }
+    }
+
+    /** Template intent for list rows (the row supplies which task was tapped). */
+    fun tickTemplate(ctx: Context): PendingIntent {
+        val i = Intent(ctx, TaskActionReceiver::class.java).setAction(TaskActionReceiver.ACTION_TICK)
+        var flags = PendingIntent.FLAG_UPDATE_CURRENT
+        flags = flags or PendingIntent.FLAG_MUTABLE
+        return PendingIntent.getBroadcast(ctx, 7001, i, flags)
+    }
+
+    fun examDays(ctx: Context): Int? = nearestDays(arr(study(ctx), "exams"), "examDate")
+    fun recruitDays(ctx: Context): Int? =
+        nearestDays(arr(study(ctx), "otherTasks"), "formEndDate", onlyForms = true, fallbackField = "examDate")
+
+    private fun nearestDays(
+        list: JSONArray,
+        dateField: String,
+        onlyForms: Boolean = false,
+        fallbackField: String = ""
+    ): Int? {
+        val today = todayStr()
+        var best: Int? = null
+        for (i in 0 until list.length()) {
+            val o = list.optJSONObject(i) ?: continue
+            if (onlyForms && !o.optBoolean("isExamForm", false)) continue
+            if (o.optBoolean("deleted", false)) continue
+            var d = o.optString(dateField, "")
+            if (d.length < 10 && fallbackField.isNotEmpty()) d = o.optString(fallbackField, "")
+            if (d.length < 10) continue
+            val days = daysBetween(today, d.substring(0, 10)) ?: continue
+            if (days >= 0 && (best == null || days < best!!)) best = days
+        }
+        return best
+    }
+
+    /** Rows for the Day widget. */
+    fun dayRows(ctx: Context): List<RowItem> {
+        val out = ArrayList<RowItem>()
+        val s = study(ctx)
+        val exams = arr(s, "exams")
+        val today = todayStr()
+        var name = ""
+        var best = Int.MAX_VALUE
+        for (i in 0 until exams.length()) {
+            val e = exams.optJSONObject(i) ?: continue
+            val d = e.optString("examDate", "")
+            if (d.length < 10) continue
+            val days = daysBetween(today, d.substring(0, 10)) ?: continue
+            if (days >= 0 && days < best) { best = days; name = e.optString("name", "") }
+        }
+        if (name.isNotBlank()) {
+            out.add(RowItem("TARGET · $name", false, "", "", marker = "bullet"))
+            // big = true: the countdown is drawn LARGER than the body text
+            out.add(RowItem("$best DAYS LEFT", false, "", "", marker = "bullet", big = true))
+        }
+        return out
+    }
+
+    /** Rows for the Progress widget (today + per-subject chapters). The 7-day bar
+     *  graph is a real RemoteViews graph drawn by the renderer, not text here. */
+    fun progressRows(ctx: Context): List<RowItem> {
+        val out = ArrayList<RowItem>()
+        val today = todayRows(ctx)
+        out.add(RowItem("Today: ${today.count { it.done }} / ${today.size} done", false, "", "", marker = "none"))
+        val subjects = arr(study(ctx), "subjects")
+        for (i in 0 until subjects.length()) {
+            val s = subjects.optJSONObject(i) ?: continue
+            val chapters = chaptersOf(s)
+            if (chapters.isEmpty()) continue
+            var d = 0
+            for (c in chapters) {
+                if (c.optString("status", "") == "Completed" || c.optBoolean("completed", false)) d++
+            }
+            out.add(RowItem("${s.optString("name", "Subject")}  ${d}/${chapters.size}", false, "", "", marker = "none"))
+        }
+        return out
+    }
+
+    /**
+     * Correct done/total counts for one day's plan. `total` = the number of task
+     * items (tasks map + manualTasks); `done` = how many of those belong to a
+     * subject that is in `completedSubjects`. This keeps the two sides in the
+     * SAME unit, so the percentage can never exceed 100.
+     */
+    private fun planCounts(plan: JSONObject?): Pair<Int, Int> {
+        if (plan == null) return 0 to 0
+        val done = plan.optJSONArray("completedSubjects") ?: JSONArray()
+        fun subDone(sub: String): Boolean {
+            if (sub.isBlank()) return false
+            for (i in 0 until done.length()) if (done.optString(i) == sub) return true
+            return false
+        }
+        val pairs = planTaskPairs(plan)
+        var d = 0
+        for ((sub, _) in pairs) if (subDone(sub)) d++
+        return d to pairs.size
+    }
+
+    /** The last 7 days (oldest first) as small stats for the real bar graph. */
+    fun last7Days(ctx: Context): List<DayStat> {
+        val out = ArrayList<DayStat>()
+        val plan = study(ctx)?.optJSONObject("dailyPlan")
+        val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+        val lab = SimpleDateFormat("EEE", Locale.US)
+        for (i in 6 downTo 0) {
+            val c = Calendar.getInstance()
+            c.add(Calendar.DAY_OF_YEAR, -i)
+            val p = plan?.optJSONObject(fmt.format(c.time))
+            val (d, t) = planCounts(p)
+            val pct = if (t > 0) ((d * 100) / t).coerceIn(0, 100) else 0
+            out.add(DayStat(lab.format(c.time), pct, d, t))
+        }
+        return out
+    }
+
+    /** Exams happening today, tomorrow or the day after - shown as a countdown. */
+    fun imminentExamRows(ctx: Context): List<RowItem> {
+        val out = ArrayList<RowItem>()
+        val exams = arr(study(ctx), "exams")
+        val today = todayStr()
+        val list = ArrayList<Pair<Int, RowItem>>()
+        for (i in 0 until exams.length()) {
+            val e = exams.optJSONObject(i) ?: continue
+            val d = e.optString("examDate", "")
+            if (d.length < 10) continue
+            val days = daysBetween(today, d.substring(0, 10)) ?: continue
+            if (days < 0 || days > 2) continue
+            val name = e.optString("name", "Exam")
+            val whenTxt = when (days) {
+                0 -> "TODAY"
+                1 -> "1 day left"
+                else -> "$days days left"
+            }
+            list.add(days to RowItem("$name  ·  $whenTxt", false, "", "", marker = "none"))
+        }
+        list.sortBy { it.first }
+        list.forEach { out.add(it.second) }
+        return out
+    }
+
+    /** The combined "Today's Plan" list: three sections in one widget. */
+    fun todayPlanRows(ctx: Context): List<RowItem> {
+        val out = ArrayList<RowItem>()
+
+        out.add(RowItem("TODAY'S TASK", false, "", "", header = true))
+        // The app's own "Today's Task" tab, in its order: the study tasks
+        // (priority / chapters / lectures / revisions / manual) followed by the
+        // day's other tasks - exactly what renderTodaysPlan() builds.
+        val t = try { todayStudyRows(ctx) } catch (e: Exception) { emptyList() }
+        if (t.isEmpty()) out.add(RowItem("Nothing planned for today", false, "", "", marker = "none"))
+        else out.addAll(t)
+
+        out.add(RowItem("OTHER TASKS", false, "", "", header = true))
+        val o = try { otherTasksTodayRows(ctx) } catch (e: Exception) { emptyList() }
+        if (o.isEmpty()) out.add(RowItem("No other tasks today", false, "", "", marker = "none"))
+        else out.addAll(o)
+
+        out.add(RowItem("EXAMS", false, "", "", header = true))
+        val e = imminentExamRows(ctx)
+        if (e.isEmpty()) out.add(RowItem("No exams in the next 2 days", false, "", "", marker = "none"))
+        else out.addAll(e)
+
+        return out
+    }
+
+    fun arr(o: JSONObject?, name: String): JSONArray = o?.optJSONArray(name) ?: JSONArray()
+}

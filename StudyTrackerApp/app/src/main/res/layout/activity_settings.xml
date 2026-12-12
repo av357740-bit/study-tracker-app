@@ -1,0 +1,153 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ScrollView xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <LinearLayout
+        android:layout_width="match_parent" android:layout_height="wrap_content"
+        android:orientation="vertical" android:padding="20dp">
+
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:text="@string/settings_title" android:textSize="20sp" android:textStyle="bold" />
+
+        <!-- App URL: taken automatically from the built-in launch_url resource.
+             Read-only - the user never types it. -->
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="14dp" android:text="@string/lbl_url_auto" android:textStyle="bold" />
+        <TextView android:id="@+id/lbl_url_value" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:textIsSelectable="true" android:text="" />
+
+        <!-- Sync key: read automatically from the web page's storage.
+             Read-only - the user never types it. -->
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="14dp" android:text="@string/lbl_key_auto" android:textStyle="bold" />
+        <TextView android:id="@+id/lbl_key_value" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:textIsSelectable="true" android:text="" />
+
+        <TextView android:id="@+id/lbl_opacity" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="18dp" android:text="@string/lbl_opacity" android:textStyle="bold" />
+        <SeekBar android:id="@+id/in_opacity" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:max="70" android:progress="70" />
+
+        <TextView android:id="@+id/lbl_textsize" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="18dp" android:text="Widget text size (60% - 180%)" android:textStyle="bold" />
+        <SeekBar android:id="@+id/in_textsize" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:max="120" android:progress="40" />
+
+        <!-- Live preview so user sees exact text size before saving -->
+        <LinearLayout android:id="@+id/box_textsize_preview"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="6dp" android:padding="10dp"
+            android:background="#1E293B" android:orientation="vertical">
+            <TextView android:id="@+id/lbl_textsize_preview_title"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:text="TODAY'S TASK · LIVE PREVIEW"
+                android:textColor="#7DD3FC" android:textStyle="bold" android:textSize="10sp" />
+            <TextView android:id="@+id/lbl_textsize_preview_body"
+                android:layout_width="match_parent" android:layout_height="wrap_content"
+                android:layout_marginTop="2dp"
+                android:text="Physics — Laws of Motion (12 days left)"
+                android:textColor="#FFFFFF" android:textSize="12sp" />
+        </LinearLayout>
+
+        <!-- Quick 1-tap text size presets + Reset All -->
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" android:orientation="horizontal">
+            <Button android:id="@+id/btn_ts_75" android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_weight="1" android:text="75%" android:textSize="12sp" />
+            <Button android:id="@+id/btn_ts_100" android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_weight="1" android:layout_marginStart="4dp" android:text="100%" android:textSize="12sp" />
+            <Button android:id="@+id/btn_ts_130" android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_weight="1" android:layout_marginStart="4dp" android:text="130%" android:textSize="12sp" />
+            <Button android:id="@+id/btn_ts_160" android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_weight="1" android:layout_marginStart="4dp" android:text="160%" android:textSize="12sp" />
+        </LinearLayout>
+        <Button android:id="@+id/btn_ts_reset_all" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="6dp" android:text="@string/btn_reset_all_text_sizes" />
+
+        <!-- Widget Card Density / Size Preset -->
+        <TextView android:id="@+id/lbl_density" android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="16dp" android:text="@string/lbl_card_density" android:textStyle="bold" />
+        <LinearLayout android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="6dp" android:orientation="horizontal">
+            <Button android:id="@+id/btn_density_compact" android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_weight="1" android:text="@string/density_compact" />
+            <Button android:id="@+id/btn_density_normal" android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_weight="1" android:layout_marginStart="6dp" android:text="@string/density_normal" />
+            <Button android:id="@+id/btn_density_large" android:layout_width="0dp" android:layout_height="wrap_content"
+                android:layout_weight="1" android:layout_marginStart="6dp" android:text="@string/density_large" />
+        </LinearLayout>
+
+        <Button android:id="@+id/btn_save" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="18dp" android:text="@string/btn_save" />
+        <Button android:id="@+id/btn_refresh" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" android:text="@string/btn_refresh" />
+
+        <!-- separate, clearly-labelled Refresh control: fetches the latest data and
+             redraws every widget (fetch -> cache -> redraw all widgets) -->
+        <Button android:id="@+id/btn_refresh_only" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" android:text="@string/btn_refresh_only" />
+
+        <!-- Repair / self-heal: one tap fixes the common broken states
+             (re-reads the sync key, clears bad cached data, redraws all widgets) -->
+        <Button android:id="@+id/btn_repair" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="8dp" android:text="@string/btn_repair" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="2dp" android:textSize="12sp"
+            android:textColor="#888888" android:text="@string/lbl_repair_help" />
+
+        <!-- Add any of the seven widgets straight to the home screen + per-widget text size -->
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="22dp" android:text="@string/lbl_add_widgets" android:textStyle="bold" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="2dp" android:textSize="12sp"
+            android:textColor="#888888" android:text="@string/lbl_widget_resize_tip" />
+        <LinearLayout android:id="@+id/widget_list"
+            android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="6dp" android:orientation="vertical" />
+
+
+        <!-- ===== ClassMate alarms: native alarm engine status + the three
+             things only the user can allow, each with a one-tap button, plus a
+             clear step-by-step guide for a Vivo / Android 15 phone. ===== -->
+        <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+            android:layout_marginTop="26dp" android:text="@string/alarm_section_title"
+            android:textSize="17sp" android:textStyle="bold" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="2dp" android:textSize="12sp" android:textColor="#888888"
+            android:text="@string/alarm_section_help" />
+
+        <TextView android:id="@+id/lbl_alarm_status" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="10dp"
+            android:textIsSelectable="true" android:text="@string/alarm_status_loading" />
+
+        <Button android:id="@+id/btn_alarm_notif" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="12dp"
+            android:text="@string/btn_allow_notifications" />
+        <Button android:id="@+id/btn_alarm_exact" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="8dp"
+            android:text="@string/btn_allow_exact" />
+        <Button android:id="@+id/btn_alarm_battery" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="8dp"
+            android:text="@string/btn_battery_unrestricted" />
+        <Button android:id="@+id/btn_alarm_test" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="8dp"
+            android:text="@string/btn_test_alarm" />
+        <Button android:id="@+id/btn_alarm_refresh" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="8dp"
+            android:text="@string/btn_alarm_refresh_status" />
+
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="16dp" android:text="@string/alarm_guide_title"
+            android:textStyle="bold" />
+        <TextView android:id="@+id/lbl_alarm_guide" android:layout_width="match_parent"
+            android:layout_height="wrap_content" android:layout_marginTop="4dp"
+            android:textSize="13sp" android:lineSpacingMultiplier="1.15"
+            android:text="@string/alarm_guide_steps" />
+        <TextView android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="6dp" android:textSize="12sp" android:textColor="#888888"
+            android:text="@string/alarm_guide_footnote" />
+
+        <TextView android:id="@+id/lbl_status" android:layout_width="match_parent" android:layout_height="wrap_content"
+            android:layout_marginTop="18dp" android:textStyle="bold"
+            android:text="@string/lbl_status" />
+    </LinearLayout>
+</ScrollView>
