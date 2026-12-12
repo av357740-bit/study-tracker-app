@@ -1,0 +1,50 @@
+{
+  "entities": {
+    "UserStudyData": {
+      "title": "User Study Data",
+      "description": "Master persistent study tracker data record for a student",
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Unique user ID or sync key" },
+        "studyData": { "type": "string", "description": "Serialized JSON of complete study tracker record" },
+        "lastUpdated": { "type": "number", "description": "Unix timestamp in milliseconds of last modification" }
+      },
+      "required": ["userId", "studyData", "lastUpdated"]
+    },
+    "UserAuthMapping": {
+      "title": "User Auth Mapping",
+      "description": "Mapping from Firebase Auth UID to user's persistent Sync Key",
+      "type": "object",
+      "properties": {
+        "syncKey": { "type": "string", "description": "Primary Sync Key associated with this Firebase Auth account" },
+        "email": { "type": "string", "description": "User email address" },
+        "linkedAt": { "type": "number", "description": "Unix timestamp in milliseconds when account was linked" },
+        "uid": { "type": "string", "description": "Firebase Auth UID" }
+      },
+      "required": ["syncKey"]
+    },
+    "UserSubcollection": {
+      "title": "User Subcollection",
+      "description": "Companion partition for heavy datasets like recruitments and urls stores",
+      "type": "object",
+      "properties": {
+        "storeName": { "type": "string", "description": "Name of the subcollection store" },
+        "updatedAt": { "type": "number", "description": "Timestamp of modification" }
+      }
+    }
+  },
+  "firestore": {
+    "/users/{userId}": {
+      "schema": "UserStudyData",
+      "description": "User persistent study tracker data document"
+    },
+    "/users/{userId}/subcollections/{subDoc}": {
+      "schema": "UserSubcollection",
+      "description": "Partitioned companion sub-stores for recruitments and URLs"
+    },
+    "/users_auth/{uid}": {
+      "schema": "UserAuthMapping",
+      "description": "Mapping from Firebase Auth UID to Sync Key"
+    }
+  }
+}

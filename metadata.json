@@ -1,6 +1,8 @@
 {
-  "name": "ST",
-  "description": "",
+  "name": "Study Tracker",
+  "description": "Digital Study Tracker, Routine Planner & AI Mock PYQ Exam Master with Cloud Sync",
   "requestFramePermissions": [],
-  "majorCapabilities": []
+  "majorCapabilities": [
+    "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"
+  ]
 }

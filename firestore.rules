@@ -1,0 +1,131 @@
+rules_version = '2';
+
+// =============================================================================
+// Study Tracker — hardened Cloud Firestore security rules
+// -----------------------------------------------------------------------------
+// Model: the app has NO Firebase Auth on the data path. The *sync key* (the
+// document id under `users`) is the only secret, so access is keyed on the
+// document id itself. Single-document reads are allowed; collection queries
+// (`list`) are denied because no code path needs them.
+//
+// Verified against the live code (server.ts, index.html) and against the
+// official Firebase docs:
+//   - read = get + list, write = create + update + delete  (rules-structure)
+//   - request.resource.data = pending document state on write (rules-conditions)
+//   - string.matches(re) is a whole-string RE2 match; string.size() = char count
+//
+// IMPORTANT — three blocks below are marked [VERIFIED-IN-CODE]. They cover
+// paths the app actually reads/writes that are NOT `users/{userId}`. Deleting
+// them tightens the rules but silently disables that feature (details in each
+// comment). Everything not matched here is denied by the final catch-all.
+// =============================================================================
+
+service cloud.firestore {
+  match /databases/{database}/documents {
+
+    // ---------------------------------------------------------------------
+    // Shared helpers
+    // ---------------------------------------------------------------------
+    // Same shape the server enforces in validKey(): /^[A-Za-z0-9_-]{3,128}$/
+    // Covers real sync keys ("user_xxxxxxxx...") and the reserved ids
+    // ("primary_study_tracker", "default_user", "__health_probe__").
+    function validId(id) {
+      return id is string && id.matches('^[A-Za-z0-9_-]{3,128}$');
+    }
+
+    // A well-formed study payload: userId echoes the doc id, studyData is a
+    // string under 900000 chars (the server refuses anything larger).
+    function validStudyData(userId) {
+      return request.resource.data.userId is string
+        && request.resource.data.userId == userId
+        && request.resource.data.studyData is string
+        && request.resource.data.studyData.size() < 900000;
+    }
+
+    // ---------------------------------------------------------------------
+    // PRIMARY COLLECTION: users/{userId}
+    //   index.html  -> onSnapshot(doc(db,"users",syncKey))  = get (single doc)
+    //   server.ts   -> getDoc / REST GET + setDoc / REST PATCH on users/<id>
+    //                  (also mirror doc users/primary_study_tracker)
+    // Planned doc names such as `{userId}__archive` and
+    // `{userId}__backup_YYYYMMDD` are ordinary ids in this collection and are
+    // covered here automatically — no extra rule is required.
+    // ---------------------------------------------------------------------
+    match /users/{userId} {
+      // Reads: single-document only. `list` is denied on purpose.
+      allow get:  if validId(userId);
+      allow list: if false;
+
+      allow create: if validId(userId) && validStudyData(userId);
+      allow update: if validId(userId) && validStudyData(userId);
+
+      // Deletion is blocked at the database level (accidental-loss guard).
+      allow delete: if false;
+
+      // [VERIFIED-IN-CODE] server.ts writes/reads
+      //   users/{userId}/backups/{backupId}   (backup + restore endpoints).
+      // Subcollection rules do NOT inherit from the parent, so this block is
+      // required. REMOVE this block to deny backups-in-Firestore; the local
+      // disk backup cache still works, but cloud snapshots stop persisting.
+      match /backups/{backupId} {
+        allow get:  if validId(userId);
+        allow list: if false;
+        allow create, update: if validId(userId);
+        allow delete: if false;
+      }
+      match /subcollections/{subDoc} {
+        allow get:  if validId(userId) && validId(subDoc);
+        allow list: if false;
+        allow create, update: if validId(userId) && validId(subDoc);
+        allow delete: if false;
+      }
+      match /mockQuestionBank/{docId} {
+        allow get:  if validId(userId);
+        allow list: if false;
+        allow create, update: if validId(userId);
+        allow delete: if false;
+      }
+      match /mockTestsHistory/{testId} {
+        allow get:  if validId(userId);
+        allow list: if false;
+        allow create, update: if validId(userId);
+        allow delete: if false;
+      }
+    }
+
+    // ---------------------------------------------------------------------
+    // [VERIFIED-IN-CODE] device_registry/{code}
+    //   server.ts uses getDoc/setDoc here to persist the MCP device-presence
+    //   registry across Cloud Run restarts (an in-memory copy also exists, so
+    //   denying this degrades gracefully but loses cross-restart persistence —
+    //   the exact "ephemeral state" failure the project has hit before).
+    //   `code` is itself a validKey() string. REMOVE this block to deny it.
+    // ---------------------------------------------------------------------
+    match /device_registry/{code} {
+      allow get:  if validId(code);
+      allow list: if false;
+      allow create, update: if validId(code);
+      allow delete: if false;
+    }
+
+    // ---------------------------------------------------------------------
+    // users_auth/{uid}  — account (Firebase Auth uid) -> sync key mapping.
+    // Written/read by server.ts  (/api/auth/sync-key)  via the REST API key.
+    // `uid` is a Firebase Auth uid (about 28 chars, [A-Za-z0-9]).
+    // ---------------------------------------------------------------------
+    match /users_auth/{uid} {
+      allow get:  if validId(uid);
+      allow list: if false;
+      allow create, update: if validId(uid);
+      allow delete: if false;
+    }
+
+    // ---------------------------------------------------------------------
+    // DENY EVERYTHING ELSE
+    // No other collection is touched by any code path. All such access is denied.
+    // ---------------------------------------------------------------------
+    match /{document=**} {
+      allow read, write: if false;
+    }
+  }
+}

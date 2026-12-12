@@ -5643,6 +5643,12 @@ window.triggerPwaInstall = () => {
         const level = Number(directPayload?.level || document.getElementById("cm-input-level")?.value || document.getElementById("cm-form-level")?.value || selectedModalLevel || 3);
         const note = String(directPayload?.note ?? document.getElementById("cm-input-note")?.value ?? document.getElementById("cm-form-reason")?.value ?? "").trim();
 
+        const pickedCustomTone = (directPayload && directPayload.customTone)
+            ? directPayload.customTone
+            : ((window.STRingtoneEngine && typeof window.STRingtoneEngine.readToneFromPicker === "function" && document.getElementById("cm-rem-tone-json"))
+                ? window.STRingtoneEngine.readToneFromPicker("cm-rem")
+                : null);
+
         let savedReminder = null;
         const existingIdx = editId ? cm.reminders.findIndex(r => r.id === editId) : -1;
         if (existingIdx >= 0) {
@@ -5658,6 +5664,7 @@ window.triggerPwaInstall = () => {
                 customIntervalDays,
                 level,
                 note,
+                customTone: pickedCustomTone || prev.customTone || null,
                 enabled: true,
                 snoozeUntil: null,
                 skippedDate: null,
@@ -5678,6 +5685,7 @@ window.triggerPwaInstall = () => {
                 customIntervalDays,
                 level,
                 note,
+                customTone: pickedCustomTone || (cm.settings && cm.settings.customTone) || null,
                 enabled: true,
                 snoozeUntil: null,
                 skippedDate: null,
@@ -6340,7 +6348,19 @@ window.triggerPwaInstall = () => {
                         </div>
                     </div>
                 </div>
+                ${(window.STRingtoneEngine && typeof window.STRingtoneEngine.renderTonePickerBlock === "function")
+                    ? `<div class="pt-1">${window.STRingtoneEngine.renderTonePickerBlock("cm-inline-default", st.customTone || window.STRingtoneEngine.DEFAULT_TONE)}</div>`
+                    : ""}
             `;
+            if (window.STRingtoneEngine && typeof window.STRingtoneEngine.registerChangeHook === "function") {
+                window.STRingtoneEngine.registerChangeHook("cm-inline-default", function(tone) {
+                    try {
+                        const cmObj = window.ensureClassMateDataStructureV304();
+                        cmObj.settings.customTone = window.STRingtoneEngine.normalizeTone(tone);
+                        if (typeof window.saveData === "function") window.saveData(true);
+                    } catch (_) {}
+                });
+            }
         }
 
         // Render Auto-Suggestions (shown when 'autosuggest' is selected in sidebar)
@@ -6459,6 +6479,9 @@ window.triggerPwaInstall = () => {
                     const skipChip = isSkippedToday
                         ? `<span class="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 text-[10px] font-bold whitespace-nowrap">⏭️ ${isHi ? "आज स्किप" : "Skipped"}</span>`
                         : "";
+                    const toneChip = (r.customTone && window.STRingtoneEngine && typeof window.STRingtoneEngine.toneBadgeLabel === "function")
+                        ? `<span class="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold max-w-[150px] truncate">${window.STRingtoneEngine.toneBadgeLabel(r.customTone).replace(/</g, "&lt;")}</span>`
+                        : "";
 
                     return `<div class="cm-compact-badge-card p-2.5 sm:p-3 rounded-xl bg-white dark:bg-slate-900/90 border ${r.enabled ? "border-indigo-200/80 dark:border-slate-700/90" : "border-dashed border-slate-300 dark:border-slate-700 opacity-70"} shadow-xs">
                         <div class="flex items-center justify-between gap-1.5 flex-wrap">
@@ -6468,7 +6491,7 @@ window.triggerPwaInstall = () => {
                                 <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold whitespace-nowrap ${lMeta.color}">${lMeta.short}</span>
                                 <span class="px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-bold whitespace-nowrap">🔁 ${repeatShort[r.repeat] || "Once"}</span>
                                 <span class="px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-[10px] font-semibold tabular-nums whitespace-nowrap">📅 ${r.date || getTodayDateStrIST()}</span>
-                                ${shiftChip}${snoozeChip}${skipChip}
+                                ${toneChip}${shiftChip}${snoozeChip}${skipChip}
                             </div>
                             <button type="button" onclick="window.toggleClassMateReminderEnabled('${r.id}')" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold cursor-pointer whitespace-nowrap shrink-0 ${r.enabled ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800" : "bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400"}">${r.enabled ? (isHi ? "● चालू" : "● ON") : (isHi ? "○ बंद" : "○ OFF")}</button>
                         </div>
@@ -9352,6 +9375,48 @@ window.triggerPwaInstall = () => {
                 "Exam GK takeaway: Pokhran-II nuclear tests (Operation Shakti, 1998) and slogan 'Jai Jawan, Jai Kisan, Jai Vigyan'."
             ]
         },
+        "10-15": {
+            hi: [
+                "क्या है: विश्व छात्र दिवस (World Students' Day) — 'मिसाइल मैन ऑफ इंडिया' व भारत के 11वें राष्ट्रपति भारत रत्न डॉ. ए.पी.जे. अब्दुल कलाम की जयंती।",
+                "क्यों मनाया जाता है: डॉ. कलाम का विद्यार्थियों, विज्ञान, शिक्षा और नवाचार के प्रति आजीवन समर्पण सम्मान देने के लिए 15 अक्टूबर को यह दिवस मनाया जाता है।",
+                "ऐतिहासिक तथ्य: उनका जन्म 15 अक्टूबर 1931 को रामेश्वरम (तमिलनाडु) में हुआ; उन्होंने अग्नि व पृथ्वी मिसाइल कार्यक्रम और पोखरण-II (1998) में निर्णायक भूमिका निभाई।",
+                "परीक्षा GK पॉइंट: भारत रत्न (1997), प्रमुख पुस्तकें — 'Wings of Fire', 'Ignited Minds', 'India 2020'; वे 2002 से 2007 तक भारत के राष्ट्रपति रहे।"
+            ],
+            en: [
+                "What it is: World Students' Day marking the birth anniversary of Bharat Ratna Dr. A.P.J. Abdul Kalam, the 'Missile Man of India' and 11th President of India.",
+                "Why it is observed: Celebrates Dr. Kalam's lifelong devotion to students, science, teaching, and youth empowerment across India.",
+                "Key historical fact: Born 15 October 1931 in Rameswaram (Tamil Nadu), he spearheaded India's Agni & Prithvi missile programs and Pokhran-II (1998).",
+                "Exam GK takeaway: Bharat Ratna (1997); famous books — 'Wings of Fire', 'Ignited Minds', 'India 2020'; President of India from 2002 to 2007."
+            ]
+        },
+        "11-11": {
+            hi: [
+                "क्या है: राष्ट्रीय शिक्षा दिवस (National Education Day) — स्वतंत्र भारत के प्रथम शिक्षा मंत्री भारत रत्न मौलाना अबुल कलाम आज़ाद की जयंती।",
+                "क्यों मनाया जाता है: भारत की आधुनिक शिक्षा प्रणाली, IIT और UGC की नींव रखने में उनके ऐतिहासिक योगदान को सम्मान देने हेतु 2008 से प्रतिवर्ष मनाया जाता है।",
+                "ऐतिहासिक तथ्य: वे 1947 से 1958 तक भारत के शिक्षा मंत्री रहे और 1992 में उन्हें मरणोपरांत भारत रत्न से सम्मानित किया गया।",
+                "परीक्षा GK पॉइंट: प्रमुख पुस्तक — 'India Wins Freedom'; अखबार — 'अल-हिलाल'; सबसे कम उम्र में भारतीय राष्ट्रीय कांग्रेस अध्यक्ष (1923 दिल्ली विशेष अधिवेशन)।"
+            ],
+            en: [
+                "What it is: National Education Day commemorating Bharat Ratna Maulana Abul Kalam Azad, independent India's first Minister of Education.",
+                "Why it is observed: Instituted in 2008 to honor his foundational role in establishing IITs, UGC, and India's modern education framework.",
+                "Key historical fact: Served as Education Minister from 1947 to 1958 and received the Bharat Ratna posthumously in 1992.",
+                "Exam GK takeaway: Famous autobiography — 'India Wins Freedom'; journal 'Al-Hilal'; youngest INC President (1923 Delhi Special Session)."
+            ]
+        },
+        "11-15": {
+            hi: [
+                "क्या है: जनजातीय गौरव दिवस (भगवान बिरसा मुंडा जयंती) एवं झारखंड स्थापना दिवस — आदिवासी स्वाभिमान और स्वतंत्रता संग्राम का गौरव पर्व।",
+                "क्यों मनाया जाता है: भारत सरकार ने 2021 में भगवान बिरसा मुंडा और देश के सभी जनजातीय स्वतंत्रता सेनानियों के योगदान को अमर बनाने हेतु यह दिवस घोषित किया।",
+                "ऐतिहासिक तथ्य: 15 नवंबर 1875 को उलिहातू (झारखंड) में जन्मे बिरसा मुंडा ने ब्रिटिश शासन के विरुद्ध ऐतिहासिक 'उलगुलान' (महान हलचल) आंदोलन का नेतृत्व किया; 15 नवंबर 2000 को झारखंड राज्य बना।",
+                "परीक्षा GK पॉइंट: बिरसा मुंडा को 'धरती आबा' (धरती के पिता) कहा जाता है; मुंडा विद्रोह (1899–1900) छोटानागपुर क्षेत्र में हुआ था।"
+            ],
+            en: [
+                "What it is: Janjatiya Gaurav Divas (Bhagwan Birsa Munda Jayanti) & Jharkhand Foundation Day honoring India's tribal heritage and freedom struggle.",
+                "Why it is observed: Declared by the Government of India in 2021 to commemorate Bhagwan Birsa Munda and tribal freedom fighters nationwide.",
+                "Key historical fact: Born 15 November 1875 in Ulihatu (Jharkhand), he led the historic 'Ulgulan' uprising against British rule; Jharkhand was formed on 15 Nov 2000.",
+                "Exam GK takeaway: Revered as 'Dharti Aaba' (Father of the Earth); Munda Rebellion (1899–1900) took place in the Chotanagpur region."
+            ]
+        },
         "12-26": {
             hi: [
                 "क्या है: वीर बाल दिवस (Veer Baal Diwas) — श्री गुरु गोबिंद सिंह जी के साहिबज़ादों के अद्वितीय बलिदान का स्मरण दिवस।",
@@ -9405,19 +9470,18 @@ window.triggerPwaInstall = () => {
         ];
     };
 
-    window.openSpecialDayDetailsModalV241 = function(dateStr) {
+    window.openSpecialDayDetailsModalV241 = function(dateStr, forcedLang) {
         try {
             const iso = String(dateStr || ((typeof getLocalDateString === "function") ? getLocalDateString() : new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10))).slice(0, 10);
             const holidayObj = (typeof window.getHolidayForDateV214 === "function") ? window.getHolidayForDateV214(iso) : null;
             if (!holidayObj) return false;
             const d = (typeof data !== "undefined" ? data : window.data) || {};
-            const isHi = ((d.settings && d.settings.language) || "hi") !== "en";
             const esc = window.escapeHtml || (s => String(s ?? "").replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;").replace(/"/g,"&quot;"));
-            const points = window.getSpecialDayFourPointsV241(iso, holidayObj, isHi);
-            const title = isHi ? holidayObj.hi : holidayObj.en;
-            const badgeText = holidayObj.type === "exam_day"
-                ? (isHi ? "📌 परीक्षा महत्वपूर्ण दिवस (Static GK)" : "📌 Exam Important Day (Static GK)")
-                : (isHi ? "✨ विशेष दिवस / पर्व विवरण" : "✨ Special Day / Festival Details");
+
+            // Local popup-only language state — NEVER mutates data.settings.language
+            let popupLang = (forcedLang === "hi" || forcedLang === "en")
+                ? forcedLang
+                : ((((d.settings && d.settings.language) || "hi") === "en") ? "en" : "hi");
 
             let modal = document.getElementById("st-v241-special-day-modal");
             if (!modal) {
@@ -9427,66 +9491,119 @@ window.triggerPwaInstall = () => {
                 document.body.appendChild(modal);
             }
 
-            const pointsHtml = points.map((pt, idx) => `
-                <li class="flex items-start gap-2.5 p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80">
-                    <span class="w-6 h-6 rounded-lg bg-indigo-600 text-white font-black text-xs flex items-center justify-center shrink-0 mt-0.5 shadow-sm">${idx + 1}</span>
-                    <span class="text-xs sm:text-sm text-slate-800 dark:text-slate-100 leading-relaxed font-medium">${esc(pt)}</span>
-                </li>
-            `).join("");
-
-            modal.innerHTML = `
-                <div role="dialog" aria-modal="true" aria-labelledby="st-v241-sd-title" class="w-full max-w-lg max-h-[88vh] flex flex-col rounded-2xl sm:rounded-3xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden animate-fadeIn">
-                    <div class="p-4 sm:p-5 bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-700 text-white flex items-start justify-between gap-3 shrink-0">
-                        <div class="flex items-center gap-3 min-w-0">
-                            <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-white/20 flex items-center justify-center text-2xl shrink-0 shadow-inner">${holidayObj.emoji || "✨"}</div>
-                            <div class="min-w-0">
-                                <div class="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-indigo-100 flex flex-wrap items-center gap-1.5">
-                                    <span>${badgeText}</span>
-                                    <span class="px-1.5 py-0.5 rounded bg-black/25 tabular-nums">${esc(iso)}</span>
-                                </div>
-                                <h3 id="st-v241-sd-title" class="text-sm sm:text-lg font-black text-white leading-snug mt-0.5 break-words">${esc(title)}</h3>
-                            </div>
-                        </div>
-                        <button type="button" id="st-v241-sd-close-top" aria-label="Close" class="w-10 h-10 rounded-xl bg-black/20 hover:bg-black/35 text-white font-bold text-base flex items-center justify-center shrink-0 cursor-pointer transition">✕</button>
-                    </div>
-                    <div class="p-4 sm:p-5 overflow-y-auto flex-1">
-                        <div class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-2.5">
-                            ${isHi ? "4 मुख्य बिंदु (Point-Wise जानकारी)" : "4 Key Highlights (Point-Wise)"}
-                        </div>
-                        <ol class="space-y-2.5">${pointsHtml}</ol>
-                    </div>
-                    <div class="p-3.5 sm:p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/95 flex items-center justify-between gap-2 shrink-0">
-                        <button type="button" id="st-v241-sd-open-cal" class="px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/70 dark:hover:bg-indigo-900/70 text-indigo-700 dark:text-indigo-300 font-bold text-xs cursor-pointer transition border border-indigo-200 dark:border-indigo-800">
-                            📅 ${isHi ? "कैलेंडर देखें" : "Open Calendar"}
-                        </button>
-                        <button type="button" id="st-v241-sd-close-btn" class="px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 font-black text-xs cursor-pointer transition shadow-sm">
-                            ${isHi ? "बंद करें" : "Close"}
-                        </button>
-                    </div>
-                </div>
-            `;
-            modal.classList.remove("hidden");
-            modal.classList.add("flex");
+            if (modal._stEscHandlerV241) {
+                document.removeEventListener("keydown", modal._stEscHandlerV241);
+                modal._stEscHandlerV241 = null;
+            }
 
             const closeModal = () => {
                 modal.classList.add("hidden");
                 modal.classList.remove("flex");
-                document.removeEventListener("keydown", onEsc);
+                if (modal._stEscHandlerV241) {
+                    document.removeEventListener("keydown", modal._stEscHandlerV241);
+                    modal._stEscHandlerV241 = null;
+                }
             };
             const onEsc = (ev) => { if (ev.key === "Escape") closeModal(); };
+            modal._stEscHandlerV241 = onEsc;
             document.addEventListener("keydown", onEsc);
 
-            const topBtn = document.getElementById("st-v241-sd-close-top");
-            const closeBtn = document.getElementById("st-v241-sd-close-btn");
-            const calBtn = document.getElementById("st-v241-sd-open-cal");
-            if (topBtn) topBtn.onclick = closeModal;
-            if (closeBtn) closeBtn.onclick = closeModal;
-            if (calBtn) {
-                calBtn.onclick = () => {
-                    closeModal();
-                    if (typeof window.navigateTo === "function") window.navigateTo("calendar");
-                };
-            }
+            const renderPopupBody = () => {
+                const isHi = popupLang !== "en";
+                const points = window.getSpecialDayFourPointsV241(iso, holidayObj, isHi);
+                const title = isHi ? (holidayObj.hi || holidayObj.en || "विशेष दिवस") : (holidayObj.en || holidayObj.hi || "Special Day");
+                const badgeText = holidayObj.type === "exam_day"
+                    ? (isHi ? "📌 परीक्षा महत्वपूर्ण दिवस (Static GK)" : "📌 Exam Important Day (Static GK)")
+                    : (isHi ? "✨ विशेष दिवस / पर्व विवरण" : "✨ Special Day / Festival Details");
+
+                const pointsHtml = points.map((pt, idx) => `
+                    <li class="flex items-start gap-2.5 p-2.5 sm:p-3 rounded-xl bg-slate-50 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80">
+                        <span class="w-6 h-6 rounded-lg bg-indigo-600 text-white font-black text-xs flex items-center justify-center shrink-0 mt-0.5 shadow-sm">${idx + 1}</span>
+                        <span class="text-xs sm:text-sm text-slate-800 dark:text-slate-100 leading-relaxed font-medium break-words">${esc(pt)}</span>
+                    </li>
+                `).join("");
+
+                modal.dataset.popupLang = popupLang;
+                modal.innerHTML = `
+                    <div role="dialog" aria-modal="true" aria-labelledby="st-v241-sd-title" class="w-full max-w-lg max-h-[88vh] flex flex-col rounded-2xl sm:rounded-3xl bg-white dark:bg-slate-900 text-slate-900 dark:text-slate-100 shadow-2xl border border-slate-200 dark:border-slate-700 overflow-hidden animate-fadeIn">
+                        <div class="p-4 sm:p-5 bg-gradient-to-r from-indigo-600 via-violet-600 to-purple-700 text-white flex items-start justify-between gap-3 shrink-0">
+                            <div class="flex items-center gap-3 min-w-0">
+                                <div class="w-11 h-11 sm:w-12 sm:h-12 rounded-2xl bg-white/20 flex items-center justify-center text-2xl shrink-0 shadow-inner">${holidayObj.emoji || "✨"}</div>
+                                <div class="min-w-0">
+                                    <div class="text-[10px] sm:text-[11px] font-extrabold uppercase tracking-wider text-indigo-100 flex flex-wrap items-center gap-1.5">
+                                        <span>${badgeText}</span>
+                                        <span class="px-1.5 py-0.5 rounded bg-black/25 tabular-nums">${esc(iso)}</span>
+                                    </div>
+                                    <h3 id="st-v241-sd-title" class="text-sm sm:text-lg font-black text-white leading-snug mt-0.5 break-words">${esc(title)}</h3>
+                                </div>
+                            </div>
+                            <button type="button" id="st-v241-sd-close-top" aria-label="Close" class="w-10 h-10 rounded-xl bg-black/20 hover:bg-black/35 text-white font-bold text-base flex items-center justify-center shrink-0 cursor-pointer transition">✕</button>
+                        </div>
+
+                        <!-- Per-Popup Local Language Toggle (Only changes this popup, NOT the full app) -->
+                        <div id="st-v241-sd-lang-bar" class="px-4 sm:px-5 py-2.5 bg-slate-50 dark:bg-slate-800/70 border-b border-slate-200 dark:border-slate-800 flex flex-wrap items-center justify-between gap-2 shrink-0">
+                            <span class="text-[11px] font-bold text-slate-600 dark:text-slate-300 flex items-center gap-1.5">
+                                <span aria-hidden="true">🌐</span>
+                                <span>${isHi ? "केवल इस पॉपअप की भाषा" : "Popup language only"}</span>
+                            </span>
+                            <div id="st-v241-sd-lang-toggle" role="group" aria-label="Popup Language Switch" class="inline-flex items-center p-0.5 rounded-xl bg-slate-200/80 dark:bg-slate-900/90 border border-slate-300/70 dark:border-slate-700">
+                                <button type="button" id="st-v241-sd-lang-hi" data-popup-lang="hi" aria-pressed="${isHi ? "true" : "false"}" class="min-h-[34px] px-3 py-1 rounded-lg text-xs font-extrabold transition cursor-pointer ${isHi ? "bg-indigo-600 text-white shadow-sm" : "text-slate-700 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-800"}">हिंदी</button>
+                                <button type="button" id="st-v241-sd-lang-en" data-popup-lang="en" aria-pressed="${!isHi ? "true" : "false"}" class="min-h-[34px] px-3 py-1 rounded-lg text-xs font-extrabold transition cursor-pointer ${!isHi ? "bg-indigo-600 text-white shadow-sm" : "text-slate-700 dark:text-slate-300 hover:bg-white/70 dark:hover:bg-slate-800"}">English</button>
+                            </div>
+                        </div>
+
+                        <div class="p-4 sm:p-5 overflow-y-auto flex-1">
+                            <div class="text-[11px] font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-400 mb-2.5">
+                                ${isHi ? "4 मुख्य बिंदु (Point-Wise जानकारी)" : "4 Key Highlights (Point-Wise)"}
+                            </div>
+                            <ol class="space-y-2.5">${pointsHtml}</ol>
+                        </div>
+                        <div class="p-3.5 sm:p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50/90 dark:bg-slate-900/95 flex items-center justify-between gap-2 shrink-0">
+                            <button type="button" id="st-v241-sd-open-cal" class="min-h-[40px] px-3.5 py-2 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/70 dark:hover:bg-indigo-900/70 text-indigo-700 dark:text-indigo-300 font-bold text-xs cursor-pointer transition border border-indigo-200 dark:border-indigo-800">
+                                📅 ${isHi ? "कैलेंडर देखें" : "Open Calendar"}
+                            </button>
+                            <button type="button" id="st-v241-sd-close-btn" class="min-h-[40px] px-4 py-2 rounded-xl bg-slate-900 hover:bg-slate-800 dark:bg-white dark:hover:bg-slate-200 text-white dark:text-slate-900 font-black text-xs cursor-pointer transition shadow-sm">
+                                ${isHi ? "बंद करें" : "Close"}
+                            </button>
+                        </div>
+                    </div>
+                `;
+
+                const topBtn = document.getElementById("st-v241-sd-close-top");
+                const closeBtn = document.getElementById("st-v241-sd-close-btn");
+                const calBtn = document.getElementById("st-v241-sd-open-cal");
+                const langHiBtn = document.getElementById("st-v241-sd-lang-hi");
+                const langEnBtn = document.getElementById("st-v241-sd-lang-en");
+
+                if (topBtn) topBtn.onclick = closeModal;
+                if (closeBtn) closeBtn.onclick = closeModal;
+                if (calBtn) {
+                    calBtn.onclick = () => {
+                        closeModal();
+                        if (typeof window.navigateTo === "function") window.navigateTo("calendar");
+                    };
+                }
+                if (langHiBtn) {
+                    langHiBtn.onclick = () => {
+                        if (popupLang !== "hi") {
+                            popupLang = "hi";
+                            renderPopupBody();
+                        }
+                    };
+                }
+                if (langEnBtn) {
+                    langEnBtn.onclick = () => {
+                        if (popupLang !== "en") {
+                            popupLang = "en";
+                            renderPopupBody();
+                        }
+                    };
+                }
+            };
+
+            renderPopupBody();
+            modal.classList.remove("hidden");
+            modal.classList.add("flex");
             modal.onclick = (ev) => { if (ev.target === modal) closeModal(); };
             return true;
         } catch (err) {
@@ -12212,6 +12329,15 @@ window.triggerPwaInstall = () => {
 
         const playTimerChime = (forcePlay = false) => {
             if (!forcePlay && !state.soundEnabled) return;
+            try {
+                if (window.STRingtoneEngine && typeof window.STRingtoneEngine.preview === 'function') {
+                    const savedTone = JSON.parse(localStorage.getItem('st_cm_timer_tone_v1') || 'null');
+                    if (savedTone) {
+                        window.STRingtoneEngine.preview(savedTone, false);
+                        return;
+                    }
+                }
+            } catch (_) {}
             try {
                 const AudioCtx = window.AudioContext || window.webkitAudioContext;
                 if (!AudioCtx) return;

@@ -55,11 +55,11 @@ document.addEventListener('DOMContentLoaded', () => {
             if (typeof caches !== 'undefined' && caches.keys) {
                 caches.keys().then(keys => {
                     keys.forEach(k => {
-                        if (k !== 'study-tracker-shell-v2.18.45-b2231') caches.delete(k).catch(() => {});
+                        if (k !== 'study-tracker-shell-v2.18.46-b2234') caches.delete(k).catch(() => {});
                     });
                 }).catch(() => {});
             }
-            const swUrl = '/sw.js?v=2.18.45&b=2231';
+            const swUrl = '/sw.js?v=2.18.46&b=2234';
             const reloadOnceForFreshAppV242 = (targetVer) => {
                 try {
                     const key = 'st_auto_reloaded_ver_v242';
@@ -161,7 +161,7 @@ document.addEventListener('DOMContentLoaded', () => {
         "current-affairs": ["1. National Affairs & Govt Schemes","2. International Summits & Treaties","3. Economy, Banking & GDP Updates","4. Sports Tournaments & Winners","5. Awards, Honors & Person in News","6. Science, Defence & Space Tech","7. Books, Authors & Important Days","8. State Initiatives & Indices Rankings"]
     };
 
-    const CURRENT_APP_VERSION = (typeof window !== 'undefined' && window.ST_APP_VERSION) ? String(window.ST_APP_VERSION) : "2.18.45";
+    const CURRENT_APP_VERSION = (typeof window !== 'undefined' && window.ST_APP_VERSION) ? String(window.ST_APP_VERSION) : "2.18.46";
     if (typeof window !== 'undefined') window.CURRENT_APP_VERSION = CURRENT_APP_VERSION; // Also compatible with legacy changelog check: const CURRENT_APP_VERSION_LEGACY = "20.9.1 (v2.9.1)"; // v3.0.0: Exam Full-Screen Reader Mode, Instant Day/Count Stability, Unified AI/MCP Hub, 238 Links Auto-Recovery, SMTP/Firebase Email Multi-Tier & 12 Backend Stability Guards
     // DPT feature completely removed in Fix Prompt #8
     const REVISION_EXCLUDED_SUBJECTS =['static-gk', 'संविधान-articles', 'maths-formulas'];
@@ -2932,7 +2932,7 @@ let allCharts = {};
         // Prompt #9 Section 6: this used to call window.renderClassMatePageV304, which does not exist
         // (the real renderer is window.renderClassMatePage in app-4.js), so the ClassMate page stayed empty.
         const renderClassMatePage = () => { if (typeof window.renderClassMatePage === 'function') window.renderClassMatePage(); };
-        const validPages = ['home', 'subjects', 'classmate', 'calendar', 'settings', 'report', 'import-export', 'exams', 'url', 'notices', 'updates', 'mcp', 'install', 'developer', 'analytics'];
+        const validPages = ['home', 'subjects', 'classmate', 'clock', 'calendar', 'settings', 'report', 'import-export', 'exams', 'url', 'notices', 'updates', 'mcp', 'install', 'developer', 'analytics'];
         const hashPage = window.location.hash ? window.location.hash.replace('#', '') : '';
         const savedTab = ((typeof sessionStorage !== 'undefined' ? sessionStorage.getItem('study_tracker_active_tab') : '') || localStorage.getItem('study_tracker_active_tab') || '');
 
@@ -3435,6 +3435,7 @@ let allCharts = {};
         const activePageId = document.querySelector('.page.active')?.id.replace('page-', '');
         const pageRenderFunctions = {
             home: renderHomePage, subjects: renderSubjectsPage, classmate: renderClassMatePage,
+            clock: () => { if (typeof window.renderClockPage === 'function') window.renderClockPage(); },
             analytics: renderAnalyticsPage, settings: renderSettingsPage, calendar: renderCalendarPage,
             report: renderReportPage, 'import-export': renderImportExportPage,
             exams: renderExamsPage, url: renderUrlPage, updates: renderUpdatesPage,
@@ -8086,6 +8087,11 @@ let allCharts = {};
                                 localStorage.setItem('study_tracker_mcp_custom_labels', JSON.stringify(savedLabels));
                             } catch (_) {}
                         }
+                        try {
+                            if (window.STSmartNotify && typeof window.STSmartNotify.notifyAiSync === 'function') {
+                                window.STSmartNotify.notifyAiSync(`AI / MCP कनेक्शन "${label || 'AI Assistant'}" सक्रिय हो गया है।`);
+                            }
+                        } catch (_) {}
                         const serverOnlyUrl = json.serverUrl || `${currentOrigin}/api/mcp`;
                         const finalConnectorUrl = json.mcpUrl || `${currentOrigin}/api/mcp?key=${encodeURIComponent(rawKey)}`;
                         const rawKeyInp = document.getElementById('mcp-generated-raw-key-input');
@@ -9520,7 +9526,7 @@ let allCharts = {};
                             <h2 class="text-base sm:text-lg font-black text-gray-900 dark:text-white">📲 Native Android APK (7 Widgets) + 💻 Windows PC EXE — GitHub Actions (100% Free)</h2>
                             <p class="text-xs text-gray-500 dark:text-gray-400 mt-0.5">बिना Android Studio के GitHub पर कोड अपलोड करें और सीधे Android APK व Windows Installer/Portable EXE डाउनलोड करें</p>
                         </div>
-                        <a href="stwidget://settings" class="px-3.5 py-2 min-h-[40px] rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm transition active:scale-95">
+                        <a id="install-widget-settings-btn" href="stwidget://settings" onclick="return window.openAndroidWidgetSettingsV245 ? window.openAndroidWidgetSettingsV245(event) : true;" class="px-3.5 py-2 min-h-[40px] rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold inline-flex items-center gap-1.5 shadow-sm transition active:scale-95">
                             <span>⚙️ Android Widget Settings</span>
                         </a>
                     </div>
@@ -10545,7 +10551,8 @@ let allCharts = {};
             const subTitle = document.getElementById('settings-subpage-title');
             if (!shell || !subWrap) return;
 
-            const safeKey = panelKey || 'edit-profile';
+            const rawKey = panelKey || 'edit-profile';
+            const safeKey = (rawKey === 'manual-routine' || rawKey === 'advance-routine') ? 'routine-management' : rawKey;
             window.__settingsActivePanelV219 = safeKey;
             const isDesktop = window.innerWidth >= 1024;
 
@@ -10569,14 +10576,18 @@ let allCharts = {};
                 'report': 'Study Report',
                 'import-export': 'Import & Export Data',
                 'install': 'Install App (PWA)',
-                'manual-routine': 'Manual Routine Management',
-                'advance-routine': 'Advance Routine Management',
+                'routine-management': 'Routine Management',
+                'manual-routine': 'Routine Management',
+                'advance-routine': 'Routine Management',
                 'reset-day-counter': 'Reset Study Day Counter',
                 'reset-app': 'Reset App',
                 'password-manager': 'Password Manager',
                 'terms-privacy': 'Terms & Privacy'
             };
-            if (subTitle) subTitle.textContent = titleText || titlesMap[safeKey] || 'Settings';
+            const effectiveTitle = (rawKey === 'manual-routine' || rawKey === 'advance-routine')
+                ? 'Routine Management'
+                : (titleText || titlesMap[safeKey] || 'Settings');
+            if (subTitle) subTitle.textContent = effectiveTitle;
 
             // Highlight active row on PC rail
             document.querySelectorAll('#settings-left-col [data-settings-panel]').forEach(el => {
@@ -10599,7 +10610,11 @@ let allCharts = {};
             if (safeKey === 'edit-profile') window.syncSettingsProfileCardV219();
             if (safeKey === 'app-language') window.syncSettingsLanguageCardsV219();
             if (safeKey === 'appearance') applyTheme(data.settings?.theme || 'system');
-            if (safeKey === 'advance-routine') setTimeout(renderAdvancedRoutineUI, 30);
+            if (safeKey === 'routine-management') {
+                if (typeof renderUnifiedRoutineCycleCard === 'function') renderUnifiedRoutineCycleCard();
+                if (typeof renderManualRoutineEditorV245 === 'function') renderManualRoutineEditorV245();
+                setTimeout(renderAdvancedRoutineUI, 30);
+            }
             if (safeKey === 'analytics') {
                 requestAnimationFrame(() => {
                     if (typeof renderAnalyticsPage === 'function') renderAnalyticsPage();
@@ -10886,7 +10901,9 @@ let allCharts = {};
         resetAllScrollContainersToTop();
 
         const renderFunctions = {
-            home: renderHomePage, subjects: renderSubjectsPage, classmate: renderClassMatePage, calendar: renderCalendarPage,
+            home: renderHomePage, subjects: renderSubjectsPage, classmate: renderClassMatePage,
+            clock: () => { if (typeof window.renderClockPage === 'function') window.renderClockPage(); },
+            calendar: renderCalendarPage,
             settings: renderSettingsPage, report: renderReportPage,
             'import-export': renderImportExportPage,
             exams: renderExamsPage,
@@ -10975,7 +10992,9 @@ let allCharts = {};
         }
 
         const renderFunctions = {
-            home: renderHomePage, subjects: renderSubjectsPage, classmate: renderClassMatePage, calendar: renderCalendarPage,
+            home: renderHomePage, subjects: renderSubjectsPage, classmate: renderClassMatePage,
+            clock: () => { if (typeof window.renderClockPage === 'function') window.renderClockPage(); },
+            calendar: renderCalendarPage,
             settings: renderSettingsPage, report: renderReportPage,
             'import-export': renderImportExportPage,
             exams: renderExamsPage,
@@ -14963,72 +14982,67 @@ let allCharts = {};
         });
     };
 
-    const renderImportExportPage = () => {
-        // --- 1. ROUTINE TOGGLE LOGIC (UPDATED FOR RAILWAY/FOUNDATION) ---
-        // Instead of toggling classes, we inject new HTML for better control
-        const routineContainer = document.querySelector('#settings-panel-import-export .md\\:col-span-2:first-child') || document.querySelector('#page-import-export .md\\:col-span-2:first-child');
-        
-        const currentMode = data.settings.planMode; // 'foundation_cycle', 'railway_cycle', 'custom_cycle'
-        
+    const renderUnifiedRoutineCycleCard = () => {
+        const routineContainer = document.getElementById('unified-routine-cycle-container');
+        if (!routineContainer) return;
+
+        const currentMode = data.settings.planMode; // 'foundation_cycle', 'railway_cycle', 'custom_cycle', 'auto'
+
         const routineHtml = `
             <div class="flex items-center gap-3 mb-4">
-                <div class="p-2 bg-violet-100 dark:bg-violet-900/50 rounded-lg text-violet-600">
-                    <i data-lucide="calendar-clock" class="w-6 h-6"></i>
+                <div class="p-2 bg-violet-100 dark:bg-violet-900/50 rounded-xl text-violet-600 dark:text-violet-300 shrink-0">
+                    <i data-lucide="calendar-clock" class="w-5 h-5 sm:w-6 sm:h-6"></i>
                 </div>
-                <div>
-                    <h3 class="font-bold text-lg">Routine Management</h3>
-                    <p class="text-xs text-text-muted-light dark:text-text-muted-dark">Select your preferred study cycle.</p>
+                <div class="min-w-0">
+                    <h3 class="font-bold text-sm sm:text-base text-slate-900 dark:text-white">Study Cycle &amp; Routine Import / Export</h3>
+                    <p class="text-xs text-text-muted-light dark:text-text-muted-dark">अपना मुख्य स्टडी साइकिल (Foundation / Railway / Custom) चुनें या रूटीन JSON/PDF इंपोर्ट-एक्सपोर्ट करें।</p>
                 </div>
             </div>
 
             <div class="grid grid-cols-1 gap-3 mb-4">
-                <button id="set-foundation-routine-btn" class="flex items-center justify-between p-4 rounded-xl border-2 transition-all ${currentMode === 'foundation_cycle' ? 'border-violet-500 bg-violet-50 dark:bg-violet-900/20' : 'border-gray-200 dark:border-gray-700 hover:border-violet-300'}">
-                    <div class="flex items-center gap-3">
-                        <div class="p-2 bg-white dark:bg-gray-800 rounded-lg shadow-sm"><i data-lucide="book-open" class="w-5 h-5 text-violet-600"></i></div>
-                        <div class="text-left">
-                            <h4 class="font-bold">Foundation Routine</h4>
+                <button id="set-foundation-routine-btn" type="button" class="flex items-center justify-between gap-2 p-3.5 sm:p-4 rounded-xl border-2 transition-all cursor-pointer ${(currentMode === 'foundation_cycle' || currentMode === 'auto') ? 'border-violet-500 bg-violet-50 dark:bg-violet-900/20' : 'border-gray-200 dark:border-gray-700 hover:border-violet-300'}">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="p-2 bg-white dark:bg-gray-800 rounded-lg shadow-sm shrink-0"><i data-lucide="book-open" class="w-5 h-5 text-violet-600"></i></div>
+                        <div class="text-left min-w-0">
+                            <h4 class="font-bold text-sm text-slate-900 dark:text-white">Foundation Routine</h4>
                             <p class="text-xs opacity-70">Standard 14-day study cycle.</p>
                         </div>
                     </div>
-                    ${currentMode === 'foundation_cycle' ? '<i data-lucide="check-circle-2" class="w-6 h-6 text-violet-600 fill-violet-100"></i>' : ''}
+                    ${(currentMode === 'foundation_cycle' || currentMode === 'auto') ? '<i data-lucide="check-circle-2" class="w-5 h-5 sm:w-6 sm:h-6 text-violet-600 fill-violet-100 shrink-0"></i>' : ''}
                 </button>
 
-                <button id="set-railway-routine-btn" class="flex items-center justify-between p-4 rounded-xl border-2 transition-all ${currentMode === 'railway_cycle' ? 'border-orange-500 bg-orange-50 dark:bg-orange-900/20' : 'border-gray-200 dark:border-gray-700 hover:border-orange-300'}">
-                    <div class="flex items-center gap-3">
-                        <div class="p-2 bg-white dark:bg-gray-800 rounded-lg shadow-sm"><i data-lucide="train" class="w-5 h-5 text-orange-600"></i></div>
-                        <div class="text-left">
-                            <h4 class="font-bold">Railway Routine</h4>
+                <button id="set-railway-routine-btn" type="button" class="flex items-center justify-between gap-2 p-3.5 sm:p-4 rounded-xl border-2 transition-all cursor-pointer ${currentMode === 'railway_cycle' ? 'border-orange-500 bg-orange-50 dark:bg-orange-900/20' : 'border-gray-200 dark:border-gray-700 hover:border-orange-300'}">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="p-2 bg-white dark:bg-gray-800 rounded-lg shadow-sm shrink-0"><i data-lucide="train" class="w-5 h-5 text-orange-600"></i></div>
+                        <div class="text-left min-w-0">
+                            <h4 class="font-bold text-sm text-slate-900 dark:text-white">Railway Routine</h4>
                             <p class="text-xs opacity-70">Specialized plan for Railway exams.</p>
                         </div>
                     </div>
-                    ${currentMode === 'railway_cycle' ? '<i data-lucide="check-circle-2" class="w-6 h-6 text-orange-600 fill-orange-100"></i>' : ''}
+                    ${currentMode === 'railway_cycle' ? '<i data-lucide="check-circle-2" class="w-5 h-5 sm:w-6 sm:h-6 text-orange-600 fill-orange-100 shrink-0"></i>' : ''}
                 </button>
                 
-                <button id="set-custom-routine-btn" class="flex items-center justify-between p-4 rounded-xl border-2 transition-all ${currentMode === 'custom_cycle' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20' : 'border-gray-200 dark:border-gray-700 hover:border-blue-300'}">
-                    <div class="flex items-center gap-3">
-                        <div class="p-2 bg-white dark:bg-gray-800 rounded-lg shadow-sm"><i data-lucide="edit" class="w-5 h-5 text-blue-600"></i></div>
-                        <div class="text-left">
-                            <h4 class="font-bold">Custom Routine</h4>
-                            <p class="text-xs opacity-70">Your uploaded or edited plan.</p>
+                <button id="set-custom-routine-btn" type="button" class="flex items-center justify-between gap-2 p-3.5 sm:p-4 rounded-xl border-2 transition-all cursor-pointer ${currentMode === 'custom_cycle' ? 'border-blue-500 bg-blue-50 dark:bg-blue-900/20' : 'border-gray-200 dark:border-gray-700 hover:border-blue-300'}">
+                    <div class="flex items-center gap-3 min-w-0">
+                        <div class="p-2 bg-white dark:bg-gray-800 rounded-lg shadow-sm shrink-0"><i data-lucide="edit" class="w-5 h-5 text-blue-600"></i></div>
+                        <div class="text-left min-w-0">
+                            <h4 class="font-bold text-sm text-slate-900 dark:text-white">Custom Routine</h4>
+                            <p class="text-xs opacity-70">Your uploaded or edited 14-day plan.</p>
                         </div>
                     </div>
-                    ${currentMode === 'custom_cycle' ? '<i data-lucide="check-circle-2" class="w-6 h-6 text-blue-600 fill-blue-100"></i>' : ''}
+                    ${currentMode === 'custom_cycle' ? '<i data-lucide="check-circle-2" class="w-5 h-5 sm:w-6 sm:h-6 text-blue-600 fill-blue-100 shrink-0"></i>' : ''}
                 </button>
             </div>
             
-            <div id="routine-actions" class="flex gap-2 mt-4 pt-4 border-t border-gray-100 dark:border-gray-700">
-                <button id="import-routine-btn-new" class="flex-1 px-4 py-2 bg-gray-100 dark:bg-gray-800 text-sm font-bold rounded-lg hover:bg-gray-200">Import JSON</button>
-                <button id="export-routine-json-btn-new" class="flex-1 px-4 py-2 bg-gray-100 dark:bg-gray-800 text-sm font-bold rounded-lg hover:bg-gray-200">Export JSON</button>
-                <button id="export-routine-btn-new" class="flex-1 px-4 py-2 bg-gray-100 dark:bg-gray-800 text-sm font-bold rounded-lg hover:bg-gray-200">Export PDF</button>
+            <div id="routine-actions" class="grid grid-cols-1 sm:grid-cols-3 gap-2 mt-4 pt-4 border-t border-gray-100 dark:border-gray-700">
+                <button id="import-routine-btn-new" type="button" class="px-3.5 py-2.5 bg-gray-100 dark:bg-gray-800 text-xs sm:text-sm font-bold rounded-xl hover:bg-gray-200 dark:hover:bg-gray-700 cursor-pointer transition">Import JSON</button>
+                <button id="export-routine-json-btn-new" type="button" class="px-3.5 py-2.5 bg-gray-100 dark:bg-gray-800 text-xs sm:text-sm font-bold rounded-xl hover:bg-gray-200 dark:hover:bg-gray-700 cursor-pointer transition">Export JSON</button>
+                <button id="export-routine-btn-new" type="button" class="px-3.5 py-2.5 bg-gray-100 dark:bg-gray-800 text-xs sm:text-sm font-bold rounded-xl hover:bg-gray-200 dark:hover:bg-gray-700 cursor-pointer transition">Export PDF</button>
             </div>
         `;
-        
+
         routineContainer.innerHTML = routineHtml;
-        
-        // Add Listeners with Safety Confirmation
-        // v6.0: ONE code path for every routine switch. It replaces the day's plan for the new
-        // routine (today + tomorrow), keeps all genuine progress, refreshes the widget mirror and
-        // NEVER overwrites the user's own custom routine.
+
         const applyRoutineSwitchV6 = (nextMode, toastText) => {
             const nowTs = Date.now();
             data.settings.planMode = nextMode;
@@ -15045,7 +15059,6 @@ let allCharts = {};
                     data.settings.customCyclePlan = JSON.parse(JSON.stringify(FOUNDATION_ROUTINE));
                 }
             }
-            // When switching routines (Foundation / Railway / Custom), enable all subjects for the new routine by default
             if (!data.settings.subjectDashboardToggles || typeof data.settings.subjectDashboardToggles !== 'object') {
                 data.settings.subjectDashboardToggles = {};
             }
@@ -15089,65 +15102,65 @@ let allCharts = {};
                 data.dailyPlan[todayStr] = carried;
                 if (data.dailyPlan[tomorrowStr]) delete data.dailyPlan[tomorrowStr];
             }
-            data.todayPlan = {}; // widget/MCP mirror must not keep serving the old routine
+            data.todayPlan = {};
             getOrGenerateDailyPlan(todayStr);
             if (typeof window.saveDurableUserPrefsLocalV211 === 'function') {
                 window.saveDurableUserPrefsLocalV211(data);
             }
             saveData(true);
-            renderImportExportPage();
+            renderSettingsPage({ keepCurrentPanel: true });
             renderHomePage();
             if (toastText) showUndoToast(toastText, () => {});
         };
 
-        document.getElementById('set-foundation-routine-btn').addEventListener('click', () => {
+        document.getElementById('set-foundation-routine-btn')?.addEventListener('click', () => {
             showConfirmationModal(
-                "Switch Routine?", 
-                "Are you sure you want to switch to the FOUNDATION Routine? Your current schedule will be replaced.", 
+                "Switch Routine?",
+                "Are you sure you want to switch to the FOUNDATION Routine? Your current schedule will be replaced.",
                 () => { applyRoutineSwitchV6('foundation_cycle', "✅ Foundation Routine Activated!"); }
             );
         });
-        
-        document.getElementById('set-railway-routine-btn').addEventListener('click', () => {
+
+        document.getElementById('set-railway-routine-btn')?.addEventListener('click', () => {
             showConfirmationModal(
-                "Switch Routine?", 
-                "Are you sure you want to switch to the RAILWAY Routine? Your current schedule will be replaced.", 
+                "Switch Routine?",
+                "Are you sure you want to switch to the RAILWAY Routine? Your current schedule will be replaced.",
                 () => { applyRoutineSwitchV6('railway_cycle', "🚆 Railway Routine Activated!"); }
             );
         });
-        
-        document.getElementById('set-custom-routine-btn').addEventListener('click', () => {
+
+        document.getElementById('set-custom-routine-btn')?.addEventListener('click', () => {
             applyRoutineSwitchV6('custom_cycle', "🎯 Custom Routine Activated!");
         });
-        
-        const importFileInput = document.getElementById('import-file-input');
-        
-        // --- FIXED IMPORTS HANDLERS ---
-        // Routine Import
-        const btnImportRoutine = document.getElementById('import-routine-btn-new');
-        if(btnImportRoutine) btnImportRoutine.addEventListener('click', () => { importFileInput.dataset.importType = 'routine'; importFileInput.click(); });
-        
-        // Export Routine PDF
-        const btnExportRoutine = document.getElementById('export-routine-btn-new');
-        if(btnExportRoutine) btnExportRoutine.addEventListener('click', () => exportRoutine('pdf'));
 
-        // Export Routine JSON
+        const importFileInput = document.getElementById('import-file-input');
+        const btnImportRoutine = document.getElementById('import-routine-btn-new');
+        if (btnImportRoutine && importFileInput) btnImportRoutine.addEventListener('click', () => { importFileInput.dataset.importType = 'routine'; importFileInput.click(); });
+
+        const btnExportRoutine = document.getElementById('export-routine-btn-new');
+        if (btnExportRoutine) btnExportRoutine.addEventListener('click', () => exportRoutine('pdf'));
+
         const btnExportRoutineJson = document.getElementById('export-routine-json-btn-new');
-        if(btnExportRoutineJson) btnExportRoutineJson.addEventListener('click', () => exportRoutine('json'));
+        if (btnExportRoutineJson) btnExportRoutineJson.addEventListener('click', () => exportRoutine('json'));
+
+        if (window.lucide) window.lucide.createIcons({ root: routineContainer });
+    };
+
+    const renderImportExportPage = () => {
+        const importFileInput = document.getElementById('import-file-input');
 
         // Chapters Import (Custom Database)
         const btnImportChapters = document.getElementById('import-all-chapters-btn');
-        if(btnImportChapters) {
-             const newBtn = btnImportChapters.cloneNode(true);
-             btnImportChapters.parentNode.replaceChild(newBtn, btnImportChapters);
-             newBtn.addEventListener('click', () => { 
-                importFileInput.dataset.importType = 'chapters'; 
-                importFileInput.click(); 
+        if (btnImportChapters && importFileInput) {
+            const newBtn = btnImportChapters.cloneNode(true);
+            btnImportChapters.parentNode.replaceChild(newBtn, btnImportChapters);
+            newBtn.addEventListener('click', () => {
+                importFileInput.dataset.importType = 'chapters';
+                importFileInput.click();
             });
         }
 
-
-        // --- 2. CHAPTERS TOGGLE LOGIC ---
+        // --- CHAPTERS TOGGLE LOGIC ---
         const chapDefBtn = document.getElementById('chapter-mode-default-btn');
         const chapCustBtn = document.getElementById('chapter-mode-custom-btn');
         const chapCustContent = document.getElementById('chapter-custom-content');
@@ -15159,7 +15172,7 @@ let allCharts = {};
                 chapDefBtn?.classList?.remove('text-gray-500');
                 chapCustBtn?.classList?.remove('bg-white', 'dark:bg-gray-700', 'text-gray-800', 'dark:text-white', 'shadow-sm');
                 chapCustBtn?.classList?.add('text-gray-500');
-                chapCustContent?.classList?.add('hidden'); 
+                chapCustContent?.classList?.add('hidden');
             } else {
                 chapCustBtn?.classList?.add('bg-white', 'dark:bg-gray-700', 'text-gray-800', 'dark:text-white', 'shadow-sm');
                 chapCustBtn?.classList?.remove('text-gray-500');
@@ -15168,13 +15181,13 @@ let allCharts = {};
                 chapCustContent?.classList?.remove('hidden');
             }
         };
-        
+
         updateChapterUI('default');
 
-        if (chapDefBtn) chapDefBtn.addEventListener('click', () => updateChapterUI('default'));
-        if (chapCustBtn) chapCustBtn.addEventListener('click', () => updateChapterUI('custom'));
+        if (chapDefBtn) chapDefBtn.onclick = () => updateChapterUI('default');
+        if (chapCustBtn) chapCustBtn.onclick = () => updateChapterUI('custom');
 
-        lucide.createIcons();
+        if (window.lucide) window.lucide.createIcons();
     };
 
     const renderCalendarPage = (monthOffset = 0) => {
@@ -15387,18 +15400,36 @@ let allCharts = {};
         if (typeof window.syncSettingsLanguageCardsV219 === 'function') {
             window.syncSettingsLanguageCardsV219();
         }
+        if (window.STSmartNotify && typeof window.STSmartNotify.renderCenterCard === 'function') {
+            try { window.STSmartNotify.renderCenterCard(); } catch (_) {}
+        }
 
-        // Widget Settings compatibility guard
+        // Unified Widget Settings handler (Control Panel bottom card + Install App + hidden legacy button)
+        window.openAndroidWidgetSettingsV245 = (ev) => {
+            try {
+                if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
+                const ua = String(navigator.userAgent || '');
+                const isAndroidAppWebView = typeof window.AndroidApp !== 'undefined' || typeof window.AndroidSaver !== 'undefined' || typeof window.AndroidSync !== 'undefined' || /; wv\)/i.test(ua);
+                if (isAndroidAppWebView) {
+                    window.location.href = 'stwidget://settings';
+                    return false;
+                }
+                const hint = document.getElementById('control-panel-widget-browser-hint');
+                if (hint) {
+                    hint.classList.remove('hidden');
+                    try { hint.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {}
+                }
+                if (typeof showUndoToast === 'function') {
+                    showUndoToast('📱 Widget Settings (8 Widgets incl. Clock + 60%–180% Text Size) Android APK ऐप के अंदर सीधे खुलती हैं।', () => {});
+                }
+            } catch (_) {}
+            return false;
+        };
         try {
             const widgetSettingsBtn = document.getElementById('settings-widget-settings-btn');
-            if (widgetSettingsBtn) {
-                widgetSettingsBtn.onclick = (ev) => {
-                    try {
-                        if (ev && typeof ev.preventDefault === 'function') ev.preventDefault();
-                        window.location.href = 'stwidget://settings';
-                    } catch (_) {}
-                };
-            }
+            if (widgetSettingsBtn) widgetSettingsBtn.onclick = window.openAndroidWidgetSettingsV245;
+            const cpWidgetBtn = document.getElementById('control-panel-widget-settings-btn');
+            if (cpWidgetBtn) cpWidgetBtn.onclick = window.openAndroidWidgetSettingsV245;
         } catch (_) {}
 
         const curTheme = data.settings.theme || 'system';
@@ -15416,20 +15447,11 @@ let allCharts = {};
         const missedChT = document.getElementById('settings-missed-chapters-toggle');
         if (missedChT) missedChT.checked = data.settings.enableMissedChapters === true;
 
-        // Plan Mode Logic (Manual Routine Management)
-        const planMode = data.settings.planMode || 'auto';
-        const planModeInput = document.querySelector(`input[name="plan-mode"][value="${planMode}"]`);
-        if (planModeInput) planModeInput.checked = true;
-        const customCycleContainer = document.getElementById('custom-cycle-plan-container');
-        
-        if (planMode === 'custom_cycle') {
-            if (customCycleContainer) customCycleContainer?.classList?.remove('hidden');
-            const cycleSelector = document.getElementById('custom-cycle-subject-selector');
-            const dayNames = [ _('sunday'), _('monday'), _('tuesday'), _('wednesday'), _('thursday'), _('friday'), _('saturday'), `${_('sunday')} (${_('week')} 2)`, `${_('monday')} (${_('week')} 2)`, `${_('tuesday')} (${_('week')} 2)`, `${_('wednesday')} (${_('week')} 2)`, `${_('thursday')} (${_('week')} 2)`, `${_('friday')} (${_('week')} 2)`, `${_('saturday')} (${_('week')} 2)` ];
-            if (cycleSelector) cycleSelector.innerHTML = [...Array(14).keys()].map(i => `<div class="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200/70 dark:border-slate-700/70"><h4 class="font-bold text-center text-xs mb-2.5 text-slate-800 dark:text-slate-100">${dayNames[i]}</h4><div class="space-y-1.5">${(data.subjects || []).map(s => `<label class="flex items-center gap-2 text-xs sm:text-sm cursor-pointer p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-700/50"><input type="checkbox" class="custom-cycle-subject-checkbox form-checkbox h-4 w-4 text-indigo-600" data-day="${i}" value="${s.id}" ${((data.settings.customCyclePlan?.[i] || []).includes(s.id)) ? 'checked' : ''}><span>${_(s.id)}</span></label>`).join('')}</div></div>`).join('');
-        } else { 
-            if (customCycleContainer) customCycleContainer?.classList?.add('hidden'); 
+        // Unified Routine Management: Study Cycle Switcher + Manual 14-Day Editor + Advance Routine
+        if (typeof renderUnifiedRoutineCycleCard === 'function') {
+            renderUnifiedRoutineCycleCard();
         }
+        renderManualRoutineEditorV245();
 
         setTimeout(renderAdvancedRoutineUI, 50);
         if (typeof window.loadSettingsAiKeysList === 'function') {
@@ -15437,6 +15459,67 @@ let allCharts = {};
         }
         const settingsPage = document.getElementById('page-settings');
         if (window.lucide) window.lucide.createIcons(settingsPage ? { root: settingsPage } : undefined);
+    };
+
+    const renderManualRoutineEditorV245 = () => {
+        const planMode = data.settings.planMode || 'auto';
+        const radioModeValue = (planMode === 'custom_cycle') ? 'custom_cycle' : 'auto';
+        const planModeInput = document.querySelector(`input[name="plan-mode"][value="${radioModeValue}"]`);
+        if (planModeInput) planModeInput.checked = true;
+        const customCycleContainer = document.getElementById('custom-cycle-plan-container');
+
+        if (planMode === 'custom_cycle') {
+            if (!Array.isArray(data.settings.customCyclePlan) || data.settings.customCyclePlan.length !== 14) {
+                data.settings.customCyclePlan = JSON.parse(JSON.stringify(FOUNDATION_ROUTINE));
+            }
+            if (customCycleContainer) customCycleContainer?.classList?.remove('hidden');
+            const cycleSelector = document.getElementById('custom-cycle-subject-selector');
+            const dayNames = [ _('sunday'), _('monday'), _('tuesday'), _('wednesday'), _('thursday'), _('friday'), _('saturday'), `${_('sunday')} (${_('week')} 2)`, `${_('monday')} (${_('week')} 2)`, `${_('tuesday')} (${_('week')} 2)`, `${_('wednesday')} (${_('week')} 2)`, `${_('thursday')} (${_('week')} 2)`, `${_('friday')} (${_('week')} 2)`, `${_('saturday')} (${_('week')} 2)` ];
+            if (cycleSelector) cycleSelector.innerHTML = [...Array(14).keys()].map(i => `<div class="p-3 bg-slate-50 dark:bg-slate-800/50 rounded-xl border border-slate-200/70 dark:border-slate-700/70"><h4 class="font-bold text-center text-xs mb-2.5 text-slate-800 dark:text-slate-100">${dayNames[i]}</h4><div class="space-y-1.5">${(data.subjects || []).map(s => `<label class="flex items-center gap-2 text-xs sm:text-sm cursor-pointer p-1 rounded hover:bg-slate-100 dark:hover:bg-slate-700/50"><input type="checkbox" class="custom-cycle-subject-checkbox form-checkbox h-4 w-4 text-indigo-600" data-day="${i}" value="${s.id}" ${((data.settings.customCyclePlan?.[i] || []).includes(s.id)) ? 'checked' : ''}><span>${_(s.id)}</span></label>`).join('')}</div></div>`).join('');
+        } else {
+            if (customCycleContainer) customCycleContainer?.classList?.add('hidden');
+        }
+
+        const saveCustomBtn = document.getElementById('save-custom-cycle-plan');
+        if (saveCustomBtn) {
+            saveCustomBtn.onclick = () => {
+                const newPlan = Array.from({ length: 14 }, () => []);
+                document.querySelectorAll('.custom-cycle-subject-checkbox:checked').forEach(cb => {
+                    const dayIdx = Number(cb.dataset.day);
+                    if (Number.isInteger(dayIdx) && dayIdx >= 0 && dayIdx < 14 && cb.value) {
+                        newPlan[dayIdx].push(cb.value);
+                    }
+                });
+                const nowTs = Date.now();
+                data.settings.customCyclePlan = newPlan;
+                data.settings.planMode = 'custom_cycle';
+                data.settings.planModeUpdatedAt = nowTs;
+                data.settings.updatedAt = nowTs;
+                data.updatedAt = nowTs;
+                try {
+                    localStorage.setItem('studyTracker_cachedPlanMode', 'custom_cycle');
+                    localStorage.setItem('studyTracker_cachedPlanModeUpdatedAt', String(nowTs));
+                } catch (_) {}
+                const todayStr = getLocalDateString();
+                const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
+                const tomorrowStr = getLocalDateString(tomorrow);
+                if (data.dailyPlan) {
+                    if (data.dailyPlan[todayStr]) delete data.dailyPlan[todayStr];
+                    if (data.dailyPlan[tomorrowStr]) delete data.dailyPlan[tomorrowStr];
+                }
+                data.todayPlan = {};
+                getOrGenerateDailyPlan(todayStr);
+                if (typeof window.saveDurableUserPrefsLocalV211 === 'function') {
+                    window.saveDurableUserPrefsLocalV211(data);
+                }
+                saveData(true);
+                renderSettingsPage({ keepCurrentPanel: true });
+                renderHomePage();
+                if (typeof showUndoToast === 'function') {
+                    showUndoToast('✅ Custom 14-Day Routine Plan Saved!', () => {});
+                }
+            };
+        }
     };
 
     const renderAdvancedRoutineUI = () => {
@@ -17250,6 +17333,11 @@ const getStatusClass = (status) => ({ 'Completed': 'bg-green-500/20 text-green-7
             if (data.tombstones && data.tombstones[examData.id]) delete data.tombstones[examData.id];
             data.exams.unshift(examData); 
             logActivity('briefcase', `Exam added: "${examData.name}"`); 
+            try {
+                if (window.STSmartNotify && typeof window.STSmartNotify.notifyJobAdded === 'function') {
+                    window.STSmartNotify.notifyJobAdded(examData.name, examData.category || 'Govt/Private');
+                }
+            } catch (_) {}
         }
 
         // Mark sourceTaskId and all matching Upcoming Recruitment entries as Completed/Filled & tombstone them so they immediately leave Upcoming Recruitment
@@ -19073,13 +19161,26 @@ window.restorePreResetBackup = restorePreResetBackup;
                 alert('Invalid routine file. It must be an array with 14 days of data.');
                 return;
             }
+            const nowTs = Date.now();
             data.settings.customCyclePlan = importedData;
             data.settings.planMode = 'custom_cycle';
+            data.settings.planModeUpdatedAt = nowTs;
+            data.settings.updatedAt = nowTs;
+            data.updatedAt = nowTs;
+            try {
+                localStorage.setItem('studyTracker_cachedPlanMode', 'custom_cycle');
+                localStorage.setItem('studyTracker_cachedPlanModeUpdatedAt', String(nowTs));
+            } catch (_) {}
             data.dailyPlan = {}; // Reset daily plan to use the new routine
-            saveData();
+            data.todayPlan = {};
+            saveData(true);
             logActivity('upload', `Imported a new 14-day study routine.`);
-            alert('Study routine imported successfully! The plan mode has been set to "Custom Cycle".');
-            renderSettingsPage();
+            if (typeof showUndoToast === 'function') {
+                showUndoToast('✅ 14-Day Routine Imported & Custom Cycle Activated!', () => {});
+            } else {
+                alert('Study routine imported successfully! The plan mode has been set to "Custom Cycle".');
+            }
+            renderSettingsPage({ keepCurrentPanel: true });
             renderHomePage();
         };
 
@@ -20331,11 +20432,18 @@ window.restorePreResetBackup = restorePreResetBackup;
             document.querySelectorAll('input[name="plan-mode"]').forEach(radio => {
                 radio.addEventListener('change', (e) => {
                     const prevMode = data.settings.planMode;
-                    const nextMode = e.target.value;
+                    const picked = e.target.value;
+                    // Preserve railway_cycle if already selected; otherwise map 'auto' cleanly to 'foundation_cycle'
+                    const nextMode = (picked === 'custom_cycle')
+                        ? 'custom_cycle'
+                        : (prevMode === 'railway_cycle' ? 'railway_cycle' : 'foundation_cycle');
                     const switchTs = Date.now();
                     data.settings.planMode = nextMode;
                     data.settings.planModeUpdatedAt = switchTs;
                     data.settings.updatedAt = switchTs;
+                    if (nextMode === 'custom_cycle' && (!Array.isArray(data.settings.customCyclePlan) || data.settings.customCyclePlan.length !== 14)) {
+                        data.settings.customCyclePlan = JSON.parse(JSON.stringify(FOUNDATION_ROUTINE));
+                    }
                     try {
                         localStorage.setItem('studyTracker_cachedPlanMode', nextMode);
                         localStorage.setItem('studyTracker_cachedPlanModeUpdatedAt', String(switchTs));
@@ -21518,9 +21626,42 @@ window.restorePreResetBackup = restorePreResetBackup;
             modal.dataset.date = dateStr;
             modal.dataset.mode = 'chapter'; // Default mode
             
-            const locale = data.settings.language === 'hi' ? 'hi-IN' : 'en-GB';
+            const isHi = (data.settings?.language || 'hi') !== 'en';
+            const locale = isHi ? 'hi-IN' : 'en-GB';
             document.getElementById('date-completion-modal-title').textContent = `Mark Entry: ${new Date(dateStr).toLocaleDateString(locale, { day: 'numeric', month: 'short', year: 'numeric' })}`;
             
+            // Show clickable Special Day / Festival banner if this past date also has an event
+            const spBanner = document.getElementById('date-completion-special-day-banner');
+            const holidayObj = (typeof window.getHolidayForDateV214 === 'function') ? window.getHolidayForDateV214(dateStr) : null;
+            if (spBanner) {
+                if (holidayObj && typeof window.openSpecialDayDetailsModalV241 === 'function') {
+                    const spTitle = isHi ? (holidayObj.hi || holidayObj.en) : (holidayObj.en || holidayObj.hi);
+                    spBanner.innerHTML = `
+                        <button type="button" id="date-completion-open-special-day-btn" class="w-full text-left flex items-center justify-between gap-2 p-3 rounded-xl bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/60 border border-indigo-200 dark:border-indigo-800 transition cursor-pointer">
+                            <div class="flex items-center gap-2 min-w-0">
+                                <span class="text-lg shrink-0">${holidayObj.emoji || '✨'}</span>
+                                <div class="min-w-0">
+                                    <div class="text-[10px] font-extrabold uppercase tracking-wider text-indigo-600 dark:text-indigo-300">${isHi ? 'इस दिन का विशेष दिवस / पर्व' : 'Special Day / Event on this Date'}</div>
+                                    <div class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white truncate">${escapeHtml(spTitle)}</div>
+                                </div>
+                            </div>
+                            <span class="px-2.5 py-1 rounded-lg bg-indigo-600 text-white font-bold text-[11px] shrink-0">${isHi ? 'पढ़ें →' : 'View →'}</span>
+                        </button>
+                    `;
+                    spBanner.classList.remove('hidden');
+                    const openSpBtn = document.getElementById('date-completion-open-special-day-btn');
+                    if (openSpBtn) {
+                        openSpBtn.onclick = () => {
+                            hideModal('date-completion-modal');
+                            window.openSpecialDayDetailsModalV241(dateStr);
+                        };
+                    }
+                } else {
+                    spBanner.innerHTML = '';
+                    spBanner.classList.add('hidden');
+                }
+            }
+
             const subjectSelect = document.getElementById('date-completion-subject-select');
             subjectSelect.value = "";
             subjectSelect.innerHTML = `<option value="">-- Choose a Subject --</option>` + (data.subjects || []).map(s => `<option value="${s.id}">${_(s.id)}</option>`).join('');
