@@ -2493,19 +2493,31 @@ async function maybeRefreshCacheFromFirestoreV220(targetId: string, forceCloud =
     if (targetId === KABIR_OWNER_USER_ID && !isIntentionallyResetV221(parsed) && (!Array.isArray(parsed.subjects) || parsed.subjects.length === 0)) return null;
     const cloudResetAt = Number(parsed.intentionallyResetAt || 0);
     const localResetAt = Number(cachedEntry.data?.intentionallyResetAt || 0);
+    const cloudRestoredAt = Number(parsed.backupRestoredAt || 0);
+    const localRestoredAt = Number(cachedEntry.data?.backupRestoredAt || 0);
     const cloudUpd = Number(restSnap.data.lastUpdated || restSnap.data.updatedAt || parsed.updatedAt || parsed.lastUpdated || 0);
     const cloudVer = Number(parsed.version || 0);
     const localUpd = Number(cachedEntry.data.updatedAt || cachedEntry.data.lastUpdated || cachedEntry.lastUpdated || 0);
     const localVer = Number(cachedEntry.data.version || 0);
+    // v2.18.47: Honor Backup Restore over old Reset timestamps
+    if (cloudRestoredAt > Math.max(localResetAt, localRestoredAt)) {
+      await hydrateSplitSubcollectionsV290(targetId, parsed);
+      const cleanRestored = sanitizeAndMigrateStudyData(parsed);
+      cleanRestored.intentionallyResetAt = 0;
+      cleanRestored.backupRestoredAt = cloudRestoredAt;
+      userMemoryCache.set(targetId, { data: cleanRestored, lastUpdated: Math.max(cloudUpd, cloudRestoredAt), lastCloudCheckAt: now });
+      return cleanRestored;
+    }
+    if (localRestoredAt > Math.max(cloudResetAt, cloudRestoredAt)) return null;
     // v2.18.21: If Cloud Firestore has a newer intentional reset, REPLACE cache cleanly (never merge pre-reset RAM data back!)
-    if (cloudResetAt > localResetAt) {
+    if (cloudResetAt > Math.max(localResetAt, localRestoredAt)) {
       await hydrateSplitSubcollectionsV290(targetId, parsed);
       const cleanReset = sanitizeAndMigrateStudyData(parsed);
       userMemoryCache.set(targetId, { data: cleanReset, lastUpdated: Math.max(cloudUpd, cloudResetAt), lastCloudCheckAt: now });
       return cleanReset;
     }
     // If local cache has a newer intentional reset than cloud, never resurrect older cloud data
-    if (localResetAt > cloudResetAt) return null;
+    if (localResetAt > Math.max(cloudResetAt, cloudRestoredAt)) return null;
     const cloudNotesLen = Array.isArray(parsed.personalNotes) ? parsed.personalNotes.length : 0;
     const localNotesLen = Array.isArray(cachedEntry.data.personalNotes) ? cachedEntry.data.personalNotes.length : 0;
     const cloudHasNewerNote = Array.isArray(parsed.personalNotes) && parsed.personalNotes.some((cn: any) => {
@@ -6951,13 +6963,28 @@ function mergeStudyData(base: any, incoming: any): any {
   if (!base) return sanitizeAndMigrateStudyData(incoming);
   if (!incoming) return sanitizeAndMigrateStudyData(base);
 
-  // v2.18.21: Strictly honor intentional Reset App across devices — never merge pre-reset data into a post-reset document!
+  // v2.18.21 + v2.18.47: Honor intentional Reset App across devices, BUT allow an explicit
+  // post-reset Backup Restore (backupRestoredAt > baseResetAt) to supersede any older reset lock!
   const baseResetAt = Number(base.intentionallyResetAt || 0);
   const incomingResetAt = Number(incoming.intentionallyResetAt || 0);
-  if (incomingResetAt > baseResetAt) {
+  const baseRestoredAt = Number(base.backupRestoredAt || 0);
+  const incomingRestoredAt = Number(incoming.backupRestoredAt || 0);
+  if (incomingRestoredAt > Math.max(baseResetAt, baseRestoredAt)) {
+    const restored = sanitizeAndMigrateStudyData(incoming);
+    restored.intentionallyResetAt = 0;
+    restored.backupRestoredAt = incomingRestoredAt;
+    return restored;
+  }
+  if (baseRestoredAt > Math.max(incomingResetAt, incomingRestoredAt)) {
+    const restoredBase = sanitizeAndMigrateStudyData(base);
+    restoredBase.intentionallyResetAt = 0;
+    restoredBase.backupRestoredAt = baseRestoredAt;
+    return restoredBase;
+  }
+  if (incomingResetAt > Math.max(baseResetAt, baseRestoredAt)) {
     return sanitizeAndMigrateStudyData(incoming);
   }
-  if (baseResetAt > incomingResetAt) {
+  if (baseResetAt > Math.max(incomingResetAt, incomingRestoredAt)) {
     return sanitizeAndMigrateStudyData(base);
   }
 
@@ -7803,7 +7830,8 @@ async function saveUserStudyData(
   requireCloud = false,
   isExplicitReset = false,
   baseVersion = 0,
-  sourceDeviceId = ''
+  sourceDeviceId = '',
+  isBackupRestore = false
 ): Promise<SaveResult> {
   const rawTargetId = userId || lastActiveUserId || 'default_user';
   const targetId = (typeof resolveCanonicalLinkedUserId === 'function') ? resolveCanonicalLinkedUserId(rawTargetId) : rawTargetId;
@@ -7817,13 +7845,13 @@ async function saveUserStudyData(
       parsedData = data;
     }
 
-    const existingResult: any = isExplicitReset
+    const existingResult: any = (isExplicitReset || isBackupRestore)
       ? { data: userMemoryCache.get(targetId)?.data || null }
       : (strict ? await getUserStrict(targetId) : await getUserStudyData(targetId));
     const existingData = existingResult?.data;
 
-    // Save historical snapshot before write (throttled to 5 min unless explicit reset so widget/task saves respond in <50ms)
-    if (existingData && (isExplicitReset || !((globalThis as any).__lastSnapAt?.[targetId]) || (Date.now() - ((globalThis as any).__lastSnapAt[targetId] || 0) > 300000))) {
+    // Save historical snapshot before write (throttled to 5 min unless explicit reset/restore so widget/task saves respond in <50ms)
+    if (existingData && (isExplicitReset || isBackupRestore || !((globalThis as any).__lastSnapAt?.[targetId]) || (Date.now() - ((globalThis as any).__lastSnapAt[targetId] || 0) > 300000))) {
       (globalThis as any).__lastSnapAt = (globalThis as any).__lastSnapAt || {};
       (globalThis as any).__lastSnapAt[targetId] = Date.now();
       saveUserSnapshot(targetId, existingData);
@@ -7831,20 +7859,27 @@ async function saveUserStudyData(
 
     // C5: if the client's base version is older than ours, a concurrent write happened —
     // never overwrite blindly; item-level merge and report merged:true.
+    // v2.18.47: An explicit Backup Restore supersedes prior reset locks, AND stale old resets < backupRestoredAt cannot wipe restored data!
     const serverVersion = Number(existingData?.version || 0);
     const clientBase = Number(baseVersion || 0);
-    const staleClient = clientBase > 0 && serverVersion > clientBase;
-    const incomingIsNewerReset = Number(parsedData?.intentionallyResetAt || 0) > Number(existingData?.intentionallyResetAt || 0);
+    const staleClient = !isBackupRestore && clientBase > 0 && serverVersion > clientBase;
+    const existingResetOrRestoreAt = Math.max(Number(existingData?.intentionallyResetAt || 0), Number(existingData?.backupRestoredAt || 0));
+    const incomingIsNewerReset = !isBackupRestore && Number(parsedData?.intentionallyResetAt || 0) > existingResetOrRestoreAt;
+    const incomingIsNewerRestore = isBackupRestore || (Number(parsedData?.backupRestoredAt || 0) > existingResetOrRestoreAt);
     let finalData = parsedData;
-    if (!isExplicitReset && !incomingIsNewerReset && (shouldMerge || staleClient) && existingData && Object.keys(existingData).length > 0) {
+    if (!isExplicitReset && !isBackupRestore && !incomingIsNewerReset && !incomingIsNewerRestore && (shouldMerge || staleClient) && existingData && Object.keys(existingData).length > 0) {
       finalData = mergeStudyData(existingData, parsedData);
     } else {
       finalData = sanitizeAndMigrateStudyData(finalData);
+      if (isBackupRestore || incomingIsNewerRestore) {
+        finalData.intentionallyResetAt = 0;
+        finalData.backupRestoredAt = Math.max(Number(finalData.backupRestoredAt || 0), Date.now());
+      }
     }
-    const mergedFlag = Boolean(!isExplicitReset && !incomingIsNewerReset && existingData && Object.keys(existingData).length > 0 && (shouldMerge || staleClient));
+    const mergedFlag = Boolean(!isExplicitReset && !isBackupRestore && !incomingIsNewerReset && !incomingIsNewerRestore && existingData && Object.keys(existingData).length > 0 && (shouldMerge || staleClient));
 
-    // Apply Shrink Guard unless explicit reset or newer intentional reset
-    if (!isExplicitReset && !incomingIsNewerReset && existingData && !passesShrinkGuard(existingData, finalData)) {
+    // Apply Shrink Guard unless explicit reset, backup restore, or newer intentional reset
+    if (!isExplicitReset && !isBackupRestore && !incomingIsNewerReset && !incomingIsNewerRestore && existingData && !passesShrinkGuard(existingData, finalData)) {
       if (shouldMerge && Array.isArray(existingData.subjects) && existingData.subjects.length > 0) {
         finalData = mergeStudyData(existingData, finalData);
         if (!passesShrinkGuard(existingData, finalData)) {
@@ -7869,8 +7904,12 @@ async function saveUserStudyData(
       finalData.updatedAt = now;
       finalData.lastUpdated = now;
       finalData.version = Math.max(Number(finalData.version || 0), serverVersion) + 1;
+      if (isBackupRestore) {
+        finalData.intentionallyResetAt = 0;
+        finalData.backupRestoredAt = now;
+      }
     } catch (e) {}
-    if (!isExplicitReset && !incomingIsNewerReset && existingData) {
+    if (!isExplicitReset && !isBackupRestore && !incomingIsNewerReset && !incomingIsNewerRestore && existingData) {
       enforceBookmarkWriteShieldV291(targetId, existingData, finalData, 'saveUserStudyData');
       enforceRecruitmentWriteShieldV291(targetId, existingData, finalData, 'saveUserStudyData');
     }
@@ -7924,6 +7963,7 @@ async function saveUserStudyData(
     const hasPendingQueueForUser = inMemoryPendingWritesV221.has(targetId);
     if (
       !isExplicitReset &&
+      !isBackupRestore &&
       !requireCloud &&
       !hasPendingQueueForUser &&
       mainContentHash &&
@@ -8528,8 +8568,8 @@ const PORT = 3000;
 // Extra observability, security, timeouts and data-integrity guards.
 // ==============================================================================
 
-const APP_VERSION = '2.18.46';
-const SERVER_VERSION = '2.18.46';
+const APP_VERSION = '2.18.47';
+const SERVER_VERSION = '2.18.47';
 const EMAIL_BRAND_NAME = 'AI Study Tracker';
 const EMAIL_TEAM_SIGNATURE = 'AI Study Tracker Team';
 
@@ -12475,8 +12515,14 @@ app.get('/api/user-data/:userId', async (req, res) => {
 app.post('/api/user-data/:userId', async (req, res) => {
   try {
     const { userId } = req.params;
-    lastActiveUserId = userId;
     const isReset = req.headers['x-action'] === 'reset' || req.body?.isReset === true || req.body?.action === 'reset';
+    const isBackupRestore = req.headers['x-action'] === 'backup_restore' || req.body?.isBackupRestore === true || req.body?.action === 'backup_restore';
+    if (!userId || userId === 'default_user' || userId === 'anonymous' || userId.startsWith('guest_local_')) {
+      if (isBackupRestore) {
+        return res.status(401).json({ success: false, error: 'कृपया पहले अपने Email खाते से लॉगिन करें ताकि बैकअप Cloud व MCP में सेव हो सके।' });
+      }
+    }
+    lastActiveUserId = userId;
     const bodyData = req.body.data || req.body;
     if (PRIVATE_MODE && !validKey(userId)) return res.status(400).json({ success: false, error: 'invalid sync key' });
     // v2.18.45: Permanently prune >20-day logs ONLY from side drawer examStageUpdates before persisting (never touches exams[].aiUpdates)
@@ -12490,7 +12536,17 @@ app.post('/api/user-data/:userId', async (req, res) => {
     }
     
     const sourceDeviceId = String(req.body?.sourceDeviceId || req.headers['x-device-id'] || '').trim();
-    const saveResult = await saveUserStudyData(userId, bodyData, !isReset, PRIVATE_MODE, false, isReset, Number(req.body?.baseVersion || 0), sourceDeviceId);
+    const saveResult = await saveUserStudyData(
+      userId,
+      bodyData,
+      !(isReset || isBackupRestore),
+      PRIVATE_MODE,
+      isBackupRestore,
+      isReset,
+      isBackupRestore ? 0 : Number(req.body?.baseVersion || 0),
+      sourceDeviceId,
+      isBackupRestore
+    );
     if (!saveResult.success) {
       return res.status(500).json({ success: false, error: saveResult.error, verified: false, persistedToFirestore: false });
     }
@@ -12501,6 +12557,7 @@ app.post('/api/user-data/:userId', async (req, res) => {
     const savedCanonCounts = savedMemObj ? getCanonicalCollectionCountsV274(savedMemObj) : null;
     return res.json({
       success: true,
+      isBackupRestore: Boolean(isBackupRestore),
       status: isQueued ? 'Queued' : 'Success',
       persisted: isQueued ? 'queued' : 'firestore',
       persistedToFirestore: !isQueued,
@@ -12511,9 +12568,11 @@ app.post('/api/user-data/:userId', async (req, res) => {
       canonicalCounts: savedCanonCounts,
       message: isReset
         ? 'Account data reset successfully in Cloud Firestore and cache.'
-        : (isQueued
-            ? 'Local में saved, cloud में automatically sync होगा — दोबारा add न करें।'
-            : 'Data successfully persisted and verified in Cloud Firestore'),
+        : (isBackupRestore
+            ? 'Backup restored and synced to Cloud Firestore & MCP AI models.'
+            : (isQueued
+                ? 'Local में saved, cloud में automatically sync होगा — दोबारा add न करें।'
+                : 'Data successfully persisted and verified in Cloud Firestore')),
       merged: saveResult.merged === true,
       version: saveResult.version,
       timestamp: saveResult.lastUpdated || Date.now(),
@@ -13673,6 +13732,7 @@ app.post('/api/user-data/:userId/reset', async (req, res) => {
   const freshInitialData: any = {
     userId: canonUid,
     intentionallyResetAt: resetTs,
+    backupRestoredAt: 0,
     version: Math.max(Number(existingData?.version || 0), Number(req.body?.currentData?.version || 0)) + 1,
     updatedAt: resetTs,
     lastUpdated: resetTs,

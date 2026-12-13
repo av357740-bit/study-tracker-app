@@ -110,8 +110,8 @@
 // app-1.js compares this value with the live server (/api/version) and forces
 // a cache-busting reload if a deploy ever leaves an older cached build behind.
 // ============================================================================
-window.ST_APP_VERSION = '2.18.46';
-window.ST_BUILD_ID = '2.18.46';
+window.ST_APP_VERSION = '2.18.47';
+window.ST_BUILD_ID = '2.18.47';
 window.escapeHtml = window.escapeHtml || function(str) {
     return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 };
@@ -268,10 +268,10 @@ var escapeHtml = window.escapeHtml;
 <script src="https://cdn.jsdelivr.net/npm/marked@15.0.7/marked.min.js" async></script>
 
 <!-- Global Polyfills & Safety Guards (Ensures zero ReferenceErrors across all browsers, test runners & contexts) -->
-<script src="/app-1.js?v=2.18.46&b=2234"></script>
+<script src="/app-1.js?v=2.18.47&b=2235"></script>
 
 <!-- Firebase Modular SDK for Persistent Cloud Firestore & Auth (Async module so gstatic network never delays first paint!) -->
-<script type="module" async src="/firebase-boot.js?v=2.18.46&b=2234"></script>
+<script type="module" async src="/firebase-boot.js?v=2.18.47&b=2235"></script>
 
 <!-- Google Fonts (Non-blocking async load with instant fallback) -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -4082,7 +4082,7 @@ html.dark #classmate-settings-drawer.cm7-drawer{
                                                 </div>
                                                 <div class="min-w-0">
                                                     <h3 class="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white">Widget Settings (Home-Screen Widgets)</h3>
-                                                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">Android APK के सभी 8 होम-स्क्रीन विजेट्स (नए Clock &amp; Alarm विजेट सहित) का टेक्स्ट साइज़ (60%–180%), प्रीसेट व रीसाइज़ सेटिंग्स यहाँ से खोलें।</p>
+                                                    <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 leading-relaxed">Android APK के सभी 8 होम-स्क्रीन विजेट्स (Clock &amp; Alarm विजेट सहित) का टेक्स्ट साइज़ (60%–180%), बुलेट शेप (● ■ ◆ ▸), बुलेट साइज़ व रीसाइज़ सेटिंग्स यहाँ से खोलें।</p>
                                                 </div>
                                             </div>
                                             <a id="control-panel-widget-settings-btn" href="stwidget://settings" onclick="return window.openAndroidWidgetSettingsV245 ? window.openAndroidWidgetSettingsV245(event) : true;" class="w-full sm:w-auto min-h-[44px] inline-flex items-center justify-center gap-2 px-4 py-2.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 active:scale-[0.98] text-white font-bold text-xs sm:text-sm shadow-sm transition shrink-0 cursor-pointer">
@@ -4101,10 +4101,10 @@ html.dark #classmate-settings-drawer.cm7-drawer{
                                             <div class="px-2.5 py-1.5 rounded-lg bg-amber-50/90 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 text-amber-800 dark:text-amber-300 truncate">⏰ Clock &amp; Alarm</div>
                                         </div>
                                         <div class="text-[11px] font-semibold text-indigo-700 dark:text-indigo-300 bg-indigo-50/70 dark:bg-indigo-950/40 border border-indigo-200/60 dark:border-indigo-800/50 rounded-xl px-3 py-2">
-                                            🔠 Global &amp; Per-Widget Text Size (60%–180%) + Free Home-Screen Resize
+                                            🔠 Global &amp; Per-Widget Text Size (60%–180%) • Bullet Shape (● ■ ◆ ▸) &amp; Size • Free Resize
                                         </div>
                                         <div id="control-panel-widget-browser-hint" class="hidden p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 text-xs text-amber-800 dark:text-amber-200 leading-relaxed">
-                                            <strong>Android APK में सीधे खुलता है:</strong> सभी 8 विजेट्स (Clock &amp; Alarm सहित) का टेक्स्ट साइज़ (60%–180%) व रीसाइज़ सेटिंग्स इंस्टॉल किए गए <strong>Study Tracker Android APK</strong> के अंदर सीधे खुलती हैं। फोन की होम स्क्रीन पर लॉन्ग-प्रेस करके <strong>Widgets → Study Tracker</strong> से कोई भी विजेट जोड़ें और किनारे से खींचकर छोटा-बड़ा (Resize) करें।
+                                            <strong>Android APK में सीधे खुलता है:</strong> सभी 8 विजेट्स का टेक्स्ट साइज़ (60%–180%), बुलेट शेप (Circle/Square/Diamond/Arrow), बुलेट साइज़ व रीसाइज़ सेटिंग्स इंस्टॉल किए गए <strong>Study Tracker Android APK</strong> के अंदर सीधे खुलती हैं।
                                         </div>
                                     </div>
                                 </div>
@@ -4361,17 +4361,19 @@ html.dark #classmate-settings-drawer.cm7-drawer{
                                             </div>
                                         </div>
 
-                                        <div class="md:col-span-2 p-4 bg-gradient-to-r from-gray-800 to-gray-900 text-white rounded-xl shadow-lg">
-                                            <div class="flex flex-col md:flex-row items-center justify-between gap-4">
+                                        <div class="md:col-span-2 p-4 sm:p-5 bg-gradient-to-r from-gray-800 to-gray-900 text-white rounded-xl shadow-lg space-y-3">
+                                            <div class="flex flex-col md:flex-row items-start md:items-center justify-between gap-4">
                                                 <div>
                                                     <h3 class="font-bold text-base sm:text-lg" data-translate="full_app_backup">Full Backup (All Data)</h3>
-                                                    <p class="text-xs text-gray-300">Save everything including progress, settings, and logs.</p>
+                                                    <p class="text-xs text-gray-300">बैकअप इम्पोर्ट करते ही सारा डेटा सीधे Cloud Firestore और MCP AI मॉडल्स में भी सिंक हो जाएगा।</p>
                                                 </div>
-                                                <div class="flex gap-3">
-                                                    <button id="import-full-backup-btn" class="px-4 py-2 text-xs sm:text-sm font-bold rounded-lg bg-white/10 hover:bg-white/20 border border-white/20">Import Backup</button>
-                                                    <button id="export-full-data-btn" class="px-4 py-2 text-xs sm:text-sm font-bold rounded-lg bg-green-500 hover:bg-green-600 text-white shadow-lg shadow-green-500/30">Download Backup</button>
+                                                <div class="flex flex-wrap gap-2.5 w-full md:w-auto">
+                                                    <button id="import-full-backup-btn" class="px-4 py-2 text-xs sm:text-sm font-bold rounded-lg bg-white/10 hover:bg-white/20 border border-white/20 cursor-pointer">Import Backup</button>
+                                                    <button id="export-full-data-btn" class="px-4 py-2 text-xs sm:text-sm font-bold rounded-lg bg-green-500 hover:bg-green-600 text-white shadow-lg shadow-green-500/30 cursor-pointer">Download Backup</button>
+                                                    <button id="push-local-to-cloud-mcp-btn" class="px-4 py-2 text-xs sm:text-sm font-bold rounded-lg bg-indigo-500 hover:bg-indigo-600 text-white shadow-lg shadow-indigo-500/30 cursor-pointer">☁️ Push Local Data to Cloud &amp; MCP</button>
                                                 </div>
                                             </div>
+                                            <div id="backup-cloud-mcp-status" class="hidden text-xs font-semibold px-3 py-2 rounded-lg bg-white/10 border border-white/15 text-emerald-200"></div>
                                         </div>
                                     </div>
                                 </div>
@@ -5569,7 +5571,7 @@ html.dark #classmate-settings-drawer.cm7-drawer{
         </div>
     </div>
 </div>
-<script src="/app-2.js?v=2.18.46&b=2234"></script>
+<script src="/app-2.js?v=2.18.47&b=2235"></script>
 
     <!-- OneSignal SDK (Non-blocking async so it never delays DOMContentLoaded) -->
     <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" async></script>
@@ -5737,11 +5739,11 @@ html.dark #classmate-settings-drawer.cm7-drawer{
         });
     </script>
 
-    <script src="/app-3.js?v=2.18.46&b=2234"></script>
+    <script src="/app-3.js?v=2.18.47&b=2235"></script>
 
-    <script src="/app-4.js?v=2.18.46&b=2234"></script>
+    <script src="/app-4.js?v=2.18.47&b=2235"></script>
 
-    <script src="/clock-notify-engine.js?v=2.18.46&b=2234"></script>
+    <script src="/clock-notify-engine.js?v=2.18.47&b=2235"></script>
 
 
 <!-- FLOATING BOTTOM/TOP PWA INSTALL BANNER -->

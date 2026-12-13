@@ -50,19 +50,14 @@ class WidgetListService : RemoteViewsService() {
                 row.setTextViewTextSize(R.id.row_state, TypedValue.COMPLEX_UNIT_SP, 9f * scale)
                 row.setTextViewText(R.id.row_text, item.text)
 
-                // Today's Plan / Today's Task / Other Tasks: larger tick-box, scaled safely on API 31+
-                if ((kind == "today" || kind == "todaytask" || kind == "other") &&
-                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-                ) {
-                    val boxDp = (40f * scale.coerceIn(0.75f, 1.35f))
-                    row.setViewLayoutWidth(R.id.row_check, boxDp, TypedValue.COMPLEX_UNIT_DIP)
-                    row.setViewLayoutHeight(R.id.row_check, boxDp, TypedValue.COMPLEX_UNIT_DIP)
-                }
-
                 // The SINGLE nearest/latest item is highlighted GREEN; every other
                 // row stays white. In the Day widget the nearest exam is shown as
                 // two lines (TARGET + countdown), so both lines are highlighted.
                 val highlighted = position == 0 || (kind == "day" && position == 1)
+
+                val density = ctx.resources.displayMetrics.density
+                val bStyle = WidgetData.bulletStyle(ctx, kind)
+                val bScale = (WidgetData.bulletSize(ctx, kind) / 100f).coerceIn(0.6f, 1.8f)
 
                 when {
                     item.header -> {                          // small section heading
@@ -72,14 +67,47 @@ class WidgetListService : RemoteViewsService() {
                         row.setTextColor(R.id.row_text, 0xFF7DD3FC.toInt())
                     }
                     item.kind.isNotBlank() && item.done -> {   // finished - stays green
+                        row.setViewVisibility(R.id.row_check, View.VISIBLE)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            val boxDp = (34f * bScale).coerceIn(22f, 48f)
+                            row.setViewLayoutWidth(R.id.row_check, boxDp, TypedValue.COMPLEX_UNIT_DIP)
+                            row.setViewLayoutHeight(R.id.row_check, boxDp, TypedValue.COMPLEX_UNIT_DIP)
+                            val pad = (4f * density).toInt()
+                            row.setViewPadding(R.id.row_check, pad, pad, pad, pad)
+                        } else {
+                            val pad = (5f * density).toInt()
+                            row.setViewPadding(R.id.row_check, pad, pad, pad, pad)
+                        }
                         row.setImageViewResource(R.id.row_check, R.drawable.ic_ring_on)
                         row.setViewVisibility(R.id.row_state, View.VISIBLE)
                         row.setTextViewText(R.id.row_state, "COMPLETED")
                         row.setTextColor(R.id.row_text, 0xFF34D399.toInt())
                     }
-                    item.kind.isNotBlank() -> {                // one tap completes the task
-                        row.setImageViewResource(R.id.row_check, R.drawable.ic_ring_off)
+                    item.kind.isNotBlank() -> {                // one tap completes the task; respects per-widget bullet shape & size
+                        row.setViewVisibility(R.id.row_check, View.VISIBLE)
+                        val greenTint = highlighted && kind == "recruit"
+                        val resId = when (bStyle) {
+                            "square" -> if (greenTint) R.drawable.ic_bullet_square_green else R.drawable.ic_bullet_square
+                            "diamond" -> if (greenTint) R.drawable.ic_bullet_diamond_green else R.drawable.ic_bullet_diamond
+                            "arrow" -> if (greenTint) R.drawable.ic_bullet_arrow_green else R.drawable.ic_bullet_arrow
+                            else -> R.drawable.ic_ring_off
+                        }
+                        row.setImageViewResource(R.id.row_check, resId)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            val baseDp = if (bStyle == "circle") 36f else 30f
+                            val boxDp = (baseDp * bScale).coerceIn(18f, 54f)
+                            row.setViewLayoutWidth(R.id.row_check, boxDp, TypedValue.COMPLEX_UNIT_DIP)
+                            row.setViewLayoutHeight(R.id.row_check, boxDp, TypedValue.COMPLEX_UNIT_DIP)
+                            val padDp = if (bStyle == "circle") 4f else 3f
+                            val pad = (padDp * density).toInt()
+                            row.setViewPadding(R.id.row_check, pad, pad, pad, pad)
+                        } else {
+                            val padDp = (9f - (bScale - 0.6f) * 7.5f).coerceIn(1f, 10f)
+                            val pad = (padDp * density).toInt()
+                            row.setViewPadding(R.id.row_check, pad, pad, pad, pad)
+                        }
                         row.setViewVisibility(R.id.row_state, View.GONE)
+                        row.setTextColor(R.id.row_text, if (greenTint) 0xFF34D399.toInt() else 0xFFC8D6EC.toInt())
                         val fill = Intent()
                             .putExtra(TaskActionReceiver.EXTRA_KIND, item.kind)
                             .putExtra(TaskActionReceiver.EXTRA_ID, item.id)
@@ -91,11 +119,26 @@ class WidgetListService : RemoteViewsService() {
                         row.setOnClickFillInIntent(R.id.row_text, fill)
                         row.setOnClickFillInIntent(R.id.row_root, fill)
                     }
-                    item.marker == "bullet" -> {               // info line with a bullet point
-                        row.setImageViewResource(
-                            R.id.row_check,
-                            if (highlighted) R.drawable.ic_bullet_green else R.drawable.ic_bullet
-                        )
+                    item.marker == "bullet" -> {               // info line with configurable bullet shape + size
+                        row.setViewVisibility(R.id.row_check, View.VISIBLE)
+                        val resId = when (bStyle) {
+                            "square" -> if (highlighted) R.drawable.ic_bullet_square_green else R.drawable.ic_bullet_square
+                            "diamond" -> if (highlighted) R.drawable.ic_bullet_diamond_green else R.drawable.ic_bullet_diamond
+                            "arrow" -> if (highlighted) R.drawable.ic_bullet_arrow_green else R.drawable.ic_bullet_arrow
+                            else -> if (highlighted) R.drawable.ic_bullet_green else R.drawable.ic_bullet
+                        }
+                        row.setImageViewResource(R.id.row_check, resId)
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                            val boxDp = (26f * bScale).coerceIn(14f, 48f)
+                            row.setViewLayoutWidth(R.id.row_check, boxDp, TypedValue.COMPLEX_UNIT_DIP)
+                            row.setViewLayoutHeight(R.id.row_check, boxDp, TypedValue.COMPLEX_UNIT_DIP)
+                            val pad = (3f * density).toInt()
+                            row.setViewPadding(R.id.row_check, pad, pad, pad, pad)
+                        } else {
+                            val padDp = (9f - (bScale - 0.6f) * 7.5f).coerceIn(0f, 10f)
+                            val pad = (padDp * density).toInt()
+                            row.setViewPadding(R.id.row_check, pad, pad, pad, pad)
+                        }
                         row.setViewVisibility(R.id.row_state, View.GONE)
                         // ONLY the nearest item is green; every other row stays white
                         row.setTextColor(R.id.row_text, if (highlighted) 0xFF34D399.toInt() else 0xFFC8D6EC.toInt())

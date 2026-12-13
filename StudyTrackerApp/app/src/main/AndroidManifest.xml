@@ -149,6 +149,7 @@
         <receiver android:name=".SmartNotifReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="com.studytracker.app.ACTION_SMART_NOTIF_TICK" />
+                <action android:name="com.studytracker.app.ACTION_SMART_NOTIF_TEST" />
             </intent-filter>
         </receiver>
 

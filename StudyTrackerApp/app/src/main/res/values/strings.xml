@@ -26,13 +26,13 @@
     <string name="lbl_url_auto">App URL (filled automatically)</string>
     <string name="lbl_key_auto">Sync key (filled automatically)</string>
     <string name="sync_key_missing">Open the app and sign in once</string>
-    <string name="lbl_add_widgets">Widgets (Add &amp; Custom Text Size)</string>
-    <string name="lbl_widget_resize_tip">Tip: Long-press any widget on your home screen to freely resize its width &amp; height (small to full screen). Use − / + below to set a custom text size per widget, or tap Auto to use global size.</string>
+    <string name="lbl_add_widgets">Widgets (Add, Text &amp; Bullet Settings)</string>
+    <string name="lbl_widget_resize_tip">Tip: Long-press any widget on your home screen to freely resize its width &amp; height. Customize global or per-widget Text Size and Bullet Shape/Size below.</string>
     <string name="lbl_card_density">Widget card spacing</string>
     <string name="density_compact">Compact</string>
     <string name="density_normal">Normal</string>
     <string name="density_large">Large</string>
-    <string name="btn_reset_all_text_sizes">Reset all widget text sizes to 100%</string>
+    <string name="btn_reset_all_text_sizes">Reset all widget text &amp; bullet styles</string>
     <string name="btn_add_widget">Add</string>
     <string name="pin_unsupported">Your launcher does not support adding widgets directly. Long-press the home screen, open Widgets, then choose Study Tracker.</string>
     <string name="pin_failed">Could not add the widget automatically. Long-press the home screen and add it from Widgets.</string>

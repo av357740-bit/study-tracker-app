@@ -380,31 +380,35 @@ class WebAppActivity : AppCompatActivity() {
         } catch (e: Exception) {
         }
 
-        // v2.18.45: Smart step-by-step Android Back Button handler (never abruptly closes the app):
-        // 1) ALWAYS ask the web app's Back controller first (Modal/Drawer -> Subfolder -> Inner Tab -> Home -> Exit Confirm).
-        // 2) If JS is unavailable (e.g. offline screen), use WebView history if present, otherwise show a native Exit dialog.
+        // v2.18.47: Clean Back Button handler:
+        // 1) Close open popup/modal/drawer or navigate straight from any non-Home page to Home.
+        // 2) On Home, 1st Back shows toast, 2nd Back within 2.5s closes immediately ('exit').
         onBackPressedDispatcher.addCallback(this, object : OnBackPressedCallback(true) {
             override fun handleOnBackPressed() {
                 if (this@WebAppActivity::web.isInitialized) {
                     try {
                         web.evaluateJavascript(
-                            "(function(){try{if(typeof window.__stHandleNativeBackV230==='function'){return window.__stHandleNativeBackV230()?'handled':'fallback';}}catch(e){}return 'nojs';})();"
+                            "(function(){try{if(typeof window.__stHandleNativeBackV230==='function'){return window.__stHandleNativeBackV230();}}catch(e){}return 'nojs';})();"
                         ) { res ->
                             val clean = (res ?: "").replace("\"", "").trim()
-                            if (clean.equals("handled", ignoreCase = true)) {
+                            if (clean.equals("exit", ignoreCase = true)) {
+                                exitAppCleanly()
+                                return@evaluateJavascript
+                            }
+                            if (clean.equals("handled", ignoreCase = true) || clean.equals("true", ignoreCase = true)) {
                                 return@evaluateJavascript
                             }
                             if (clean.equals("nojs", ignoreCase = true) && web.canGoBack()) {
                                 web.goBack()
                                 return@evaluateJavascript
                             }
-                            showNativeExitConfirmDialog()
+                            handleNativeDoubleBackExit()
                         }
                         return
                     } catch (_: Exception) {
                     }
                 }
-                showNativeExitConfirmDialog()
+                handleNativeDoubleBackExit()
             }
         })
 
@@ -601,6 +605,19 @@ class WebAppActivity : AppCompatActivity() {
                 }.start()
             } catch (e: Exception) {
                 // a value from the page must never crash the app
+            }
+        }
+
+        @JavascriptInterface
+        fun onUserDataSaved(key: String? = null) {
+            try {
+                val k = key?.trim().orEmpty()
+                if (k.isNotEmpty() && k != WidgetData.syncKey(this@WebAppActivity)) {
+                    WidgetData.saveSyncKey(this@WebAppActivity, k)
+                }
+                lastWidgetPush = 0L
+                dataSaved()
+            } catch (_: Exception) {
             }
         }
 
@@ -823,6 +840,28 @@ class WebAppActivity : AppCompatActivity() {
         }
 
         @JavascriptInterface
+        fun scheduleTestSmartNotification(delaySeconds: Int): Boolean {
+            return try {
+                val sec = if (delaySeconds in 3..120) delaySeconds else 10
+                val ok = SmartNotificationEngine.scheduleTestNotification(this@WebAppActivity.applicationContext, sec)
+                runOnUiThread {
+                    try {
+                        Toast.makeText(
+                            this@WebAppActivity,
+                            if (ok) "Test set! अब ऐप बंद करें — ${sec}s में notification आएगा।"
+                            else "Notification permission पहले allow करें।",
+                            Toast.LENGTH_LONG
+                        ).show()
+                    } catch (_: Exception) {
+                    }
+                }
+                ok
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        @JavascriptInterface
         fun pickAudioFile(callbackId: String?) {
             val cb = callbackId?.trim().orEmpty()
             if (cb.isEmpty()) return
@@ -901,25 +940,35 @@ class WebAppActivity : AppCompatActivity() {
         }
     }
 
-    /** Native fallback Exit confirmation dialog so pressing Back never abruptly kills the app. */
-    private fun showNativeExitConfirmDialog() {
+    private var lastNativeBackMs: Long = 0L
+
+    private fun exitAppCleanly() {
         runOnUiThread {
             try {
-                if (isFinishing || isDestroyed) return@runOnUiThread
-                androidx.appcompat.app.AlertDialog.Builder(this)
-                    .setTitle("Study Tracker बंद करें?")
-                    .setMessage("क्या आप वाकई Study Tracker से बाहर निकलना चाहते हैं?")
-                    .setNegativeButton("रुकें", null)
-                    .setPositiveButton("बाहर निकलें") { _, _ ->
-                        try {
-                            finishAffinity()
-                        } catch (_: Exception) {
-                            finish()
-                        }
-                    }
-                    .show()
+                finishAffinity()
             } catch (_: Exception) {
                 finish()
+            }
+        }
+    }
+
+    /** Fallback double-back exit on Home/offline (zero blocking modal loop). */
+    private fun handleNativeDoubleBackExit() {
+        val now = System.currentTimeMillis()
+        if (now - lastNativeBackMs <= 2500L) {
+            lastNativeBackMs = 0L
+            exitAppCleanly()
+        } else {
+            lastNativeBackMs = now
+            runOnUiThread {
+                try {
+                    Toast.makeText(
+                        this,
+                        "ऐप बंद करने के लिए 1 बार और Back दबाएँ",
+                        Toast.LENGTH_SHORT
+                    ).show()
+                } catch (_: Exception) {
+                }
             }
         }
     }

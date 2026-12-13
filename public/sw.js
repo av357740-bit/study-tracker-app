@@ -1,17 +1,17 @@
-// Service worker for Study Tracker PWA v2.18.46 (Instant Cache-First Versioned JS + SWR CDN/Firebase Cache + Fresh HTML Priority + Live Cloud API)
-const CACHE_NAME = 'study-tracker-shell-v2.18.46-b2234';
+// Service worker for Study Tracker PWA v2.18.47 (Instant Cache-First Versioned JS + SWR CDN/Firebase Cache + Fresh HTML Priority + Live Cloud API)
+const CACHE_NAME = 'study-tracker-shell-v2.18.47-b2235';
 const SHELL_ASSETS = [
   '/',
   '/manifest.json',
   '/icon-192.png',
   '/icon-512.png',
   '/favicon.png',
-  '/app-1.js?v=2.18.46&b=2234',
-  '/app-2.js?v=2.18.46&b=2234',
-  '/app-3.js?v=2.18.46&b=2234',
-  '/app-4.js?v=2.18.46&b=2234',
-  '/clock-notify-engine.js?v=2.18.46&b=2234',
-  '/firebase-boot.js?v=2.18.46&b=2234'
+  '/app-1.js?v=2.18.47&b=2235',
+  '/app-2.js?v=2.18.47&b=2235',
+  '/app-3.js?v=2.18.47&b=2235',
+  '/app-4.js?v=2.18.47&b=2235',
+  '/clock-notify-engine.js?v=2.18.47&b=2235',
+  '/firebase-boot.js?v=2.18.47&b=2235'
 ];
 
 const TRUSTED_CDN_HOSTS = new Set([
@@ -73,7 +73,7 @@ self.addEventListener('fetch', event => {
 
   // 3. Versioned app JS bundles (/app-*.js?v=...&b=..., /firebase-boot.js?v=...&b=...) & static icons:
   // Immutable per build -> Cache-First (0ms on refresh; automatically busts on every version deploy!)
-  const isVersionedBundle = /^\/(app-[1234]|firebase-boot)\.js$/i.test(url.pathname) && url.search.includes('v=');
+  const isVersionedBundle = /^\/(app-[1234]|clock-notify-engine|firebase-boot)\.js$/i.test(url.pathname) && url.search.includes('v=');
   const isStaticAsset = /\.(png|ico|svg|webp|woff2?)$/i.test(url.pathname) || url.pathname === '/manifest.json';
   if (isVersionedBundle || isStaticAsset) {
     event.respondWith(

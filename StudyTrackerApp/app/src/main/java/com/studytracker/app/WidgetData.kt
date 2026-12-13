@@ -43,6 +43,8 @@ object WidgetData {
     private const val KEY_OPACITY = "opacity"          // 30..100 (%)
     private const val KEY_TEXTSCALE = "text_scale"     // 60..180 (%)
     private const val KEY_DENSITY = "card_density"     // compact | normal | large
+    private const val KEY_BULLET_STYLE = "bullet_style" // circle | square | diamond | arrow
+    private const val KEY_BULLET_SIZE = "bullet_size"   // 60..180 (%)
     private const val KEY_BUSY = "refreshing"
 
     fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
@@ -116,6 +118,69 @@ object WidgetData {
         prefs(ctx).edit().putString(KEY_DENSITY, clean).apply()
     }
 
+    private fun cleanBulletStyle(raw: String?): String = when (raw?.trim()?.lowercase(Locale.US)) {
+        "square", "diamond", "arrow" -> raw.trim().lowercase(Locale.US)
+        else -> "circle"
+    }
+
+    fun bulletStyle(ctx: Context): String =
+        cleanBulletStyle(prefs(ctx).getString(KEY_BULLET_STYLE, "circle"))
+
+    fun saveBulletStyle(ctx: Context, style: String) {
+        prefs(ctx).edit().putString(KEY_BULLET_STYLE, cleanBulletStyle(style)).apply()
+    }
+
+    fun bulletStyle(ctx: Context, kind: String): String {
+        if (kind.isNotBlank()) {
+            val ov = widgetBulletStyleOverride(ctx, kind)
+            if (ov.isNotEmpty()) return ov
+        }
+        return bulletStyle(ctx)
+    }
+
+    fun widgetBulletStyleOverride(ctx: Context, kind: String): String {
+        if (kind.isBlank()) return ""
+        val v = prefs(ctx).getString("bullet_style_$kind", "") ?: ""
+        return if (v == "circle" || v == "square" || v == "diamond" || v == "arrow") v else ""
+    }
+
+    fun saveWidgetBulletStyleOverride(ctx: Context, kind: String, style: String) {
+        if (kind.isBlank()) return
+        val ed = prefs(ctx).edit()
+        val s = style.trim().lowercase(Locale.US)
+        if (s.isEmpty() || s == "auto") ed.remove("bullet_style_$kind")
+        else ed.putString("bullet_style_$kind", cleanBulletStyle(s))
+        ed.apply()
+    }
+
+    fun bulletSize(ctx: Context): Int = prefs(ctx).getInt(KEY_BULLET_SIZE, 100).coerceIn(60, 180)
+
+    fun saveBulletSize(ctx: Context, pct: Int) {
+        prefs(ctx).edit().putInt(KEY_BULLET_SIZE, pct.coerceIn(60, 180)).apply()
+    }
+
+    fun bulletSize(ctx: Context, kind: String): Int {
+        if (kind.isNotBlank()) {
+            val ov = widgetBulletSizeOverride(ctx, kind)
+            if (ov in 60..180) return ov
+        }
+        return bulletSize(ctx)
+    }
+
+    fun widgetBulletSizeOverride(ctx: Context, kind: String): Int {
+        if (kind.isBlank()) return 0
+        val v = prefs(ctx).getInt("bullet_size_$kind", 0)
+        return if (v in 60..180) v else 0
+    }
+
+    fun saveWidgetBulletSizeOverride(ctx: Context, kind: String, pct: Int) {
+        if (kind.isBlank()) return
+        val ed = prefs(ctx).edit()
+        if (pct <= 0) ed.remove("bullet_size_$kind")
+        else ed.putInt("bullet_size_$kind", pct.coerceIn(60, 180))
+        ed.apply()
+    }
+
     fun saveWidgetSize(ctx: Context, widgetId: Int, minW: Int, minH: Int) {
         if (widgetId <= 0) return
         prefs(ctx).edit().putString("w_size_$widgetId", "$minW,$minH").apply()
@@ -127,9 +192,14 @@ object WidgetData {
     }
 
     fun resetAllWidgetTextScales(ctx: Context) {
-        val ed = prefs(ctx).edit().putInt(KEY_TEXTSCALE, 100)
+        val ed = prefs(ctx).edit()
+            .putInt(KEY_TEXTSCALE, 100)
+            .putString(KEY_BULLET_STYLE, "circle")
+            .putInt(KEY_BULLET_SIZE, 100)
         for (k in arrayOf("day", "exam", "recruit", "other", "progress", "today", "todaytask", "clock")) {
             ed.remove("text_scale_$k")
+            ed.remove("bullet_style_$k")
+            ed.remove("bullet_size_$k")
         }
         ed.apply()
     }
@@ -1325,7 +1395,7 @@ object WidgetData {
                 1 -> "1 day left"
                 else -> "$days days left"
             }
-            list.add(days to RowItem("$name  ·  $whenTxt", false, "", "", marker = "none"))
+            list.add(days to RowItem("$name  ·  $whenTxt", false, "", "", marker = "bullet"))
         }
         list.sortBy { it.first }
         list.forEach { out.add(it.second) }

@@ -1,11 +1,12 @@
 /**
- * Study Tracker v2.18.46 — Official Clock Tab, Universal Per-Item Custom Ringtone Engine,
+ * Study Tracker v2.18.47 — Official Clock Tab (Alarms, Reminders, Timer, Stopwatch, Settings), Universal Per-Item Custom Ringtone Engine,
  * and Smart Android/Web Notification Center Engine.
  *
  * Modules exposed cleanly on `window`:
  *  - window.STRingtoneEngine   : Built-in WebAudio tones + IndexedDB MP3 + Android SAF MP3 + Android Phone Ringtone Picker
- *  - window.STClockEngine      : Official Clock Tab (Alarms, Reminders, Stopwatch w/ Laps, Clock Settings)
- *  - window.STSmartNotify      : Smart 6-Category Notification Engine + Quiet Hours (22:00-06:00) + Anti-Spam Caps + Control Panel UI
+ *  - window.STClockEngine      : Official Clock Tab (Alarms, Reminders, Timer, Stopwatch w/ Laps, Clock Settings)
+ *  - window.STClockTimer       : Pomodoro & Custom Study Timer inside Clock Tab (Hours/Min + Custom Ringtone)
+ *  - window.STSmartNotify      : Smart 6-Category Notification Engine + Quiet Hours (22:00-06:00) + Anti-Spam Caps + Closed-App Test
  *  - window.renderClockPage    : Page renderer called by navigateTo('clock')
  */
 (function () {
@@ -824,6 +825,480 @@
         `;
     };
 
+    // =========================================================================
+    // 3B. CLOCK STUDY TIMER ENGINE (Pomodoro + Custom Hours/Min + Ringtone)
+    // =========================================================================
+    const TIMER_STORAGE_KEY = 'study_tracker_cm_timer_v245';
+    const TIMER_TONE_KEY = 'st_cm_timer_tone_v1';
+    const TIMER_PRESETS = [
+        { id: 'pomo25', focus: 25, brk: 5, labelEn: '25 / 5', labelHi: '25 / 5 (क्लासिक)' },
+        { id: 'pomo50', focus: 50, brk: 10, labelEn: '50 / 10', labelHi: '50 / 10 (डीप स्टडी)' },
+        { id: 'pomo45', focus: 45, brk: 15, labelEn: '45 / 15', labelHi: '45 / 15 (संतुलित)' }
+    ];
+    const TIMER_CHIPS = [
+        { mins: 15, label: '15m' },
+        { mins: 30, label: '30m' },
+        { mins: 45, label: '45m' },
+        { mins: 60, label: '1h' },
+        { mins: 90, label: '1.5h' },
+        { mins: 120, label: '2h' }
+    ];
+    const defaultTimerState = () => ({
+        mode: 'pomodoro',
+        presetId: 'pomo25',
+        phase: 'focus',
+        customMinutes: 30,
+        customLabel: '',
+        totalSeconds: 25 * 60,
+        remainingSeconds: 25 * 60,
+        running: false,
+        endTimeMs: 0,
+        soundEnabled: true,
+        completedSessions: 0,
+        completedDate: getTodayISO()
+    });
+    let timerState = defaultTimerState();
+    let timerTickHandle = null;
+
+    const clampCustomMins = (v) => Math.max(1, Math.min(720, parseInt(v, 10) || 1));
+    const saveTimerState = () => {
+        try { localStorage.setItem(TIMER_STORAGE_KEY, JSON.stringify(timerState)); } catch (_) {}
+    };
+    const loadTimerState = () => {
+        try {
+            const raw = localStorage.getItem(TIMER_STORAGE_KEY);
+            if (!raw) return;
+            const parsed = JSON.parse(raw);
+            if (parsed && typeof parsed === 'object') {
+                timerState = Object.assign(defaultTimerState(), parsed);
+                const today = getTodayISO();
+                if (timerState.completedDate !== today) {
+                    timerState.completedDate = today;
+                    timerState.completedSessions = 0;
+                }
+                if (timerState.running && timerState.endTimeMs > 0) {
+                    const left = Math.ceil((timerState.endTimeMs - Date.now()) / 1000);
+                    if (left <= 0) {
+                        timerState.running = false;
+                        timerState.endTimeMs = 0;
+                        timerState.remainingSeconds = 0;
+                    } else {
+                        timerState.remainingSeconds = left;
+                    }
+                }
+            }
+        } catch (_) {}
+    };
+    const formatTimerMMSS = (sec) => {
+        const s = Math.max(0, Math.floor(Number(sec) || 0));
+        const hrs = Math.floor(s / 3600);
+        const mins = Math.floor((s % 3600) / 60);
+        const rem = s % 60;
+        const p = (n) => String(n).padStart(2, '0');
+        return hrs > 0 ? `${p(hrs)}:${p(mins)}:${p(rem)}` : `${p(mins)}:${p(rem)}`;
+    };
+    const getSavedTimerTone = () => {
+        try {
+            const parsed = JSON.parse(localStorage.getItem(TIMER_TONE_KEY) || 'null');
+            if (parsed) return normalizeTone(parsed);
+        } catch (_) {}
+        return normalizeTone(ensureClockData().settings.defaultTone);
+    };
+    const playTimerRingtone = (forcePlay) => {
+        if (!forcePlay && !timerState.soundEnabled) return;
+        previewTone(getSavedTimerTone(), false);
+    };
+    const syncAndroidNativeTimer = (scheduleIt) => {
+        try {
+            const hi = isHindi();
+            const label = timerState.mode === 'custom'
+                ? (timerState.customLabel.trim() || (hi ? 'कस्टम स्टडी टाइमर' : 'Custom Study Timer'))
+                : (timerState.phase === 'focus'
+                    ? (hi ? 'Pomodoro फोकस पूरा!' : 'Pomodoro Focus Complete!')
+                    : (hi ? 'ब्रेक समाप्त — पढ़ाई शुरू करें!' : 'Break Over — Back to Study!'));
+            const body = timerState.mode === 'custom'
+                ? (hi ? 'आपका स्टडी टाइमर पूरा हो गया है।' : 'Your custom study timer session is complete.')
+                : (timerState.phase === 'focus'
+                    ? (hi ? 'शानदार! अब छोटा ब्रेक लें।' : 'Great job! Take a short break now.')
+                    : (hi ? 'नया फोकस सेशन शुरू करने के लिए तैयार रहें।' : 'Ready for your next focus session.'));
+            if (window.ClassMateAlarm && typeof window.ClassMateAlarm.cancelTimer === 'function') {
+                if (!scheduleIt) {
+                    window.ClassMateAlarm.cancelTimer();
+                } else if (timerState.remainingSeconds > 0 && typeof window.ClassMateAlarm.scheduleTimer === 'function') {
+                    window.ClassMateAlarm.scheduleTimer(timerState.remainingSeconds, label, body);
+                }
+            }
+        } catch (_) {}
+    };
+    const syncFloatingTimerPill = () => {
+        try {
+            const activePage = window.activePageId || document.querySelector('.page.active')?.id?.replace('page-', '') || 'home';
+            const onClockTimer = activePage === 'clock' && clockSubTab === 'timer';
+            const shouldShow = Boolean(timerState.running && !onClockTimer);
+            let pill = document.getElementById('st-floating-timer-pill-v247');
+            if (!shouldShow) {
+                if (pill) pill.remove();
+                return;
+            }
+            if (!pill) {
+                pill = document.createElement('button');
+                pill.id = 'st-floating-timer-pill-v247';
+                pill.type = 'button';
+                pill.className = 'fixed bottom-20 lg:bottom-6 left-4 z-[55] flex items-center gap-2 px-3.5 py-2 min-h-[40px] rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-lg border border-indigo-400/50 transition active:scale-95 cursor-pointer tabular-nums';
+                pill.setAttribute('aria-label', 'Open running Study Timer in Clock');
+                pill.onclick = () => {
+                    clockSubTab = 'timer';
+                    if (typeof window.navigateTo === 'function') window.navigateTo('clock');
+                    renderClockPage();
+                };
+                document.body.appendChild(pill);
+            }
+            const prefix = timerState.mode === 'pomodoro' && timerState.phase === 'break' ? '☕' : '⏲️';
+            pill.textContent = `${prefix} ${formatTimerMMSS(timerState.remainingSeconds)}`;
+        } catch (_) {}
+    };
+    const updateTimerLiveDomOnly = () => {
+        const timeEl = document.getElementById('clk-timer-display');
+        const barEl = document.getElementById('clk-timer-progress-bar');
+        const statusEl = document.getElementById('clk-timer-status-text');
+        const toggleBtn = document.getElementById('clk-timer-start-pause');
+        const hi = isHindi();
+        if (timeEl) timeEl.textContent = formatTimerMMSS(timerState.remainingSeconds);
+        if (barEl) {
+            const pct = timerState.totalSeconds > 0
+                ? Math.max(0, Math.min(100, Math.round(((timerState.totalSeconds - timerState.remainingSeconds) / timerState.totalSeconds) * 100)))
+                : 0;
+            barEl.style.width = `${pct}%`;
+        }
+        if (statusEl) {
+            if (timerState.running) {
+                statusEl.textContent = timerState.mode === 'custom'
+                    ? (timerState.customLabel.trim() || (hi ? 'कस्टम टाइमर चल रहा है...' : 'Custom timer running...'))
+                    : (timerState.phase === 'focus' ? (hi ? 'फोकस सेशन चल रहा है' : 'Focus session running') : (hi ? 'ब्रेक टाइम चल रहा है' : 'Break time running'));
+            } else {
+                statusEl.textContent = timerState.mode === 'custom'
+                    ? (timerState.customLabel.trim() || (hi ? 'कस्टम स्टडी टाइमर तैयार' : 'Custom study timer ready'))
+                    : (timerState.phase === 'focus' ? (hi ? 'फोकस के लिए तैयार' : 'Ready to focus') : (hi ? 'ब्रेक के लिए तैयार' : 'Ready for break'));
+            }
+        }
+        if (toggleBtn) {
+            toggleBtn.textContent = timerState.running
+                ? (hi ? '⏸ रोकें' : '⏸ Pause')
+                : (timerState.remainingSeconds < timerState.totalSeconds && timerState.remainingSeconds > 0
+                    ? (hi ? '▶ जारी रखें' : '▶ Resume')
+                    : (hi ? '▶ शुरू करें' : '▶ Start'));
+        }
+        syncFloatingTimerPill();
+    };
+    const onTimerComplete = () => {
+        timerState.running = false;
+        timerState.endTimeMs = 0;
+        timerState.remainingSeconds = 0;
+        syncAndroidNativeTimer(false);
+        const hi = isHindi();
+        if (timerState.mode === 'custom' || timerState.phase === 'focus') {
+            timerState.completedSessions = (Number(timerState.completedSessions) || 0) + 1;
+        }
+        playTimerRingtone(false);
+        try { if (navigator.vibrate) navigator.vibrate([260, 120, 260, 120, 320]); } catch (_) {}
+
+        const notifTitle = timerState.mode === 'custom'
+            ? `⏲️ ${timerState.customLabel.trim() || (hi ? 'स्टडी टाइमर पूरा!' : 'Study Timer Done!')}`
+            : (timerState.phase === 'focus'
+                ? (hi ? '🎯 Pomodoro फोकस पूरा!' : '🎯 Pomodoro Focus Complete!')
+                : (hi ? '📚 ब्रेक खत्म — पढ़ाई शुरू करें!' : '📚 Break Over — Time to Study!'));
+        const notifBody = timerState.mode === 'custom'
+            ? (hi ? 'आपका कस्टम स्टडी सेशन पूरा हो गया है।' : 'Your custom study timer session is complete.')
+            : (timerState.phase === 'focus'
+                ? (hi ? 'शानदार मेहनत! अब छोटा ब्रेक लें।' : 'Great job! Take a short break now.')
+                : (hi ? 'अगला फोकस सेशन शुरू करने का समय।' : 'Ready for your next focus session.'));
+        try {
+            if (window.StudyTrackerDesktop && typeof window.StudyTrackerDesktop.notify === 'function') {
+                window.StudyTrackerDesktop.notify(notifTitle, notifBody);
+            } else if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
+                new Notification(notifTitle, { body: notifBody, icon: '/icon-192.png', tag: 'st-clock-study-timer' });
+            }
+        } catch (_) {}
+        toast(notifTitle, 'success');
+
+        if (timerState.mode === 'pomodoro') {
+            const preset = TIMER_PRESETS.find(p => p.id === timerState.presetId) || TIMER_PRESETS[0];
+            if (timerState.phase === 'focus') {
+                timerState.phase = 'break';
+                timerState.totalSeconds = preset.brk * 60;
+                timerState.remainingSeconds = preset.brk * 60;
+            } else {
+                timerState.phase = 'focus';
+                timerState.totalSeconds = preset.focus * 60;
+                timerState.remainingSeconds = preset.focus * 60;
+            }
+        } else {
+            const mins = clampCustomMins(timerState.customMinutes || 30);
+            timerState.totalSeconds = mins * 60;
+            timerState.remainingSeconds = mins * 60;
+        }
+        saveTimerState();
+        syncFloatingTimerPill();
+        if (clockSubTab === 'timer') renderClockPage();
+    };
+    const ensureTimerTicker = () => {
+        if (timerTickHandle) return;
+        timerTickHandle = setInterval(() => {
+            if (!timerState.running) {
+                syncFloatingTimerPill();
+                return;
+            }
+            const left = Math.ceil((timerState.endTimeMs - Date.now()) / 1000);
+            if (left <= 0) {
+                onTimerComplete();
+            } else {
+                timerState.remainingSeconds = left;
+                updateTimerLiveDomOnly();
+            }
+        }, 500);
+    };
+
+    window.STClockTimer = {
+        getState: () => timerState,
+        syncFloatingPill: syncFloatingTimerPill,
+        action(act, arg) {
+            const hi = isHindi();
+            if (act === 'mode') {
+                timerState.running = false;
+                timerState.endTimeMs = 0;
+                syncAndroidNativeTimer(false);
+                timerState.mode = arg === 'custom' ? 'custom' : 'pomodoro';
+                if (timerState.mode === 'pomodoro') {
+                    const preset = TIMER_PRESETS.find(p => p.id === timerState.presetId) || TIMER_PRESETS[0];
+                    timerState.phase = 'focus';
+                    timerState.totalSeconds = preset.focus * 60;
+                    timerState.remainingSeconds = preset.focus * 60;
+                } else {
+                    const mins = clampCustomMins(timerState.customMinutes || 30);
+                    timerState.totalSeconds = mins * 60;
+                    timerState.remainingSeconds = mins * 60;
+                }
+            } else if (act === 'preset') {
+                const preset = TIMER_PRESETS.find(p => p.id === arg) || TIMER_PRESETS[0];
+                timerState.running = false;
+                timerState.endTimeMs = 0;
+                syncAndroidNativeTimer(false);
+                timerState.mode = 'pomodoro';
+                timerState.presetId = preset.id;
+                timerState.phase = 'focus';
+                timerState.totalSeconds = preset.focus * 60;
+                timerState.remainingSeconds = preset.focus * 60;
+            } else if (act === 'phase') {
+                const preset = TIMER_PRESETS.find(p => p.id === timerState.presetId) || TIMER_PRESETS[0];
+                timerState.running = false;
+                timerState.endTimeMs = 0;
+                syncAndroidNativeTimer(false);
+                timerState.phase = arg === 'break' ? 'break' : 'focus';
+                const mins = timerState.phase === 'break' ? preset.brk : preset.focus;
+                timerState.totalSeconds = mins * 60;
+                timerState.remainingSeconds = mins * 60;
+            } else if (act === 'customHM') {
+                const hrEl = document.getElementById('clk-timer-custom-hrs');
+                const mnEl = document.getElementById('clk-timer-custom-mins');
+                const h = Math.max(0, Math.min(12, parseInt(hrEl ? hrEl.value : '0', 10) || 0));
+                const m = Math.max(0, Math.min(59, parseInt(mnEl ? mnEl.value : '0', 10) || 0));
+                const totalMins = clampCustomMins(h * 60 + m);
+                timerState.customMinutes = totalMins;
+                if (!timerState.running && timerState.mode === 'custom') {
+                    timerState.totalSeconds = totalMins * 60;
+                    timerState.remainingSeconds = totalMins * 60;
+                }
+            } else if (act === 'customMinutes') {
+                const mins = clampCustomMins(arg);
+                timerState.customMinutes = mins;
+                timerState.mode = 'custom';
+                if (!timerState.running) {
+                    timerState.totalSeconds = mins * 60;
+                    timerState.remainingSeconds = mins * 60;
+                }
+            } else if (act === 'customLabel') {
+                timerState.customLabel = String(arg || '').slice(0, 60);
+            } else if (act === 'toggle') {
+                if (timerState.running) {
+                    timerState.remainingSeconds = Math.max(1, Math.ceil((timerState.endTimeMs - Date.now()) / 1000));
+                    timerState.running = false;
+                    timerState.endTimeMs = 0;
+                    syncAndroidNativeTimer(false);
+                } else {
+                    if (timerState.remainingSeconds <= 0) timerState.remainingSeconds = timerState.totalSeconds || 1500;
+                    try {
+                        if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
+                            Notification.requestPermission().catch(() => {});
+                        }
+                    } catch (_) {}
+                    timerState.running = true;
+                    timerState.endTimeMs = Date.now() + timerState.remainingSeconds * 1000;
+                    syncAndroidNativeTimer(true);
+                    ensureTimerTicker();
+                }
+            } else if (act === 'reset') {
+                timerState.running = false;
+                timerState.endTimeMs = 0;
+                syncAndroidNativeTimer(false);
+                if (timerState.mode === 'pomodoro') {
+                    const preset = TIMER_PRESETS.find(p => p.id === timerState.presetId) || TIMER_PRESETS[0];
+                    const mins = timerState.phase === 'break' ? preset.brk : preset.focus;
+                    timerState.totalSeconds = mins * 60;
+                    timerState.remainingSeconds = mins * 60;
+                } else {
+                    const mins = clampCustomMins(timerState.customMinutes || 30);
+                    timerState.totalSeconds = mins * 60;
+                    timerState.remainingSeconds = mins * 60;
+                }
+            } else if (act === 'sound') {
+                timerState.soundEnabled = !timerState.soundEnabled;
+                if (timerState.soundEnabled) playTimerRingtone(true);
+            } else if (act === 'testAlert') {
+                playTimerRingtone(true);
+                try { if (navigator.vibrate) navigator.vibrate([140, 80, 140]); } catch (_) {}
+                toast(hi ? '🔔 टाइमर टेस्ट अलर्ट बजाया गया!' : '🔔 Timer test alert played!', 'success');
+                return;
+            }
+            saveTimerState();
+            syncFloatingTimerPill();
+            renderClockPage();
+        }
+    };
+
+    const renderTimerTab = (hi) => {
+        const pct = timerState.totalSeconds > 0
+            ? Math.max(0, Math.min(100, Math.round(((timerState.totalSeconds - timerState.remainingSeconds) / timerState.totalSeconds) * 100)))
+            : 0;
+        const isAndroidNative = Boolean(window.ClassMateAlarm && typeof window.ClassMateAlarm.scheduleTimer === 'function');
+        const isWindowsDesktop = Boolean(window.StudyTrackerDesktop);
+        const alertChannelLabel = isAndroidNative
+            ? (hi ? 'Android बैकग्राउंड अलार्म सक्रिय' : 'Android background alarm active')
+            : (isWindowsDesktop
+                ? (hi ? 'Windows डेस्कटॉप अलर्ट सक्रिय' : 'Windows desktop alert active')
+                : (hi ? 'साउंड + ब्राउज़र नोटिफिकेशन' : 'Sound + browser notification'));
+
+        const curCustomMins = clampCustomMins(timerState.customMinutes || 30);
+        const customHrsVal = Math.floor(curCustomMins / 60);
+        const customMinsVal = curCustomMins % 60;
+        const savedTimerTone = getSavedTimerTone();
+
+        window.STRingtoneEngine.registerChangeHook('clock-timer', (t) => {
+            try { localStorage.setItem(TIMER_TONE_KEY, JSON.stringify(t)); } catch (_) {}
+            if (hasAndroidBridge() && typeof window.AndroidAlarm.setTimerTone === 'function') {
+                try { window.AndroidAlarm.setTimerTone(JSON.stringify(t)); } catch (_) {}
+            }
+        });
+
+        return `
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm space-y-4">
+                <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                    <div class="min-w-0 flex-1 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <h3 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white tracking-tight">
+                                    ⏲️ ${hi ? 'स्टडी टाइमर (Pomodoro + Custom)' : 'Study Timer (Pomodoro + Custom)'}
+                                </h3>
+                                <p id="clk-timer-status-text" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                                    ${timerState.running
+                                        ? (timerState.mode === 'custom'
+                                            ? (esc(timerState.customLabel) || (hi ? 'कस्टम टाइमर चल रहा है...' : 'Custom timer running...'))
+                                            : (timerState.phase === 'focus' ? (hi ? 'फोकस सेशन चल रहा है' : 'Focus session running') : (hi ? 'ब्रेक टाइम चल रहा है' : 'Break time running')))
+                                        : (timerState.mode === 'custom'
+                                            ? (esc(timerState.customLabel) || (hi ? 'कस्टम स्टडी टाइमर तैयार' : 'Custom study timer ready'))
+                                            : (timerState.phase === 'focus' ? (hi ? 'फोकस के लिए तैयार' : 'Ready to focus') : (hi ? 'ब्रेक के लिए तैयार' : 'Ready for break')))}
+                                </p>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400 tabular-nums mr-1">
+                                    ${hi ? 'आज पूर्ण:' : 'Today:'} ${timerState.completedSessions}
+                                </span>
+                                <button type="button" onclick="window.STClockTimer.action('testAlert')" class="min-h-[42px] px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer">
+                                    🔔 ${hi ? 'टेस्ट' : 'Test'}
+                                </button>
+                                <button type="button" onclick="window.STClockTimer.action('sound')" aria-label="Toggle Sound" class="min-h-[42px] min-w-[42px] px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer">
+                                    ${timerState.soundEnabled ? '🔊' : '🔇'}
+                                </button>
+                            </div>
+                        </div>
+
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button" onclick="window.STClockTimer.action('mode','pomodoro')" class="min-h-[44px] px-3 rounded-xl text-xs font-extrabold border transition cursor-pointer ${timerState.mode === 'pomodoro' ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'}">
+                                🍅 Pomodoro
+                            </button>
+                            <button type="button" onclick="window.STClockTimer.action('mode','custom')" class="min-h-[44px] px-3 rounded-xl text-xs font-extrabold border transition cursor-pointer ${timerState.mode === 'custom' ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'}">
+                                ⚙️ ${hi ? 'कस्टम टाइमर' : 'Custom Timer'}
+                            </button>
+                        </div>
+
+                        ${timerState.mode === 'pomodoro' ? `
+                            <div class="flex flex-wrap items-center gap-2">
+                                ${TIMER_PRESETS.map(p => `
+                                    <button type="button" onclick="window.STClockTimer.action('preset','${p.id}')" class="min-h-[42px] px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${timerState.presetId === p.id ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-400 dark:border-indigo-700' : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'}">
+                                        ${hi ? p.labelHi : p.labelEn}
+                                    </button>
+                                `).join('')}
+                                <div class="flex items-center gap-1.5 sm:ml-auto">
+                                    <button type="button" onclick="window.STClockTimer.action('phase','focus')" class="min-h-[42px] px-3 rounded-xl text-xs font-bold border cursor-pointer ${timerState.phase === 'focus' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'}">${hi ? 'फोकस' : 'Focus'}</button>
+                                    <button type="button" onclick="window.STClockTimer.action('phase','break')" class="min-h-[42px] px-3 rounded-xl text-xs font-bold border cursor-pointer ${timerState.phase === 'break' ? 'bg-amber-500 text-slate-950 border-amber-500' : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'}">${hi ? 'ब्रेक' : 'Break'}</button>
+                                </div>
+                            </div>
+                        ` : `
+                            <div class="space-y-2.5">
+                                <div class="grid grid-cols-2 sm:grid-cols-12 gap-2">
+                                    <div class="sm:col-span-3 flex items-center gap-1.5">
+                                        <input id="clk-timer-custom-hrs" type="number" min="0" max="12" value="${customHrsVal}" onchange="window.STClockTimer.action('customHM')" aria-label="Hours" class="w-full min-h-[44px] px-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm font-bold tabular-nums" />
+                                        <span class="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">${hi ? 'घंटा' : 'hr'}</span>
+                                    </div>
+                                    <div class="sm:col-span-3 flex items-center gap-1.5">
+                                        <input id="clk-timer-custom-mins" type="number" min="0" max="59" value="${customMinsVal}" onchange="window.STClockTimer.action('customHM')" aria-label="Minutes" class="w-full min-h-[44px] px-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm font-bold tabular-nums" />
+                                        <span class="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">${hi ? 'मिनट' : 'min'}</span>
+                                    </div>
+                                    <div class="col-span-2 sm:col-span-6">
+                                        <input type="text" maxlength="60" value="${esc(timerState.customLabel)}" placeholder="${hi ? 'सेशन का नाम (जैसे Physics Revision)' : 'Session label (e.g. Physics Revision)'}" onchange="window.STClockTimer.action('customLabel', this.value)" class="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs sm:text-sm" />
+                                    </div>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    ${TIMER_CHIPS.map(c => `
+                                        <button type="button" onclick="window.STClockTimer.action('customMinutes', ${c.mins})" class="min-h-[36px] px-2.5 rounded-lg text-xs font-bold border transition cursor-pointer ${curCustomMins === c.mins ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'}">
+                                            ${c.label}
+                                        </button>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        `}
+                    </div>
+
+                    <div class="lg:w-[270px] shrink-0 flex flex-col items-center justify-center p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80">
+                        <div id="clk-timer-display" class="text-4xl sm:text-5xl font-black tracking-tight text-slate-900 dark:text-white tabular-nums leading-none">
+                            ${formatTimerMMSS(timerState.remainingSeconds)}
+                        </div>
+                        <div class="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden mt-3 mb-3">
+                            <div id="clk-timer-progress-bar" class="h-full bg-indigo-600 dark:bg-indigo-400 transition-all duration-300" style="width:${pct}%"></div>
+                        </div>
+                        <div class="w-full grid grid-cols-2 gap-2">
+                            <button id="clk-timer-start-pause" type="button" onclick="window.STClockTimer.action('toggle')" class="min-h-[44px] px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-extrabold shadow-sm transition active:scale-95 cursor-pointer">
+                                ${timerState.running
+                                    ? (hi ? '⏸ रोकें' : '⏸ Pause')
+                                    : (timerState.remainingSeconds < timerState.totalSeconds && timerState.remainingSeconds > 0
+                                        ? (hi ? '▶ जारी रखें' : '▶ Resume')
+                                        : (hi ? '▶ शुरू करें' : '▶ Start'))}
+                            </button>
+                            <button type="button" onclick="window.STClockTimer.action('reset')" class="min-h-[44px] px-3 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 text-xs sm:text-sm font-bold transition active:scale-95 cursor-pointer">
+                                ↺ ${hi ? 'रीसेट' : 'Reset'}
+                            </button>
+                        </div>
+                        <div class="mt-2 text-[11px] text-slate-500 dark:text-slate-400 text-center">
+                            🔔 ${alertChannelLabel}
+                        </div>
+                    </div>
+                </div>
+                <div class="pt-3 border-t border-slate-200/70 dark:border-slate-700/70">
+                    ${renderTonePickerBlock('clock-timer', savedTimerTone)}
+                </div>
+            </div>
+        `;
+    };
+
     const renderClockSettingsTab = (cd, hi) => {
         const st = cd.settings;
         window.STRingtoneEngine.registerChangeHook('clock-default', (tone) => {
@@ -898,7 +1373,7 @@
                 </div>
                 <div class="w-full max-w-md grid grid-cols-2 gap-3 pb-4">
                     <button type="button" onclick="window.STClockEngine.snoozeRinging()" class="min-h-[52px] rounded-2xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-sm cursor-pointer">💤 Snooze</button>
-                    <button type="button" onclick="window.STClockEngine.dismissRinging()" class="min-h-[52px] rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-black text-sm cursor-pointer">✅ Dismiss</button>
+                    <button type="button" aria-label="Close alarm" onclick="window.STClockEngine.dismissRinging()" class="min-h-[52px] rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-black text-sm cursor-pointer">✅ Dismiss</button>
                 </div>
             `;
             document.body.appendChild(ov);
@@ -927,17 +1402,21 @@
         const tabs = [
             { id: 'alarms', icon: '⏰', label: hi ? 'अलार्म' : 'Alarms', count: cd.alarms.filter(a => a.enabled).length },
             { id: 'reminders', icon: '🔔', label: hi ? 'रिमाइंडर' : 'Reminders', count: cd.reminders.filter(r => r.enabled).length },
+            { id: 'timer', icon: '⏲️', label: hi ? 'टाइमर' : 'Timer', count: timerState.running ? 1 : 0 },
             { id: 'stopwatch', icon: '⏱️', label: hi ? 'स्टॉपवॉच' : 'Stopwatch', count: 0 },
             { id: 'settings', icon: '⚙️', label: hi ? 'सेटिंग्स' : 'Settings', count: 0 }
         ];
+        const activeTabObj = tabs.find(t => t.id === clockSubTab) || tabs[0];
 
         const bodyHtml = clockSubTab === 'alarms'
             ? renderAlarmsTab(cd, hi)
             : clockSubTab === 'reminders'
                 ? renderRemindersTab(cd, hi)
-                : clockSubTab === 'stopwatch'
-                    ? renderStopwatchTab(hi)
-                    : renderClockSettingsTab(cd, hi);
+                : clockSubTab === 'timer'
+                    ? renderTimerTab(hi)
+                    : clockSubTab === 'stopwatch'
+                        ? renderStopwatchTab(hi)
+                        : renderClockSettingsTab(cd, hi);
 
         root.innerHTML = `
             <div class="max-w-5xl mx-auto space-y-4 pb-6">
@@ -957,15 +1436,20 @@
                     </div>
                 </div>
 
-                <!-- Sub-Tab Bar (44px+ touch targets, 4 columns responsive) -->
-                <div class="grid grid-cols-4 gap-1.5 sm:gap-2 p-1.5 rounded-2xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80">
-                    ${tabs.map(t => `
-                        <button type="button" onclick="window.STClockEngine.setTab('${t.id}')" class="min-h-[44px] px-2 py-2 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1 transition cursor-pointer ${clockSubTab === t.id ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-300 shadow-sm' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}">
-                            <span>${t.icon}</span>
-                            <span class="truncate">${t.label}</span>
-                            ${t.count > 0 ? `<span class="hidden sm:inline-flex items-center justify-center min-w-[18px] h-[18px] px-1 rounded-full bg-indigo-600 text-white text-[10px]">${t.count}</span>` : ''}
-                        </button>
-                    `).join('')}
+                <!-- 5-Tab Bar: Large Crisp Icons on Mobile (Zero '...' Truncation) + Icon & Full Text on PC -->
+                <div class="space-y-1.5">
+                    <div class="grid grid-cols-5 gap-1.5 sm:gap-2 p-1.5 rounded-2xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/80">
+                        ${tabs.map(t => `
+                            <button type="button" onclick="window.STClockEngine.setTab('${t.id}')" title="${esc(t.label)}" aria-label="${esc(t.label)}" class="relative min-h-[48px] sm:min-h-[44px] px-1 sm:px-2.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition cursor-pointer ${clockSubTab === t.id ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-300 shadow-sm ring-1 ring-indigo-500/20' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}">
+                                <span class="text-xl sm:text-base leading-none">${t.icon}</span>
+                                <span class="hidden sm:inline">${t.label}</span>
+                                ${t.count > 0 ? `<span class="inline-flex items-center justify-center min-w-[16px] sm:min-w-[18px] h-[16px] sm:h-[18px] px-1 rounded-full bg-indigo-600 text-white text-[9px] sm:text-[10px] font-black">${t.count}</span>` : ''}
+                            </button>
+                        `).join('')}
+                    </div>
+                    <div class="sm:hidden text-center text-[11px] font-extrabold tracking-wide text-indigo-600 dark:text-indigo-300">
+                        ${activeTabObj.icon} ${esc(activeTabObj.label)}
+                    </div>
                 </div>
 
                 <!-- Active Sub-Tab Body -->
@@ -1572,7 +2056,10 @@
                     🔓 ${hi ? 'परमिशन चालू करें (Enable)' : 'Enable Permission'}
                 </button>
                 <button type="button" onclick="window.STSmartNotify.sendTest()" class="min-h-[42px] px-3.5 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold cursor-pointer">
-                    🧪 ${hi ? 'टेस्ट नोटिफिकेशन भेजें' : 'Send Test Notification'}
+                    🧪 ${hi ? 'तुरंत टेस्ट भेजें' : 'Send Test Now'}
+                </button>
+                <button type="button" onclick="window.STSmartNotify.sendClosedAppTest()" class="min-h-[42px] px-3.5 rounded-xl bg-amber-600 hover:bg-amber-700 text-white text-xs font-extrabold cursor-pointer">
+                    ⏱️ ${hi ? '10s बंद-ऐप टेस्ट' : '10s Closed-App Test'}
                 </button>
                 <button type="button" onclick="window.navigateTo && window.navigateTo('clock')" class="min-h-[42px] px-3.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-extrabold cursor-pointer">
                     ⏰ ${hi ? 'Clock टैब खोलें' : 'Open Clock Tab'}
@@ -1674,6 +2161,21 @@
             previewTone(ensureClockData().settings.defaultTone, false);
             if (ok) toast(isHindi() ? '🔔 टेस्ट नोटिफिकेशन भेजा गया!' : '🔔 Test notification sent!', 'success');
         },
+        sendClosedAppTest() {
+            if (hasAndroidBridge() && typeof window.AndroidAlarm.scheduleTestSmartNotification === 'function') {
+                try {
+                    const ok = window.AndroidAlarm.scheduleTestSmartNotification(10);
+                    if (ok) {
+                        toast(isHindi() ? '⏱️ 10 सेकंड का टेस्ट शेड्यूल हुआ — अब ऐप पूरी तरह बंद कर दें, नोटिफिकेशन फिर भी आएगा!' : '⏱️ 10s closed-app alert scheduled — swipe app away now!', 'success');
+                        return;
+                    }
+                } catch (_) {}
+            }
+            setTimeout(() => {
+                this.sendTest();
+            }, 10000);
+            toast(isHindi() ? '⏱️ 10 सेकंड में वेब टेस्ट नोटिफिकेशन आएगा।' : '⏱️ Web test notification will fire in 10 seconds.', 'info');
+        },
         openFromClock() {
             if (typeof window.navigateTo === 'function') {
                 window.navigateTo('settings');
@@ -1756,32 +2258,7 @@
             window.triggerClassMateReminderDeliveryV304.__stTonePatched = true;
         }
 
-        // 5B. Inject Custom Ringtone Picker inside ClassMate Study Timer Card
-        if (typeof window.renderClassMateStudyTimerV245 === 'function' && !window.renderClassMateStudyTimerV245.__stTonePatched) {
-            const origTimerRender = window.renderClassMateStudyTimerV245;
-            window.renderClassMateStudyTimerV245 = function (container, hi) {
-                const res = origTimerRender.apply(this, arguments);
-                try {
-                    const card = document.getElementById('classmate-study-timer-card-v245');
-                    if (card && !card.querySelector('[data-tone-picker="cm-timer"]')) {
-                        let savedTimerTone = DEFAULT_TONE;
-                        try { savedTimerTone = normalizeTone(JSON.parse(localStorage.getItem('st_cm_timer_tone_v1') || 'null')); } catch (_) {}
-                        const wrap = document.createElement('div');
-                        wrap.className = 'mt-3 pt-3 border-t border-slate-200/70 dark:border-slate-700/70';
-                        wrap.innerHTML = renderTonePickerBlock('cm-timer', savedTimerTone);
-                        card.appendChild(wrap);
-                        window.STRingtoneEngine.registerChangeHook('cm-timer', (t) => {
-                            try { localStorage.setItem('st_cm_timer_tone_v1', JSON.stringify(t)); } catch (_) {}
-                            if (hasAndroidBridge() && typeof window.AndroidAlarm.setTimerTone === 'function') {
-                                try { window.AndroidAlarm.setTimerTone(JSON.stringify(t)); } catch (_) {}
-                            }
-                        });
-                    }
-                } catch (_) {}
-                return res;
-            };
-            window.renderClassMateStudyTimerV245.__stTonePatched = true;
-        }
+        // 5B removed (Study Timer now has its own dedicated 'clock-timer' ringtone picker inside Clock -> Timer tab).
 
         // 5C. Also allow custom MP3 / Phone Ringtone inside ClassMate Settings Drawer (#cm-setting-tone)
         const cmToneSelect = document.getElementById('cm-setting-tone');
@@ -1843,6 +2320,11 @@
             };
             window.saveData.__stClockSyncPatched = true;
         }
+
+        // Load Clock Study Timer state + start foreground ticker cleanly
+        loadTimerState();
+        if (timerState.running) ensureTimerTicker();
+        syncFloatingTimerPill();
 
         // Start foreground minute watcher + smart notification evaluation
         if (!clockTickInterval) {

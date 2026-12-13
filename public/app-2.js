@@ -55,11 +55,11 @@ document.addEventListener('DOMContentLoaded', () => {
             if (typeof caches !== 'undefined' && caches.keys) {
                 caches.keys().then(keys => {
                     keys.forEach(k => {
-                        if (k !== 'study-tracker-shell-v2.18.46-b2234') caches.delete(k).catch(() => {});
+                        if (k !== 'study-tracker-shell-v2.18.47-b2235') caches.delete(k).catch(() => {});
                     });
                 }).catch(() => {});
             }
-            const swUrl = '/sw.js?v=2.18.46&b=2234';
+            const swUrl = '/sw.js?v=2.18.47&b=2235';
             const reloadOnceForFreshAppV242 = (targetVer) => {
                 try {
                     const key = 'st_auto_reloaded_ver_v242';
@@ -161,7 +161,7 @@ document.addEventListener('DOMContentLoaded', () => {
         "current-affairs": ["1. National Affairs & Govt Schemes","2. International Summits & Treaties","3. Economy, Banking & GDP Updates","4. Sports Tournaments & Winners","5. Awards, Honors & Person in News","6. Science, Defence & Space Tech","7. Books, Authors & Important Days","8. State Initiatives & Indices Rankings"]
     };
 
-    const CURRENT_APP_VERSION = (typeof window !== 'undefined' && window.ST_APP_VERSION) ? String(window.ST_APP_VERSION) : "2.18.46";
+    const CURRENT_APP_VERSION = (typeof window !== 'undefined' && window.ST_APP_VERSION) ? String(window.ST_APP_VERSION) : "2.18.47";
     if (typeof window !== 'undefined') window.CURRENT_APP_VERSION = CURRENT_APP_VERSION; // Also compatible with legacy changelog check: const CURRENT_APP_VERSION_LEGACY = "20.9.1 (v2.9.1)"; // v3.0.0: Exam Full-Screen Reader Mode, Instant Day/Count Stability, Unified AI/MCP Hub, 238 Links Auto-Recovery, SMTP/Firebase Email Multi-Tier & 12 Backend Stability Guards
     // DPT feature completely removed in Fix Prompt #8
     const REVISION_EXCLUDED_SUBJECTS =['static-gk', 'संविधान-articles', 'maths-formulas'];
@@ -17654,6 +17654,11 @@ const getStatusClass = (status) => ({ 'Completed': 'bg-green-500/20 text-green-7
                 updatedAt: Date.now()
             });
             logActivity('file-signature', `New ${jobSector === 'private' ? 'Private Job' : 'Upcoming Recruitment'} added: "${name}"`);
+            try {
+                if (window.STSmartNotify && typeof window.STSmartNotify.notifyJobAdded === 'function') {
+                    window.STSmartNotify.notifyJobAdded(name, jobSector === 'private' ? 'Private Job' : 'Govt Recruitment');
+                }
+            } catch (_) {}
         }
 
         // Switch active Career sector to the saved item's sector so it is immediately visible
@@ -18653,6 +18658,7 @@ const resetApp = () => {
                 webPushSubscriptions: []
             };
             cleanFresh.intentionallyResetAt = Number(cleanFresh.intentionallyResetAt || Date.now());
+            cleanFresh.backupRestoredAt = 0;
             if (typeof data === 'object' && data) {
                 Object.keys(data).forEach((k) => { try { delete data[k]; } catch (_) {} });
                 Object.assign(data, cleanFresh);
@@ -18991,6 +18997,129 @@ window.restorePreResetBackup = restorePreResetBackup;
              reader.readAsText(file);
         };
 
+        const resolveAuthenticatedSyncKeyV247 = () => {
+            try {
+                if (window.currentUser) {
+                    const uk = String(window.currentUser.syncKey || window.currentUser.userId || window.currentUser.uid || '').trim();
+                    if (uk && !uk.startsWith('guest_local_') && uk !== 'default_user') return uk;
+                }
+            } catch (_) {}
+            try {
+                const rawAuth = localStorage.getItem('study_tracker_user_auth');
+                if (rawAuth) {
+                    const parsedAuth = JSON.parse(rawAuth);
+                    const ak = String(parsedAuth?.syncKey || parsedAuth?.userId || parsedAuth?.uid || '').trim();
+                    if (ak && !ak.startsWith('guest_local_') && ak !== 'default_user') return ak;
+                }
+            } catch (_) {}
+            try {
+                const lockedUid = String(localStorage.getItem('study_tracker_logged_in_uid_v213') || '').trim();
+                if (lockedUid && !lockedUid.startsWith('guest_local_') && lockedUid !== 'default_user') return lockedUid;
+            } catch (_) {}
+            try {
+                if (typeof mcpUserId !== 'undefined' && mcpUserId && !String(mcpUserId).startsWith('guest_local_') && mcpUserId !== 'default_user') {
+                    return String(mcpUserId).trim();
+                }
+            } catch (_) {}
+            try {
+                const lsUid = String(localStorage.getItem('study_tracker_mcp_user_id') || '').trim();
+                if (lsUid && !lsUid.startsWith('guest_local_') && lsUid !== 'default_user') return lsUid;
+            } catch (_) {}
+            return '';
+        };
+        window.resolveAuthenticatedSyncKeyV247 = resolveAuthenticatedSyncKeyV247;
+
+        const pushBackupPayloadToCloudV247 = async (payloadData, syncSource = 'full_backup_import') => {
+            const syncKey = resolveAuthenticatedSyncKeyV247();
+            if (!syncKey) {
+                return { ok: false, notSignedIn: true, error: 'कृपया पहले Email से Login करें ताकि बैकअप Cloud और MCP मॉडल्स में सेव हो सके।' };
+            }
+            const nowTs = Date.now();
+            payloadData.intentionallyResetAt = 0;
+            payloadData.backupRestoredAt = nowTs;
+            payloadData.updatedAt = nowTs;
+            payloadData.lastUpdated = nowTs;
+            if (!payloadData.settings || typeof payloadData.settings !== 'object') payloadData.settings = {};
+            payloadData.settings.updatedAt = nowTs;
+            const res = await fetch(`/api/user-data/${encodeURIComponent(syncKey)}`, {
+                method: 'POST',
+                headers: {
+                    'Content-Type': 'application/json',
+                    'X-Action': 'backup_restore'
+                },
+                body: JSON.stringify({
+                    data: payloadData,
+                    isBackupRestore: true,
+                    syncSource
+                })
+            });
+            let json = null;
+            try { json = await res.json(); } catch (_) {}
+            if (!res.ok || !json || !json.success) {
+                return { ok: false, syncKey, error: (json && json.error) || `HTTP ${res.status}` };
+            }
+            try {
+                if (typeof window.safeSetLocalStorageMainDbV212 === 'function') {
+                    window.safeSetLocalStorageMainDbV212(DB_KEY, payloadData);
+                } else {
+                    localStorage.setItem(DB_KEY, JSON.stringify(payloadData));
+                }
+                localStorage.setItem('study_tracker_mcp_user_id', syncKey);
+            } catch (_) {}
+            try {
+                if (window.AndroidSync && typeof window.AndroidSync.onUserDataSaved === 'function') {
+                    window.AndroidSync.onUserDataSaved(syncKey);
+                }
+            } catch (_) {}
+            try { if (typeof window.fetchAndRenderMcpDevices === 'function') window.fetchAndRenderMcpDevices(); } catch (_) {}
+            return { ok: true, syncKey, json };
+        };
+
+        window.pushCurrentLocalDataToCloudV247 = async () => {
+            const statusEl = document.getElementById('backup-cloud-mcp-status');
+            const btn = document.getElementById('push-local-to-cloud-mcp-btn');
+            const setStatus = (msg, isErr) => {
+                if (!statusEl) return;
+                statusEl.textContent = msg;
+                statusEl.classList.remove('hidden', 'text-emerald-200', 'text-rose-200', 'text-amber-200');
+                statusEl.classList.add(isErr ? 'text-rose-200' : 'text-emerald-200');
+            };
+            const syncKey = resolveAuthenticatedSyncKeyV247();
+            if (!syncKey) {
+                setStatus('⚠️ पहले अपने Email से Login करें (ताकि Cloud और MCP को आपका अकाउंट मिल सके)।', true);
+                if (typeof window.showToast === 'function') window.showToast('पहले Email से Login करें!', 'warning');
+                if (typeof window.openAuthModal === 'function') window.openAuthModal();
+                return false;
+            }
+            if (btn) btn.disabled = true;
+            setStatus('⏳ लोकल डेटा Cloud Firestore व MCP में पुश हो रहा है...', false);
+            try {
+                const payloadCopy = JSON.parse(JSON.stringify(data || {}));
+                const out = await pushBackupPayloadToCloudV247(payloadCopy, 'manual_push_to_cloud_mcp');
+                if (!out.ok) {
+                    setStatus('❌ Cloud सिंक विफल: ' + (out.error || 'Unknown error'), true);
+                    if (typeof window.showToast === 'function') window.showToast('Cloud sync failed: ' + (out.error || ''), 'error');
+                    return false;
+                }
+                if (typeof data !== 'undefined' && data) {
+                    data.intentionallyResetAt = 0;
+                    data.backupRestoredAt = payloadCopy.backupRestoredAt;
+                    data.updatedAt = payloadCopy.updatedAt;
+                    data.lastUpdated = payloadCopy.lastUpdated;
+                }
+                const c = out.json?.canonicalCounts || {};
+                const summary = `${c.subjects || 0} Subjects, ${c.exams || 0} Exams, ${c.upcomingRecruitments || 0} Jobs, ${c.notes || 0} Notes`;
+                setStatus(`✅ Cloud Firestore व MCP सिंक पूरा! (${summary})`, false);
+                if (typeof window.showToast === 'function') window.showToast('✅ सारा डेटा Cloud & MCP में सिंक हो गया!', 'success');
+                return true;
+            } catch (err) {
+                setStatus('❌ सिंक एरर: ' + (err?.message || err), true);
+                return false;
+            } finally {
+                if (btn) btn.disabled = false;
+            }
+        };
+
         const importFullBackup = (importedData, rawString) => {
             // Strong Validation
             if (!importedData || typeof importedData !== 'object' || !Array.isArray(importedData.subjects)) {
@@ -18998,30 +19127,37 @@ window.restorePreResetBackup = restorePreResetBackup;
                 return;
             }
 
-            showConfirmationModal('Restore Full Backup?', '⚠️ WARNING: This will DELETE all current data and replace it with the backup. This cannot be undone.', async () => {
+            showConfirmationModal('Restore Full Backup?', '⚠️ WARNING: यह आपके पुराने बैकअप डेटा को वापस लाएगा और सीधे Cloud Firestore व MCP AI मॉडल्स में भी सेव करेगा।', async () => {
                 try {
-                    // Force Save directly to Storage
+                    const nowTs = Date.now();
+                    importedData.intentionallyResetAt = 0;
+                    importedData.backupRestoredAt = nowTs;
+                    importedData.updatedAt = nowTs;
+                    importedData.lastUpdated = nowTs;
+                    if (!importedData.settings || typeof importedData.settings !== 'object') importedData.settings = {};
+                    importedData.settings.updatedAt = nowTs;
+
+                    // Update live in-memory `data` & LocalStorage cleanly
+                    if (typeof data !== 'undefined' && data) {
+                        Object.keys(data).forEach(k => delete data[k]);
+                        Object.assign(data, importedData);
+                    }
                     if (typeof window.safeSetLocalStorageMainDbV212 === 'function') {
                         window.safeSetLocalStorageMainDbV212(DB_KEY, importedData);
                     } else {
-                        const stringToSave = rawString || JSON.stringify(importedData);
-                        localStorage.setItem(DB_KEY, stringToSave);
-                    }
-                    
-                    // Sync immediately with server to prevent old server data from overwriting backup on reload
-                    try {
-                        const cleanUserId = encodeURIComponent((typeof mcpUserId !== 'undefined' ? mcpUserId : '') || 'default_user');
-                        await fetch(`/api/user-data/${cleanUserId}`, {
-                            method: 'POST',
-                            headers: { 'Content-Type': 'application/json' },
-                            body: JSON.stringify({ data: importedData }),
-                        });
-                    } catch (netErr) {
-                        console.warn('Backup cloud sync notice:', netErr);
+                        localStorage.setItem(DB_KEY, JSON.stringify(importedData));
                     }
 
-                    // Force Reload
-                    alert('✅ Backup Restored Successfully! The app will now reload.');
+                    // Push immediately with isBackupRestore: true to supersede any prior reset lock in Cloud & MCP!
+                    const cloudOut = await pushBackupPayloadToCloudV247(importedData, 'full_backup_import');
+                    if (cloudOut.notSignedIn) {
+                        alert('✅ Backup लोकल फोन में Restore हो गया!\n\n⚠️ अभी आप Email से Login नहीं हैं — Login करने के बाद Settings → Import/Export में "Push Local Data to Cloud & MCP" दबाएँ।');
+                    } else if (!cloudOut.ok) {
+                        alert('⚠️ Backup लोकल फोन में Restore हो गया, लेकिन Cloud सिंक में त्रुटि आई: ' + (cloudOut.error || 'Network error') + '\n\nकृपया इंटरनेट ऑन करके "Push Local Data to Cloud & MCP" बटन दबाएँ।');
+                    } else {
+                        const c = cloudOut.json?.canonicalCounts || {};
+                        alert(`✅ Backup Restored & Synced to Cloud + MCP AI Models!\n\n(${c.subjects || 0} Subjects • ${c.exams || 0} Exams • ${c.upcomingRecruitments || 0} Jobs • ${c.notes || 0} Notes)`);
+                    }
                     window.location.reload();
                 } catch (error) {
                      alert('❌ Import Failed: Storage might be full.');
@@ -19138,11 +19274,15 @@ window.restorePreResetBackup = restorePreResetBackup;
             }
 
             if (subjectsAdded > 0 || chaptersAdded > 0 || chaptersUpdated > 0) {
+                const nowTs = Date.now();
+                data.intentionallyResetAt = 0;
+                data.backupRestoredAt = Math.max(Number(data.backupRestoredAt || 0), nowTs);
+                data.updatedAt = nowTs;
                 const todayStr = getLocalDateString();
                 if (data.dailyPlan && data.dailyPlan[todayStr]) {
                     getOrGenerateDailyPlan(todayStr);
                 }
-                saveData();
+                saveData(true);
                 if (typeof applyTranslations === 'function') applyTranslations();
                 if (typeof renderSubjectsPage === 'function') renderSubjectsPage();
                 if (typeof renderHomePage === 'function') renderHomePage();
@@ -19150,9 +19290,21 @@ window.restorePreResetBackup = restorePreResetBackup;
             return { subjectsAdded, chaptersAdded, chaptersUpdated };
         };
 
+        const syncSelectiveImportToCloudV247 = async (importTag) => {
+            try {
+                if (resolveAuthenticatedSyncKeyV247()) {
+                    const out = await pushBackupPayloadToCloudV247(JSON.parse(JSON.stringify(data || {})), `selective_import_${importTag}`);
+                    if (out && out.ok && typeof window.showToast === 'function') {
+                        window.showToast('✅ Selective import Cloud Firestore & MCP में सेव हो गया!', 'success');
+                    }
+                }
+            } catch (_) {}
+        };
+
         const importAllChapters = (importedData) => {
             const res = window.importCustomSubjectsJson(importedData);
             logActivity('upload', `Imported ${res.chaptersAdded} chapters and ${res.subjectsAdded} new subjects.`);
+            void syncSelectiveImportToCloudV247('chapters');
             alert(`Import successful!\n\nNew Subjects Added: ${res.subjectsAdded}\nNew Chapters Added: ${res.chaptersAdded}${res.chaptersUpdated ? '\nChapters Updated: ' + res.chaptersUpdated : ''}`);
         };
 
@@ -19162,6 +19314,8 @@ window.restorePreResetBackup = restorePreResetBackup;
                 return;
             }
             const nowTs = Date.now();
+            data.intentionallyResetAt = 0;
+            data.backupRestoredAt = Math.max(Number(data.backupRestoredAt || 0), nowTs);
             data.settings.customCyclePlan = importedData;
             data.settings.planMode = 'custom_cycle';
             data.settings.planModeUpdatedAt = nowTs;
@@ -19174,6 +19328,7 @@ window.restorePreResetBackup = restorePreResetBackup;
             data.dailyPlan = {}; // Reset daily plan to use the new routine
             data.todayPlan = {};
             saveData(true);
+            void syncSelectiveImportToCloudV247('routine');
             logActivity('upload', `Imported a new 14-day study routine.`);
             if (typeof showUndoToast === 'function') {
                 showUndoToast('✅ 14-Day Routine Imported & Custom Cycle Activated!', () => {});
@@ -19194,8 +19349,13 @@ window.restorePreResetBackup = restorePreResetBackup;
                  alert('Exam data is malformed. Each exam must have at least a "name" and "id".');
                  return;
             }
+            const nowTs = Date.now();
+            data.intentionallyResetAt = 0;
+            data.backupRestoredAt = Math.max(Number(data.backupRestoredAt || 0), nowTs);
+            data.updatedAt = nowTs;
             data.exams = importedData;
-            saveData();
+            saveData(true);
+            void syncSelectiveImportToCloudV247('exams');
             logActivity('upload', `Imported ${importedData.length} exams.`);
             alert(`${importedData.length} exams imported successfully!`);
             renderExamsPage();
@@ -19207,8 +19367,13 @@ window.restorePreResetBackup = restorePreResetBackup;
                 alert('Invalid URLs file. It must be an array of folder/link objects.');
                 return;
             }
+            const nowTs = Date.now();
+            data.intentionallyResetAt = 0;
+            data.backupRestoredAt = Math.max(Number(data.backupRestoredAt || 0), nowTs);
+            data.updatedAt = nowTs;
             data.urls = importedData;
-            saveData();
+            saveData(true);
+            void syncSelectiveImportToCloudV247('urls');
             logActivity('upload', `Imported ${importedData.length} root folders/links.`);
             alert(`URL data imported successfully!`);
             renderUrlPage();
@@ -21140,6 +21305,7 @@ window.restorePreResetBackup = restorePreResetBackup;
 
             document.getElementById('export-full-data-btn').addEventListener('click', () => exportData('full'));
             document.getElementById('import-full-backup-btn').addEventListener('click', () => { const input = document.getElementById('import-file-input'); input.dataset.importType = 'full_backup'; input.click(); });
+            document.getElementById('push-local-to-cloud-mcp-btn')?.addEventListener('click', () => { if (typeof window.pushCurrentLocalDataToCloudV247 === 'function') window.pushCurrentLocalDataToCloudV247(); });
             document.getElementById('export-exams-btn').addEventListener('click', () => exportData('exams'));
             document.getElementById('import-exams-btn').addEventListener('click', () => { const input = document.getElementById('import-file-input'); input.dataset.importType = 'exams'; input.click(); });
             document.getElementById('export-urls-btn').addEventListener('click', () => exportData('urls'));

@@ -999,11 +999,14 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                     const incomingTotalSwitch = (typeof window.sumCanonicalItemsV305 === 'function')
                                         ? window.sumCanonicalItemsV305(incomingSwitchCounts)
                                         : 0;
-                                    const isCloudResetSwitch = Number(dataJson.data.intentionallyResetAt || 0) > Number((typeof data !== 'undefined' && data?.intentionallyResetAt) || 0);
+                                    const localResetOrRestoreAtSwitch = Math.max(Number((typeof data !== 'undefined' && data?.intentionallyResetAt) || 0), Number((typeof data !== 'undefined' && data?.backupRestoredAt) || 0));
+                                    const isCloudResetSwitch = Number(dataJson.data.intentionallyResetAt || 0) > localResetOrRestoreAtSwitch;
+                                    const isCloudRestoreSwitch = Number(dataJson.data.backupRestoredAt || 0) > localResetOrRestoreAtSwitch;
                                     const preserveLocalFromQuotaFallback = Boolean(
                                         isSameAccountSwitch &&
                                         localTotalBeforeSwitch > 0 &&
                                         !isCloudResetSwitch &&
+                                        !isCloudRestoreSwitch &&
                                         (serverQuotaFallback || incomingTotalSwitch === 0)
                                     );
                                     cloudHadData = true;
@@ -2045,7 +2048,9 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                 const incStart = validIsoDate(incoming.appStartDate) || validIsoDate(incSettings.startDate) || validIsoDate(incSettings.appStartDate);
                 const locExplicitResetTs = Math.max(Number(localSettings.startDateExplicitResetAt || 0), lsExplicitResetTs);
                 const incExplicitResetTs = Number(incSettings.startDateExplicitResetAt || 0);
-                const isResetFreshStartV227 = Boolean(Number(incoming.intentionallyResetAt || 0) > 0 || Number(data.intentionallyResetAt || 0) > 0);
+                const effResetTsV247 = Math.max(Number(incoming.intentionallyResetAt || 0), Number(data.intentionallyResetAt || 0));
+                const effRestoreTsV247 = Math.max(Number(incoming.backupRestoredAt || 0), Number(data.backupRestoredAt || 0));
+                const isResetFreshStartV227 = effResetTsV247 > 0 && effResetTsV247 > effRestoreTsV247;
                 const fallbackStartV310 = (isOwnerStartV310 && !isResetFreshStartV227) ? '2026-10-31' : todayIsoStartV310;
                 let effectiveStart = '';
                 if (incExplicitResetTs > locExplicitResetTs && incStart) {
@@ -3025,14 +3030,16 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
 
                                 const hasNewTombstones = Boolean(incoming.tombstones && Object.keys(incoming.tombstones).some(k => !data.tombstones || !data.tombstones[k]));
                                 const needsBmFix = __needsBookmarkReconcile(data, incoming);
-                                const isCloudNewerResetSnap = Number(incoming.intentionallyResetAt || 0) > Number((data && data.intentionallyResetAt) || 0);
-                                if (incomingStr && (isCloudNewerResetSnap || ((incomingStr !== currentLocalStr || hasNewTombstones || needsBmFix) && (incomingStr !== lastUploadedHash || needsBmFix) && (cloudTime >= localTime || hasNewTombstones || needsBmFix) && !__isSyncBlocked() && !__shrinkGuard(incoming)))) {
+                                const localResetOrRestoreAtSnap = Math.max(Number((data && data.intentionallyResetAt) || 0), Number((data && data.backupRestoredAt) || 0));
+                                const isCloudNewerResetSnap = Number(incoming.intentionallyResetAt || 0) > localResetOrRestoreAtSnap;
+                                const isCloudNewerRestoreSnap = Number(incoming.backupRestoredAt || 0) > localResetOrRestoreAtSnap;
+                                if (incomingStr && (isCloudNewerResetSnap || isCloudNewerRestoreSnap || ((incomingStr !== currentLocalStr || hasNewTombstones || needsBmFix) && (incomingStr !== lastUploadedHash || needsBmFix) && (cloudTime >= localTime || hasNewTombstones || needsBmFix) && !__isSyncBlocked() && !__shrinkGuard(incoming)))) {
                                     if (typeof window.sanitizeAndMigrateClientData === 'function') {
                                         window.sanitizeAndMigrateClientData(incoming, { isRemote: true });
                                     }
                                     if (typeof data !== 'undefined' && data) {
                                         const prevLangSnap = data?.settings?.language;
-                                        const nextState = isCloudNewerResetSnap ? incoming : __mergeCloudIntoLocal(incoming);
+                                        const nextState = (isCloudNewerResetSnap || isCloudNewerRestoreSnap) ? incoming : __mergeCloudIntoLocal(incoming);
                                         Object.keys(data).forEach(k => delete data[k]);
                                         Object.assign(data, nextState);
                                         if (typeof window.sanitizeAndMigrateClientData === 'function') { window.sanitizeAndMigrateClientData(data); }
@@ -3191,10 +3198,12 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                         return false;
                                     } catch (_) { return false; }
                                 })();
-                                const isCloudNewerResetSync = Number(cloudData.intentionallyResetAt || 0) > Number((data && data.intentionallyResetAt) || 0);
-                                if (remoteJson && (isCloudNewerResetSync || ((remoteJson !== currentLocalStr || hasNewTombstones || needsBmFix || hasRemoteNewerOrMissingItemsV220) && (remoteJson !== lastUploadedHash || needsBmFix || hasRemoteNewerOrMissingItemsV220) && (cloudTime >= localTime || hasNewTombstones || hasRemoteNewerOrMissingItemsV220) && !__isSyncBlocked() && !__shrinkGuard(cloudData)))) {
+                                const localResetOrRestoreAtSync = Math.max(Number((data && data.intentionallyResetAt) || 0), Number((data && data.backupRestoredAt) || 0));
+                                const isCloudNewerResetSync = Number(cloudData.intentionallyResetAt || 0) > localResetOrRestoreAtSync;
+                                const isCloudNewerRestoreSync = Number(cloudData.backupRestoredAt || 0) > localResetOrRestoreAtSync;
+                                if (remoteJson && (isCloudNewerResetSync || isCloudNewerRestoreSync || ((remoteJson !== currentLocalStr || hasNewTombstones || needsBmFix || hasRemoteNewerOrMissingItemsV220) && (remoteJson !== lastUploadedHash || needsBmFix || hasRemoteNewerOrMissingItemsV220) && (cloudTime >= localTime || hasNewTombstones || hasRemoteNewerOrMissingItemsV220) && !__isSyncBlocked() && !__shrinkGuard(cloudData)))) {
                                     if (typeof window.sanitizeAndMigrateClientData === 'function') window.sanitizeAndMigrateClientData(cloudData, { isRemote: true });
-                                    const merged = isCloudNewerResetSync ? cloudData : __mergeCloudIntoLocal(cloudData);
+                                    const merged = (isCloudNewerResetSync || isCloudNewerRestoreSync) ? cloudData : __mergeCloudIntoLocal(cloudData);
                                     if (!isCloudNewerResetSync && typeof window.enforceCompletionPermanenceClientV274 === 'function') window.enforceCompletionPermanenceClientV274(merged);
                                     if (typeof window.autoMoveExpiredRecruitmentsClientV274 === 'function') window.autoMoveExpiredRecruitmentsClientV274(merged);
                                     if (!isCloudNewerResetSync && typeof window.runSelfHealCheckV274 === 'function') window.runSelfHealCheckV274(merged, localBeforeCounts, 'cloud_pull');
@@ -6260,10 +6269,11 @@ window.triggerPwaInstall = () => {
         const setupStepsEl = document.getElementById("classmate-setup-steps");
         const layoutContainer = document.getElementById("classmate-layout-container");
 
-        // v2.18.45: Render ClassMate Pomodoro + Custom Study Timer card at top of ClassMate page (PC + Mobile responsive)
-        if (layoutContainer && typeof window.renderClassMateStudyTimerV245 === "function") {
-            try { window.renderClassMateStudyTimerV245(layoutContainer, isHi); } catch (_) {}
-        }
+        // v2.18.47: Study Timer (Pomodoro + Custom Timer) moved to Clock tab -> keep ClassMate clean for Reminders only
+        const oldCmTimerCard = document.getElementById("classmate-study-timer-card-v245");
+        if (oldCmTimerCard) oldCmTimerCard.remove();
+        const oldCmPill = document.getElementById("cm-floating-timer-pill-v245");
+        if (oldCmPill) oldCmPill.remove();
 
         // Ensure inline settings view container exists for S9 'settings' sidebar isolation
         let inlineSettingsCard = document.getElementById("classmate-inline-settings-view-v217");
@@ -10591,7 +10601,8 @@ window.triggerPwaInstall = () => {
                     ? window.computeClientCanonicalCountsV274(cloudData)
                     : {});
                 const incomingTotalItems = window.sumCanonicalItemsV305(incomingCanonCounts);
-                const isCloudNewerResetPull = Number(cloudData?.intentionallyResetAt || 0) > Number(window.data?.intentionallyResetAt || 0);
+                const localResetOrRestoreAtPull = Math.max(Number(window.data?.intentionallyResetAt || 0), Number(window.data?.backupRestoredAt || 0));
+                const isCloudNewerResetPull = Number(cloudData?.intentionallyResetAt || 0) > localResetOrRestoreAtPull;
 
                 // Section B4 & B6 Guard: NEVER overwrite non-empty local data with quota-limited fallback OR empty pull (0 items) UNLESS cloud has a newer intentional Reset!
                 if (isQuotaFallbackPull && localTotalBefore > 0 && !isCloudNewerResetPull) {
@@ -12078,57 +12089,44 @@ window.triggerPwaInstall = () => {
                 return true;
             }
 
-            // 8. Settings mobile sub-page (back from sub-page -> main Settings list before Settings -> Home)
-            const settingsPage = document.getElementById('page-settings');
-            const settingsShell = document.getElementById('settings-shell');
-            if (settingsPage && settingsPage.classList.contains('active') && settingsShell && settingsShell.classList.contains('settings-subpage-open') && window.innerWidth < 1024) {
-                if (typeof window.closeSettingsSubpageV219 === 'function') {
-                    window.closeSettingsSubpageV219();
-                    return true;
-                }
-            }
-
-            // 9. URLs page inner folder navigation (step one folder up before leaving URLs page)
-            const urlPage = document.getElementById('page-url');
-            const urlBackBtn = document.getElementById('url-back-btn');
-            if (urlPage && urlPage.classList.contains('active') && urlBackBtn && isVisibleEl(urlBackBtn)) {
-                urlBackBtn.click();
-                return true;
-            }
-
-            // 10. ClassMate sub-view (step back from inner filter/autosuggest/settings view -> 'all' before Home)
-            const cmPage = document.getElementById('page-classmate');
-            if (cmPage && cmPage.classList.contains('active') && window.__cmSelectedViewV217 && window.__cmSelectedViewV217 !== 'all') {
-                window.__cmSelectedViewV217 = 'all';
-                if (typeof window.renderClassMatePage === 'function') window.renderClassMatePage();
-                return true;
-            }
-
-            // 11. Exams / Career inner sub-tab (step back from Private sector -> Govt sector before Home)
-            const examsPage = document.getElementById('page-exams');
-            if (examsPage && examsPage.classList.contains('active') && window.currentCareerSectorV244 === 'private') {
-                if (typeof window.setCareerSectorV244 === 'function') {
-                    window.setCareerSectorV244('govt');
-                } else {
-                    window.currentCareerSectorV244 = 'govt';
-                    if (typeof window.renderExamsPage === 'function') window.renderExamsPage();
-                }
-                return true;
-            }
-
+            // v2.18.47: From ANY non-Home main page (including Settings/ClassMate/Exams/Clock/URL),
+            // Back goes directly to Home (popups/drawers already closed above), then 2nd Back within 2.5s exits!
             return false;
         };
 
-        window.openExitConfirmModalV230 = () => {
+        let lastHomeBackPressAtV247 = 0;
+        const handleHomeDoubleBackV247 = () => {
             const modal = document.getElementById('st-exit-confirm-modal');
-            if (!modal) return;
-            exitModalOpen = true;
-            homeGuardPushedWithGesture = false;
-            const hint = document.getElementById('st-exit-confirm-native-hint');
-            if (hint) hint.classList.add('hidden');
-            modal.classList.remove('hidden');
-            modal.classList.add('flex');
-            // History is now at depth 0 ('exit-guard'), so web.canGoBack() === false on Android!
+            if (modal && !modal.classList.contains('hidden')) {
+                modal.classList.add('hidden');
+                modal.classList.remove('flex');
+            }
+            exitModalOpen = false;
+            const now = Date.now();
+            if (now - lastHomeBackPressAtV247 <= 2500) {
+                lastHomeBackPressAtV247 = 0;
+                try {
+                    if (window.AndroidApp && typeof window.AndroidApp.exitApp === 'function') {
+                        window.AndroidApp.exitApp();
+                        return 'exit';
+                    }
+                    if (window.StudyTrackerDesktop && typeof window.StudyTrackerDesktop.exitApp === 'function') {
+                        window.StudyTrackerDesktop.exitApp();
+                        return 'exit';
+                    }
+                } catch (_) {}
+                return 'exit';
+            }
+            lastHomeBackPressAtV247 = now;
+            if (typeof window.showToast === 'function') {
+                window.showToast('ऐप बंद करने के लिए 1 बार और Back दबाएँ', 'info');
+            }
+            ensureHomeGuardOnGesture();
+            return 'handled';
+        };
+
+        window.openExitConfirmModalV230 = () => {
+            handleHomeDoubleBackV247();
         };
 
         window.closeExitConfirmModalV230 = () => {
@@ -12138,7 +12136,6 @@ window.triggerPwaInstall = () => {
                 modal.classList.remove('flex');
             }
             exitModalOpen = false;
-            // Cancel click IS a real user gesture -> pushes fresh user-activated 'home' entry!
             ensureHomeGuardOnGesture();
         };
 
@@ -12152,59 +12149,40 @@ window.triggerPwaInstall = () => {
                     window.StudyTrackerDesktop.exitApp();
                     return;
                 }
-                const isAndroidWebView = Boolean(
-                    window.AndroidSync || window.AndroidScroll || window.AndroidAlarm ||
-                    window.AndroidClipboard || window.AndroidSaver || window.AndroidReloader ||
-                    (navigator.userAgent && /; wv\)/i.test(navigator.userAgent))
-                );
                 try { window.close(); } catch (_) {}
-                const hint = document.getElementById('st-exit-confirm-native-hint');
-                if (isAndroidWebView) {
-                    if (hint) {
-                        hint.textContent = 'अब फोन का Back बटन 1 बार और दबाएँ — ऐप तुरंत बंद हो जाएगा।';
-                        hint.classList.remove('hidden');
-                    }
-                    if (typeof window.showToast === 'function') {
-                        window.showToast('बाहर निकलने के लिए फोन का Back बटन 1 बार दबाएँ', 'info');
-                    }
-                } else {
-                    if (hint) {
-                        hint.textContent = 'ब्राउज़र सुरक्षा के कारण टैब स्वतः बंद नहीं हुआ — अब आप टैब बंद कर सकते हैं या Cancel दबाएँ।';
-                        hint.classList.remove('hidden');
-                    }
-                    try { window.history.go(-2); } catch (_) {}
-                }
             } catch (_) {}
         };
 
-        // Main Back / Gesture Listener — strictly follows the 4-level hierarchy!
+        // Main Back / Gesture Listener — Popup/Drawer -> Direct Home -> Double-Back Exit
         window.addEventListener('popstate', () => {
             if (ignoreNextPopstateCount > 0) {
                 ignoreNextPopstateCount -= 1;
                 return;
             }
             if (exitModalOpen) {
+                window.closeExitConfirmModalV230();
                 return;
             }
             window.__stHandlingBackV230 = true;
             try {
-                // Step 1: Any popup/modal/drawer/sub-page/URL subfolder open? Close ONLY that layer!
+                // Step 1: Close topmost popup / modal / drawer
                 if (closeTopmostOverlayV230()) {
                     overlayDepth = Math.max(0, overlayDepth - 1);
                     return;
                 }
 
-                // Step 2: On any inner tab (not 'home')? Navigate straight to Home!
+                // Step 2: Any non-Home page -> go straight to Home!
                 const activePage = window.activePageId || document.querySelector('.page.active')?.id?.replace('page-', '') || 'home';
                 if (activePage && activePage !== 'home') {
                     if (typeof window.navigateTo === 'function') {
                         window.navigateTo('home', false);
                     }
+                    ensureHomeGuardOnGesture();
                     return;
                 }
 
-                // Step 3: Already on Home with zero popups -> Show Exit Confirmation Popup (Cancel / Exit)!
-                window.openExitConfirmModalV230();
+                // Step 3: On Home -> Double-back within 2.5s exits immediately without modal loop
+                handleHomeDoubleBackV247();
             } finally {
                 setTimeout(() => { window.__stHandlingBackV230 = false; }, 60);
             }
@@ -12221,27 +12199,23 @@ window.triggerPwaInstall = () => {
             if (!exitModalOpen && !homeGuardPushedWithGesture) ensureHomeGuardOnGesture();
         };
 
-        // Native Android WebView bridge: handles Back reliably on EVERY press (never abrupt exit!)
+        // Native Android WebView bridge: Close popup -> Go straight to Home -> Double-back within 2.5s returns 'exit'
         window.__stHandleNativeBackV230 = () => {
-            if (exitModalOpen) {
-                window.closeExitConfirmModalV230();
-                return true;
-            }
             window.__stHandlingBackV230 = true;
             try {
                 if (closeTopmostOverlayV230()) {
                     overlayDepth = Math.max(0, overlayDepth - 1);
-                    return true;
+                    return 'handled';
                 }
                 const activePage = window.activePageId || document.querySelector('.page.active')?.id?.replace('page-', '') || 'home';
                 if (activePage && activePage !== 'home') {
                     if (typeof window.navigateTo === 'function') {
                         window.navigateTo('home', false);
                     }
-                    return true;
+                    ensureHomeGuardOnGesture();
+                    return 'handled';
                 }
-                window.openExitConfirmModalV230();
-                return true;
+                return handleHomeDoubleBackV247();
             } finally {
                 setTimeout(() => { window.__stHandlingBackV230 = false; }, 60);
             }
@@ -12249,551 +12223,17 @@ window.triggerPwaInstall = () => {
     })();
 
     // =========================================================================
-    // v2.18.45: CLASSMATE POMODORO + CUSTOM STUDY TIMER (SOUND + NATIVE ALERTS)
-    // Works across PC (Windows EXE / Browser) & Android APK (Background AlarmBridge)
+    // v2.18.47: COMPATIBILITY SHIM — Study Timer now lives in Clock Tab (clock-notify-engine.js)
     // =========================================================================
-    (function initClassMateStudyTimerV245() {
-        const STORAGE_KEY = 'study_tracker_cm_timer_v245';
-        const PRESETS = [
-            { id: 'pomo25', focus: 25, brk: 5, labelEn: '25 / 5', labelHi: '25 / 5 (क्लासिक)' },
-            { id: 'pomo50', focus: 50, brk: 10, labelEn: '50 / 10', labelHi: '50 / 10 (डीप स्टडी)' },
-            { id: 'pomo45', focus: 45, brk: 15, labelEn: '45 / 15', labelHi: '45 / 15 (संतुलित)' }
-        ];
-        const CUSTOM_CHIPS = [
-            { mins: 15, label: '15m' },
-            { mins: 30, label: '30m' },
-            { mins: 45, label: '45m' },
-            { mins: 60, label: '1h' },
-            { mins: 90, label: '1.5h' },
-            { mins: 120, label: '2h' }
-        ];
-
-        const defaultState = () => ({
-            mode: 'pomodoro',       // 'pomodoro' | 'custom'
-            presetId: 'pomo25',
-            phase: 'focus',         // 'focus' | 'break'
-            customMinutes: 30,      // total custom minutes (1..720 = up to 12 hours)
-            customLabel: '',
-            totalSeconds: 25 * 60,
-            remainingSeconds: 25 * 60,
-            running: false,
-            endTimeMs: 0,
-            soundEnabled: true,
-            completedSessions: 0,
-            completedDate: new Date().toISOString().slice(0, 10)
-        });
-
-        let state = defaultState();
-        let tickHandle = null;
-
-        const clampCustomMins = (v) => Math.max(1, Math.min(720, parseInt(v, 10) || 1));
-
-        const saveState = () => {
-            try { localStorage.setItem(STORAGE_KEY, JSON.stringify(state)); } catch (_) {}
-        };
-
-        const loadState = () => {
-            try {
-                const raw = localStorage.getItem(STORAGE_KEY);
-                if (!raw) return;
-                const parsed = JSON.parse(raw);
-                if (parsed && typeof parsed === 'object') {
-                    state = { ...defaultState(), ...parsed };
-                    const today = new Date().toISOString().slice(0, 10);
-                    if (state.completedDate !== today) {
-                        state.completedDate = today;
-                        state.completedSessions = 0;
-                    }
-                    if (state.running && state.endTimeMs > 0) {
-                        const left = Math.ceil((state.endTimeMs - Date.now()) / 1000);
-                        if (left <= 0) {
-                            state.running = false;
-                            state.endTimeMs = 0;
-                            state.remainingSeconds = 0;
-                        } else {
-                            state.remainingSeconds = left;
-                        }
-                    }
-                }
-            } catch (_) {}
-        };
-
-        const formatMMSS = (sec) => {
-            const s = Math.max(0, Math.floor(Number(sec) || 0));
-            const hrs = Math.floor(s / 3600);
-            const mins = Math.floor((s % 3600) / 60);
-            const rem = s % 60;
-            const p = (n) => String(n).padStart(2, '0');
-            return hrs > 0 ? `${p(hrs)}:${p(mins)}:${p(rem)}` : `${p(mins)}:${p(rem)}`;
-        };
-
-        const playTimerChime = (forcePlay = false) => {
-            if (!forcePlay && !state.soundEnabled) return;
-            try {
-                if (window.STRingtoneEngine && typeof window.STRingtoneEngine.preview === 'function') {
-                    const savedTone = JSON.parse(localStorage.getItem('st_cm_timer_tone_v1') || 'null');
-                    if (savedTone) {
-                        window.STRingtoneEngine.preview(savedTone, false);
-                        return;
-                    }
-                }
-            } catch (_) {}
-            try {
-                const AudioCtx = window.AudioContext || window.webkitAudioContext;
-                if (!AudioCtx) return;
-                const ctx = new AudioCtx();
-                const notes = [587.33, 783.99, 1046.5, 783.99, 1046.5];
-                let t = ctx.currentTime + 0.02;
-                notes.forEach((freq, idx) => {
-                    const osc = ctx.createOscillator();
-                    const gain = ctx.createGain();
-                    osc.type = idx % 2 === 0 ? 'triangle' : 'sine';
-                    osc.frequency.setValueAtTime(freq, t);
-                    gain.gain.setValueAtTime(0.001, t);
-                    gain.gain.exponentialRampToValueAtTime(0.24, t + 0.04);
-                    gain.gain.exponentialRampToValueAtTime(0.001, t + 0.34);
-                    osc.connect(gain);
-                    gain.connect(ctx.destination);
-                    osc.start(t);
-                    osc.stop(t + 0.36);
-                    t += 0.24;
-                });
-                setTimeout(() => { try { ctx.close(); } catch (_) {} }, 1800);
-            } catch (_) {}
-        };
-
-        const sendTimerNotification = (title, body) => {
-            try {
-                if (window.StudyTrackerDesktop && typeof window.StudyTrackerDesktop.notify === 'function') {
-                    window.StudyTrackerDesktop.notify(title, body);
-                    return true;
-                }
-            } catch (_) {}
-            try {
-                if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-                    new Notification(title, { body, icon: '/icon-192.png', tag: 'classmate-study-timer' });
-                    return true;
-                }
-            } catch (_) {}
-            return false;
-        };
-
-        const syncAndroidNativeTimer = (scheduleIt) => {
-            try {
-                const isHi = ((window.data?.settings?.language) || 'hi') !== 'en';
-                const label = state.mode === 'custom'
-                    ? (state.customLabel.trim() || (isHi ? 'कस्टम स्टडी टाइमर' : 'Custom Study Timer'))
-                    : (state.phase === 'focus'
-                        ? (isHi ? 'Pomodoro फोकस पूरा!' : 'Pomodoro Focus Complete!')
-                        : (isHi ? 'ब्रेक समाप्त — पढ़ाई शुरू करें!' : 'Break Over — Back to Study!'));
-                const body = state.mode === 'custom'
-                    ? (isHi ? 'आपका स्टडी टाइमर पूरा हो गया है।' : 'Your custom study timer session is complete.')
-                    : (state.phase === 'focus'
-                        ? (isHi ? 'शानदार! अब छोटा ब्रेक लें।' : 'Great job! Take a short break now.')
-                        : (isHi ? 'नया फोकस सेशन शुरू करने के लिए तैयार रहें।' : 'Ready for your next focus session.'));
-                if (window.ClassMateAlarm && typeof window.ClassMateAlarm.cancelTimer === 'function') {
-                    if (!scheduleIt) {
-                        window.ClassMateAlarm.cancelTimer();
-                    } else if (state.remainingSeconds > 0 && typeof window.ClassMateAlarm.scheduleTimer === 'function') {
-                        window.ClassMateAlarm.scheduleTimer(state.remainingSeconds, label, body);
-                    }
-                }
-            } catch (_) {}
-        };
-
-        // Unobtrusive floating countdown badge ONLY when timer is actively running on a non-ClassMate page
-        const syncFloatingTimerPill = () => {
-            try {
-                const activePage = window.activePageId || document.querySelector('.page.active')?.id?.replace('page-', '') || 'home';
-                const shouldShow = Boolean(state.running && activePage !== 'classmate');
-                let pill = document.getElementById('cm-floating-timer-pill-v245');
-                if (!shouldShow) {
-                    if (pill) pill.remove();
-                    return;
-                }
-                if (!pill) {
-                    pill = document.createElement('button');
-                    pill.id = 'cm-floating-timer-pill-v245';
-                    pill.type = 'button';
-                    pill.className = 'fixed bottom-20 lg:bottom-6 left-4 z-[55] flex items-center gap-2 px-3.5 py-2 min-h-[40px] rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-lg border border-indigo-400/50 transition active:scale-95 cursor-pointer tabular-nums';
-                    pill.setAttribute('aria-label', 'Open running ClassMate Study Timer');
-                    pill.onclick = () => {
-                        if (typeof window.navigateTo === 'function') window.navigateTo('classmate');
-                    };
-                    document.body.appendChild(pill);
-                }
-                const prefix = state.mode === 'pomodoro' && state.phase === 'break' ? '☕' : '⏱️';
-                pill.textContent = `${prefix} ${formatMMSS(state.remainingSeconds)}`;
-            } catch (_) {}
-        };
-
-        const updateLiveDomOnly = () => {
-            const timeEl = document.getElementById('cm-timer-display-v245');
-            const barEl = document.getElementById('cm-timer-progress-bar-v245');
-            const statusEl = document.getElementById('cm-timer-status-text-v245');
-            const toggleBtn = document.getElementById('cm-timer-start-pause-v245');
-            const isHi = ((window.data?.settings?.language) || 'hi') !== 'en';
-            if (timeEl) timeEl.textContent = formatMMSS(state.remainingSeconds);
-            if (barEl) {
-                const pct = state.totalSeconds > 0
-                    ? Math.max(0, Math.min(100, Math.round(((state.totalSeconds - state.remainingSeconds) / state.totalSeconds) * 100)))
-                    : 0;
-                barEl.style.width = `${pct}%`;
-            }
-            if (statusEl) {
-                if (state.running) {
-                    statusEl.textContent = state.mode === 'custom'
-                        ? (state.customLabel.trim() || (isHi ? 'कस्टम टाइमर चल रहा है...' : 'Custom timer running...'))
-                        : (state.phase === 'focus'
-                            ? (isHi ? 'फोकस सेशन चल रहा है' : 'Focus session running')
-                            : (isHi ? 'ब्रेक टाइम चल रहा है' : 'Break time running'));
-                } else {
-                    statusEl.textContent = state.mode === 'custom'
-                        ? (state.customLabel.trim() || (isHi ? 'कस्टम स्टडी टाइमर तैयार' : 'Custom study timer ready'))
-                        : (state.phase === 'focus'
-                            ? (isHi ? 'फोकस के लिए तैयार' : 'Ready to focus')
-                            : (isHi ? 'ब्रेक के लिए तैयार' : 'Ready for break'));
-                }
-            }
-            if (toggleBtn) {
-                toggleBtn.textContent = state.running
-                    ? (isHi ? '⏸ रोकें' : '⏸ Pause')
-                    : (state.remainingSeconds < state.totalSeconds && state.remainingSeconds > 0
-                        ? (isHi ? '▶ जारी रखें' : '▶ Resume')
-                        : (isHi ? '▶ शुरू करें' : '▶ Start'));
-            }
-            syncFloatingTimerPill();
-        };
-
-        const onTimerComplete = () => {
-            state.running = false;
-            state.endTimeMs = 0;
-            state.remainingSeconds = 0;
-            // Cancel native background alarm immediately so Android does not double-ring in foreground
-            syncAndroidNativeTimer(false);
-            const isHi = ((window.data?.settings?.language) || 'hi') !== 'en';
-
-            const wasFocus = state.mode === 'custom' || state.phase === 'focus';
-            if (wasFocus) {
-                state.completedSessions = (Number(state.completedSessions) || 0) + 1;
-            }
-            playTimerChime();
-            try { if (navigator.vibrate) navigator.vibrate([260, 120, 260, 120, 320]); } catch (_) {}
-
-            const notifTitle = state.mode === 'custom'
-                ? `⏱️ ${state.customLabel.trim() || (isHi ? 'स्टडी टाइमर पूरा!' : 'Study Timer Done!')}`
-                : (state.phase === 'focus'
-                    ? (isHi ? '🎯 Pomodoro फोकस पूरा!' : '🎯 Pomodoro Focus Complete!')
-                    : (isHi ? '📚 ब्रेक खत्म — पढ़ाई शुरू करें!' : '📚 Break Over — Time to Study!'));
-            const notifBody = state.mode === 'custom'
-                ? (isHi ? 'आपका कस्टम स्टडी सेशन सफलतापूर्वक पूरा हुआ।' : 'Your custom study session is complete.')
-                : (state.phase === 'focus'
-                    ? (isHi ? 'बढ़िया मेहनत! अब छोटा ब्रेक लें।' : 'Great focus! Time for a short break.')
-                    : (isHi ? 'अगला फोकस सेशन शुरू करने का समय हो गया है।' : 'Ready for the next focus block.'));
-
-            sendTimerNotification(notifTitle, notifBody);
-            if (typeof window.showToast === 'function') {
-                window.showToast(notifTitle, 'success');
-            }
-
-            // Prepare next phase cleanly for Pomodoro or reset custom
-            if (state.mode === 'pomodoro') {
-                const preset = PRESETS.find(p => p.id === state.presetId) || PRESETS[0];
-                if (state.phase === 'focus') {
-                    state.phase = 'break';
-                    state.totalSeconds = preset.brk * 60;
-                    state.remainingSeconds = preset.brk * 60;
-                } else {
-                    state.phase = 'focus';
-                    state.totalSeconds = preset.focus * 60;
-                    state.remainingSeconds = preset.focus * 60;
-                }
-            } else {
-                const mins = clampCustomMins(state.customMinutes || 30);
-                state.totalSeconds = mins * 60;
-                state.remainingSeconds = mins * 60;
-            }
-            saveState();
-            syncFloatingTimerPill();
-            const container = document.getElementById('classmate-layout-container');
-            if (container) window.renderClassMateStudyTimerV245(container, isHi);
-        };
-
-        const ensureTicker = () => {
-            if (tickHandle) return;
-            tickHandle = setInterval(() => {
-                if (!state.running) {
-                    syncFloatingTimerPill();
-                    return;
-                }
-                const left = Math.ceil((state.endTimeMs - Date.now()) / 1000);
-                if (left <= 0) {
-                    onTimerComplete();
-                } else {
-                    if (left !== state.remainingSeconds) {
-                        state.remainingSeconds = left;
-                    }
-                    updateLiveDomOnly();
-                }
-            }, 500);
-        };
-
-        window.__cmTimerActionV245 = function (action, arg) {
-            const isHi = ((window.data?.settings?.language) || 'hi') !== 'en';
-            if (action === 'mode') {
-                state.running = false;
-                state.endTimeMs = 0;
-                syncAndroidNativeTimer(false);
-                state.mode = arg === 'custom' ? 'custom' : 'pomodoro';
-                if (state.mode === 'pomodoro') {
-                    const preset = PRESETS.find(p => p.id === state.presetId) || PRESETS[0];
-                    state.phase = 'focus';
-                    state.totalSeconds = preset.focus * 60;
-                    state.remainingSeconds = preset.focus * 60;
-                } else {
-                    const mins = clampCustomMins(state.customMinutes || 30);
-                    state.totalSeconds = mins * 60;
-                    state.remainingSeconds = mins * 60;
-                }
-            } else if (action === 'preset') {
-                const preset = PRESETS.find(p => p.id === arg) || PRESETS[0];
-                state.running = false;
-                state.endTimeMs = 0;
-                syncAndroidNativeTimer(false);
-                state.mode = 'pomodoro';
-                state.presetId = preset.id;
-                state.phase = 'focus';
-                state.totalSeconds = preset.focus * 60;
-                state.remainingSeconds = preset.focus * 60;
-            } else if (action === 'phase') {
-                const preset = PRESETS.find(p => p.id === state.presetId) || PRESETS[0];
-                state.running = false;
-                state.endTimeMs = 0;
-                syncAndroidNativeTimer(false);
-                state.phase = arg === 'break' ? 'break' : 'focus';
-                const mins = state.phase === 'break' ? preset.brk : preset.focus;
-                state.totalSeconds = mins * 60;
-                state.remainingSeconds = mins * 60;
-            } else if (action === 'customHM') {
-                const hrEl = document.getElementById('cm-timer-custom-hrs-v245');
-                const mnEl = document.getElementById('cm-timer-custom-mins-v245');
-                const h = Math.max(0, Math.min(12, parseInt(hrEl ? hrEl.value : '0', 10) || 0));
-                const m = Math.max(0, Math.min(59, parseInt(mnEl ? mnEl.value : '0', 10) || 0));
-                const totalMins = clampCustomMins(h * 60 + m);
-                state.customMinutes = totalMins;
-                if (!state.running && state.mode === 'custom') {
-                    state.totalSeconds = totalMins * 60;
-                    state.remainingSeconds = totalMins * 60;
-                }
-            } else if (action === 'customMinutes') {
-                const mins = clampCustomMins(arg);
-                state.customMinutes = mins;
-                state.mode = 'custom';
-                if (!state.running) {
-                    state.totalSeconds = mins * 60;
-                    state.remainingSeconds = mins * 60;
-                }
-            } else if (action === 'customLabel') {
-                state.customLabel = String(arg || '').slice(0, 60);
-            } else if (action === 'toggle') {
-                if (state.running) {
-                    state.remainingSeconds = Math.max(1, Math.ceil((state.endTimeMs - Date.now()) / 1000));
-                    state.running = false;
-                    state.endTimeMs = 0;
-                    syncAndroidNativeTimer(false);
-                } else {
-                    if (state.remainingSeconds <= 0) {
-                        state.remainingSeconds = state.totalSeconds || 1500;
-                    }
-                    // Request browser/desktop notification permission gracefully on explicit user start gesture
-                    try {
-                        if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
-                            Notification.requestPermission().catch(() => {});
-                        }
-                    } catch (_) {}
-                    state.running = true;
-                    state.endTimeMs = Date.now() + state.remainingSeconds * 1000;
-                    syncAndroidNativeTimer(true);
-                    ensureTicker();
-                }
-            } else if (action === 'reset') {
-                state.running = false;
-                state.endTimeMs = 0;
-                syncAndroidNativeTimer(false);
-                if (state.mode === 'pomodoro') {
-                    const preset = PRESETS.find(p => p.id === state.presetId) || PRESETS[0];
-                    const mins = state.phase === 'break' ? preset.brk : preset.focus;
-                    state.totalSeconds = mins * 60;
-                    state.remainingSeconds = mins * 60;
-                } else {
-                    const mins = clampCustomMins(state.customMinutes || 30);
-                    state.totalSeconds = mins * 60;
-                    state.remainingSeconds = mins * 60;
-                }
-            } else if (action === 'sound') {
-                state.soundEnabled = !state.soundEnabled;
-                if (state.soundEnabled) playTimerChime(true);
-            } else if (action === 'testAlert') {
-                playTimerChime(true);
-                try { if (navigator.vibrate) navigator.vibrate([140, 80, 140]); } catch (_) {}
-                const title = isHi ? '🔔 ClassMate टाइमर टेस्ट अलर्ट' : '🔔 ClassMate Timer Test Alert';
-                const body = isHi ? 'साउंड और नोटिफिकेशन बिल्कुल सही काम कर रहे हैं!' : 'Sound and notifications are working cleanly!';
-                const sent = sendTimerNotification(title, body);
-                if (!sent && typeof Notification !== 'undefined' && Notification.permission === 'default') {
-                    Notification.requestPermission().then((perm) => {
-                        if (perm === 'granted') sendTimerNotification(title, body);
-                    }).catch(() => {});
-                }
-                if (typeof window.showToast === 'function') {
-                    window.showToast(isHi ? '🔔 टेस्ट अलर्ट बजाया गया!' : '🔔 Test alert triggered!', 'success');
-                }
-                return;
-            }
-            saveState();
-            syncFloatingTimerPill();
-            const container = document.getElementById('classmate-layout-container');
-            if (container) window.renderClassMateStudyTimerV245(container, isHi);
-        };
-
-        window.renderClassMateStudyTimerV245 = function (container, isHi) {
-            if (!container) return;
-            let card = document.getElementById('classmate-study-timer-card-v245');
-            if (!card) {
-                card = document.createElement('section');
-                card.id = 'classmate-study-timer-card-v245';
-                card.className = 'w-full bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 shadow-sm';
-                container.insertBefore(card, container.firstChild);
-            }
-
-            const pct = state.totalSeconds > 0
-                ? Math.max(0, Math.min(100, Math.round(((state.totalSeconds - state.remainingSeconds) / state.totalSeconds) * 100)))
-                : 0;
-            const isAndroidNative = Boolean(window.ClassMateAlarm && typeof window.ClassMateAlarm.scheduleTimer === 'function');
-            const isWindowsDesktop = Boolean(window.StudyTrackerDesktop);
-            const alertChannelLabel = isAndroidNative
-                ? (isHi ? 'Android बैकग्राउंड अलार्म सक्रिय' : 'Android background alarm active')
-                : (isWindowsDesktop
-                    ? (isHi ? 'Windows डेस्कटॉप अलर्ट सक्रिय' : 'Windows desktop alert active')
-                    : (isHi ? 'साउंड + ब्राउज़र नोटिफिकेशन' : 'Sound + browser notification'));
-
-            const safeLabel = String(state.customLabel || '').replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
-            const curCustomMins = clampCustomMins(state.customMinutes || 30);
-            const customHrsVal = Math.floor(curCustomMins / 60);
-            const customMinsVal = curCustomMins % 60;
-
-            card.innerHTML = `
-                <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-                    <div class="min-w-0 flex-1">
-                        <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-                            <div class="min-w-0">
-                                <h3 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white tracking-tight">
-                                    ⏱️ ${isHi ? 'स्टडी टाइमर (Pomodoro + Custom)' : 'Study Timer (Pomodoro + Custom)'}
-                                </h3>
-                                <p id="cm-timer-status-text-v245" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
-                                    ${state.running
-                                        ? (state.mode === 'custom'
-                                            ? (safeLabel || (isHi ? 'कस्टम टाइमर चल रहा है...' : 'Custom timer running...'))
-                                            : (state.phase === 'focus' ? (isHi ? 'फोकस सेशन चल रहा है' : 'Focus session running') : (isHi ? 'ब्रेक टाइम चल रहा है' : 'Break time running')))
-                                        : (state.mode === 'custom'
-                                            ? (safeLabel || (isHi ? 'कस्टम स्टडी टाइमर तैयार' : 'Custom study timer ready'))
-                                            : (state.phase === 'focus' ? (isHi ? 'फोकस के लिए तैयार' : 'Ready to focus') : (isHi ? 'ब्रेक के लिए तैयार' : 'Ready for break')))}
-                                </p>
-                            </div>
-                            <div class="flex items-center gap-1.5 shrink-0">
-                                <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400 tabular-nums mr-1">
-                                    ${isHi ? 'आज पूर्ण:' : 'Today:'} ${state.completedSessions}
-                                </span>
-                                <button type="button" onclick="window.__cmTimerActionV245('testAlert')" title="${isHi ? 'साउंड और नोटिफिकेशन टेस्ट करें' : 'Test sound & notification'}" class="min-h-[44px] px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer">
-                                    🔔 ${isHi ? 'टेस्ट' : 'Test'}
-                                </button>
-                                <button type="button" onclick="window.__cmTimerActionV245('sound')" aria-label="Toggle Sound" class="min-h-[44px] min-w-[44px] px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer">
-                                    ${state.soundEnabled ? '🔊' : '🔇'}
-                                </button>
-                            </div>
-                        </div>
-
-                        <!-- Mode Switch (Pomodoro vs Custom) -->
-                        <div class="grid grid-cols-2 gap-2 mb-3">
-                            <button type="button" onclick="window.__cmTimerActionV245('mode','pomodoro')" class="min-h-[44px] px-3 rounded-xl text-xs font-extrabold border transition cursor-pointer ${state.mode === 'pomodoro' ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'}">
-                                🍅 Pomodoro
-                            </button>
-                            <button type="button" onclick="window.__cmTimerActionV245('mode','custom')" class="min-h-[44px] px-3 rounded-xl text-xs font-extrabold border transition cursor-pointer ${state.mode === 'custom' ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'}">
-                                ⚙️ ${isHi ? 'कस्टम टाइमर' : 'Custom Timer'}
-                            </button>
-                        </div>
-
-                        ${state.mode === 'pomodoro' ? `
-                            <div class="flex flex-wrap items-center gap-2">
-                                ${PRESETS.map(p => `
-                                    <button type="button" onclick="window.__cmTimerActionV245('preset','${p.id}')" class="min-h-[44px] px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${state.presetId === p.id ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-400 dark:border-indigo-700' : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'}">
-                                        ${isHi ? p.labelHi : p.labelEn}
-                                    </button>
-                                `).join('')}
-                                <div class="flex items-center gap-1.5 sm:ml-auto">
-                                    <button type="button" onclick="window.__cmTimerActionV245('phase','focus')" class="min-h-[44px] px-3 rounded-xl text-xs font-bold border cursor-pointer ${state.phase === 'focus' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'}">${isHi ? 'फोकस' : 'Focus'}</button>
-                                    <button type="button" onclick="window.__cmTimerActionV245('phase','break')" class="min-h-[44px] px-3 rounded-xl text-xs font-bold border cursor-pointer ${state.phase === 'break' ? 'bg-amber-500 text-slate-950 border-amber-500' : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'}">${isHi ? 'ब्रेक' : 'Break'}</button>
-                                </div>
-                            </div>
-                        ` : `
-                            <div class="space-y-2.5">
-                                <div class="grid grid-cols-2 sm:grid-cols-12 gap-2">
-                                    <div class="sm:col-span-3 flex items-center gap-1.5">
-                                        <input id="cm-timer-custom-hrs-v245" type="number" min="0" max="12" value="${customHrsVal}" onchange="window.__cmTimerActionV245('customHM')" aria-label="Hours" class="w-full min-h-[44px] px-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm font-bold tabular-nums" />
-                                        <span class="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">${isHi ? 'घंटा' : 'hr'}</span>
-                                    </div>
-                                    <div class="sm:col-span-3 flex items-center gap-1.5">
-                                        <input id="cm-timer-custom-mins-v245" type="number" min="0" max="59" value="${customMinsVal}" onchange="window.__cmTimerActionV245('customHM')" aria-label="Minutes" class="w-full min-h-[44px] px-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm font-bold tabular-nums" />
-                                        <span class="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">${isHi ? 'मिनट' : 'min'}</span>
-                                    </div>
-                                    <div class="col-span-2 sm:col-span-6">
-                                        <input type="text" maxlength="60" value="${safeLabel}" placeholder="${isHi ? 'सेशन का नाम (जैसे Physics Revision)' : 'Session label (e.g. Physics Revision)'}" onchange="window.__cmTimerActionV245('customLabel', this.value)" class="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs sm:text-sm" />
-                                    </div>
-                                </div>
-                                <div class="flex flex-wrap items-center gap-1.5">
-                                    ${CUSTOM_CHIPS.map(c => `
-                                        <button type="button" onclick="window.__cmTimerActionV245('customMinutes', ${c.mins})" class="min-h-[36px] px-2.5 rounded-lg text-xs font-bold border transition cursor-pointer ${curCustomMins === c.mins ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'}">
-                                            ${c.label}
-                                        </button>
-                                    `).join('')}
-                                </div>
-                            </div>
-                        `}
-                    </div>
-
-                    <!-- Clock + Primary Controls -->
-                    <div class="lg:w-[270px] shrink-0 flex flex-col items-center justify-center p-3.5 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80">
-                        <div id="cm-timer-display-v245" class="text-4xl sm:text-5xl font-black tracking-tight text-slate-900 dark:text-white tabular-nums leading-none">
-                            ${formatMMSS(state.remainingSeconds)}
-                        </div>
-                        <div class="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden mt-3 mb-3">
-                            <div id="cm-timer-progress-bar-v245" class="h-full bg-indigo-600 dark:bg-indigo-400 transition-all duration-300" style="width:${pct}%"></div>
-                        </div>
-                        <div class="w-full grid grid-cols-2 gap-2">
-                            <button id="cm-timer-start-pause-v245" type="button" onclick="window.__cmTimerActionV245('toggle')" class="min-h-[44px] px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-extrabold shadow-sm transition active:scale-95 cursor-pointer">
-                                ${state.running
-                                    ? (isHi ? '⏸ रोकें' : '⏸ Pause')
-                                    : (state.remainingSeconds < state.totalSeconds && state.remainingSeconds > 0
-                                        ? (isHi ? '▶ जारी रखें' : '▶ Resume')
-                                        : (isHi ? '▶ शुरू करें' : '▶ Start'))}
-                            </button>
-                            <button type="button" onclick="window.__cmTimerActionV245('reset')" class="min-h-[44px] px-3 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 text-xs sm:text-sm font-bold transition active:scale-95 cursor-pointer">
-                                ↺ ${isHi ? 'रीसेट' : 'Reset'}
-                            </button>
-                        </div>
-                        <div class="mt-2 text-[11px] text-slate-500 dark:text-slate-400 text-center">
-                            🔔 ${alertChannelLabel}
-                        </div>
-                    </div>
-                </div>
-            `;
-            syncFloatingTimerPill();
-        };
-
-        window.__cmTimerSyncFloatingPillV245 = syncFloatingTimerPill;
-        loadState();
-        if (state.running) ensureTicker();
-        syncFloatingTimerPill();
-    })();
+    window.renderClassMateStudyTimerV245 = function () {
+        const old = document.getElementById('classmate-study-timer-card-v245');
+        if (old) old.remove();
+    };
+    window.__cmTimerSyncFloatingPillV245 = function () {
+        if (window.STClockTimer && typeof window.STClockTimer.syncFloatingPill === 'function') {
+            window.STClockTimer.syncFloatingPill();
+        }
+    };
 
 })();
 

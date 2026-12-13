@@ -12,6 +12,7 @@ import android.webkit.JavascriptInterface
 import android.webkit.WebView
 import android.webkit.WebViewClient
 import android.widget.Button
+import android.widget.ImageView
 import android.widget.LinearLayout
 import android.widget.SeekBar
 import android.widget.TextView
@@ -81,6 +82,13 @@ class SettingsActivity : AppCompatActivity() {
         val tsLabel = findViewById<TextView>(R.id.lbl_textsize)
         val tsPrevTitle = findViewById<TextView>(R.id.lbl_textsize_preview_title)
         val tsPrevBody = findViewById<TextView>(R.id.lbl_textsize_preview_body)
+        val bulletPrevImg = findViewById<ImageView>(R.id.img_bullet_preview)
+        val bulletSizeBar = findViewById<SeekBar>(R.id.in_bulletsize)
+        val bulletSizeLabel = findViewById<TextView>(R.id.lbl_bulletsize)
+        val btnBulletCircle = findViewById<Button>(R.id.btn_bullet_circle)
+        val btnBulletSquare = findViewById<Button>(R.id.btn_bullet_square)
+        val btnBulletDiamond = findViewById<Button>(R.id.btn_bullet_diamond)
+        val btnBulletArrow = findViewById<Button>(R.id.btn_bullet_arrow)
         val label = findViewById<TextView>(R.id.lbl_opacity)
 
         // The URL is automatic: take it from the built-in launch_url resource and
@@ -99,12 +107,68 @@ class SettingsActivity : AppCompatActivity() {
             tsPrevBody.setTextSize(android.util.TypedValue.COMPLEX_UNIT_SP, 12f * s / 100f)
         }
 
+        fun updateBulletPreview() {
+            val st = WidgetData.bulletStyle(this)
+            val bPct = WidgetData.bulletSize(this)
+            bulletSizeLabel.text = "Global bullet size: ${bPct}% (60% – 180%)"
+            val resId = when (st) {
+                "square" -> R.drawable.ic_bullet_square_green
+                "diamond" -> R.drawable.ic_bullet_diamond_green
+                "arrow" -> R.drawable.ic_bullet_arrow_green
+                else -> R.drawable.ic_bullet_green
+            }
+            bulletPrevImg.setImageResource(resId)
+            val px = dp((20f * bPct / 100f).toInt().coerceIn(12, 38))
+            val lp = bulletPrevImg.layoutParams
+            lp.width = px
+            lp.height = px
+            bulletPrevImg.layoutParams = lp
+            btnBulletCircle.text = if (st == "circle") "✓ ● Circle" else "● Circle"
+            btnBulletSquare.text = if (st == "square") "✓ ■ Square" else "■ Square"
+            btnBulletDiamond.text = if (st == "diamond") "✓ ◆ Diamond" else "◆ Diamond"
+            btnBulletArrow.text = if (st == "arrow") "✓ ▸ Arrow" else "▸ Arrow"
+        }
+
         bar.progress = (WidgetData.opacity(this) - 30).coerceIn(0, 70)
         label.text = "Widget transparency: ${WidgetData.opacity(this)}%"
         val curScale = WidgetData.textScale(this)
         tsBar.progress = (curScale - 60).coerceIn(0, 120)
         updateTextPreview(curScale)
+        bulletSizeBar.progress = (WidgetData.bulletSize(this) - 60).coerceIn(0, 120)
+        updateBulletPreview()
         status.text = WidgetData.statusLine(this)
+
+        fun setGlobalBulletShape(shape: String) {
+            WidgetData.saveBulletStyle(this, shape)
+            updateBulletPreview()
+            buildWidgetButtons()
+            WidgetData.updateAllWidgets(this)
+            Toast.makeText(this, "Bullet shape: $shape", Toast.LENGTH_SHORT).show()
+        }
+        btnBulletCircle.setOnClickListener { setGlobalBulletShape("circle") }
+        btnBulletSquare.setOnClickListener { setGlobalBulletShape("square") }
+        btnBulletDiamond.setOnClickListener { setGlobalBulletShape("diamond") }
+        btnBulletArrow.setOnClickListener { setGlobalBulletShape("arrow") }
+
+        bulletSizeBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
+            override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
+                val pct = (p + 60).coerceIn(60, 180)
+                bulletSizeLabel.text = "Global bullet size: ${pct}% (60% – 180%)"
+                val px = dp((20f * pct / 100f).toInt().coerceIn(12, 38))
+                val lp = bulletPrevImg.layoutParams
+                lp.width = px
+                lp.height = px
+                bulletPrevImg.layoutParams = lp
+            }
+            override fun onStartTrackingTouch(sb: SeekBar?) {}
+            override fun onStopTrackingTouch(sb: SeekBar?) {
+                val v = ((sb?.progress ?: 40) + 60).coerceIn(60, 180)
+                WidgetData.saveBulletSize(this@SettingsActivity, v)
+                updateBulletPreview()
+                buildWidgetButtons()
+                WidgetData.updateAllWidgets(this@SettingsActivity)
+            }
+        })
 
         tsBar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
             override fun onProgressChanged(sb: SeekBar?, p: Int, fromUser: Boolean) {
@@ -136,10 +200,12 @@ class SettingsActivity : AppCompatActivity() {
         findViewById<Button>(R.id.btn_ts_reset_all).setOnClickListener {
             WidgetData.resetAllWidgetTextScales(this)
             tsBar.progress = 40
+            bulletSizeBar.progress = 40
             updateTextPreview(100)
+            updateBulletPreview()
             buildWidgetButtons()
             WidgetData.updateAllWidgets(this)
-            Toast.makeText(this, "All 8 widgets reset to 100% text size", Toast.LENGTH_SHORT).show()
+            Toast.makeText(this, "All 8 widgets reset to 100% text & Circle bullets", Toast.LENGTH_SHORT).show()
         }
 
         bar.setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
@@ -328,12 +394,16 @@ class SettingsActivity : AppCompatActivity() {
         }
     }
 
-    /** Saves the automatic URL/key plus the two slider values. */
+    /** Saves the automatic URL/key plus the opacity, text size & bullet size slider values. */
     private fun saveAll(bar: SeekBar, tsBar: SeekBar) {
         try {
             WidgetData.save(this, getString(R.string.launch_url), WidgetData.syncKey(this))
             WidgetData.saveOpacity(this, bar.progress + 30)
             WidgetData.saveTextScale(this, tsBar.progress + 60)
+            val bSizeBar = findViewById<SeekBar?>(R.id.in_bulletsize)
+            if (bSizeBar != null) {
+                WidgetData.saveBulletSize(this, bSizeBar.progress + 60)
+            }
         } catch (e: Exception) {
         }
     }
@@ -438,6 +508,87 @@ class SettingsActivity : AppCompatActivity() {
             rowSize.addView(badge)
             rowSize.addView(btnPlus)
             box.addView(rowSize)
+
+            // Per-widget Bullet Shape & Bullet Size controls for ALL 6 list widgets
+            if (entry.kind in setOf("day", "exam", "recruit", "other", "today", "todaytask")) {
+                val rowBullet = LinearLayout(this)
+                rowBullet.orientation = LinearLayout.HORIZONTAL
+                rowBullet.gravity = Gravity.CENTER_VERTICAL
+                rowBullet.setPadding(0, dp(2), 0, 0)
+
+                val bLabel = TextView(this)
+                bLabel.text = "Bullet:"
+                bLabel.textSize = 12f
+                bLabel.layoutParams = LinearLayout.LayoutParams(
+                    0, LinearLayout.LayoutParams.WRAP_CONTENT, 1f
+                )
+                rowBullet.addView(bLabel)
+
+                fun shapeIcon(s: String): String = when (s) {
+                    "square" -> "■ Square"
+                    "diamond" -> "◆ Diamond"
+                    "arrow" -> "▸ Arrow"
+                    else -> "● Circle"
+                }
+                val btnShape = Button(this)
+                fun refreshShapeBtn() {
+                    val ov = WidgetData.widgetBulletStyleOverride(this, entry.kind)
+                    btnShape.text = if (ov.isEmpty()) "Auto (${shapeIcon(WidgetData.bulletStyle(this))})" else shapeIcon(ov)
+                }
+                refreshShapeBtn()
+                btnShape.textSize = 11f
+                btnShape.setOnClickListener {
+                    val order = listOf("", "circle", "square", "diamond", "arrow")
+                    val cur = WidgetData.widgetBulletStyleOverride(this, entry.kind)
+                    val next = order[(order.indexOf(cur) + 1) % order.size]
+                    WidgetData.saveWidgetBulletStyleOverride(this, entry.kind, next)
+                    refreshShapeBtn()
+                    WidgetData.updateAllWidgets(this)
+                }
+
+                val bSizeBadge = Button(this)
+                fun refreshBSizeBadge() {
+                    val ov = WidgetData.widgetBulletSizeOverride(this, entry.kind)
+                    bSizeBadge.text = if (ov == 0) "Auto (${WidgetData.bulletSize(this)}%)" else "${ov}%"
+                }
+                refreshBSizeBadge()
+                bSizeBadge.textSize = 11f
+
+                val btnBMinus = Button(this)
+                btnBMinus.text = "−"
+                btnBMinus.minWidth = dp(40)
+                btnBMinus.minimumWidth = dp(40)
+                btnBMinus.setOnClickListener {
+                    val cur = WidgetData.bulletSize(this, entry.kind)
+                    WidgetData.saveWidgetBulletSizeOverride(this, entry.kind, (cur - 15).coerceIn(60, 180))
+                    refreshBSizeBadge()
+                    WidgetData.updateAllWidgets(this)
+                }
+
+                bSizeBadge.setOnClickListener {
+                    WidgetData.saveWidgetBulletSizeOverride(this, entry.kind, 0)
+                    refreshBSizeBadge()
+                    WidgetData.updateAllWidgets(this)
+                    Toast.makeText(this, "${getString(entry.labelRes)}: using global bullet size", Toast.LENGTH_SHORT).show()
+                }
+
+                val btnBPlus = Button(this)
+                btnBPlus.text = "+"
+                btnBPlus.minWidth = dp(40)
+                btnBPlus.minimumWidth = dp(40)
+                btnBPlus.setOnClickListener {
+                    val cur = WidgetData.bulletSize(this, entry.kind)
+                    WidgetData.saveWidgetBulletSizeOverride(this, entry.kind, (cur + 15).coerceIn(60, 180))
+                    refreshBSizeBadge()
+                    WidgetData.updateAllWidgets(this)
+                }
+
+                rowBullet.addView(btnShape)
+                rowBullet.addView(btnBMinus)
+                rowBullet.addView(bSizeBadge)
+                rowBullet.addView(btnBPlus)
+                box.addView(rowBullet)
+            }
 
             container.addView(box)
         }

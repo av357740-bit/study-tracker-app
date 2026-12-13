@@ -9,11 +9,15 @@ import android.content.Intent
 import android.os.Build
 import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
+import androidx.work.ExistingPeriodicWorkPolicy
+import androidx.work.PeriodicWorkRequestBuilder
+import androidx.work.WorkManager
 import org.json.JSONArray
 import org.json.JSONObject
 import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Locale
+import java.util.concurrent.TimeUnit
 
 /**
  * Native Smart Android Notification Engine + Clock Alarm Scheduler.
@@ -39,14 +43,16 @@ object SmartNotificationEngine {
     private const val KEY_LOG_KEYS = "log_keys"
     private const val KEY_KNOWN_JOBS = "known_job_ids"
     private const val KEY_CLOCK_IDS = "scheduled_clock_ids"
+    private const val KEY_LAST_AI_NOTIF_ID = "last_ai_notif_id"
 
-    const val CH_EXAMS = "st_smart_exams"
-    const val CH_FORMS = "st_smart_forms"
-    const val CH_JOBS = "st_smart_jobs"
-    const val CH_STUDY = "st_smart_study"
-    const val CH_AI = "st_smart_ai"
+    const val CH_EXAMS = "st_smart_exams_v2"
+    const val CH_FORMS = "st_smart_forms_v2"
+    const val CH_JOBS = "st_smart_jobs_v2"
+    const val CH_STUDY = "st_smart_study_v2"
+    const val CH_AI = "st_smart_ai_v2"
 
     const val ACTION_SMART_TICK = "com.studytracker.app.ACTION_SMART_NOTIF_TICK"
+    const val ACTION_SMART_TEST = "com.studytracker.app.ACTION_SMART_NOTIF_TEST"
 
     private fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -57,14 +63,16 @@ object SmartNotificationEngine {
             val defs = listOf(
                 Triple(CH_EXAMS, "Exam Countdown & Exam Day", NotificationManager.IMPORTANCE_HIGH),
                 Triple(CH_FORMS, "Form Last Date Urgent Alerts", NotificationManager.IMPORTANCE_HIGH),
-                Triple(CH_JOBS, "New Govt & Private Job Alerts", NotificationManager.IMPORTANCE_DEFAULT),
-                Triple(CH_STUDY, "Daily Study Plan, Streak & Pending Nudge", NotificationManager.IMPORTANCE_DEFAULT),
-                Triple(CH_AI, "AI / MCP Model Sync Alerts", NotificationManager.IMPORTANCE_LOW)
+                Triple(CH_JOBS, "New Govt & Private Job Alerts", NotificationManager.IMPORTANCE_HIGH),
+                Triple(CH_STUDY, "Daily Study Plan, Streak & Pending Nudge", NotificationManager.IMPORTANCE_HIGH),
+                Triple(CH_AI, "AI / MCP Model Sync Alerts", NotificationManager.IMPORTANCE_DEFAULT)
             )
             for ((id, name, imp) in defs) {
                 if (nm.getNotificationChannel(id) == null) {
                     val ch = NotificationChannel(id, name, imp).apply {
                         enableVibration(imp >= NotificationManager.IMPORTANCE_DEFAULT)
+                        enableLights(imp >= NotificationManager.IMPORTANCE_HIGH)
+                        setShowBadge(true)
                         lockscreenVisibility = android.app.Notification.VISIBILITY_PUBLIC
                     }
                     nm.createNotificationChannel(ch)
@@ -207,10 +215,9 @@ object SmartNotificationEngine {
                 .setContentText(body)
                 .setStyle(NotificationCompat.BigTextStyle().bigText(body))
                 .setAutoCancel(true)
-                .setPriority(
-                    if (category == "examCountdown" || category == "formLastDate") NotificationCompat.PRIORITY_HIGH
-                    else NotificationCompat.PRIORITY_DEFAULT
-                )
+                .setPriority(NotificationCompat.PRIORITY_HIGH)
+                .setDefaults(NotificationCompat.DEFAULT_ALL)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
                 .setContentIntent(pi)
 
             nmc.notify(notifId, builder.build())
@@ -321,6 +328,39 @@ object SmartNotificationEngine {
                 }
             }
 
+            // 2c & 3c: Also check upcomingRecruitments & privateJobs arrays if present alongside otherTasks
+            val extraJobSources = listOf(
+                study.optJSONArray("upcomingRecruitments") to "Govt/Private",
+                study.optJSONArray("privateJobs") to "Private Job"
+            )
+            for ((arrObj, defaultSectorLabel) in extraJobSources) {
+                if (arrObj == null) continue
+                for (i in 0 until arrObj.length()) {
+                    val t = arrObj.optJSONObject(i) ?: continue
+                    if (t.optBoolean("deleted", false) || t.optBoolean("isExpired", false)) continue
+                    val st = t.optString("status", "Pending")
+                    if (st == "Deleted" || st == "Completed") continue
+                    val id = t.optString("id", "").ifBlank { t.optString("description", t.optString("name", "")) }
+                    val name = t.optString("description", t.optString("name", defaultSectorLabel)).ifBlank { defaultSectorLabel }
+                    if (id.isNotBlank()) {
+                        val key = "rec_$id"
+                        if (!knownIds.contains(key)) {
+                            knownIds.add(key)
+                            if (!isFirstSeed) newlyDetected.add(name)
+                        }
+                    }
+                    val formEnd = t.optString("formEndDate", "").ifBlank { t.optString("lastDate", "") }
+                    if (formEnd.length >= 10) {
+                        val diff = WidgetData.daysBetween(today, formEnd.substring(0, 10))
+                        if (diff != null && diff in setOf(0, 1, 2, 5)) {
+                            val title = if (diff == 0) "🚨 आज Form भरने का आखिरी दिन: $name" else "📝 Form Last Date: $name ($diff दिन शेष)"
+                            val body = if (diff == 0) "देर न करें — आज ही अपना ऑनलाइन फॉर्म और फीस सबमिट करें।" else "अंतिम तिथि ${formEnd.substring(0, 10)} है।"
+                            sendSmartNotification(app, "formLastDate", title, body, "exams", "form_rec_${id}_$diff")
+                        }
+                    }
+                }
+            }
+
             if (knownIds.isNotEmpty()) {
                 prefs(app).edit().putStringSet(KEY_KNOWN_JOBS, knownIds).apply()
             }
@@ -368,24 +408,127 @@ object SmartNotificationEngine {
                     )
                 }
             }
+
+            // 6. AI / MCP Model Connected & Fresh Sync Activity (closed-app detection)
+            val latestAi = study.optJSONObject("latestAiActivity")
+            if (latestAi != null) {
+                val aiId = latestAi.optString("id", "")
+                val aiTs = latestAi.optLong("timestamp", 0L)
+                val lastNotifiedAiId = prefs(app).getString(KEY_LAST_AI_NOTIF_ID, "") ?: ""
+                val ageMs = System.currentTimeMillis() - aiTs
+                if (aiId.isNotBlank() && aiId != lastNotifiedAiId && aiTs > 0L && ageMs in 0L..(2L * 3600L * 1000L)) {
+                    val modelName = latestAi.optString("model", latestAi.optString("aiModel", "AI / MCP")).ifBlank { "AI / MCP" }
+                    val summary = latestAi.optString("workSummary", latestAi.optString("shortName", "डेटा सिंक अपडेट पूरा हुआ।")).ifBlank { "डेटा सिंक अपडेट पूरा हुआ।" }
+                    val sent = sendSmartNotification(
+                        app,
+                        "aiModelSync",
+                        "🤖 $modelName मॉडल सिंक अपडेट",
+                        summary,
+                        "mcp",
+                        "ai_$aiId"
+                    )
+                    if (sent || lastNotifiedAiId.isBlank()) {
+                        prefs(app).edit().putString(KEY_LAST_AI_NOTIF_ID, aiId).apply()
+                    }
+                }
+            }
         } catch (_: Exception) {
         }
     }
 
-    /** Schedules periodic lightweight background check (every 2 hours) for Smart Notifications. */
+    /**
+     * Schedules both Play-Protect-safe WorkManager (every 15 min) and Doze-safe
+     * AlarmManager windows (90-min periodic tick + morning plan + evening nudge)
+     * so notifications fire reliably even when Study Tracker is completely closed.
+     */
     fun schedulePeriodicWatcher(ctx: Context) {
+        val app = ctx.applicationContext
+        scheduleWorkManager(app)
+        scheduleSmartAlarmWindows(app)
+    }
+
+    fun scheduleWorkManager(ctx: Context) {
+        try {
+            val work = PeriodicWorkRequestBuilder<SmartNotifWorker>(15, TimeUnit.MINUTES).build()
+            WorkManager.getInstance(ctx.applicationContext).enqueueUniquePeriodicWork(
+                "st_smart_notif_worker",
+                ExistingPeriodicWorkPolicy.UPDATE,
+                work
+            )
+        } catch (_: Exception) {
+        }
+    }
+
+    fun scheduleSmartAlarmWindows(ctx: Context) {
         try {
             val app = ctx.applicationContext
             val am = app.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
-            val i = Intent(app, SmartNotifReceiver::class.java).setAction(ACTION_SMART_TICK)
+            val nowMs = System.currentTimeMillis()
+            val sp = smartPrefs(app)
+
+            // Window 1: +90 min Doze-safe chained evaluation tick
+            scheduleDozeWindow(app, am, 7703, ACTION_SMART_TICK, nowMs + 90L * 60L * 1000L)
+
+            // Window 2: Next Morning Study Plan alert
+            val morningMin = parseMinutes(sp.optString("morningTime", "07:00"), 7 * 60)
+            val mCal = Calendar.getInstance().apply {
+                set(Calendar.HOUR_OF_DAY, morningMin / 60)
+                set(Calendar.MINUTE, morningMin % 60)
+                set(Calendar.SECOND, 5)
+                set(Calendar.MILLISECOND, 0)
+                if (timeInMillis <= nowMs + 10_000L) add(Calendar.DAY_OF_YEAR, 1)
+            }
+            scheduleDozeWindow(app, am, 7704, ACTION_SMART_TICK, mCal.timeInMillis)
+
+            // Window 3: Next Evening Pending Subject / Task nudge
+            val eveningMin = parseMinutes(sp.optString("eveningTime", "19:30"), 19 * 60 + 30)
+            val eCal = Calendar.getInstance().apply {
+                set(Calendar.HOUR_OF_DAY, eveningMin / 60)
+                set(Calendar.MINUTE, eveningMin % 60)
+                set(Calendar.SECOND, 5)
+                set(Calendar.MILLISECOND, 0)
+                if (timeInMillis <= nowMs + 10_000L) add(Calendar.DAY_OF_YEAR, 1)
+            }
+            scheduleDozeWindow(app, am, 7705, ACTION_SMART_TICK, eCal.timeInMillis)
+        } catch (_: Exception) {
+        }
+    }
+
+    fun scheduleTestNotification(ctx: Context, delaySeconds: Int = 10): Boolean {
+        return try {
+            val app = ctx.applicationContext
+            ensureChannels(app)
+            val am = app.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return false
+            val triggerAt = System.currentTimeMillis() + delaySeconds.coerceIn(3, 120) * 1000L
+            scheduleDozeWindow(app, am, 7709, ACTION_SMART_TEST, triggerAt)
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    private fun scheduleDozeWindow(
+        ctx: Context,
+        am: AlarmManager,
+        reqCode: Int,
+        actionName: String,
+        triggerAtMs: Long
+    ) {
+        try {
+            val i = Intent(ctx, SmartNotifReceiver::class.java).setAction(actionName)
             val pi = PendingIntent.getBroadcast(
-                app,
-                7701,
+                ctx,
+                reqCode,
                 i,
                 PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
             )
-            val firstTrigger = System.currentTimeMillis() + 15 * 60 * 1000L
-            am.setInexactRepeating(AlarmManager.RTC_WAKEUP, firstTrigger, AlarmManager.INTERVAL_HOUR * 2, pi)
+            val canExact = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) am.canScheduleExactAlarms() else true
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                if (canExact) am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi)
+                else am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, triggerAtMs, pi)
+            } else {
+                am.set(AlarmManager.RTC_WAKEUP, triggerAtMs, pi)
+            }
         } catch (_: Exception) {
         }
     }
@@ -415,7 +558,8 @@ object SmartNotificationEngine {
             for (i in 0 until alarms.length()) {
                 val a = alarms.optJSONObject(i) ?: continue
                 if (!a.optBoolean("enabled", false)) continue
-                val id = a.optString("id", "").ifBlank { continue }
+                val id = a.optString("id", "")
+                if (id.isBlank()) continue
                 val timeStr = a.optString("time", "06:00")
                 val label = a.optString("label", "Study Alarm").ifBlank { "Study Alarm" }
                 val daysArr = a.optJSONArray("days")
@@ -433,7 +577,8 @@ object SmartNotificationEngine {
             for (i in 0 until reminders.length()) {
                 val r = reminders.optJSONObject(i) ?: continue
                 if (!r.optBoolean("enabled", false)) continue
-                val id = r.optString("id", "").ifBlank { continue }
+                val id = r.optString("id", "")
+                if (id.isBlank()) continue
                 val title = r.optString("title", "Clock Reminder").ifBlank { "Clock Reminder" }
                 val timeStr = r.optString("time", "18:00")
                 val dateStr = r.optString("date", "")
