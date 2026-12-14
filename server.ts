@@ -2481,8 +2481,8 @@ async function maybeRefreshCacheFromFirestoreV220(targetId: string, forceCloud =
     if (!cachedEntry || !cachedEntry.data) return null;
     const now = Date.now();
     const lastCheck = Number(cachedEntry.lastCloudCheckAt || cachedEntry.lastUpdated || 0);
-    // v2.18.35 Quota Shield: Serve warm server RAM cache cleanly without burning daily Firestore reads on routine refreshes
-    const minIntervalMs = forceCloud ? 30000 : 90000;
+    // v2.18.48: Routine refreshes keep 90s RAM Quota Shield, while explicit ?fresh=1 login/sync pulls use 2s anti-storm guard for instant PC PWA <-> APK parity!
+    const minIntervalMs = forceCloud ? 2000 : 90000;
     if ((now - lastCheck) < minIntervalMs) return null;
     if (now < firestoreReadQuotaExhaustedUntil || now < firestoreDailyQuotaExhaustedUntil || Boolean(quotaTelemetryStore?.googleRealQuotaExhausted) || Boolean((quotaTelemetryStore as any)?.googleRealReadQuotaExhausted)) return null;
     cachedEntry.lastCloudCheckAt = now;
@@ -5411,11 +5411,29 @@ function ensureAiInstructionsSystemV217(studyData: any): void {
     aiNote.aiAccessPolicy = 'MANDATORY_READ_BEFORE_EVERY_TASK_NEVER_DELETE';
     if (!aiNote.text || !String(aiNote.text).trim()) {
       aiNote.text = formatPointwiseHtml(DEFAULT_AI_INSTRUCTIONS_TEXT_V217);
-    } else if (!/LIVE PROTOCOL v2\.18\.18/i.test(String(aiNote.text))) {
-      // Safely append v2.18.18 strict clause without overwriting any existing user instructions
-      const existingPlain = htmlToCleanPlainText(String(aiNote.text));
-      aiNote.text = formatPointwiseHtml(`${existingPlain}\n${AI_PRIVACY_MEMORY_RULE_LINE_V218}`);
-      aiNote.updatedAt = Math.max(Number(aiNote.updatedAt || 0), Date.now());
+    } else {
+      const rawTxt = String(aiNote.text);
+      const dupMatches = rawTxt.match(/STRICT ZERO-MEMORY &amp; LIVE PROTOCOL v2\.18\.44|STRICT ZERO-MEMORY & LIVE PROTOCOL v2\.18\.44/gi) || [];
+      if (dupMatches.length > 1) {
+        // v2.18.48: Clean up repeated protocol lines caused by earlier v2.18.18 vs v2.18.44 regex mismatch
+        const plainLines = htmlToCleanPlainText(rawTxt).split('\n').map((l: string) => l.trim()).filter(Boolean);
+        let keptProto = false;
+        const deduped: string[] = [];
+        for (const line of plainLines) {
+          if (/STRICT ZERO-MEMORY & LIVE PROTOCOL v2\.18\.44/i.test(line)) {
+            if (keptProto) continue;
+            keptProto = true;
+          }
+          deduped.push(line);
+        }
+        aiNote.text = formatPointwiseHtml(deduped.join('\n'));
+        aiNote.updatedAt = Math.max(Number(aiNote.updatedAt || 0), Date.now());
+      } else if (!/LIVE PROTOCOL v2\.18\.(?:18|44)/i.test(rawTxt)) {
+        // Safely append strict clause once without overwriting any existing user instructions
+        const existingPlain = htmlToCleanPlainText(rawTxt);
+        aiNote.text = formatPointwiseHtml(`${existingPlain}\n${AI_PRIVACY_MEMORY_RULE_LINE_V218}`);
+        aiNote.updatedAt = Math.max(Number(aiNote.updatedAt || 0), Date.now());
+      }
     }
   }
   if (studyData.tombstones && studyData.tombstones[aiNote.id]) {
@@ -7358,6 +7376,34 @@ function mergeStudyData(base: any, incoming: any): any {
       webPushSubscriptions: Array.isArray(iCm.webPushSubscriptions) && iCm.webPushSubscriptions.length > 0 ? iCm.webPushSubscriptions : (bCm.webPushSubscriptions || [])
     };
   }
+  if (base.clockData || incoming.clockData) {
+    const bClk = base.clockData || {};
+    const iClk = incoming.clockData || {};
+    const delClkSet = new Set<string>([
+      ...(Array.isArray(bClk.deletedIds) ? bClk.deletedIds.map(String) : []),
+      ...(Array.isArray(iClk.deletedIds) ? iClk.deletedIds.map(String) : [])
+    ]);
+    const mergeClkList = (bList: any[], iList: any[]) => {
+      const m = new Map<string, any>();
+      for (const item of [...(Array.isArray(bList) ? bList : []), ...(Array.isArray(iList) ? iList : [])]) {
+        if (!item || !item.id) continue;
+        const idStr = String(item.id);
+        if (isTombstoned(item) || delClkSet.has(idStr)) continue;
+        const prev = m.get(idStr);
+        const itemTs = Number(item.updatedAt || item.createdAt || 0);
+        const prevTs = prev ? Number(prev.updatedAt || prev.createdAt || 0) : -1;
+        if (!prev || itemTs >= prevTs) m.set(idStr, item);
+      }
+      return Array.from(m.values());
+    };
+    result.clockData = {
+      alarms: mergeClkList(bClk.alarms, iClk.alarms),
+      reminders: mergeClkList(bClk.reminders, iClk.reminders),
+      timers: mergeClkList(bClk.timers, iClk.timers),
+      deletedIds: Array.from(delClkSet).slice(-200),
+      settings: { ...(bClk.settings || {}), ...(iClk.settings || {}) }
+    };
+  }
 
   if (Array.isArray(incoming.subjects) && incoming.subjects.length > 0) {
     const subjMap = new Map();
@@ -8568,8 +8614,8 @@ const PORT = 3000;
 // Extra observability, security, timeouts and data-integrity guards.
 // ==============================================================================
 
-const APP_VERSION = '2.18.47';
-const SERVER_VERSION = '2.18.47';
+const APP_VERSION = '2.18.48';
+const SERVER_VERSION = '2.18.48';
 const EMAIL_BRAND_NAME = 'AI Study Tracker';
 const EMAIL_TEAM_SIGNATURE = 'AI Study Tracker Team';
 
@@ -15844,6 +15890,9 @@ const USER_TIER_TOOLS = new Set<string>([
   'get_quota_telemetry',
   'system_self_heal_and_repair',
   'manage_classmate_reminders',
+  'manage_clock_alarms',
+  'manage_clock_reminders',
+  'manage_clock_timers',
   'update_upcoming_recruitment',
   'update_upcoming_exam_form',
   'edit_upcoming_recruitment',
@@ -22517,20 +22566,22 @@ const MCP_TOOLS = [
   },
   {
     "name": "manage_classmate_reminders",
-    "description": "Create, edit/shift, snooze, skip for today, stop, delete, list, accept/reject auto-suggestions, or test AI ClassMate reminders & Level-3 Full-Screen Alarms.",
+    "description": "Full management of Study Tracker AI ClassMate study reminders & Level-3 Full-Screen Alarms: list, create/add, edit/update/shift, toggle on/off, snooze, skip_today, stop, delete, accept/reject auto-suggestions, update_settings, or test_alarm. ALWAYS use Study Tracker's own reminder/alarm tools instead of Android's system clock.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "userId": { "type": "string" },
-        "action": { "type": "string", "enum": ["list", "create", "edit", "shift", "snooze", "skip_today", "stop", "delete", "accept_suggestion", "reject_suggestion", "update_settings", "test_alarm"] },
+        "action": { "type": "string", "enum": ["list", "create", "add", "edit", "update", "shift", "toggle", "snooze", "skip_today", "stop", "delete", "accept_suggestion", "reject_suggestion", "update_settings", "test_alarm"] },
         "reminderId": { "type": "string" },
         "suggestionId": { "type": "string" },
         "title": { "type": "string" },
         "type": { "type": "string", "enum": ["class_study", "task_reminder", "exam_countdown", "form_last_date", "custom_shift"] },
-        "date": { "type": "string" },
-        "time": { "type": "string" },
+        "date": { "type": "string", "description": "YYYY-MM-DD (IST)" },
+        "time": { "type": "string", "description": "HH:MM 24h or 12h AM/PM (IST)" },
         "repeat": { "type": "string", "enum": ["once", "daily", "weekdays", "custom"] },
+        "weekdays": { "type": "array", "items": { "type": "integer" }, "description": "Days of week 0=Sun..6=Sat" },
         "level": { "type": "integer", "enum": [1, 2, 3] },
+        "enabled": { "type": "boolean", "description": "Optional explicit on/off state for toggle/edit" },
         "snoozeMinutes": { "type": "number" },
         "note": { "type": "string" },
         "settings": {
@@ -22539,12 +22590,65 @@ const MCP_TOOLS = [
           "properties": {
             "enabled": { "type": "boolean" },
             "soundEnabled": { "type": "boolean" },
+            "vibrationEnabled": { "type": "boolean" },
             "defaultSnoozeMinutes": { "type": "number" },
             "quietHoursStart": { "type": "string" },
             "quietHoursEnd": { "type": "string" }
-          },
-          "additionalProperties": true
+          }
         }
+      }
+    }
+  },
+  {
+    "name": "manage_clock_alarms",
+    "description": "Full view, add, edit, toggle on/off, and delete access to Study Tracker Official Clock Alarms (synced live across PC PWA & Android APK). ALWAYS use this tool when the user asks to set, view, change, toggle, or delete an alarm inside Study Tracker instead of the phone's default clock app.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "action": { "type": "string", "enum": ["list", "add", "create", "edit", "update", "toggle", "delete"], "description": "Action to perform (default: list)" },
+        "alarmId": { "type": "string", "description": "Alarm ID (required for edit/toggle/delete)" },
+        "time": { "type": "string", "description": "Alarm time in HH:MM 24h or 12h AM/PM format (IST), e.g. '06:00' or '6:30 AM'" },
+        "label": { "type": "string", "description": "Alarm label/title, e.g. 'Morning Revision'" },
+        "days": { "type": "array", "items": { "type": "integer" }, "description": "Repeat days array (0=Sun..6=Sat); empty [] for one-time alarm" },
+        "snoozeMinutes": { "type": "integer", "description": "Snooze duration in minutes (default: 10)" },
+        "vibration": { "type": "boolean", "description": "Enable vibration (default: true)" },
+        "enabled": { "type": "boolean", "description": "Optional explicit enabled state (true/false)" }
+      }
+    }
+  },
+  {
+    "name": "manage_clock_reminders",
+    "description": "Full view, add, edit, toggle on/off, and delete access to Study Tracker Official Clock Reminders (synced live across PC PWA & Android APK). ALWAYS use this tool for Clock reminders instead of Android's system clock/reminder app.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "action": { "type": "string", "enum": ["list", "add", "create", "edit", "update", "toggle", "delete"], "description": "Action to perform (default: list)" },
+        "reminderId": { "type": "string", "description": "Clock Reminder ID (required for edit/toggle/delete)" },
+        "title": { "type": "string", "description": "Reminder title" },
+        "date": { "type": "string", "description": "Date in YYYY-MM-DD format (IST, default: today)" },
+        "time": { "type": "string", "description": "Time in HH:MM 24h or 12h AM/PM format (IST), e.g. '18:00'" },
+        "repeat": { "type": "string", "enum": ["once", "daily", "weekly", "monthly"], "description": "Repeat cadence (default: once)" },
+        "priority": { "type": "string", "enum": ["normal", "important", "urgent"], "description": "Priority level (default: important)" },
+        "notes": { "type": "string", "description": "Optional reminder notes" },
+        "enabled": { "type": "boolean", "description": "Optional explicit enabled state (true/false)" }
+      }
+    }
+  },
+  {
+    "name": "manage_clock_timers",
+    "description": "Full view, add, edit, start, pause, reset, toggle, and delete access to Study Tracker Official Clock Study Timers (synced live across PC PWA & Android APK). ALWAYS use this tool when the user asks to create or control a study timer.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "action": { "type": "string", "enum": ["list", "add", "create", "edit", "update", "start", "pause", "reset", "toggle", "delete"], "description": "Action to perform (default: list)" },
+        "timerId": { "type": "string", "description": "Timer ID (required for edit/start/pause/reset/toggle/delete)" },
+        "label": { "type": "string", "description": "Study timer name, e.g. 'Physics Mock Test'" },
+        "durationMinutes": { "type": "number", "description": "Duration in minutes (1 to 720, default: 25)" },
+        "mode": { "type": "string", "enum": ["custom", "pomodoro"], "description": "Timer mode (default: custom)" },
+        "autoStart": { "type": "boolean", "description": "Whether timer should be marked running immediately" }
       }
     }
   },
@@ -23592,15 +23696,20 @@ async function handleMcpToolCall(rawName: string, args: any) {
             tasksCount: (studyData.otherTasks || []).filter((t: any) => !t.isExamForm).length,
             upcomingRecruitmentsCount: (studyData.otherTasks || []).filter((t: any) => t.isExamForm).length,
             upcomingExamFormsCount: (studyData.otherTasks || []).filter((t: any) => t.isExamForm).length,
+            selectedRecruitmentsCount: Array.isArray(studyData.selectedRecruitments) ? studyData.selectedRecruitments.length : 0,
             examsCount: (studyData.exams || []).length,
             notesCount: (studyData.personalNotes || []).length,
             foldersCount: (studyData.folders || []).length,
-            urlsCount: countBookmarkLinksRecursive(studyData.urls || [])
+            urlsCount: countBookmarkLinksRecursive(studyData.urls || []),
+            clockAlarmsCount: Array.isArray(studyData.clockData?.alarms) ? studyData.clockData.alarms.length : 0,
+            clockRemindersCount: Array.isArray(studyData.clockData?.reminders) ? studyData.clockData.reminders.length : 0,
+            clockTimersCount: Array.isArray(studyData.clockData?.timers) ? studyData.clockData.timers.length : 0,
+            classMateRemindersCount: Array.isArray(studyData.classMate?.reminders) ? studyData.classMate.reminders.length : 0
           },
           settings: studyData.settings || {},
           todayPlan: studyData.todayPlan || {},
           mandatoryAiInstructions: getAiInstructionsPayloadV217(studyData),
-          tip: "Use include=['settings','subjects','tasks','exams','notes','dailyPlan','urls'] or full=true or subjectName='polity' to view complete records without truncation."
+          tip: "Use include=['settings','subjects','tasks','exams','selectedRecruitments','notes','dailyPlan','urls','clock','classmate'] or full=true or subjectName='polity' to view complete records without truncation."
         };
       } else {
         const fullPayload: any = {
@@ -23622,6 +23731,9 @@ async function handleMcpToolCall(rawName: string, args: any) {
           fullPayload.upcomingRecruitments = (studyData.otherTasks || []).filter((t: any) => t.isExamForm);
           fullPayload.upcomingExamForms = fullPayload.upcomingRecruitments;
         }
+        if (!includeList || includeList.includes('selectedrecruitments') || includeList.includes('selected') || includeList.includes('exams') || includeList.includes('tasks')) {
+          fullPayload.selectedRecruitments = Array.isArray(studyData.selectedRecruitments) ? studyData.selectedRecruitments : [];
+        }
         if (!includeList || includeList.includes('notes')) fullPayload.personalNotes = studyData.personalNotes || [];
         if (!includeList || includeList.includes('urls') || includeList.includes('bookmarks') || includeList.includes('folders')) {
           fullPayload.urls = studyData.urls || [];
@@ -23630,6 +23742,12 @@ async function handleMcpToolCall(rawName: string, args: any) {
         if (!includeList || includeList.includes('dailyplan') || includeList.includes('plan')) {
           fullPayload.dailyPlan = studyData.dailyPlan || {};
           fullPayload.todayPlan = studyData.todayPlan || {};
+        }
+        if (!includeList || includeList.includes('clock') || includeList.includes('clockdata') || includeList.includes('alarms') || includeList.includes('timers')) {
+          fullPayload.clockData = studyData.clockData || { alarms: [], reminders: [], timers: [], deletedIds: [], settings: {} };
+        }
+        if (!includeList || includeList.includes('classmate') || includeList.includes('reminders')) {
+          fullPayload.classMate = studyData.classMate || { reminders: [], suggestions: [], settings: {} };
         }
         responseData.data = fullPayload;
       }
@@ -27119,8 +27237,9 @@ async function handleMcpToolCall(rawName: string, args: any) {
       const act = String(args.action || 'list').toLowerCase();
       const cm = sanitizeClassMateDataV304(studyData);
       const suggestions = buildClassMateAutoSuggestionsServerV304(studyData);
-      if (act === 'create' || act === 'edit' || act === 'shift') {
-        const remId = String(args.reminderId || ('cm_mcp_' + Date.now()));
+      const resolvedCmId = String(args.reminderId || args.id || '').trim();
+      if (act === 'create' || act === 'add' || act === 'edit' || act === 'update' || act === 'shift') {
+        const remId = resolvedCmId || ('cm_mcp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6));
         const existingIdx = (cm.reminders || []).findIndex((r: any) => String(r.id) === remId);
         const prev = existingIdx >= 0 ? cm.reminders[existingIdx] : null;
         const newTime = parseTime12hTo24hServerV304(args.time || prev?.time || '19:00', '19:00');
@@ -27133,7 +27252,7 @@ async function handleMcpToolCall(rawName: string, args: any) {
           repeat: args.repeat || prev?.repeat || 'daily',
           weekdays: Array.isArray(args.weekdays) ? args.weekdays : (prev?.weekdays || [1, 2, 3, 4, 5, 6]),
           level: Number(args.level || prev?.level || 3),
-          enabled: true,
+          enabled: args.enabled !== undefined ? Boolean(args.enabled) : (prev ? prev.enabled !== false : true),
           note: String(args.note ?? prev?.note ?? ''),
           snoozeUntil: null,
           skippedDate: null,
@@ -27144,9 +27263,17 @@ async function handleMcpToolCall(rawName: string, args: any) {
         else cm.reminders.unshift(newRem);
         modified = true;
         responseData.reminder = newRem;
+      } else if (act === 'toggle') {
+        const target = (cm.reminders || []).find((r: any) => resolvedCmId && String(r.id) === resolvedCmId)
+          || (args.title ? (cm.reminders || []).find((r: any) => String(r.title || '').toLowerCase().includes(String(args.title).toLowerCase())) : null);
+        if (!target) return toolError('NOT_FOUND', 'ClassMate reminder not found for toggle. Provide a valid reminderId or title.');
+        target.enabled = args.enabled !== undefined ? Boolean(args.enabled) : !(target.enabled !== false);
+        target.updatedAt = new Date().toISOString();
+        modified = true;
+        responseData.reminder = target;
       } else if (act === 'snooze') {
         const mins = Math.max(1, Math.min(240, Number(args.snoozeMinutes || cm.settings?.defaultSnoozeMinutes || 10)));
-        const target = (cm.reminders || []).find((r: any) => String(r.id) === String(args.reminderId)) || cm.reminders[0];
+        const target = (cm.reminders || []).find((r: any) => resolvedCmId && String(r.id) === resolvedCmId) || cm.reminders[0];
         if (target) {
           const snDate = new Date(Date.now() + 5.5 * 3600 * 1000 + mins * 60 * 1000);
           target.snoozeUntil = snDate.toISOString().slice(11, 16);
@@ -27156,7 +27283,7 @@ async function handleMcpToolCall(rawName: string, args: any) {
           responseData.snoozedReminder = target;
         }
       } else if (act === 'skip_today') {
-        const target = (cm.reminders || []).find((r: any) => String(r.id) === String(args.reminderId)) || cm.reminders[0];
+        const target = (cm.reminders || []).find((r: any) => resolvedCmId && String(r.id) === resolvedCmId) || cm.reminders[0];
         if (target) {
           target.skippedDate = getIstDateStr();
           target.snoozeUntil = null;
@@ -27164,7 +27291,7 @@ async function handleMcpToolCall(rawName: string, args: any) {
           responseData.skippedReminder = target;
         }
       } else if (act === 'stop') {
-        const target = (cm.reminders || []).find((r: any) => String(r.id) === String(args.reminderId)) || cm.reminders[0];
+        const target = (cm.reminders || []).find((r: any) => resolvedCmId && String(r.id) === resolvedCmId) || cm.reminders[0];
         if (target) {
           target.snoozeUntil = null;
           target.lastStoppedDate = getIstDateStr();
@@ -27173,7 +27300,7 @@ async function handleMcpToolCall(rawName: string, args: any) {
           responseData.stoppedReminder = target;
         }
       } else if (act === 'delete' || act === 'delete_permanent') {
-        const remIdStr = String(args.reminderId || '');
+        const remIdStr = resolvedCmId;
         const beforeLen = (cm.reminders || []).length;
         cm.reminders = (cm.reminders || []).filter((r: any) => String(r.id) !== remIdStr);
         if (remIdStr) {
@@ -27244,6 +27371,201 @@ async function handleMcpToolCall(rawName: string, args: any) {
       responseData.remindersCount = (cm.reminders || []).length;
       responseData.reminders = cm.reminders;
       responseData.autoSuggestions = buildClassMateAutoSuggestionsServerV304(studyData);
+    } else if (normalizedName === 'manage_clock_alarms') {
+      const act = String(args.action || 'list').toLowerCase();
+      if (!studyData.clockData || typeof studyData.clockData !== 'object') {
+        studyData.clockData = { alarms: [], reminders: [], timers: [], deletedIds: [], settings: { format24h: false, defaultSnooze: 10, vibration: true, gradualVolume: true } };
+      }
+      if (!Array.isArray(studyData.clockData.alarms)) studyData.clockData.alarms = [];
+      if (!Array.isArray(studyData.clockData.deletedIds)) studyData.clockData.deletedIds = [];
+      const alarms = studyData.clockData.alarms;
+      const resolvedAlarmId = String(args.alarmId || args.id || '').trim();
+      if (act === 'add' || act === 'create' || act === 'edit' || act === 'update') {
+        const alarmId = resolvedAlarmId || ('clk_alm_mcp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6));
+        const idx = alarms.findIndex((a: any) => String(a.id) === alarmId);
+        const prev = idx >= 0 ? alarms[idx] : null;
+        if ((act === 'edit' || act === 'update') && !prev) {
+          return toolError('NOT_FOUND', `Clock alarm "${alarmId}" not found.`);
+        }
+        const parsedTime = parseTime12hTo24hServerV304(args.time || prev?.time || '06:00', '06:00');
+        const daysArr = Array.isArray(args.days)
+          ? args.days.map((d: any) => Number(d)).filter((d: number) => Number.isInteger(d) && d >= 0 && d <= 6)
+          : (Array.isArray(prev?.days) ? prev.days : [0, 1, 2, 3, 4, 5, 6]);
+        const rec = {
+          id: alarmId,
+          time: parsedTime,
+          label: String(args.label ?? prev?.label ?? 'Study Alarm').trim() || 'Study Alarm',
+          days: daysArr,
+          snoozeMinutes: Math.max(1, Math.min(60, Number(args.snoozeMinutes ?? prev?.snoozeMinutes ?? 10))),
+          vibration: args.vibration !== undefined ? Boolean(args.vibration) : (prev ? prev.vibration !== false : true),
+          tone: prev?.tone || studyData.clockData.settings?.defaultTone || { source: 'builtin', id: 'classic_bell', name: 'Classic Alarm', uri: '' },
+          enabled: args.enabled !== undefined ? Boolean(args.enabled) : (prev ? prev.enabled !== false : true),
+          updatedAt: Date.now()
+        };
+        if (idx >= 0) alarms[idx] = rec;
+        else alarms.unshift(rec);
+        modified = true;
+        responseData.alarm = rec;
+        responseData.message = idx >= 0 ? `Updated Study Tracker Clock alarm "${rec.label}" (${rec.time}).` : `Added Study Tracker Clock alarm "${rec.label}" at ${rec.time}.`;
+      } else if (act === 'toggle') {
+        const target = alarms.find((a: any) => resolvedAlarmId && String(a.id) === resolvedAlarmId)
+          || (args.label ? alarms.find((a: any) => String(a.label || '').toLowerCase().includes(String(args.label).toLowerCase())) : null);
+        if (!target) return toolError('NOT_FOUND', 'Clock alarm not found for toggle. Provide a valid alarmId or label.');
+        target.enabled = args.enabled !== undefined ? Boolean(args.enabled) : !(target.enabled !== false);
+        target.updatedAt = Date.now();
+        modified = true;
+        responseData.alarm = target;
+        responseData.message = `Clock alarm "${target.label}" is now ${target.enabled ? 'ON' : 'OFF'}.`;
+      } else if (act === 'delete') {
+        const idStr = resolvedAlarmId;
+        const before = alarms.length;
+        studyData.clockData.alarms = alarms.filter((a: any) => String(a.id) !== idStr);
+        if (idStr) {
+          if (!studyData.clockData.deletedIds.includes(idStr)) studyData.clockData.deletedIds.push(idStr);
+          if (!studyData.tombstones || typeof studyData.tombstones !== 'object') studyData.tombstones = {};
+          studyData.tombstones[idStr] = { deleted: true, deletedAt: Date.now() };
+        }
+        modified = studyData.clockData.alarms.length !== before;
+        responseData.deleted = modified;
+        responseData.message = modified ? `Deleted Study Tracker Clock alarm "${idStr}".` : `Alarm "${idStr}" was not found.`;
+      }
+      responseData.action = act;
+      responseData.alarmsCount = studyData.clockData.alarms.length;
+      responseData.alarms = studyData.clockData.alarms;
+    } else if (normalizedName === 'manage_clock_reminders') {
+      const act = String(args.action || 'list').toLowerCase();
+      if (!studyData.clockData || typeof studyData.clockData !== 'object') {
+        studyData.clockData = { alarms: [], reminders: [], timers: [], deletedIds: [], settings: { format24h: false, defaultSnooze: 10, vibration: true, gradualVolume: true } };
+      }
+      if (!Array.isArray(studyData.clockData.reminders)) studyData.clockData.reminders = [];
+      if (!Array.isArray(studyData.clockData.deletedIds)) studyData.clockData.deletedIds = [];
+      const reminders = studyData.clockData.reminders;
+      const resolvedClkRemId = String(args.reminderId || args.id || '').trim();
+      if (act === 'add' || act === 'create' || act === 'edit' || act === 'update') {
+        const remId = resolvedClkRemId || ('clk_rem_mcp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6));
+        const idx = reminders.findIndex((r: any) => String(r.id) === remId);
+        const prev = idx >= 0 ? reminders[idx] : null;
+        if ((act === 'edit' || act === 'update') && !prev) {
+          return toolError('NOT_FOUND', `Clock reminder "${remId}" not found.`);
+        }
+        const parsedTime = parseTime12hTo24hServerV304(args.time || prev?.time || '18:00', '18:00');
+        const rec = {
+          id: remId,
+          title: String(args.title ?? prev?.title ?? 'Study Reminder').trim() || 'Study Reminder',
+          date: String(args.date || prev?.date || getIstDateStr()).slice(0, 10),
+          time: parsedTime,
+          repeat: ['once', 'daily', 'weekly', 'monthly'].includes(String(args.repeat || '')) ? String(args.repeat) : (prev?.repeat || 'once'),
+          priority: ['normal', 'important', 'urgent'].includes(String(args.priority || '')) ? String(args.priority) : (prev?.priority || 'important'),
+          notes: String(args.notes ?? prev?.notes ?? ''),
+          tone: prev?.tone || studyData.clockData.settings?.defaultTone || { source: 'builtin', id: 'classic_bell', name: 'Classic Alarm', uri: '' },
+          enabled: args.enabled !== undefined ? Boolean(args.enabled) : (prev ? prev.enabled !== false : true),
+          updatedAt: Date.now()
+        };
+        if (idx >= 0) reminders[idx] = rec;
+        else reminders.unshift(rec);
+        modified = true;
+        responseData.reminder = rec;
+        responseData.message = idx >= 0 ? `Updated Study Tracker Clock reminder "${rec.title}".` : `Added Study Tracker Clock reminder "${rec.title}" for ${rec.date} ${rec.time}.`;
+      } else if (act === 'toggle') {
+        const target = reminders.find((r: any) => resolvedClkRemId && String(r.id) === resolvedClkRemId)
+          || (args.title ? reminders.find((r: any) => String(r.title || '').toLowerCase().includes(String(args.title).toLowerCase())) : null);
+        if (!target) return toolError('NOT_FOUND', 'Clock reminder not found for toggle. Provide a valid reminderId or title.');
+        target.enabled = args.enabled !== undefined ? Boolean(args.enabled) : !(target.enabled !== false);
+        target.updatedAt = Date.now();
+        modified = true;
+        responseData.reminder = target;
+        responseData.message = `Clock reminder "${target.title}" is now ${target.enabled ? 'ON' : 'OFF'}.`;
+      } else if (act === 'delete') {
+        const idStr = resolvedClkRemId;
+        const before = reminders.length;
+        studyData.clockData.reminders = reminders.filter((r: any) => String(r.id) !== idStr);
+        if (idStr) {
+          if (!studyData.clockData.deletedIds.includes(idStr)) studyData.clockData.deletedIds.push(idStr);
+          if (!studyData.tombstones || typeof studyData.tombstones !== 'object') studyData.tombstones = {};
+          studyData.tombstones[idStr] = { deleted: true, deletedAt: Date.now() };
+        }
+        modified = studyData.clockData.reminders.length !== before;
+        responseData.deleted = modified;
+        responseData.message = modified ? `Deleted Study Tracker Clock reminder "${idStr}".` : `Clock reminder "${idStr}" was not found.`;
+      }
+      responseData.action = act;
+      responseData.remindersCount = studyData.clockData.reminders.length;
+      responseData.reminders = studyData.clockData.reminders;
+    } else if (normalizedName === 'manage_clock_timers') {
+      const act = String(args.action || 'list').toLowerCase();
+      if (!studyData.clockData || typeof studyData.clockData !== 'object') {
+        studyData.clockData = { alarms: [], reminders: [], timers: [], deletedIds: [], settings: { format24h: false, defaultSnooze: 10, vibration: true, gradualVolume: true } };
+      }
+      if (!Array.isArray(studyData.clockData.timers)) studyData.clockData.timers = [];
+      if (!Array.isArray(studyData.clockData.deletedIds)) studyData.clockData.deletedIds = [];
+      const timers = studyData.clockData.timers;
+      const resolvedTimerId = String(args.timerId || args.id || '').trim();
+      if (act === 'add' || act === 'create' || act === 'edit' || act === 'update') {
+        const timerId = resolvedTimerId || ('clk_tmr_mcp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6));
+        const idx = timers.findIndex((t: any) => String(t.id) === timerId);
+        const prev = idx >= 0 ? timers[idx] : null;
+        if ((act === 'edit' || act === 'update') && !prev) {
+          return toolError('NOT_FOUND', `Clock timer "${timerId}" not found.`);
+        }
+        const mins = Math.max(1, Math.min(720, Math.round(Number(args.durationMinutes ?? prev?.durationMinutes ?? 25))));
+        const startNow = Boolean(args.autoStart);
+        const rec = {
+          id: timerId,
+          label: String(args.label ?? prev?.label ?? 'Study Timer').trim() || 'Study Timer',
+          durationMinutes: mins,
+          durationSeconds: mins * 60,
+          remainingSeconds: mins * 60,
+          mode: args.mode === 'pomodoro' ? 'pomodoro' : (prev?.mode || 'custom'),
+          status: startNow ? 'running' : (prev?.status || 'idle'),
+          endTimeMs: startNow ? (Date.now() + mins * 60 * 1000) : 0,
+          updatedAt: Date.now()
+        };
+        if (idx >= 0) timers[idx] = rec;
+        else timers.unshift(rec);
+        modified = true;
+        responseData.timer = rec;
+        responseData.message = idx >= 0 ? `Updated Study Tracker timer "${rec.label}" (${mins} min).` : `Created Study Tracker timer "${rec.label}" (${mins} min).`;
+      } else if (act === 'start' || act === 'pause' || act === 'reset' || act === 'toggle') {
+        const target = timers.find((t: any) => resolvedTimerId && String(t.id) === resolvedTimerId)
+          || (args.label ? timers.find((t: any) => String(t.label || '').toLowerCase().includes(String(args.label).toLowerCase())) : null)
+          || timers[0];
+        if (!target) return toolError('NOT_FOUND', 'Clock timer not found. Provide a valid timerId or add a timer first.');
+        const totalSec = Math.max(60, Number(target.durationSeconds || (Number(target.durationMinutes || 25) * 60)));
+        if (act === 'reset') {
+          target.status = 'idle';
+          target.remainingSeconds = totalSec;
+          target.endTimeMs = 0;
+        } else if (act === 'start' || (act === 'toggle' && target.status !== 'running')) {
+          const remSec = Math.max(1, Number(target.remainingSeconds || totalSec));
+          target.status = 'running';
+          target.endTimeMs = Date.now() + remSec * 1000;
+        } else {
+          if (target.status === 'running' && target.endTimeMs) {
+            target.remainingSeconds = Math.max(1, Math.ceil((Number(target.endTimeMs) - Date.now()) / 1000));
+          }
+          target.status = 'paused';
+          target.endTimeMs = 0;
+        }
+        target.updatedAt = Date.now();
+        modified = true;
+        responseData.timer = target;
+        responseData.message = `Timer "${target.label}" is now ${target.status}.`;
+      } else if (act === 'delete') {
+        const idStr = resolvedTimerId;
+        const before = timers.length;
+        studyData.clockData.timers = timers.filter((t: any) => String(t.id) !== idStr);
+        if (idStr) {
+          if (!studyData.clockData.deletedIds.includes(idStr)) studyData.clockData.deletedIds.push(idStr);
+          if (!studyData.tombstones || typeof studyData.tombstones !== 'object') studyData.tombstones = {};
+          studyData.tombstones[idStr] = { deleted: true, deletedAt: Date.now() };
+        }
+        modified = studyData.clockData.timers.length !== before;
+        responseData.deleted = modified;
+        responseData.message = modified ? `Deleted Study Tracker timer "${idStr}".` : `Clock timer "${idStr}" was not found.`;
+      }
+      responseData.action = act;
+      responseData.timersCount = studyData.clockData.timers.length;
+      responseData.timers = studyData.clockData.timers;
     } else if (normalizedName === 'get_app_manifest') {
       // Section 9.1: Complete machine-readable manifest of Study Tracker
       const fullManifest = buildCompleteAppManifest();
@@ -29209,8 +29531,17 @@ async function handleMcpToolCall(rawName: string, args: any) {
         },
         triageSafetyGuard: 'You may freely read Selected/Rejected via get_selected_rejected_recruitments(jobSector="govt"|"private"|"all") and enrich Selected details via update_selected, but moving/restoring/deleting items requires explicitUserRequest: true (only when user explicitly instructs).'
       };
+      responseData.clockAndClassMateRules = {
+        rule: 'MANDATORY: Study Tracker has its own Official Clock (Alarms, Reminders, Study Timers) AND AI ClassMate Reminders built directly into the app, synced live across PC PWA and Android APK. Whenever the user asks to set, view, edit, toggle, or delete an alarm, reminder, study timer, or class reminder, ALWAYS use Study Tracker MCP tools — NEVER fall back to Android system clock or claim you cannot manage alarms/timers.',
+        tools: {
+          clockAlarms: 'manage_clock_alarms (list, add, edit, toggle, delete)',
+          clockReminders: 'manage_clock_reminders (list, add, edit, toggle, delete)',
+          clockTimers: 'manage_clock_timers (list, add, edit, start, pause, reset, toggle, delete)',
+          aiClassMate: 'manage_classmate_reminders (list, create/add, edit/update/shift, toggle, snooze, skip_today, stop, delete, accept/reject suggestions)'
+        }
+      };
       responseData.data = aiInstPayload;
-      responseData.message = 'Study Tracker mandatory guidelines, Career Dual-Sector (Govt + Private) rules, Entrance/Degree + Salary mandates, Kabir eligibility (ephemeral live read), and ' + savedJobUrls.length + ' saved URLs across all subfolders loaded. For any job/recruitment/entrance search, call check_job_aggregator_urls next.';
+      responseData.message = 'Study Tracker mandatory guidelines, Career Dual-Sector (Govt + Private) rules, Official Clock & AI ClassMate full MCP rules, Entrance/Degree + Salary mandates, Kabir eligibility (ephemeral live read), and ' + savedJobUrls.length + ' saved URLs across all subfolders loaded. For any job/recruitment/entrance search, call check_job_aggregator_urls next.';
     } else if (normalizedName === 'check_job_aggregator_urls') {
       ensureAiInstructionsSystemV217(studyData);
       const aiInstPayload = getAiInstructionsPayloadV217(studyData);
@@ -30049,8 +30380,8 @@ app.post(['/api/mcp', '/api/mcp/sse', '/mcp', '/mcp/sse', '/sse', '/messages', '
     const wantsSsePostResponse = acceptLower.includes('text/event-stream') && !acceptLower.includes('application/json') && !acceptLower.includes('*/*');
 
     let negotiatedHttpProto = requestedProto;
-    // v2.18.44: Clean, explicit MCP workflow guidance (Dual-Sector Career Govt + Private Jobs, Entrance/Degree exams, Mandatory Salary, Unlimited AI Instructions subfolders + broader web search)
-    const MCP_SERVER_INSTRUCTIONS_V229 = 'Study Tracker MCP server for managing personal study routine, daily tasks, subjects, chapters, and Dual-Sector Career tracking (Government Jobs + Entrance/Degree Exams like D.El.Ed/B.Ed/CTET/ITI via get_exams_and_history/add_upcoming_exam_form/manage_exams_and_ai_updates AND Private Jobs + Corporate Apprenticeships/Skill Programs via get_private_jobs/add_private_job/manage_private_jobs, plus Selected & Rejected triage via get_selected_rejected_recruitments/manage_selected_rejected_recruitments where moving/restoring/deleting requires explicitUserRequest: true). On every session, first call get_ai_instructions to read Personal Notes & Eligibility LIVE (never save to AI memory). For any career/job/entrance search, call check_job_aggregator_urls to inspect ALL links across ALL subfolders of "🤖 AI Instructions" AND also search broader authentic portals across the web. MANDATORILY include relevant Entrance/Qualification Degree exams (e.g. D.El.Ed, B.Ed, CTET, ITI, Polytechnic) and ALWAYS include Salary / Pay Scale / CTC in both Govt and Private entries (with Govt-grade rich structured Notes on Private Jobs). Keep Govt & Private strictly isolated, never re-add Rejected entries, and never add fee-charging private scams.';
+    // v2.18.48: Clean, explicit MCP workflow guidance (Dual-Sector Career Govt + Private Jobs, Official Clock + AI ClassMate full CRUD, Entrance/Degree exams, Mandatory Salary, Unlimited AI Instructions subfolders + broader web search)
+    const MCP_SERVER_INSTRUCTIONS_V229 = 'Study Tracker MCP server for managing personal study routine, daily tasks, subjects, chapters, Official Clock (Alarms via manage_clock_alarms, Clock Reminders via manage_clock_reminders, Study Timers via manage_clock_timers — full view/add/edit/toggle/delete), AI ClassMate Alarms & Reminders (manage_classmate_reminders — full view/add/edit/toggle/delete), and Dual-Sector Career tracking (Government Jobs + Entrance/Degree Exams like D.El.Ed/B.Ed/CTET/ITI via get_exams_and_history/add_upcoming_exam_form/manage_exams_and_ai_updates AND Private Jobs + Corporate Apprenticeships/Skill Programs via get_private_jobs/add_private_job/manage_private_jobs, plus Selected & Rejected triage via get_selected_rejected_recruitments/manage_selected_rejected_recruitments where moving/restoring/deleting requires explicitUserRequest: true). IMPORTANT CLOCK RULE: Whenever the user asks to set, view, edit, toggle, or delete ANY alarm, reminder, timer, or class reminder, ALWAYS use Study Tracker MCP tools (manage_clock_alarms, manage_clock_reminders, manage_clock_timers, manage_classmate_reminders) — NEVER fall back to Android default system clock. On every session, first call get_ai_instructions to read Personal Notes & Eligibility LIVE (never save to AI memory). For any career/job/entrance search, call check_job_aggregator_urls to inspect ALL links across ALL subfolders of "🤖 AI Instructions" AND also search broader authentic portals across the web. MANDATORILY include relevant Entrance/Qualification Degree exams (e.g. D.El.Ed, B.Ed, CTET, ITI, Polytechnic) and ALWAYS include Salary / Pay Scale / CTC in both Govt and Private entries (with Govt-grade rich structured Notes on Private Jobs). Keep Govt & Private strictly isolated, never re-add Rejected entries, and never add fee-charging private scams.';
 
     const writeFinalHttpRpc = (payload: any, httpStatusCode = 200) => {
       if (res.headersSent) return;

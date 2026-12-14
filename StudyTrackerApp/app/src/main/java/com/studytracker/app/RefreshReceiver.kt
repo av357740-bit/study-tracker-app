@@ -15,7 +15,7 @@ class RefreshReceiver : BroadcastReceiver() {
             try {
                 // shows the in-flight icon, fetches fresh data, redraws every
                 // widget, then shows the "N min ago" text again
-                WidgetData.refreshAndUpdate(ctx.applicationContext)
+                WidgetData.refreshAndUpdate(ctx.applicationContext, showSpinner = true)
             } catch (e: Exception) {
                 WidgetData.setRefreshing(ctx, false)
                 WidgetData.updateAllWidgets(ctx)

@@ -4,6 +4,19 @@
 
 ---
 
+## 🔴 RED LIST — बार-बार होने वाली गंभीर समस्याएँ (ZERO REGRESSION MANDATE)
+
+### 🚨 RED LIST #1 — Email Login Data Restore & PC PWA ↔ Mobile APK Real-Time Sync Failure
+- **Recurrence Count (दोहराव संख्या):** `3` (पहले APK लॉगिन डेटा गायब हुआ → फिर Backup Restore क्लाउड सिंक छूटा → फिर PC PWA में Email Login के बाद पुराना डेटा न आना व PC PWA ↔ APK लाइव नोट्स/टास्क सिंक न होना)
+- **मूल कारण:** (1) `handleAuthSuccess` में `study_tracker_force_login` और `study_tracker_auth_user` क्लाउड फ़ेच के *बाद* अपडेट होने से PC PWA पर `isUserLoggedInAndVerifiedV300()` `false` रह जाता था; (2) ब्राउज़र/SW कैश से पुराना वर्ज़न व stale auth/data चलना; (3) Cloud Run मल्टी-इंस्टेंस या टैब स्लीप पर SSE चुपचाप ड्रॉप होने पर 5-सेकंड लाइटवेट `checkOnly=1` डेल्टा चेक व 15s लोकल-कूलडाउन के कारण लाइव एडिट्स का न दिखना।
+- **अनिवार्य रोकथाम नियम (हर अपडेट से पहले अनिवार्य जाँच):**
+  1. `handleAuthSuccess` में हमेशा लॉगिन सत्यापन के तुरंत बाद `study_tracker_force_login` हटाकर `study_tracker_auth_user` व कैनोनिकल `resolvedUserId` सेव करें, फिर `?fresh=1&_ts=...` से ताज़ा क्लाउड डेटा लाकर तुरंत UI व SSE रीकनेक्ट करें।
+  2. हर रिलीज़ में `sw.js` वर्ज़न बंप + `Cache-Control: no-cache` + SSE Watchdog + 5s `checkOnly=1` (0.4KB, 0 Firestore writes) लाइव डेल्टा प्रोब सक्रिय रहना चाहिए।
+  3. PC PWA और Mobile APK दोनों पर **Email Login → Data Hydrate → Live Personal Note Edit Sync** को प्रैक्टिकली वेरिफाई किए बिना कभी काम पूरा न बताएं।
+- **स्थिति:** ✅ `v2.18.48` में पूर्ण स्थायी फिक्स लागू व RED LIST निगरानी में।
+
+---
+
 ## ❌ Mistake #1 — OAuth पॉपअप लाइव न होना और बिना डिप्लॉय चेतावनी के काम पूरा बताना
 - **दिनांक व समय:** `2026-12-06 • 02:48 PST (16:18 IST)`
 - **क्या गलती हुई:** `/oauth/authorize` में Bearer API Key जोड़ी गई लेकिन लाइव डोमेन `prstudytracker.ai.studio` पुराने `v2.18.39` पर ही चल रहा था, और फॉर्म `action` में प्रोडक्शन ओरिजिन हार्डकोडेड था।

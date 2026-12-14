@@ -2,6 +2,7 @@ package com.studytracker.app
 
 import android.content.Context
 import android.content.Intent
+import android.os.Binder
 import android.os.Build
 import android.util.TypedValue
 import android.view.View
@@ -19,20 +20,25 @@ class WidgetListService : RemoteViewsService() {
         override fun onCreate() {}
 
         override fun onDataSetChanged() {
-            // a failure while reading the data must never stop the widget drawing
-            items = try {
-                when (kind) {
-                    "exam" -> WidgetData.examRows(ctx)
-                    "recruit" -> WidgetData.recruitmentRows(ctx)
-                    "other" -> WidgetData.otherRows(ctx)
-                    "today" -> WidgetData.todayPlanRows(ctx)   // 3 sections in one widget
-                    "todaytask" -> WidgetData.todayRows(ctx)   // only today's reading tasks
-                    "progress" -> WidgetData.progressRows(ctx)
-                    "day" -> WidgetData.dayRows(ctx)
-                    else -> emptyList()
+            val token = Binder.clearCallingIdentity()
+            try {
+                // a failure while reading the data must never stop the widget drawing
+                items = try {
+                    when (kind) {
+                        "exam" -> WidgetData.examRows(ctx)
+                        "recruit" -> WidgetData.recruitmentRows(ctx)
+                        "other" -> WidgetData.otherRows(ctx)
+                        "today" -> WidgetData.todayPlanRows(ctx)   // 3 sections in one widget
+                        "todaytask" -> WidgetData.todayRows(ctx)   // only today's reading tasks
+                        "progress" -> WidgetData.progressRows(ctx)
+                        "day" -> WidgetData.dayRows(ctx)
+                        else -> emptyList()
+                    }
+                } catch (e: Exception) {
+                    emptyList()
                 }
-            } catch (e: Exception) {
-                emptyList()
+            } finally {
+                Binder.restoreCallingIdentity(token)
             }
         }
 

@@ -86,7 +86,7 @@ window.data = window.data || {
     postponedChapters: [],
     tombstones: {},
     gamification: { xp: 0, level: 1, streak: 0, badges: [], completedHistory: [] },
-    settings: { studentName: 'Student', dailyTargetHours: 8, planMode: (typeof localStorage !== 'undefined' && ['foundation_cycle', 'railway_cycle', 'custom_cycle'].includes(String(localStorage.getItem('studyTracker_cachedPlanMode') || '').trim())) ? String(localStorage.getItem('studyTracker_cachedPlanMode')).trim() : 'foundation_cycle', language: (typeof localStorage !== 'undefined' && (localStorage.getItem('studyTrackerLangExplicitV236') || localStorage.getItem('studyTrackerLang')) === 'en') ? 'en' : 'hi', theme: 'system', appVersion: (window.ST_APP_VERSION || '2.18.47') },
+    settings: { studentName: 'Student', dailyTargetHours: 8, planMode: (typeof localStorage !== 'undefined' && ['foundation_cycle', 'railway_cycle', 'custom_cycle'].includes(String(localStorage.getItem('studyTracker_cachedPlanMode') || '').trim())) ? String(localStorage.getItem('studyTracker_cachedPlanMode')).trim() : 'foundation_cycle', language: (typeof localStorage !== 'undefined' && (localStorage.getItem('studyTrackerLangExplicitV236') || localStorage.getItem('studyTrackerLang')) === 'en') ? 'en' : 'hi', theme: 'system', appVersion: (window.ST_APP_VERSION || '2.18.48') },
     updatedAt: 0,
     version: 1
 };
@@ -606,7 +606,7 @@ window.prewarmOfflinePwaCacheV273 = async function () {
     try {
         if (typeof caches === 'undefined' || !caches.open) return false;
         if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
-        const cache = await caches.open('study-tracker-shell-v2.18.47-b2235');
+        const cache = await caches.open('study-tracker-shell-v2.18.48-b2236');
         const coreUrls = [
             '/',
             '/index.html',
@@ -614,12 +614,12 @@ window.prewarmOfflinePwaCacheV273 = async function () {
             '/icon-192.png',
             '/icon-512.png',
             '/apple-touch-icon.png',
-            '/app-1.js?v=2.18.47&b=2235',
-            '/app-2.js?v=2.18.47&b=2235',
-            '/app-3.js?v=2.18.47&b=2235',
-            '/app-4.js?v=2.18.47&b=2235',
-            '/clock-notify-engine.js?v=2.18.47&b=2235',
-            '/firebase-boot.js?v=2.18.47&b=2235'
+            '/app-1.js?v=2.18.48&b=2236',
+            '/app-2.js?v=2.18.48&b=2236',
+            '/app-3.js?v=2.18.48&b=2236',
+            '/app-4.js?v=2.18.48&b=2236',
+            '/clock-notify-engine.js?v=2.18.48&b=2236',
+            '/firebase-boot.js?v=2.18.48&b=2236'
         ];
         await Promise.allSettled(coreUrls.map(function (u) {
             return fetch(u, { cache: 'no-cache' }).then(function (resp) {
@@ -1194,14 +1194,49 @@ window.extractIsoDateClientV218 = function (rawVal) {
             return `${yyyy}-${String(mm).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
         }
     }
-    // 3. Natural language date like "15 Nov 2026" or "Nov 15, 2026"
+    // 3. Natural language dates & ranges (MUST check ranges BEFORE single dates so "23-29 May 2026" -> 2026-05-23, not 2026-05-29!)
     const monthNames = {
         jan: 1, january: 1, feb: 2, february: 2, mar: 3, march: 3,
         apr: 4, april: 4, may: 5, jun: 6, june: 6, jul: 7, july: 7,
         aug: 8, august: 8, sep: 9, sept: 9, september: 9,
         oct: 10, october: 10, nov: 11, november: 11, dec: 12, december: 12
     };
-    const dMonY = s.match(/\b(\d{1,2})\s+([A-Za-z]{3,9})[,\s]+(20\d{2}|19\d{2})\b/);
+    const normR = s.replace(/[–—]/g, '-').replace(/\s+/g, ' ');
+    const inferYr = (mon, day) => {
+        const now = new Date();
+        const curY = now.getFullYear();
+        const cand = new Date(curY, mon - 1, day);
+        const diffDays = Math.round((cand.getTime() - now.getTime()) / 86400000);
+        return diffDays < -30 ? curY + 1 : curY;
+    };
+    const sameMonR = normR.match(/\b(\d{1,2})\s*(?:to|-)\s*(\d{1,2})\s+([A-Za-z]{3,9})(?:,?\s*(20\d{2}|19\d{2}))?\b/i);
+    if (sameMonR) {
+        const mon = monthNames[sameMonR[3].toLowerCase()];
+        const dd = parseInt(sameMonR[1], 10);
+        if (mon && dd >= 1 && dd <= 31) {
+            const yr = sameMonR[4] ? parseInt(sameMonR[4], 10) : inferYr(mon, dd);
+            return `${yr}-${String(mon).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+        }
+    }
+    const monFirstR = normR.match(/\b([A-Za-z]{3,9})\s+(\d{1,2})\s*(?:to|-)\s*(\d{1,2})(?:,?\s*(20\d{2}|19\d{2}))?\b/i);
+    if (monFirstR) {
+        const mon = monthNames[monFirstR[1].toLowerCase()];
+        const dd = parseInt(monFirstR[2], 10);
+        if (mon && dd >= 1 && dd <= 31) {
+            const yr = monFirstR[4] ? parseInt(monFirstR[4], 10) : inferYr(mon, dd);
+            return `${yr}-${String(mon).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+        }
+    }
+    const crossMonR = normR.match(/\b(\d{1,2})\s+([A-Za-z]{3,9})\s*(?:to|-)\s*(\d{1,2})\s+([A-Za-z]{3,9})(?:,?\s*(20\d{2}|19\d{2}))?\b/i);
+    if (crossMonR) {
+        const mon = monthNames[crossMonR[2].toLowerCase()];
+        const dd = parseInt(crossMonR[1], 10);
+        if (mon && dd >= 1 && dd <= 31) {
+            const yr = crossMonR[5] ? parseInt(crossMonR[5], 10) : inferYr(mon, dd);
+            return `${yr}-${String(mon).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+        }
+    }
+    const dMonY = normR.match(/\b(\d{1,2})\s+([A-Za-z]{3,9})[,\s]+(20\d{2}|19\d{2})\b/);
     if (dMonY) {
         const mon = monthNames[dMonY[2].toLowerCase()];
         const dd = parseInt(dMonY[1], 10);
@@ -1209,12 +1244,21 @@ window.extractIsoDateClientV218 = function (rawVal) {
             return `${dMonY[3]}-${String(mon).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
         }
     }
-    const monDY = s.match(/\b([A-Za-z]{3,9})\s+(\d{1,2})[,\s]+(20\d{2}|19\d{2})\b/);
+    const monDY = normR.match(/\b([A-Za-z]{3,9})\s+(\d{1,2})[,\s]+(20\d{2}|19\d{2})\b/);
     if (monDY) {
         const mon = monthNames[monDY[1].toLowerCase()];
         const dd = parseInt(monDY[2], 10);
         if (mon && dd >= 1 && dd <= 31) {
             return `${monDY[3]}-${String(mon).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
+        }
+    }
+    const singleNoYr = normR.match(/\b(\d{1,2})\s+([A-Za-z]{3,9})\b/i);
+    if (singleNoYr) {
+        const mon = monthNames[singleNoYr[2].toLowerCase()];
+        const dd = parseInt(singleNoYr[1], 10);
+        if (mon && dd >= 1 && dd <= 31) {
+            const yr = inferYr(mon, dd);
+            return `${yr}-${String(mon).padStart(2, '0')}-${String(dd).padStart(2, '0')}`;
         }
     }
     return '';

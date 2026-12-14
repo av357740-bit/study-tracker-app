@@ -5,23 +5,43 @@ import androidx.work.Worker
 import androidx.work.WorkerParameters
 
 /**
- * Play-Protect-safe background worker (every 15 min) that refreshes study data,
- * evaluates Smart Notifications and reschedules clock items even when the app is closed.
+ * Play-Protect-safe periodic background worker (every 15 min) that refreshes study data,
+ * evaluates Smart Notifications, reschedules Clock Alarms & ClassMate reminders, and keeps
+ * all 8 Android home-screen widgets up to date even when Study Tracker is completely closed.
  */
-class SmartNotifWorker(ctx: Context, params: WorkerParameters) : Worker(ctx, params) {
+class SmartNotifWorker(
+    appContext: Context,
+    params: WorkerParameters
+) : Worker(appContext, params) {
 
     override fun doWork(): Result {
-        return try {
-            val app = applicationContext
+        val app = applicationContext
+        try {
             SmartNotificationEngine.ensureChannels(app)
-            WidgetData.refresh(app)
-            SmartNotificationEngine.evaluateBackgroundAlerts(app)
-            SmartNotificationEngine.scheduleClockItems(app)
-            ReminderScheduler.reschedule(app)
-            WidgetData.updateAllWidgets(app)
-            Result.success()
+            AlarmNotifier.ensureChannel(app)
         } catch (_: Exception) {
-            Result.success()
         }
+        try {
+            WidgetData.refresh(app)
+        } catch (_: Exception) {
+        }
+        try {
+            SmartNotificationEngine.evaluateBackgroundAlerts(app)
+        } catch (_: Exception) {
+        }
+        try {
+            SmartNotificationEngine.scheduleClockItems(app)
+            SmartNotificationEngine.scheduleSmartAlarmWindows(app)
+        } catch (_: Exception) {
+        }
+        try {
+            ReminderScheduler.reschedule(app)
+        } catch (_: Exception) {
+        }
+        try {
+            WidgetData.updateAllWidgets(app)
+        } catch (_: Exception) {
+        }
+        return Result.success()
     }
 }

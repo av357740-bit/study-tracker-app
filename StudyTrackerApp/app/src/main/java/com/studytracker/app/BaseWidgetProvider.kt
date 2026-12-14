@@ -48,10 +48,13 @@ abstract class BaseWidgetProvider : AppWidgetProvider() {
     override fun onReceive(ctx: Context, intent: Intent?) {
         super.onReceive(ctx, intent)   // this dispatches to onUpdate(...)
         if (intent?.action == AppWidgetManager.ACTION_APPWIDGET_UPDATE) {
+            val now = System.currentTimeMillis()
+            if (now - lastBroadcastRefreshMs < 4000L) return
+            lastBroadcastRefreshMs = now
             val pending = goAsync()
             Thread {
                 try {
-                    WidgetData.refreshAndUpdate(ctx.applicationContext)
+                    WidgetData.refreshAndUpdate(ctx.applicationContext, showSpinner = false)
                 } catch (e: Exception) {
                     // ignore - the widgets simply keep their last good state
                 } finally {
@@ -59,5 +62,10 @@ abstract class BaseWidgetProvider : AppWidgetProvider() {
                 }
             }.start()
         }
+    }
+
+    companion object {
+        @Volatile
+        private var lastBroadcastRefreshMs: Long = 0L
     }
 }

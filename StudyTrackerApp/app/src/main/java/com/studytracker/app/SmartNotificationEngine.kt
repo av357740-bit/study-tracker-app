@@ -37,6 +37,7 @@ object SmartNotificationEngine {
 
     private const val PREFS = "st_clock_notify_prefs"
     private const val KEY_SYNC_JSON = "sync_payload_json"
+    private const val KEY_SYNC_TS = "sync_payload_ts"
     private const val KEY_TIMER_TONE = "cm_timer_tone_json"
     private const val KEY_LOG_DATE = "log_date"
     private const val KEY_LOG_COUNT = "log_count"
@@ -85,7 +86,10 @@ object SmartNotificationEngine {
     fun saveSyncedPayload(ctx: Context, json: String) {
         try {
             val obj = JSONObject(json)
-            prefs(ctx).edit().putString(KEY_SYNC_JSON, obj.toString()).apply()
+            prefs(ctx).edit()
+                .putString(KEY_SYNC_JSON, obj.toString())
+                .putLong(KEY_SYNC_TS, System.currentTimeMillis())
+                .apply()
             scheduleClockItems(ctx)
             WidgetData.updateAllWidgets(ctx)
         } catch (_: Exception) {
@@ -114,34 +118,31 @@ object SmartNotificationEngine {
     }
 
     fun clockData(ctx: Context): JSONObject {
-        try {
+        val syncTs = prefs(ctx).getLong(KEY_SYNC_TS, 0L)
+        val widgetTs = WidgetData.lastSync(ctx)
+        val fromWidget = try { WidgetData.study(ctx)?.optJSONObject("clockData") } catch (_: Exception) { null }
+        val fromWeb = try {
             val raw = prefs(ctx).getString(KEY_SYNC_JSON, null)
-            if (!raw.isNullOrBlank()) {
-                val root = JSONObject(raw)
-                root.optJSONObject("clockData")?.let { return it }
-            }
-        } catch (_: Exception) {
-        }
-        try {
-            WidgetData.study(ctx)?.optJSONObject("clockData")?.let { return it }
-        } catch (_: Exception) {
-        }
+            if (!raw.isNullOrBlank()) JSONObject(raw).optJSONObject("clockData") else null
+        } catch (_: Exception) { null }
+        // Always prefer whichever snapshot is fresher so closed-app MCP/PC PWA edits schedule immediately!
+        if (widgetTs >= syncTs && fromWidget != null) return fromWidget
+        if (fromWeb != null) return fromWeb
+        if (fromWidget != null) return fromWidget
         return JSONObject()
     }
 
     fun smartPrefs(ctx: Context): JSONObject {
-        try {
+        val syncTs = prefs(ctx).getLong(KEY_SYNC_TS, 0L)
+        val widgetTs = WidgetData.lastSync(ctx)
+        val fromWidget = try { WidgetData.study(ctx)?.optJSONObject("settings")?.optJSONObject("smartNotifications") } catch (_: Exception) { null }
+        val fromWeb = try {
             val raw = prefs(ctx).getString(KEY_SYNC_JSON, null)
-            if (!raw.isNullOrBlank()) {
-                val root = JSONObject(raw)
-                root.optJSONObject("smartNotifications")?.let { return it }
-            }
-        } catch (_: Exception) {
-        }
-        try {
-            WidgetData.study(ctx)?.optJSONObject("settings")?.optJSONObject("smartNotifications")?.let { return it }
-        } catch (_: Exception) {
-        }
+            if (!raw.isNullOrBlank()) JSONObject(raw).optJSONObject("smartNotifications") else null
+        } catch (_: Exception) { null }
+        if (widgetTs >= syncTs && fromWidget != null) return fromWidget
+        if (fromWeb != null) return fromWeb
+        if (fromWidget != null) return fromWidget
         return JSONObject()
     }
 
@@ -275,13 +276,18 @@ object SmartNotificationEngine {
                     }
                 }
 
-                // 1. Exam Countdown & Exam Day
-                val exDate = ex.optString("examDate", "")
-                if (exDate.length >= 10) {
-                    val diff = WidgetData.daysBetween(today, exDate.substring(0, 10))
+                // 1. Exam Countdown & Exam Day (supports date ranges via startYmd + rangeLabel)
+                val parsedDate = WidgetData.parseExamDateRange(ex)
+                if (parsedDate != null) {
+                    val diff = WidgetData.daysBetween(today, parsedDate.startYmd)
                     if (diff != null && diff in setOf(0, 1, 3, 7, 15)) {
+                        val rangeSuffix = if (parsedDate.isRange) " (${parsedDate.rangeLabel})" else ""
                         val t = if (diff == 0) "🎯 आज आपका Exam है: $name!" else "⏳ Exam Countdown: $name ($diff दिन बाकी)"
-                        val b = if (diff == 0) "All the best! Admit card और ज़रूरी डॉक्यूमेंट्स चेक कर लें।" else "परीक्षा तारीख़ ${exDate.substring(0, 10)} — रिवीजन पर फोकस करें।"
+                        val b = if (diff == 0) {
+                            "All the best! Admit card और ज़रूरी डॉक्यूमेंट्स चेक कर लें$rangeSuffix।"
+                        } else {
+                            "परीक्षा तारीख़ ${parsedDate.startYmd}$rangeSuffix — रिवीजन पर फोकस करें।"
+                        }
                         sendSmartNotification(app, "examCountdown", t, b, "exams", "exam_${id}_$diff")
                     }
                 }
@@ -356,6 +362,27 @@ object SmartNotificationEngine {
                             val title = if (diff == 0) "🚨 आज Form भरने का आखिरी दिन: $name" else "📝 Form Last Date: $name ($diff दिन शेष)"
                             val body = if (diff == 0) "देर न करें — आज ही अपना ऑनलाइन फॉर्म और फीस सबमिट करें।" else "अंतिम तिथि ${formEnd.substring(0, 10)} है।"
                             sendSmartNotification(app, "formLastDate", title, body, "exams", "form_rec_${id}_$diff")
+                        }
+                    }
+                }
+            }
+
+            // 2d: Also check selectedRecruitments for form deadline reminders (routes to Selected Recruitment tab)
+            val selRecs = study.optJSONArray("selectedRecruitments")
+            if (selRecs != null) {
+                for (i in 0 until selRecs.length()) {
+                    val r = selRecs.optJSONObject(i) ?: continue
+                    if (r.optBoolean("deleted", false)) continue
+                    if (r.optString("status", "").equals("Deleted", ignoreCase = true)) continue
+                    val id = r.optString("id", "").ifBlank { r.optString("title", r.optString("name", "")) }
+                    val name = r.optString("title", r.optString("name", "Selected Recruitment")).ifBlank { "Selected Recruitment" }
+                    val formEnd = r.optString("formEndDate", "").ifBlank { r.optString("lastDate", "") }
+                    if (formEnd.length >= 10) {
+                        val diff = WidgetData.daysBetween(today, formEnd.substring(0, 10))
+                        if (diff != null && diff in setOf(0, 1, 2, 5)) {
+                            val title = if (diff == 0) "🚨 आज Selected Form की आखिरी तारीख: $name" else "📝 Selected Form Last Date: $name ($diff दिन शेष)"
+                            val body = if (diff == 0) "आज ही अपना ऑनलाइन फॉर्म और फीस सबमिट करें।" else "अंतिम तिथि ${formEnd.substring(0, 10)} है।"
+                            sendSmartNotification(app, "formLastDate", title, body, "selected_recruitments", "sel_form_${id}_$diff")
                         }
                     }
                 }
@@ -595,6 +622,36 @@ object SmartNotificationEngine {
                 scheduled.add(id)
             }
 
+            // Schedule active running Study Timers (e.g. started by MCP AI or PC PWA)
+            val timers = cd.optJSONArray("timers") ?: JSONArray()
+            val (timerToneUri, timerToneSrc) = getTimerTone(app)
+            for (i in 0 until timers.length()) {
+                val tm = timers.optJSONObject(i) ?: continue
+                if (tm.optBoolean("deleted", false)) continue
+                val st = tm.optString("status", "idle")
+                val endMs = tm.optLong("endTimeMs", 0L)
+                if (st != "running" || endMs <= nowMs + 3000L) continue
+                val id = tm.optString("id", "")
+                if (id.isBlank()) continue
+                val label = tm.optString("label", "Study Timer").ifBlank { "Study Timer" }
+                val durMins = tm.optInt("durationMinutes", 25)
+                val endCal = Calendar.getInstance().apply { timeInMillis = endMs }
+                val timeStr = String.format(Locale.US, "%02d:%02d", endCal.get(Calendar.HOUR_OF_DAY), endCal.get(Calendar.MINUTE))
+                val pi = buildClockPendingIntent(
+                    app,
+                    "tmr_$id",
+                    "⏲️ $label (${durMins}m Complete)",
+                    timeStr,
+                    "Study Timer finished — time for a quick review or break!",
+                    3,
+                    timerToneUri.ifBlank { "focus_bell" },
+                    timerToneSrc.ifBlank { "builtin" },
+                    PendingIntent.FLAG_UPDATE_CURRENT
+                ) ?: continue
+                scheduleExactClock(app, am, endMs, pi)
+                scheduled.add("tmr_$id")
+            }
+
             p.edit().putStringSet(KEY_CLOCK_IDS, scheduled).apply()
         } catch (_: Exception) {
         }
@@ -734,6 +791,20 @@ object SmartNotificationEngine {
                 bestMs = ms
                 bestTime = format12h(t)
                 bestLabel = r.optString("title", "Reminder").ifBlank { "Reminder" }
+            }
+        }
+
+        val timers = cd.optJSONArray("timers") ?: JSONArray()
+        for (i in 0 until timers.length()) {
+            val tm = timers.optJSONObject(i) ?: continue
+            if (tm.optBoolean("deleted", false)) continue
+            if (tm.optString("status", "") != "running") continue
+            val endMs = tm.optLong("endTimeMs", 0L)
+            if (endMs > nowMs && endMs < bestMs) {
+                bestMs = endMs
+                val remMin = ((endMs - nowMs + 59999L) / 60000L).toInt().coerceAtLeast(1)
+                bestTime = "${remMin}m left"
+                bestLabel = "⏲️ " + tm.optString("label", "Study Timer").ifBlank { "Study Timer" }
             }
         }
 

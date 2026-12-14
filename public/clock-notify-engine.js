@@ -26,6 +26,8 @@
     const DEFAULT_CLOCK_DATA = () => ({
         alarms: [],
         reminders: [],
+        timers: [],
+        deletedIds: [],
         settings: {
             format24h: false,
             defaultSnooze: 10,
@@ -492,6 +494,8 @@
         const cd = window.data.clockData;
         if (!Array.isArray(cd.alarms)) cd.alarms = [];
         if (!Array.isArray(cd.reminders)) cd.reminders = [];
+        if (!Array.isArray(cd.timers)) cd.timers = [];
+        if (!Array.isArray(cd.deletedIds)) cd.deletedIds = [];
         if (!cd.settings || typeof cd.settings !== 'object') cd.settings = DEFAULT_CLOCK_DATA().settings;
         cd.settings.defaultTone = normalizeTone(cd.settings.defaultTone);
         return cd;
@@ -532,12 +536,15 @@
         persistSmartNotifLocal();
         try {
             if (hasAndroidBridge() && typeof window.AndroidAlarm.syncClockAndNotify === 'function') {
+                const cmList = (window.data && window.data.classMate && Array.isArray(window.data.classMate.reminders))
+                    ? window.data.classMate.reminders
+                    : ((window.data && window.data.classmate && Array.isArray(window.data.classmate.reminders))
+                        ? window.data.classmate.reminders
+                        : []);
                 const payload = {
                     clockData: ensureClockData(),
                     smartNotifications: ensureSmartNotifPrefs(),
-                    classmateReminders: (window.data && window.data.classmate && Array.isArray(window.data.classmate.reminders))
-                        ? window.data.classmate.reminders
-                        : []
+                    classmateReminders: cmList
                 };
                 window.AndroidAlarm.syncClockAndNotify(JSON.stringify(payload));
             } else if (hasAndroidBridge() && typeof window.AndroidAlarm.reschedule === 'function') {
@@ -545,6 +552,194 @@
             }
         } catch (_) {}
     }
+
+    // =========================================================================
+    // 2B. v2.18.48 PC PWA DESKTOP NOTIFICATIONS & BILINGUAL DEEP-LINK ROUTER
+    // =========================================================================
+    window.__stSendDesktopNotifV248 = function (title, body, opts) {
+        opts = opts || {};
+        if (hasAndroidBridge()) return false; // Android APK uses native notification channels
+        try {
+            if (typeof Notification === 'undefined' || Notification.permission !== 'granted') return false;
+            const tab = String(opts.tab || 'home');
+            const subTab = String(opts.subTab || '');
+            const itemId = String(opts.itemId || '');
+            const tag = String(opts.tag || ('st_pwa_' + tab + '_' + Math.floor(Date.now() / 5000)));
+            const safeTitle = String(title || 'Study Tracker');
+            const safeBody = String(body || '');
+
+            // Prefer active Service Worker showNotification so clicking focuses/opens the PC PWA cleanly
+            if (typeof navigator !== 'undefined' && navigator.serviceWorker && navigator.serviceWorker.controller) {
+                try {
+                    navigator.serviceWorker.controller.postMessage({
+                        type: 'SHOW_NOTIFICATION',
+                        title: safeTitle,
+                        body: safeBody,
+                        tag,
+                        tab,
+                        subTab,
+                        itemId
+                    });
+                    return true;
+                } catch (_) {}
+            }
+            const n = new Notification(safeTitle, {
+                body: safeBody,
+                icon: '/icon-192.png',
+                badge: '/icon-192.png',
+                tag
+            });
+            n.onclick = function () {
+                try { window.focus(); } catch (_) {}
+                try {
+                    if (typeof window.__stOpenDeepLinkV248 === 'function') {
+                        window.__stOpenDeepLinkV248(tab, subTab, itemId);
+                    }
+                } catch (_) {}
+                try { n.close(); } catch (_) {}
+            };
+            return true;
+        } catch (_) {
+            return false;
+        }
+    };
+
+    window.__stOpenDeepLinkV248 = function (rawRoute, rawSubTab, rawItemId) {
+        const route = String(rawRoute || 'home').trim().toLowerCase();
+        const subTab = String(rawSubTab || '').trim().toLowerCase();
+        const itemId = String(rawItemId || '').trim();
+        const nav = (pageId) => {
+            try {
+                if (typeof window.navigateTo === 'function') window.navigateTo(pageId);
+            } catch (_) {}
+        };
+        const clickFirstMatching = (selectors) => {
+            for (let i = 0; i < selectors.length; i++) {
+                try {
+                    const el = document.querySelector(selectors[i]);
+                    if (el) { el.click(); return true; }
+                } catch (_) {}
+            }
+            return false;
+        };
+
+        if (route === 'clock' || route === 'alarm' || route === 'alarms' || route === 'timer' || route === 'stopwatch') {
+            const targetSub = subTab || (['alarms', 'reminders', 'timer', 'stopwatch', 'settings'].includes(route) ? route : 'alarms');
+            nav('clock');
+            setTimeout(() => {
+                try {
+                    if (window.STClockEngine && typeof window.STClockEngine.setTab === 'function') {
+                        window.STClockEngine.setTab(targetSub);
+                    }
+                } catch (_) {}
+            }, 90);
+            return true;
+        }
+        if (route === 'classmate' || route === 'classmate_reminders' || route === 'ai_classmate') {
+            nav('classmate');
+            return true;
+        }
+        if (route === 'selected_recruitments' || route === 'selected' || route === 'recruit') {
+            nav('exams');
+            setTimeout(() => {
+                try {
+                    if (typeof window.setCareerSectorV244 === 'function') window.setCareerSectorV244('govt');
+                } catch (_) {}
+                if (!clickFirstMatching([
+                    '.exam-filter-btn[data-filter="selected_recruitments"]',
+                    '[data-filter="selected_recruitments"]',
+                    '[data-exam-tab="selected_recruitments"]',
+                    '[data-tab="selected_recruitments"]',
+                    '#tab-selected-recruitments',
+                    '#exams-tab-selected-recruitments',
+                    'button[onclick*="selected_recruitments"]'
+                ])) {
+                    try {
+                        if (typeof window.switchExamsTab === 'function') window.switchExamsTab('selected_recruitments');
+                    } catch (_) {}
+                }
+            }, 140);
+            return true;
+        }
+        if (route === 'upcoming_recruitments' || route === 'recruitments' || route === 'upcoming_forms') {
+            nav('exams');
+            setTimeout(() => {
+                if (!clickFirstMatching([
+                    '.exam-filter-btn[data-filter="upcoming_forms"]',
+                    '[data-filter="upcoming_forms"]',
+                    '[data-exam-tab="upcoming_recruitments"]',
+                    '[data-tab="upcoming_recruitments"]',
+                    '#tab-upcoming-recruitments',
+                    'button[onclick*="upcoming_recruitments"]'
+                ])) {
+                    try {
+                        if (typeof window.switchExamsTab === 'function') window.switchExamsTab('upcoming_recruitments');
+                    } catch (_) {}
+                }
+            }, 140);
+            return true;
+        }
+        if (route === 'exams' || route === 'exam' || route === 'career') {
+            nav('exams');
+            return true;
+        }
+        if (route === 'other' || route === 'other_tasks' || route === 'othertasks') {
+            nav('home');
+            setTimeout(() => {
+                clickFirstMatching([
+                    '#home-other-tasks-card',
+                    '[data-home-tab="other"]',
+                    'button[onclick*="other-tasks"]'
+                ]);
+                const el = document.getElementById('other-tasks-list') || document.getElementById('dashboard-other-tasks-container') || document.getElementById('other-tasks-card');
+                if (el && typeof el.scrollIntoView === 'function') el.scrollIntoView({ behavior: 'smooth', block: 'center' });
+            }, 160);
+            return true;
+        }
+        if (route === 'progress' || route === 'analytics') {
+            nav('settings');
+            setTimeout(() => {
+                try {
+                    if (typeof window.openSettingsSubpageV219 === 'function') window.openSettingsSubpageV219('analytics');
+                } catch (_) {}
+            }, 140);
+            return true;
+        }
+        if (route === 'notes' || route === 'notices') {
+            nav('notices');
+            return true;
+        }
+        if (route === 'mcp' || route === 'ai') {
+            nav('mcp');
+            return true;
+        }
+        if (route === 'subjects' || route === 'syllabus') {
+            nav('subjects');
+            return true;
+        }
+        if (route === 'settings') {
+            nav('settings');
+            if (subTab) {
+                setTimeout(() => {
+                    try {
+                        if (typeof window.openSettingsSubpageV219 === 'function') window.openSettingsSubpageV219(subTab);
+                    } catch (_) {}
+                }, 140);
+            }
+            return true;
+        }
+        // Default: home / day / today / todaytask
+        nav('home');
+        if (itemId) {
+            setTimeout(() => {
+                try {
+                    const target = document.querySelector(`[data-task-id="${itemId}"], [data-id="${itemId}"]`);
+                    if (target && typeof target.scrollIntoView === 'function') target.scrollIntoView({ behavior: 'smooth', block: 'center' });
+                } catch (_) {}
+            }, 220);
+        }
+        return true;
+    };
 
     // =========================================================================
     // 3. OFFICIAL CLOCK TAB (Alarms, Reminders, Stopwatch, Settings)
@@ -1019,6 +1214,11 @@
                 new Notification(notifTitle, { body: notifBody, icon: '/icon-192.png', tag: 'st-clock-study-timer' });
             }
         } catch (_) {}
+        try {
+            if (typeof window.__stSendDesktopNotifV248 === 'function') {
+                window.__stSendDesktopNotifV248(notifTitle, isHindi() ? 'आपका स्टडी टाइमर सेशन पूरा हो गया!' : 'Your study timer session finished!', { tab: 'clock', subTab: 'timer', tag: 'st_timer_done_' + Date.now() });
+            }
+        } catch (_) {}
         toast(notifTitle, 'success');
 
         if (timerState.mode === 'pomodoro') {
@@ -1295,6 +1495,34 @@
                 <div class="pt-3 border-t border-slate-200/70 dark:border-slate-700/70">
                     ${renderTonePickerBlock('clock-timer', savedTimerTone)}
                 </div>
+                ${(() => {
+                    const savedTimers = (ensureClockData().timers || []).filter(t => t && !t.deleted);
+                    if (!savedTimers.length) return '';
+                    return `
+                        <div class="pt-3 border-t border-slate-200/70 dark:border-slate-700/70 space-y-2">
+                            <div class="flex items-center justify-between">
+                                <h4 class="text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100">🤖 ${hi ? 'सेव्ड / AI स्टडी टाइमर्स' : 'Saved / AI Study Timers'} (${savedTimers.length})</h4>
+                            </div>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                ${savedTimers.map(tm => {
+                                    const minsVal = Math.max(1, Math.round(Number(tm.durationMinutes || (tm.durationSeconds ? tm.durationSeconds / 60 : 25))));
+                                    return `
+                                        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
+                                            <div class="min-w-0">
+                                                <div class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white truncate">${esc(tm.label || 'Study Timer')}</div>
+                                                <div class="text-[11px] font-bold text-indigo-600 dark:text-indigo-300 tabular-nums">${minsVal} ${hi ? 'मिनट' : 'min'}${tm.status === 'running' ? ' • ▶ Running' : ''}</div>
+                                            </div>
+                                            <div class="flex items-center gap-1.5 shrink-0">
+                                                <button type="button" onclick="window.STClockEngine.runSavedTimer('${esc(tm.id)}')" class="min-h-[36px] px-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold cursor-pointer">▶ ${hi ? 'चलाएं' : 'Start'}</button>
+                                                <button type="button" onclick="window.STClockEngine.deleteSavedTimer('${esc(tm.id)}')" class="min-h-[36px] px-2 rounded-lg bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 text-rose-600 dark:text-rose-300 text-xs font-bold cursor-pointer" title="Delete">🗑️</button>
+                                            </div>
+                                        </div>
+                                    `;
+                                }).join('')}
+                            </div>
+                        </div>
+                    `;
+                })()}
             </div>
         `;
     };
@@ -1492,6 +1720,13 @@
         }
         previewTone(item.tone || ensureClockData().settings.defaultTone, true);
         try {
+            if (typeof window.__stSendDesktopNotifV248 === 'function') {
+                const nTitle = kind === 'alarm' ? ('⏰ ' + (item.label || 'Study Tracker Alarm')) : ('🔔 ' + (item.title || item.label || 'Study Tracker Reminder'));
+                const nBody = (item.notes || formatClockTime(item.time, ensureClockData().settings.format24h));
+                window.__stSendDesktopNotifV248(nTitle, nBody, { tab: 'clock', subTab: kind === 'alarm' ? 'alarms' : 'reminders', itemId: item.id || '', tag: 'st_clock_' + (item.id || Date.now()) });
+            }
+        } catch (_) {}
+        try {
             if (item.vibration !== false && navigator.vibrate) navigator.vibrate([400, 200, 400, 200, 400]);
         } catch (_) {}
     };
@@ -1629,6 +1864,7 @@
             };
             if (idx >= 0) cd.alarms[idx] = rec;
             else cd.alarms.unshift(rec);
+            cd.deletedIds = (cd.deletedIds || []).filter(x => String(x) !== String(rec.id));
 
             this.closeModal();
             saveAppData();
@@ -1640,12 +1876,18 @@
             const a = cd.alarms.find(x => x.id === id);
             if (!a) return;
             a.enabled = Boolean(enabled);
+            a.updatedAt = Date.now();
             saveAppData();
             renderClockPage();
         },
         deleteAlarm(id) {
             const cd = ensureClockData();
-            cd.alarms = cd.alarms.filter(x => x.id !== id);
+            const idStr = String(id || '').trim();
+            cd.alarms = cd.alarms.filter(x => String(x.id) !== idStr);
+            if (idStr && !cd.deletedIds.includes(idStr)) {
+                cd.deletedIds.push(idStr);
+                if (cd.deletedIds.length > 200) cd.deletedIds = cd.deletedIds.slice(-200);
+            }
             saveAppData();
             renderClockPage();
             toast(isHindi() ? 'अलार्म हटाया गया।' : 'Alarm deleted.', 'info');
@@ -1732,6 +1974,7 @@
             };
             if (idx >= 0) cd.reminders[idx] = rec;
             else cd.reminders.unshift(rec);
+            cd.deletedIds = (cd.deletedIds || []).filter(x => String(x) !== String(rec.id));
 
             this.closeModal();
             saveAppData();
@@ -1743,15 +1986,56 @@
             const r = cd.reminders.find(x => x.id === id);
             if (!r) return;
             r.enabled = Boolean(enabled);
+            r.updatedAt = Date.now();
             saveAppData();
             renderClockPage();
         },
         deleteReminder(id) {
             const cd = ensureClockData();
-            cd.reminders = cd.reminders.filter(x => x.id !== id);
+            const idStr = String(id || '').trim();
+            cd.reminders = cd.reminders.filter(x => String(x.id) !== idStr);
+            if (idStr && !cd.deletedIds.includes(idStr)) {
+                cd.deletedIds.push(idStr);
+                if (cd.deletedIds.length > 200) cd.deletedIds = cd.deletedIds.slice(-200);
+            }
             saveAppData();
             renderClockPage();
             toast(isHindi() ? 'रिमाइंडर हटाया गया।' : 'Reminder deleted.', 'info');
+        },
+        runSavedTimer(id) {
+            const cd = ensureClockData();
+            const tm = (cd.timers || []).find(x => x.id === id);
+            if (!tm) return;
+            const mins = Math.max(1, Math.min(720, Math.round(Number(tm.durationMinutes || (tm.durationSeconds ? tm.durationSeconds / 60 : 25)))));
+            timerState.mode = 'custom';
+            timerState.customMinutes = mins;
+            timerState.customLabel = String(tm.label || 'Study Timer').slice(0, 60);
+            timerState.totalSeconds = mins * 60;
+            timerState.remainingSeconds = mins * 60;
+            timerState.running = true;
+            timerState.endTimeMs = Date.now() + timerState.remainingSeconds * 1000;
+            tm.status = 'running';
+            tm.endTimeMs = timerState.endTimeMs;
+            tm.updatedAt = Date.now();
+            syncAndroidNativeTimer(true);
+            ensureTimerTicker();
+            saveTimerState();
+            saveAppData();
+            syncFloatingTimerPill();
+            renderClockPage();
+            toast(isHindi() ? `⏲️ "${timerState.customLabel}" (${mins} मिनट) शुरू हुआ!` : `⏲️ "${timerState.customLabel}" (${mins} min) started!`, 'success');
+        },
+        deleteSavedTimer(id) {
+            const cd = ensureClockData();
+            const idStr = String(id || '').trim();
+            cd.timers = (cd.timers || []).filter(x => String(x.id) !== idStr);
+            if (idStr && !cd.deletedIds.includes(idStr)) {
+                cd.deletedIds.push(idStr);
+                if (cd.deletedIds.length > 200) cd.deletedIds = cd.deletedIds.slice(-200);
+            }
+            saveAppData();
+            renderClockPage();
+            toast(isHindi() ? 'टाइमर हटाया गया।' : 'Timer deleted.', 'info');
         },
         previewItemTone(kind, id) {
             const cd = ensureClockData();
@@ -1876,11 +2160,16 @@
             } catch (_) {}
         }
 
-        // 2. Web / PWA Notification fallback
+        // 2. Web / PC PWA Desktop Notification (Service Worker click-to-route + direct fallback)
         try {
-            if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
-                new Notification(title, { body, icon: '/icon-192.png', tag: 'st_smart_' + (dedupeKey || category) });
-                return true;
+            if (typeof window.__stSendDesktopNotifV248 === 'function') {
+                const sent = window.__stSendDesktopNotifV248(title, body, {
+                    tab: opts.tab || 'home',
+                    subTab: opts.subTab || '',
+                    itemId: opts.itemId || '',
+                    tag: 'st_smart_' + (dedupeKey || category)
+                });
+                if (sent) return true;
             }
         } catch (_) {}
 
@@ -1910,18 +2199,22 @@
         const now = new Date();
         const curMin = now.getHours() * 60 + now.getMinutes();
 
-        // 1. Exam Countdown & Exam Day Alerts (15d, 7d, 3d, 1d, 0d)
+        // 1. Exam Countdown & Exam Day Alerts (15d, 7d, 3d, 1d, 0d) — supports date ranges too!
         if (prefs.categories.examCountdown && Array.isArray(d.exams)) {
             d.exams.forEach(ex => {
-                if (!ex || ex.deleted || !ex.examDate) return;
-                const diff = daysBetweenISO(today, String(ex.examDate));
+                if (!ex || ex.deleted) return;
+                const parsedRange = typeof window.parseExamDateRangeClientV248 === 'function' ? window.parseExamDateRangeClientV248(ex) : null;
+                const isoTarget = parsedRange && parsedRange.startIso ? parsedRange.startIso : (ex.examDate ? String(ex.examDate).slice(0, 10) : '');
+                if (!isoTarget) return;
+                const diff = daysBetweenISO(today, isoTarget);
                 if (diff === null || ![0, 1, 3, 7, 15].includes(diff)) return;
+                const rangeSuffix = parsedRange && parsedRange.isRange && parsedRange.rangeLabel ? ` (${parsedRange.rangeLabel})` : '';
                 const title = diff === 0
-                    ? `🎯 आज आपका Exam है: ${ex.name || 'Exam'}!`
+                    ? `🎯 आज आपका Exam है: ${ex.name || 'Exam'}${rangeSuffix}!`
                     : `⏳ Exam Countdown: ${ex.name || 'Exam'} (${diff} दिन बाकी)`;
                 const body = diff === 0
                     ? 'All the best! Admit card, ID proof और ज़रूरी डॉक्यूमेंट्स चेक कर लें।'
-                    : `परीक्षा तारीख़ ${String(ex.examDate).slice(0, 10)} — रिवीजन और मॉक टेस्ट पर फोकस करें।`;
+                    : `परीक्षा तिथि ${parsedRange && parsedRange.rangeLabel ? parsedRange.rangeLabel : isoTarget} — रिवीजन और मॉक टेस्ट पर फोकस करें।`;
                 deliverSmartNotification('examCountdown', `exam_${ex.id || ex.name}_${diff}`, title, body, { tab: 'exams' });
             });
         }
@@ -2334,6 +2627,26 @@
         }
         setTimeout(() => { try { evaluateSmartNotifications(); } catch (_) {} }, 3500);
         setInterval(() => { try { evaluateSmartNotifications(); } catch (_) {} }, 15 * 60 * 1000);
+
+        // v2.18.48: Consume URL deepLink query params (e.g. from PC PWA Desktop Notification click)
+        try {
+            const params = new URLSearchParams(window.location.search || '');
+            const dl = params.get('deepLink');
+            if (dl && typeof window.__stOpenDeepLinkV248 === 'function') {
+                const stSub = params.get('subTab') || '';
+                const stItem = params.get('itemId') || '';
+                setTimeout(() => {
+                    try { window.__stOpenDeepLinkV248(dl, stSub, stItem); } catch (_) {}
+                }, 450);
+                try {
+                    params.delete('deepLink');
+                    params.delete('subTab');
+                    params.delete('itemId');
+                    const qs = params.toString();
+                    window.history.replaceState({}, '', window.location.pathname + (qs ? '?' + qs : '') + (window.location.hash || ''));
+                } catch (_) {}
+            }
+        } catch (_) {}
     };
 
     if (document.readyState === 'loading') {

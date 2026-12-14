@@ -122,7 +122,7 @@ object ReminderScheduler {
                 putExtra(EXTRA_TONE_SOURCE, r.toneSource)
             }
             val pi = pendingIntent(ctx, intent, requestCode(r.id), true) ?: return false
-            setAlarmRaw(ctx, at, pi)
+            setAlarmRaw(ctx, at, pi, useAlarmClock = (r.level >= 3))
         } catch (e: Exception) {
             false
         }
@@ -181,7 +181,7 @@ object ReminderScheduler {
                 putExtra(EXTRA_TEST, true)
             }
             val pi = pendingIntent(app, intent, requestCode(TEST_ID), true) ?: return false
-            setAlarmRaw(app, at, pi)
+            setAlarmRaw(app, at, pi, useAlarmClock = true)
         } catch (e: Exception) {
             false
         }
@@ -213,7 +213,7 @@ object ReminderScheduler {
                 putExtra(EXTRA_TONE_SOURCE, timerToneSrc)
             }
             val pi = pendingIntent(app, intent, requestCode(TIMER_ID), true) ?: return false
-            setAlarmRaw(app, at, pi)
+            setAlarmRaw(app, at, pi, useAlarmClock = true)
         } catch (e: Exception) {
             false
         }
@@ -236,12 +236,27 @@ object ReminderScheduler {
         }
     }
 
-    /** Sets the alarm, exactly when allowed and inexactly (honestly) when not. */
-    private fun setAlarmRaw(ctx: Context, at: Long, pi: PendingIntent): Boolean {
+    /** Sets the alarm, using Doze-proof setAlarmClock for urgent/Level-3 alarms when permitted. */
+    private fun setAlarmRaw(
+        ctx: Context,
+        at: Long,
+        pi: PendingIntent,
+        useAlarmClock: Boolean = false
+    ): Boolean {
         return try {
             val am = ctx.getSystemService(Context.ALARM_SERVICE) as AlarmManager
             if (canExact(ctx)) {
-                if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                if (useAlarmClock && Build.VERSION.SDK_INT >= Build.VERSION_CODES.LOLLIPOP) {
+                    val showIntent = Intent(ctx, WebAppActivity::class.java)
+                        .putExtra(WebAppActivity.EXTRA_TAB, "clock")
+                    val showPi = PendingIntent.getActivity(
+                        ctx,
+                        7708,
+                        showIntent,
+                        PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+                    )
+                    am.setAlarmClock(AlarmManager.AlarmClockInfo(at, showPi), pi)
+                } else if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
                     am.setExactAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, at, pi)
                 } else {
                     am.setExact(AlarmManager.RTC_WAKEUP, at, pi)

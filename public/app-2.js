@@ -55,11 +55,11 @@ document.addEventListener('DOMContentLoaded', () => {
             if (typeof caches !== 'undefined' && caches.keys) {
                 caches.keys().then(keys => {
                     keys.forEach(k => {
-                        if (k !== 'study-tracker-shell-v2.18.47-b2235') caches.delete(k).catch(() => {});
+                        if (k !== 'study-tracker-shell-v2.18.48-b2236') caches.delete(k).catch(() => {});
                     });
                 }).catch(() => {});
             }
-            const swUrl = '/sw.js?v=2.18.47&b=2235';
+            const swUrl = '/sw.js?v=2.18.48&b=2236';
             const reloadOnceForFreshAppV242 = (targetVer) => {
                 try {
                     const key = 'st_auto_reloaded_ver_v242';
@@ -161,13 +161,30 @@ document.addEventListener('DOMContentLoaded', () => {
         "current-affairs": ["1. National Affairs & Govt Schemes","2. International Summits & Treaties","3. Economy, Banking & GDP Updates","4. Sports Tournaments & Winners","5. Awards, Honors & Person in News","6. Science, Defence & Space Tech","7. Books, Authors & Important Days","8. State Initiatives & Indices Rankings"]
     };
 
-    const CURRENT_APP_VERSION = (typeof window !== 'undefined' && window.ST_APP_VERSION) ? String(window.ST_APP_VERSION) : "2.18.47";
+    const CURRENT_APP_VERSION = (typeof window !== 'undefined' && window.ST_APP_VERSION) ? String(window.ST_APP_VERSION) : "2.18.48";
     if (typeof window !== 'undefined') window.CURRENT_APP_VERSION = CURRENT_APP_VERSION; // Also compatible with legacy changelog check: const CURRENT_APP_VERSION_LEGACY = "20.9.1 (v2.9.1)"; // v3.0.0: Exam Full-Screen Reader Mode, Instant Day/Count Stability, Unified AI/MCP Hub, 238 Links Auto-Recovery, SMTP/Firebase Email Multi-Tier & 12 Backend Stability Guards
     // DPT feature completely removed in Fix Prompt #8
     const REVISION_EXCLUDED_SUBJECTS =['static-gk', 'संविधान-articles', 'maths-formulas'];
     
     // Updates Logic (Auto-limits to 10 in UI with realistic past dates)
     const updateNotes = {
+        "2.18.48": {
+            date: "2026-12-13",
+            popupLines: [
+                "PC PWA ↔ Android APK रियल-टाइम सिंक, ईमेल लॉगिन डेटा रिस्टोर और डेस्कटॉप ब्राउज़र नोटिफिकेशन पूरी तरह फिक्स व तेज़ किए गए।",
+                "AI मॉडल्स के लिए Official Clock (Alarms, Reminders, Timers) + AI ClassMate फुल MCP टूल्स, Date-Range Exam Countdown, Selected Recruitment विजेट और Android बंद-ऐप अलर्ट फिक्स किए गए।"
+            ],
+            popupLinesEn: [
+                "Fixed PC PWA <-> Android APK live two-way sync, email login data restore, and desktop browser notifications with click-to-open deep linking.",
+                "Added full Clock & AI ClassMate MCP tools for AI models, Exam Date-Range Countdown, Selected Recruitment home widget, anti-vanish widget rendering, and Android closed-app notifications."
+            ],
+            features: [
+                { "title": "PC PWA ↔ Android APK इंस्टैंट लाइव सिंक + डेस्कटॉप नोटिफिकेशन 🔄💻📱", "note": "ईमेल लॉगिन पर पूरा डेटा तुरंत रिस्टोर होता है, ?fresh=1 लॉगिन पर लाइव Cloud डेटा आता है, SSE ऑटो-रीकनेक्ट + 5-सेकंड डेल्टा सिंक से Personal Notes, Clock, ClassMate और Tasks तुरंत लाइव अपडेट रहते हैं और PC PWA पर क्लिकेबल डेस्कटॉप नोटिफिकेशन मिलते हैं।" },
+                { "title": "Official Clock + AI ClassMate फुल MCP टूल्स (View/Add/Edit/Toggle/Delete) ⏰🤖", "note": "कनेक्टेड AI मॉडल्स अब सीधे Study Tracker के Alarms, Reminders, Timers और AI ClassMate रिमाइंडर्स देख, जोड़, एडिट, ऑन/ऑफ और डिलीट कर सकते हैं, get_all_study_data में भी पूरा Clock/ClassMate डेटा शामिल है, और बंद-ऐप Android पर भी AI टाइमर्स/अलार्म बजते हैं।" },
+                { "title": "Exam Date-Range Countdown + Selected Recruitment विजेट 🎯📅", "note": "यदि परीक्षा की तारीख़ रेंज में हो (जैसे 23–29 May) और आपने अपनी पक्की तारीख़ न डाली हो, तो Dashboard, Upcoming, Sort, History व विजेट में काउंटडाउन प्रारंभ तिथि से चलेगा व रेंज लेबल दिखेगा; Android होम विजेट अब केवल Selected Recruitment दिखाएगा और टैप करने पर सीधे Selected टैब खुलेगा।" },
+                { "title": "Android विजेट बुलेट ड्रॉएबल्स, एंटी-वैनिश, बंद-ऐप अलर्ट व What's New डेवलपर क्रेडिट 🛡️🔔", "note": "सभी 6 कस्टम बुलेट आकार (Square/Diamond/Arrow) ड्रॉएबल्स जोड़े गए, Android होम-स्क्रीन विजेट्स गायब नहीं होंगे, टिक किए टास्क तुरंत हरे दिखेंगे, बंद-ऐप नोटिफिकेशन वर्कर चालू हुआ, AI ClassMate साइडबार मल्टी-सेलेक्ट ग्लिच हटाया गया और What's New पॉप-अप में छोटे अक्षरों में डेवलपर (Pravej Ahmad) का नाम जोड़ा गया।" }
+            ]
+        },
         "2.18.44": {
             date: "2026-12-11",
             popupLines: [
@@ -2578,6 +2595,11 @@ document.addEventListener('DOMContentLoaded', () => {
                         window.mirrorOfflineStudyDataV273(stringifiedData);
                     }
                     try {
+                        if (window.AndroidSync && typeof window.AndroidSync.pushSnapshotJson === 'function' && stringifiedData) {
+                            window.AndroidSync.pushSnapshotJson(stringifiedData);
+                        }
+                    } catch (_) {}
+                    try {
                         if (typeof BroadcastChannel !== 'undefined') {
                             if (!window.__stTabSyncChannelV217) {
                                 window.__stTabSyncChannelV217 = new BroadcastChannel('study_tracker_tab_sync_v217');
@@ -3278,6 +3300,9 @@ let allCharts = {};
                 <button type="button" id="update-popup-history-btn" class="text-[11px] font-semibold text-indigo-200 hover:text-white underline underline-offset-2 px-1 py-1 cursor-pointer">${isEnPopup ? 'View Full History' : 'पूरा इतिहास देखें'}</button>
                 <button type="button" id="update-popup-ok-btn" class="px-4 py-1.5 rounded-lg bg-amber-400 hover:bg-amber-300 text-slate-950 font-bold text-xs shadow transition-colors cursor-pointer">${isEnPopup ? 'Got it' : 'ठीक है'}</button>
             </div>
+            <div class="pt-1 text-center">
+                <p id="update-popup-dev-credit" class="text-[10px] leading-tight tracking-wide text-indigo-200/70 font-medium select-none">${isEnPopup ? 'Developer: Pravej Ahmad' : 'डेवलपर: Pravej Ahmad'}</p>
+            </div>
         `;
 
         const okBtn = document.getElementById('update-popup-ok-btn');
@@ -3523,17 +3548,20 @@ let allCharts = {};
             close.addEventListener('click', () => toggle(false));
             overlay.addEventListener('click', () => toggle(false));
 
-            document.querySelectorAll('.notes-sidebar-btn').forEach(btn => {
+            document.querySelectorAll('#notes-sidebar .notes-sidebar-btn').forEach(btn => {
                 btn.addEventListener('click', (e) => {
-                    currentNotesTab = e.currentTarget.dataset.tab;
+                    const tabVal = e.currentTarget?.dataset?.tab;
+                    if (!tabVal) return;
+                    currentNotesTab = tabVal;
                     try { localStorage.setItem('study_tracker_notes_tab', currentNotesTab); } catch (_e) {}
                     toggle(false);
                     renderNoticesPage(); 
                 });
             });
         } else {
-            // Update Active State only
-            document.querySelectorAll('.notes-sidebar-btn').forEach(btn => {
+            // Update Active State only (strictly scoped to #notes-sidebar so ClassMate/Exams/Tasks sidebars are never touched)
+            document.querySelectorAll('#notes-sidebar .notes-sidebar-btn').forEach(btn => {
+                if (!btn.dataset || !btn.dataset.tab) return;
                 if (btn.dataset.tab === currentNotesTab) btn?.classList?.add('active');
                 else btn?.classList?.remove('active');
             });
@@ -5005,7 +5033,16 @@ let allCharts = {};
                 if (!isNaN(ms)) return ms;
             }
         }
-        // 3. Fallback standard Date.parse (handles "14 Nov 2026", ISO timestamps, etc.)
+        // 3. Date ranges & natural month strings (e.g. "23-29 May 2026", "May 23-29", "28 May - 2 Jun")
+        if (typeof window.extractIsoDateClientV218 === 'function') {
+            const extractedIso = window.extractIsoDateClientV218(s);
+            if (/^\d{4}-\d{2}-\d{2}$/.test(extractedIso)) {
+                const p = extractedIso.split('-').map(n => parseInt(n, 10));
+                const ms = Date.UTC(p[0], p[1] - 1, p[2]);
+                if (!isNaN(ms)) return ms;
+            }
+        }
+        // 4. Fallback standard Date.parse (handles "14 Nov 2026", ISO timestamps, etc.)
         const directMs = Date.parse(s);
         if (!isNaN(directMs)) return directMs;
         return fallbackMs;
@@ -11423,13 +11460,18 @@ let allCharts = {};
                         : `📢 भर्ती फॉर्म अलर्ट: <strong>${esc(nextRec.name || nextRec.title || 'Recruitment')}</strong> की अंतिम तिथि में केवल <strong>${daysLeft} दिन</strong> शेष!`);
                 }
             }
-            const exams = (data.exams || []).filter(e => e && e.examDate && new Date(e.examDate) >= new Date(todayStr)).sort((a, b) => new Date(a.examDate) - new Date(b.examDate));
+            const exams = (data.exams || []).map(e => {
+                const parsed = typeof window.parseExamDateRangeClientV248 === 'function' ? window.parseExamDateRangeClientV248(e) : null;
+                return parsed && parsed.startIso && parsed.startIso >= todayStr ? { exam: e, parsed } : null;
+            }).filter(Boolean).sort((a, b) => a.parsed.startIso.localeCompare(b.parsed.startIso));
             if (exams.length > 0) {
-                const nearest = exams[0];
-                const diffDays = Math.ceil((new Date(nearest.examDate) - new Date(todayStr)) / 86400000);
-                if (diffDays === 0) insights.push(isEn ? `🚨 Today is <strong>${esc(nearest.name)}</strong> exam! Stay calm and give your best!` : `🚨 आज <strong>${esc(nearest.name)}</strong> परीक्षा है! शुभकामनाएँ — आत्मविश्वास बनाए रखें!`);
-                else if (diffDays <= 7) insights.push(isEn ? `⚠️ Exam Countdown: Only <strong>${diffDays} days</strong> left for <strong>${esc(nearest.name)}</strong>.` : `⚠️ परीक्षा काउंटडाउन: <strong>${esc(nearest.name)}</strong> में केवल <strong>${diffDays} दिन</strong> बचे हैं।`);
-                else insights.push(isEn ? `🗓️ Next Exam: <strong>${esc(nearest.name)}</strong> (${diffDays} days left)` : `🗓️ आगामी परीक्षा: <strong>${esc(nearest.name)}</strong> (${diffDays} दिन शेष)`);
+                const nearest = exams[0].exam;
+                const pInfo = exams[0].parsed;
+                const diffDays = Math.round((new Date(pInfo.startIso + 'T00:00:00') - new Date(todayStr + 'T00:00:00')) / 86400000);
+                const rangeHint = pInfo.isRange && pInfo.rangeLabel ? ` (${esc(pInfo.rangeLabel)})` : '';
+                if (diffDays === 0) insights.push(isEn ? `🚨 Today is <strong>${esc(nearest.name)}</strong> exam${rangeHint}! Stay calm and give your best!` : `🚨 आज <strong>${esc(nearest.name)}</strong> परीक्षा${rangeHint} है! शुभकामनाएँ — आत्मविश्वास बनाए रखें!`);
+                else if (diffDays <= 7) insights.push(isEn ? `⚠️ Exam Countdown: Only <strong>${diffDays} days</strong> left for <strong>${esc(nearest.name)}</strong>${rangeHint}.` : `⚠️ परीक्षा काउंटडाउन: <strong>${esc(nearest.name)}</strong>${rangeHint} में केवल <strong>${diffDays} दिन</strong> बचे हैं।`);
+                else insights.push(isEn ? `🗓️ Next Exam: <strong>${esc(nearest.name)}</strong> (${diffDays} days left${pInfo.isRange && pInfo.rangeLabel ? ', ' + esc(pInfo.rangeLabel) : ''})` : `🗓️ आगामी परीक्षा: <strong>${esc(nearest.name)}</strong> (${diffDays} दिन शेष${pInfo.isRange && pInfo.rangeLabel ? ', ' + esc(pInfo.rangeLabel) : ''})`);
             }
         } catch (_) {}
 
@@ -14167,7 +14209,149 @@ let allCharts = {};
         return raw.length > 16 ? (raw.slice(0, 15) + '…') : raw;
     };
 
+    // v2.18.48: Universal Exam Date & Date-Range Parser
+    // Honors explicit personal exact date first; otherwise parses date ranges (e.g. "23-29 May 2026", "23–29 May",
+    // "2026-05-23 to 2026-05-29", "May 23-29, 2026") and returns startDateObj + startIso + rangeLabel + isRange.
+    window.parseExamDateRangeClientV248 = function (exam) {
+        if (!exam || typeof exam !== 'object') return null;
+        const MONTHS = {
+            jan: 0, january: 0, feb: 1, february: 1, mar: 2, march: 2, apr: 3, april: 3,
+            may: 4, jun: 5, june: 5, jul: 6, july: 6, aug: 7, august: 7,
+            sep: 8, sept: 8, september: 8, oct: 9, october: 9, nov: 10, november: 10, dec: 11, december: 11
+        };
+        const MONTH_SHORT = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+        const pad2 = (n) => String(n).padStart(2, '0');
+        const toIso = (dt) => `${dt.getFullYear()}-${pad2(dt.getMonth() + 1)}-${pad2(dt.getDate())}`;
+        const makeDate = (y, mIdx, d) => {
+            const dt = new Date(y, mIdx, d);
+            return (!isNaN(dt.getTime()) && dt.getFullYear() === y && dt.getMonth() === mIdx && dt.getDate() === d) ? dt : null;
+        };
+        const inferYear = (mIdx, dayNum) => {
+            const now = new Date();
+            const curY = now.getFullYear();
+            const cand = makeDate(curY, mIdx, dayNum);
+            if (!cand) return curY;
+            const diffDays = (cand.getTime() - new Date(curY, now.getMonth(), now.getDate()).getTime()) / 86400000;
+            return diffDays < -60 ? curY + 1 : curY;
+        };
+        const parseSingle = (raw) => {
+            const s = String(raw || '').trim();
+            if (!s) return null;
+            let m = s.match(/^(\d{4})-(\d{1,2})-(\d{1,2})/);
+            if (m) return makeDate(+m[1], +m[2] - 1, +m[3]);
+            m = s.match(/^(\d{1,2})[/.-](\d{1,2})[/.-](\d{4})$/);
+            if (m) return makeDate(+m[3], +m[2] - 1, +m[1]);
+            m = s.match(/^(\d{1,2})\s+([A-Za-z]{3,9})(?:[,\s]+(\d{4}))?$/);
+            if (m && MONTHS[m[2].toLowerCase()] !== undefined) {
+                const mo = MONTHS[m[2].toLowerCase()];
+                const yr = m[3] ? +m[3] : inferYear(mo, +m[1]);
+                return makeDate(yr, mo, +m[1]);
+            }
+            m = s.match(/^([A-Za-z]{3,9})\s+(\d{1,2})(?:[,\s]+(\d{4}))?$/);
+            if (m && MONTHS[m[1].toLowerCase()] !== undefined) {
+                const mo = MONTHS[m[1].toLowerCase()];
+                const yr = m[3] ? +m[3] : inferYear(mo, +m[2]);
+                return makeDate(yr, mo, +m[2]);
+            }
+            return null;
+        };
+        const parseRangeText = (txt) => {
+            const s = String(txt || '').replace(/\s+/g, ' ').trim();
+            if (!s) return null;
+            // 1. ISO range: 2026-05-23 to 2026-05-29
+            let m = s.match(/(\d{4}-\d{2}-\d{2})\s*(?:to|–|—|-)\s*(\d{4}-\d{2}-\d{2})/i);
+            if (m) {
+                const d1 = parseSingle(m[1]);
+                const d2 = parseSingle(m[2]);
+                if (d1 && d2) {
+                    const label = d1.getMonth() === d2.getMonth()
+                        ? `${d1.getDate()}–${d2.getDate()} ${MONTH_SHORT[d1.getMonth()]}`
+                        : `${d1.getDate()} ${MONTH_SHORT[d1.getMonth()]}–${d2.getDate()} ${MONTH_SHORT[d2.getMonth()]}`;
+                    return { startDateObj: d1, startIso: toIso(d1), endIso: toIso(d2), rangeLabel: label, isRange: true };
+                }
+            }
+            // 2. Cross-month: 28 May - 3 Jun 2026
+            m = s.match(/\b(\d{1,2})\s+([A-Za-z]{3,9})\s*(?:to|–|—|-)\s*(\d{1,2})\s+([A-Za-z]{3,9})(?:[,\s]+(\d{4}))?/i);
+            if (m && MONTHS[m[2].toLowerCase()] !== undefined && MONTHS[m[4].toLowerCase()] !== undefined) {
+                const mo1 = MONTHS[m[2].toLowerCase()];
+                const mo2 = MONTHS[m[4].toLowerCase()];
+                const yr1 = m[5] ? +m[5] : inferYear(mo1, +m[1]);
+                const yr2 = (mo2 < mo1) ? yr1 + 1 : yr1;
+                const d1 = makeDate(yr1, mo1, +m[1]);
+                const d2 = makeDate(yr2, mo2, +m[3]);
+                if (d1 && d2) {
+                    return { startDateObj: d1, startIso: toIso(d1), endIso: toIso(d2), rangeLabel: `${d1.getDate()} ${MONTH_SHORT[mo1]}–${d2.getDate()} ${MONTH_SHORT[mo2]}`, isRange: true };
+                }
+            }
+            // 3. Same-month Day-Day Month: 23-29 May 2026 / 23 to 29 May
+            m = s.match(/\b(\d{1,2})\s*(?:to|–|—|-)\s*(\d{1,2})\s+([A-Za-z]{3,9})(?:[,\s]+(\d{4}))?/i);
+            if (m && MONTHS[m[3].toLowerCase()] !== undefined) {
+                const mo = MONTHS[m[3].toLowerCase()];
+                const yr = m[4] ? +m[4] : inferYear(mo, +m[1]);
+                const d1 = makeDate(yr, mo, +m[1]);
+                const d2 = makeDate(yr, mo, +m[2]);
+                if (d1 && d2) {
+                    return { startDateObj: d1, startIso: toIso(d1), endIso: toIso(d2), rangeLabel: `${d1.getDate()}–${d2.getDate()} ${MONTH_SHORT[mo]}`, isRange: true };
+                }
+            }
+            // 4. Month Day-Day: May 23-29, 2026
+            m = s.match(/\b([A-Za-z]{3,9})\s+(\d{1,2})\s*(?:to|–|—|-)\s*(\d{1,2})(?:[,\s]+(\d{4}))?/i);
+            if (m && MONTHS[m[1].toLowerCase()] !== undefined) {
+                const mo = MONTHS[m[1].toLowerCase()];
+                const yr = m[4] ? +m[4] : inferYear(mo, +m[2]);
+                const d1 = makeDate(yr, mo, +m[2]);
+                const d2 = makeDate(yr, mo, +m[3]);
+                if (d1 && d2) {
+                    return { startDateObj: d1, startIso: toIso(d1), endIso: toIso(d2), rangeLabel: `${d1.getDate()}–${d2.getDate()} ${MONTH_SHORT[mo]}`, isRange: true };
+                }
+            }
+            return null;
+        };
+
+        // 1. Explicit exact personal date takes highest priority
+        const exactRaw = String(exam.exactExamDate || '').trim();
+        if (exactRaw) {
+            const dExact = parseSingle(exactRaw);
+            if (dExact) return { startDateObj: dExact, startIso: toIso(dExact), endIso: toIso(dExact), rangeLabel: '', isRange: false };
+        }
+        // 2. Explicit start+end fields
+        if (exam.examDateStart && exam.examDateEnd) {
+            const d1 = parseSingle(exam.examDateStart);
+            const d2 = parseSingle(exam.examDateEnd);
+            if (d1 && d2) {
+                const label = d1.getMonth() === d2.getMonth()
+                    ? `${d1.getDate()}–${d2.getDate()} ${MONTH_SHORT[d1.getMonth()]}`
+                    : `${d1.getDate()} ${MONTH_SHORT[d1.getMonth()]}–${d2.getDate()} ${MONTH_SHORT[d2.getMonth()]}`;
+                return { startDateObj: d1, startIso: toIso(d1), endIso: toIso(d2), rangeLabel: label, isRange: true };
+            }
+        }
+        // 3. Single exact ISO examDate (only when NOT accompanied by a range string in examDate itself)
+        const rawExamDate = String(exam.examDate || '').trim();
+        if (rawExamDate) {
+            const asRange = parseRangeText(rawExamDate);
+            if (asRange) return asRange;
+            const dSingle = parseSingle(rawExamDate);
+            if (dSingle) return { startDateObj: dSingle, startIso: toIso(dSingle), endIso: toIso(dSingle), rangeLabel: '', isRange: false };
+        }
+        // 4. Range from examDateRange / expectedExamDate / notes / name
+        const rangeCandidates = [exam.examDateRange, exam.expectedExamDate, exam.notes, exam.scheduleNotes];
+        for (let i = 0; i < rangeCandidates.length; i++) {
+            const hit = parseRangeText(rangeCandidates[i]);
+            if (hit) return hit;
+        }
+        // 5. Fallback single date from expectedExamDate
+        if (exam.expectedExamDate) {
+            const dExp = parseSingle(exam.expectedExamDate);
+            if (dExp) return { startDateObj: dExp, startIso: toIso(dExp), endIso: toIso(dExp), rangeLabel: '', isRange: false };
+        }
+        return null;
+    };
+
     const parseSafeDateMsV218 = (rawVal) => {
+        if (rawVal && typeof rawVal === 'object') {
+            const pr = window.parseExamDateRangeClientV248(rawVal);
+            return pr && pr.startDateObj ? pr.startDateObj.getTime() : Number.MAX_SAFE_INTEGER;
+        }
         const raw = String(rawVal || '').trim();
         if (!raw) return Number.MAX_SAFE_INTEGER;
         if (/^\d{4}-\d{2}-\d{2}$/.test(raw)) {
@@ -14175,6 +14359,8 @@ let allCharts = {};
             const dt = new Date(parts[0], parts[1] - 1, parts[2]);
             if (!isNaN(dt.getTime())) return dt.getTime();
         }
+        const prStr = window.parseExamDateRangeClientV248({ examDate: raw });
+        if (prStr && prStr.startDateObj) return prStr.startDateObj.getTime();
         const d = new Date(raw);
         return isNaN(d.getTime()) ? Number.MAX_SAFE_INTEGER : d.getTime();
     };
@@ -14190,7 +14376,7 @@ let allCharts = {};
 
         const activeExams = (data.exams || []).filter(e =>
             e.status === 'Applied' || e.status === 'Admit Card Out'
-        ).sort((a, b) => parseSafeDateMsV218(a.examDate) - parseSafeDateMsV218(b.examDate));
+        ).sort((a, b) => parseSafeDateMsV218(a) - parseSafeDateMsV218(b));
 
         if (activeExams.length === 0) {
             container.innerHTML = `
@@ -14219,10 +14405,13 @@ let allCharts = {};
         todayMid.setHours(0, 0, 0, 0);
 
         const htmlContent = activeExams.map(exam => {
-            const examDate = formatSafeShortDateV218(exam.examDate, locale, 'TBD');
+            const parsedEx = window.parseExamDateRangeClientV248(exam);
+            const examDate = parsedEx && parsedEx.isRange && parsedEx.rangeLabel
+                ? parsedEx.rangeLabel
+                : formatSafeShortDateV218(parsedEx ? parsedEx.startIso : exam.examDate, locale, 'TBD');
             const appDate = formatSafeShortDateV218(exam.applicationDate, locale, 'N/A');
 
-            const examMs = parseSafeDateMsV218(exam.examDate);
+            const examMs = parsedEx && parsedEx.startDateObj ? parsedEx.startDateObj.getTime() : parseSafeDateMsV218(exam.examDate);
             const daysRemaining = examMs < Number.MAX_SAFE_INTEGER
                 ? Math.round((new Date(examMs).setHours(0, 0, 0, 0) - todayMid.getTime()) / 86400000)
                 : 999;
@@ -16666,19 +16855,19 @@ const getStatusClass = (status) => ({ 'Completed': 'bg-green-500/20 text-green-7
                 return db - da;
             });
             historyExams.sort((a, b) => {
-                const da = new Date(a.examDate || a.applicationDate || a.updatedAt || 0).getTime() || 0;
-                const db = new Date(b.examDate || b.applicationDate || b.updatedAt || 0).getTime() || 0;
+                const da = window.parseExamSortDateMsV218 ? window.parseExamSortDateMsV218(a.examDate || a.applicationDate || a.updatedAt, 0) : (new Date(a.examDate || a.applicationDate || a.updatedAt || 0).getTime() || 0);
+                const db = window.parseExamSortDateMsV218 ? window.parseExamSortDateMsV218(b.examDate || b.applicationDate || b.updatedAt, 0) : (new Date(b.examDate || b.applicationDate || b.updatedAt || 0).getTime() || 0);
                 return db - da;
             });
 
             // Apply Optional Time Filter if chosen
             if (window.currentHistoryTimeFilter === '1w') {
                 historyExams = historyExams.filter(e => {
-                    const d = new Date(e.examDate || e.applicationDate || 0).getTime();
+                    const d = window.parseExamSortDateMsV218 ? window.parseExamSortDateMsV218(e.examDate || e.applicationDate, 0) : new Date(e.examDate || e.applicationDate || 0).getTime();
                     return d >= (nowMs - 7 * 86400000);
                 });
                 missedRecruitmentsList = missedRecruitmentsList.filter(t => {
-                    const d = new Date(t.formEndDate || t.date || 0).getTime();
+                    const d = window.parseExamSortDateMsV218 ? window.parseExamSortDateMsV218(t.formEndDate || t.date, 0) : new Date(t.formEndDate || t.date || 0).getTime();
                     return d >= (nowMs - 7 * 86400000);
                 });
             }
@@ -16810,7 +16999,12 @@ const getStatusClass = (status) => ({ 'Completed': 'bg-green-500/20 text-green-7
                 historyExams.forEach((exam, idx) => {
                     const locale = data.settings.language === 'hi' ? 'hi-IN' : 'en-GB';
                     const appDate = exam.applicationDate ? new Date(exam.applicationDate).toLocaleDateString(locale) : 'N/A';
-                    const exDate = exam.examDate ? new Date(exam.examDate).toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric' }) : 'N/A';
+                    const parsedHistEx = typeof window.parseExamDateRangeClientV248 === 'function' ? window.parseExamDateRangeClientV248(exam) : null;
+                    const exDate = (parsedHistEx && parsedHistEx.isRange && parsedHistEx.rangeLabel)
+                        ? parsedHistEx.rangeLabel
+                        : (parsedHistEx && parsedHistEx.startDateObj
+                            ? parsedHistEx.startDateObj.toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric' })
+                            : (exam.examDate ? (!isNaN(new Date(exam.examDate).getTime()) ? new Date(exam.examDate).toLocaleDateString(locale, { year: 'numeric', month: 'short', day: 'numeric' }) : escapeHtml(String(exam.examDate))) : 'N/A'));
                     const receiptLink = exam.receipt ? '<a href="' + exam.receipt + '" target="_blank" download="receipt" class="inline-flex items-center gap-1 px-2.5 py-1 rounded-lg bg-indigo-50 text-indigo-600 dark:bg-indigo-950/50 dark:text-indigo-300 text-xs font-bold hover:underline"><i data-lucide="paperclip" class="w-3 h-3"></i> Receipt</a>' : '';
 
                     historyHTML += `
@@ -16974,11 +17168,14 @@ const getStatusClass = (status) => ({ 'Completed': 'bg-green-500/20 text-green-7
         const examCardsHtmlV9 = examsToRender.map(exam => {
             const locale = data.settings.language === 'hi' ? 'hi-IN' : 'en-GB';
             const appDate = exam.applicationDate ? new Date(exam.applicationDate).toLocaleDateString(locale) : 'N/A';
+            const parsedExamCard = window.parseExamDateRangeClientV248(exam);
             const rawExamDateStr = String(exam.examDate || '').trim();
             const examDateIsoMatch = rawExamDateStr.match(/^(\d{4}-\d{2}-\d{2})/);
             const hasEstimatedSuffix = rawExamDateStr.includes('अनुमानित');
             let exDate = 'N/A';
-            if (rawExamDateStr) {
+            if (parsedExamCard && parsedExamCard.isRange && parsedExamCard.rangeLabel) {
+                exDate = hasEstimatedSuffix ? `${parsedExamCard.rangeLabel} — अनुमानित` : parsedExamCard.rangeLabel;
+            } else if (rawExamDateStr) {
                 if (examDateIsoMatch && !isNaN(new Date(examDateIsoMatch[1]).getTime())) {
                     const formattedBase = new Date(examDateIsoMatch[1]).toLocaleDateString(locale, { year: 'numeric', month: 'long', day: 'numeric' });
                     exDate = hasEstimatedSuffix ? `${formattedBase} — अनुमानित, confirmed नहीं` : formattedBase;
@@ -16988,8 +17185,14 @@ const getStatusClass = (status) => ({ 'Completed': 'bg-green-500/20 text-green-7
                     exDate = rawExamDateStr;
                 }
             }
-            const parseableExDate = examDateIsoMatch ? examDateIsoMatch[1] : (!isNaN(new Date(rawExamDateStr).getTime()) ? rawExamDateStr : '');
-            const daysRemaining = parseableExDate ? Math.ceil((new Date(parseableExDate) - new Date()) / 86400000) : null;
+            const parseableExDate = parsedExamCard && parsedExamCard.startIso
+                ? parsedExamCard.startIso
+                : (examDateIsoMatch ? examDateIsoMatch[1] : (!isNaN(new Date(rawExamDateStr).getTime()) ? rawExamDateStr : ''));
+            const todayMidCard = new Date();
+            todayMidCard.setHours(0, 0, 0, 0);
+            const daysRemaining = parsedExamCard && parsedExamCard.startDateObj
+                ? Math.round((parsedExamCard.startDateObj.getTime() - todayMidCard.getTime()) / 86400000)
+                : (parseableExDate ? Math.ceil((new Date(parseableExDate) - new Date()) / 86400000) : null);
             const receiptLink = exam.receipt ? '<a href="' + exam.receipt + '" target="_blank" download="receipt" class="flex items-center gap-1 text-xs font-semibold text-primary hover:underline"><i data-lucide="paperclip" class="w-3 h-3"></i> ' + _('receipt_attached') + '</a>' : '';
             const isPastExam = Boolean(parseableExDate && parseableExDate < today);
             const isPrivExamCard = String(exam.jobSector || exam.sector || '').toLowerCase() === 'private';
@@ -17913,20 +18116,20 @@ ${examText}`;
         (data.exams || []).forEach(e => {
             if (!e || e.isExamForm || e.status === 'Upcoming' || e.status === 'Form Filling') return; // recruitment, not a real exam
             if (e.status && !allowedCountdownStatuses.includes(e.status)) return;
-            const targetDateStr = e.examDate;
-            if (targetDateStr) {
-                const targetObj = parseTargetDate(targetDateStr);
-                if (targetObj) {
-                    const daysRemaining = Math.round((targetObj.getTime() - todayMidnight.getTime()) / (1000 * 60 * 60 * 24));
-                    if (daysRemaining >= 0) {
-                        allCandidates.push({
-                            id: e.id,
-                            name: e.name || 'Exam',
-                            daysRemaining: daysRemaining,
-                            type: 'exam',
-                            rawDate: targetDateStr
-                        });
-                    }
+            const parsedRange = window.parseExamDateRangeClientV248(e);
+            const targetObj = parsedRange && parsedRange.startDateObj ? parsedRange.startDateObj : parseTargetDate(e.examDate);
+            if (targetObj) {
+                const daysRemaining = Math.round((targetObj.getTime() - todayMidnight.getTime()) / (1000 * 60 * 60 * 24));
+                if (daysRemaining >= 0) {
+                    allCandidates.push({
+                        id: e.id,
+                        name: e.name || 'Exam',
+                        daysRemaining: daysRemaining,
+                        type: 'exam',
+                        rawDate: parsedRange ? parsedRange.startIso : e.examDate,
+                        isRange: Boolean(parsedRange && parsedRange.isRange),
+                        rangeLabel: parsedRange && parsedRange.rangeLabel ? parsedRange.rangeLabel : ''
+                    });
                 }
             }
         });
@@ -17985,12 +18188,17 @@ ${examText}`;
                 }
 
                 const numSize = daysRemaining > 99 ? "text-2xl" : "text-3xl";
+                const safeTitle = String(item.name || 'Exam').replace(/"/g, '&quot;');
+                const rangeBadgeHtml = item.isRange && item.rangeLabel
+                    ? `<span class="text-[8px] font-bold opacity-85 truncate max-w-full leading-none mt-0.5">${String(item.rangeLabel).replace(/</g, '&lt;')}</span>`
+                    : '';
 
                 content += `
-                <div class="flex flex-col items-center justify-between p-1.5 rounded-xl border ${cardStyle} min-h-[85px] w-full cursor-pointer transition-transform hover:scale-105" onclick="navigateTo('exams')">
+                <div class="flex flex-col items-center justify-between p-1.5 rounded-xl border ${cardStyle} min-h-[85px] w-full cursor-pointer transition-transform hover:scale-105" onclick="navigateTo('exams')" title="${safeTitle}${item.rangeLabel ? ' (' + item.rangeLabel + ')' : ''}">
                     <span class="${numSize} font-black leading-none tracking-tighter mt-1">${dayDisplay}</span>
                     <span class="text-[9px] font-bold opacity-80 uppercase tracking-wide leading-tight">${subLabel}</span>
-                    <p class="text-[9px] font-medium truncate w-full text-center border-t border-current/20 pt-1 mt-1 opacity-90 leading-tight" title="${item.name}">${item.name}</p>
+                    ${rangeBadgeHtml}
+                    <p class="text-[9px] font-medium truncate w-full text-center border-t border-current/20 pt-1 mt-1 opacity-90 leading-tight" title="${safeTitle}">${item.name}</p>
                 </div>`;
             });
             content += `</div>`;

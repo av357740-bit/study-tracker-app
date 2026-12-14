@@ -10,7 +10,7 @@
     <string name="btn_refresh">Save &amp; refresh now</string>
     <string name="w_day">Day</string>
     <string name="w_exam">Upcoming Exam</string>
-    <string name="w_recruit">Upcoming Recruitment</string>
+    <string name="w_recruit">Selected Recruitment</string>
     <string name="w_other">Other Tasks</string>
     <string name="w_progress">Progress</string>
     <string name="w_today">Today\'s Plan</string>

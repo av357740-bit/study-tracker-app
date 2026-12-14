@@ -57,9 +57,12 @@ class WebAppActivity : AppCompatActivity() {
      * It is consumed once, right after the page has finished loading.
      */
     private var pendingTab: String = ""
+    private var pendingSubTab: String = ""
+    private var pendingItemId: String = ""
 
     /** Throttle for the "a change was made inside the app" widget refresh. */
     @Volatile private var lastWidgetPush = 0L
+    @Volatile private var lastSnapshotPush = 0L
 
     private var pendingToneCallbackId: String = ""
 
@@ -150,11 +153,15 @@ class WebAppActivity : AppCompatActivity() {
         web = findViewById(R.id.web)
         swipe = findViewById(R.id.swipe)
 
-        // Deep link: a widget tap can ask for a specific page inside the app.
+        // Deep link: a widget or notification tap can ask for a specific page/subtab inside the app.
         try {
             pendingTab = intent?.getStringExtra(EXTRA_TAB).orEmpty()
+            pendingSubTab = intent?.getStringExtra(EXTRA_SUBTAB).orEmpty()
+            pendingItemId = intent?.getStringExtra(EXTRA_ITEM_ID).orEmpty()
         } catch (e: Exception) {
             pendingTab = ""
+            pendingSubTab = ""
+            pendingItemId = ""
         }
 
         // NOTE: the old floating gear icon was removed - it used to land on top
@@ -431,14 +438,18 @@ class WebAppActivity : AppCompatActivity() {
         }
     }
 
-    /** A widget tap arrives while the app is already open: open the right page. */
+    /** A widget or notification tap arrives while the app is already open: open the right page. */
     override fun onNewIntent(intent: Intent?) {
         super.onNewIntent(intent)
         try {
             setIntent(intent)
             val tab = intent?.getStringExtra(EXTRA_TAB).orEmpty()
+            val subTab = intent?.getStringExtra(EXTRA_SUBTAB).orEmpty()
+            val itemId = intent?.getStringExtra(EXTRA_ITEM_ID).orEmpty()
             if (tab.isNotBlank()) {
                 pendingTab = tab
+                pendingSubTab = subTab
+                pendingItemId = itemId
                 if (this::web.isInitialized) navigateToTab(web)
             }
         } catch (e: Exception) {
@@ -447,34 +458,60 @@ class WebAppActivity : AppCompatActivity() {
     }
 
     /**
-     * Opens the tab a widget asked for. It looks for the page's own control with
-     * that label and taps it - so the user lands on the SAME page the widget shows
-     * instead of the home screen. If nothing matches, the app simply stays where it
-     * is (the page still opened, nothing breaks).
+     * Language-independent deep-link navigator (works identically in Hindi and English):
+     * prefers `window.__stOpenDeepLinkV248(tab, subTab, itemId)` with a short retry loop
+     * while page scripts boot, falling back to label clicking only if unavailable.
      */
     private fun navigateToTab(view: WebView?) {
         try {
             val tab = pendingTab
+            val subTab = pendingSubTab
+            val itemId = pendingItemId
             if (tab.isBlank() || view == null) return
-            val labels = tabLabels(tab)
-            if (labels.isEmpty()) return
             pendingTab = ""
-            val js = "(function(labels){" + NAV_JS_BODY + "})(" + JSONArray(labels).toString() + ");"
+            pendingSubTab = ""
+            pendingItemId = ""
+            val labels = tabLabels(tab)
+            val qTab = org.json.JSONObject.quote(tab)
+            val qSub = org.json.JSONObject.quote(subTab)
+            val qItem = org.json.JSONObject.quote(itemId)
+            val js = """
+                (function(tab, subTab, itemId, labels){
+                  var tries = 0;
+                  function go(){
+                    try {
+                      if (typeof window.__stOpenDeepLinkV248 === 'function') {
+                        window.__stOpenDeepLinkV248(tab, subTab, itemId);
+                        return;
+                      }
+                    } catch(e){}
+                    if (++tries < 10) {
+                      setTimeout(go, 250);
+                      return;
+                    }
+                    $NAV_JS_BODY
+                  }
+                  go();
+                })($qTab, $qSub, $qItem, ${JSONArray(labels)});
+            """.trimIndent()
             view.evaluateJavascript(js, null)
         } catch (e: Exception) {
             pendingTab = ""
+            pendingSubTab = ""
+            pendingItemId = ""
         }
     }
 
-    /** The labels (in order of preference) that identify each widget's page. */
-    private fun tabLabels(tab: String): List<String> = when (tab) {
+    /** The fallback labels (in order of preference) that identify each widget's page. */
+    private fun tabLabels(tab: String): List<String> = when (tab.lowercase()) {
         "day", "home" -> listOf("Home", "Day", "Dashboard")
-        "exam", "exams" -> listOf("Career", "Exams", "Exam", "Upcoming Exam")
-        "recruit" -> listOf("Career", "Recruitment", "Recruitments", "Jobs")
-        "other" -> listOf("Other Tasks", "Other Task", "Tasks", "To-Do")
-        "progress" -> listOf("Progress", "Syllabus", "Subjects")
+        "exam", "exams", "career" -> listOf("Career", "Exams", "Exam", "Upcoming Exam")
+        "recruit", "selected_recruitments", "selected" -> listOf("Career", "Selected", "Recruitment", "Jobs")
+        "other", "other_tasks" -> listOf("Other Tasks", "Other Task", "Tasks", "To-Do")
+        "progress", "subjects" -> listOf("Progress", "Syllabus", "Subjects")
         "today", "todaytask" -> listOf("Today's Task", "Today's Plan", "Today", "Home")
         "clock" -> listOf("Clock")
+        "classmate", "notices" -> listOf("AI ClassMate", "ClassMate", "Notices")
         "mcp" -> listOf("AI / MCP Connect", "AI/MCP")
         else -> emptyList()
     }
@@ -605,6 +642,29 @@ class WebAppActivity : AppCompatActivity() {
                 }.start()
             } catch (e: Exception) {
                 // a value from the page must never crash the app
+            }
+        }
+
+        /**
+         * v2.18.48: Receives the latest local study snapshot JSON straight from saveData()
+         * so Android widgets, Clock alarms, and ClassMate reminders refresh immediately (<200ms)
+         * without waiting for a server round-trip.
+         */
+        @JavascriptInterface
+        fun pushSnapshotJson(rawJson: String?) {
+            try {
+                val payload = rawJson?.trim().orEmpty()
+                if (payload.isEmpty()) return
+                val now = System.currentTimeMillis()
+                if (now - lastSnapshotPush < 400L) return
+                lastSnapshotPush = now
+                Thread {
+                    try {
+                        WidgetData.saveLocalSnapshotJson(this@WebAppActivity.applicationContext, payload)
+                    } catch (_: Exception) {
+                    }
+                }.start()
+            } catch (_: Exception) {
             }
         }
 
@@ -1003,8 +1063,10 @@ class WebAppActivity : AppCompatActivity() {
     }
 
     companion object {
-        /** Extra used by a widget to open a specific page (deep link). */
+        /** Extra used by a widget or notification to open a specific page (deep link). */
         const val EXTRA_TAB = "com.studytracker.app.EXTRA_TAB"
+        const val EXTRA_SUBTAB = "com.studytracker.app.EXTRA_SUBTAB"
+        const val EXTRA_ITEM_ID = "com.studytracker.app.EXTRA_ITEM_ID"
 
         /** Remembered so the notification question is asked only once. */
         private const val KEY_NOTIF_ASKED = "notif_asked"

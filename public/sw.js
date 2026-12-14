@@ -1,17 +1,17 @@
-// Service worker for Study Tracker PWA v2.18.47 (Instant Cache-First Versioned JS + SWR CDN/Firebase Cache + Fresh HTML Priority + Live Cloud API)
-const CACHE_NAME = 'study-tracker-shell-v2.18.47-b2235';
+// Service worker for Study Tracker PWA v2.18.48 (Instant Cache-First Versioned JS + SWR CDN/Firebase Cache + Fresh HTML Priority + Live Cloud API + Desktop Notification Deep-Link)
+const CACHE_NAME = 'study-tracker-shell-v2.18.48-b2236';
 const SHELL_ASSETS = [
   '/',
   '/manifest.json',
   '/icon-192.png',
   '/icon-512.png',
   '/favicon.png',
-  '/app-1.js?v=2.18.47&b=2235',
-  '/app-2.js?v=2.18.47&b=2235',
-  '/app-3.js?v=2.18.47&b=2235',
-  '/app-4.js?v=2.18.47&b=2235',
-  '/clock-notify-engine.js?v=2.18.47&b=2235',
-  '/firebase-boot.js?v=2.18.47&b=2235'
+  '/app-1.js?v=2.18.48&b=2236',
+  '/app-2.js?v=2.18.48&b=2236',
+  '/app-3.js?v=2.18.48&b=2236',
+  '/app-4.js?v=2.18.48&b=2236',
+  '/clock-notify-engine.js?v=2.18.48&b=2236',
+  '/firebase-boot.js?v=2.18.48&b=2236'
 ];
 
 const TRUSTED_CDN_HOSTS = new Set([
@@ -38,6 +38,66 @@ self.addEventListener('activate', event => {
       self.clients.claim(),
       caches.keys().then(names => Promise.all(names.filter(n => n !== CACHE_NAME).map(n => caches.delete(n))))
     ])
+  );
+});
+
+self.addEventListener('message', event => {
+  const msg = event && event.data;
+  if (!msg) return;
+  if (msg === 'SKIP_WAITING' || msg.type === 'SKIP_WAITING') {
+    self.skipWaiting();
+    return;
+  }
+  if (msg.type === 'SHOW_NOTIFICATION' && self.registration && typeof self.registration.showNotification === 'function') {
+    const title = String(msg.title || 'Study Tracker');
+    const options = {
+      body: String(msg.body || ''),
+      icon: msg.icon || '/icon-192.png',
+      badge: msg.badge || '/icon-192.png',
+      tag: msg.tag || ('st_' + Date.now()),
+      renotify: Boolean(msg.renotify),
+      requireInteraction: Boolean(msg.requireInteraction),
+      data: {
+        tab: String(msg.tab || 'home'),
+        subTab: String(msg.subTab || ''),
+        itemId: String(msg.itemId || ''),
+        url: String(msg.url || '/')
+      }
+    };
+    event.waitUntil(self.registration.showNotification(title, options).catch(() => {}));
+  }
+});
+
+self.addEventListener('notificationclick', event => {
+  event.notification.close();
+  const data = (event.notification && event.notification.data) || {};
+  const tab = String(data.tab || 'home');
+  const subTab = String(data.subTab || '');
+  const itemId = String(data.itemId || '');
+  const targetParams = new URLSearchParams();
+  if (tab) targetParams.set('deepLink', tab);
+  if (subTab) targetParams.set('subTab', subTab);
+  if (itemId) targetParams.set('itemId', itemId);
+  const targetUrl = '/?' + targetParams.toString();
+
+  event.waitUntil(
+    self.clients.matchAll({ type: 'window', includeUncontrolled: true }).then(clientList => {
+      for (let i = 0; i < clientList.length; i++) {
+        const client = clientList[i];
+        if (client && client.url && client.url.startsWith(self.location.origin)) {
+          try {
+            client.postMessage({ type: 'st_deep_link', tab, subTab, itemId });
+          } catch (_) {}
+          if (typeof client.focus === 'function') {
+            return client.focus();
+          }
+        }
+      }
+      if (self.clients.openWindow) {
+        return self.clients.openWindow(targetUrl);
+      }
+      return undefined;
+    })
   );
 });
 
@@ -92,8 +152,8 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // 4. HTML Navigation (/ or index.html): Network-First with 2200ms timeout fallback to SW cache
-  // Lets mobile/Cloud Run deliver fresh deployments immediately while preserving fast offline boot!
+  // 4. HTML Navigation (/ or index.html): Network-First with 2500ms timeout fallback to SW cache
+  // Lets PC PWA & mobile deliver fresh deployments immediately while preserving fast offline boot!
   if (req.mode === 'navigate' || url.pathname === '/' || url.pathname.endsWith('.html')) {
     event.respondWith(
       caches.open(CACHE_NAME).then(cache =>
@@ -114,7 +174,7 @@ self.addEventListener('fetch', event => {
               let settled = false;
               const timer = setTimeout(() => {
                 if (!settled) { settled = true; resolve(cached); }
-              }, 2200);
+              }, 2500);
               netPromise.then(res => {
                 clearTimeout(timer);
                 if (!settled) { settled = true; resolve(res); }

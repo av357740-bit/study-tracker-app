@@ -1,5 +1,6 @@
 package com.studytracker.app
 
+import android.appwidget.AppWidgetManager
 import android.content.Context
 import android.content.Intent
 import android.net.Uri
@@ -33,7 +34,13 @@ object WidgetRenderer {
         else -> R.drawable.widget_card_30
     }
 
-    private fun base(ctx: Context, title: String, tab: String, appWidgetId: Int = 0): RemoteViews {
+    private fun base(
+        ctx: Context,
+        title: String,
+        tab: String,
+        appWidgetId: Int = 0,
+        deepLinkTab: String = tab
+    ): RemoteViews {
         val v = RemoteViews(ctx.packageName, R.layout.widget_card)
         val (minW, minH) = WidgetData.widgetSize(ctx, appWidgetId)
         val isNarrow = minW in 1..155
@@ -76,7 +83,7 @@ object WidgetRenderer {
         v.setOnClickPendingIntent(R.id.w_refresh, WidgetData.refreshPendingIntent(ctx, 42))
         // Tapping the card opens the app on THIS widget's own page (deep link),
         // not just the home screen.
-        WidgetData.openAppPendingIntent(ctx, tab)?.let { v.setOnClickPendingIntent(R.id.w_root, it) }
+        WidgetData.openAppPendingIntent(ctx, deepLinkTab)?.let { v.setOnClickPendingIntent(R.id.w_root, it) }
 
         listOf(R.id.w_big, R.id.w_sub, R.id.w_bar, R.id.w_count, R.id.w_graph)
             .forEach { v.setViewVisibility(it, View.GONE) }
@@ -84,11 +91,12 @@ object WidgetRenderer {
         return v
     }
 
-    /** Wires the scrolling list for this widget. */
-    fun applyList(ctx: Context, v: RemoteViews, kind: String) {
+    /** Wires the scrolling list for this widget with a unique per-instance URI. */
+    fun applyList(ctx: Context, v: RemoteViews, kind: String, appWidgetId: Int = 0) {
         val intent = Intent(ctx, WidgetListService::class.java)
-            .setData(Uri.parse("st://$kind"))
+            .setData(Uri.parse("st://$kind/$appWidgetId"))
             .putExtra("kind", kind)
+            .putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, appWidgetId)
         v.setRemoteAdapter(R.id.w_list, intent)
         v.setEmptyView(R.id.w_list, R.id.w_empty)
         v.setPendingIntentTemplate(R.id.w_list, WidgetData.tickTemplate(ctx))
@@ -175,7 +183,7 @@ object WidgetRenderer {
         sub(ctx, v, listOf(name, WidgetData.prettyDate(WidgetData.todayStr()))
             .filter { it.isNotBlank() }.joinToString(" · "), kind)
         empty(ctx, v, if (s == null) "No data yet - open the app and sign in once" else "No target exam set", kind)
-        applyList(ctx, v, kind)
+        applyList(ctx, v, kind, appWidgetId)
         return v
     }
 
@@ -184,7 +192,7 @@ object WidgetRenderer {
         val kind = "exam"
         val v = base(ctx, "UPCOMING EXAM", kind, appWidgetId)
         if (noData(ctx, v, kind, appWidgetId)) {
-            applyList(ctx, v, kind)
+            applyList(ctx, v, kind, appWidgetId)
             return v
         }
         val items = WidgetData.examRows(ctx)
@@ -194,32 +202,47 @@ object WidgetRenderer {
             empty(ctx, v, "Nothing upcoming", kind)
         } else {
             val days = WidgetData.examDays(ctx)
-            big(ctx, v, if (days == null) items[0].text else "$days days left", kind, HIGHLIGHT, appWidgetId)
-            sub(ctx, v, items[0].text.substringBefore("  ·  "), kind)
+            val bigTxt = when {
+                days == null -> items[0].text
+                days == 0 -> "EXAM TODAY"
+                days == 1 -> "1 day left"
+                else -> "$days days left"
+            }
+            big(ctx, v, bigTxt, kind, HIGHLIGHT, appWidgetId)
+            val firstName = items[0].text.substringBefore("  ·  ")
+            val firstMeta = items[0].text.substringAfter("  ·  ", "")
+            val rangePart = Regex("\\([^)]+\\)").find(firstMeta)?.value
+            sub(ctx, v, if (rangePart != null) "$firstName · ${rangePart.removeSurrounding("(", ")")}" else firstName, kind)
         }
-        applyList(ctx, v, kind)
+        applyList(ctx, v, kind, appWidgetId)
         return v
     }
 
-    // ------------------------------------------------------------ Recruit
+    // ------------------------------------------------------------ Selected Recruitment
     fun recruit(ctx: Context, appWidgetId: Int = 0): RemoteViews {
         val kind = "recruit"
-        val v = base(ctx, "UPCOMING RECRUITMENT", kind, appWidgetId)
+        val v = base(ctx, "SELECTED RECRUITMENT", kind, appWidgetId, deepLinkTab = "selected_recruitments")
         if (noData(ctx, v, kind, appWidgetId)) {
-            applyList(ctx, v, kind)
+            applyList(ctx, v, kind, appWidgetId)
             return v
         }
         val items = WidgetData.recruitmentRows(ctx)
         count(ctx, v, items.size, kind)
         if (items.isEmpty()) {
-            big(ctx, v, "No recruitment pending", kind, WHITE, appWidgetId)
-            empty(ctx, v, "Nothing upcoming", kind)
+            big(ctx, v, "No selected recruitment", kind, WHITE, appWidgetId)
+            empty(ctx, v, "Select jobs in Career tab", kind)
         } else {
             val days = WidgetData.recruitDays(ctx)
-            big(ctx, v, if (days == null) items[0].text else "$days days left", kind, HIGHLIGHT, appWidgetId)
+            val bigTxt = when {
+                days == null -> "${items.size} selected"
+                days == 0 -> "LAST DAY TODAY"
+                days == 1 -> "1 day left"
+                else -> "$days days left"
+            }
+            big(ctx, v, bigTxt, kind, HIGHLIGHT, appWidgetId)
             sub(ctx, v, items[0].text.substringBefore("  ·  "), kind)
         }
-        applyList(ctx, v, kind)
+        applyList(ctx, v, kind, appWidgetId)
         return v
     }
 
@@ -228,7 +251,7 @@ object WidgetRenderer {
         val kind = "other"
         val v = base(ctx, "OTHER TASKS", kind, appWidgetId)
         if (noData(ctx, v, kind, appWidgetId)) {
-            applyList(ctx, v, kind)
+            applyList(ctx, v, kind, appWidgetId)
             return v
         }
         val items = WidgetData.otherRows(ctx)
@@ -236,7 +259,7 @@ object WidgetRenderer {
         val done = items.count { it.done }
         big(ctx, v, "$pending pending · $done done", kind, WHITE, appWidgetId)
         empty(ctx, v, "No other tasks", kind)
-        applyList(ctx, v, kind)
+        applyList(ctx, v, kind, appWidgetId)
         return v
     }
 
@@ -245,7 +268,7 @@ object WidgetRenderer {
         val kind = "progress"
         val v = base(ctx, "PROGRESS", kind, appWidgetId)
         if (noData(ctx, v, kind, appWidgetId)) {
-            applyList(ctx, v, kind)
+            applyList(ctx, v, kind, appWidgetId)
             return v
         }
         val s = WidgetData.study(ctx)
@@ -269,7 +292,7 @@ object WidgetRenderer {
             graph(ctx, v, kind)
         }
         empty(ctx, v, "No syllabus data yet", kind)
-        applyList(ctx, v, kind)
+        applyList(ctx, v, kind, appWidgetId)
         return v
     }
 
@@ -278,14 +301,14 @@ object WidgetRenderer {
         val kind = "today"
         val v = base(ctx, "TODAY'S PLAN", kind, appWidgetId)
         if (noData(ctx, v, kind, appWidgetId)) {
-            applyList(ctx, v, kind)
+            applyList(ctx, v, kind, appWidgetId)
             return v
         }
         val items = WidgetData.todayRows(ctx)
         val done = items.count { it.done }
         big(ctx, v, "$done / ${items.size} done", kind, WHITE, appWidgetId)
         empty(ctx, v, "Nothing planned for today", kind)
-        applyList(ctx, v, kind)
+        applyList(ctx, v, kind, appWidgetId)
         return v
     }
 
@@ -294,14 +317,14 @@ object WidgetRenderer {
         val kind = "todaytask"
         val v = base(ctx, "TODAY'S TASK", kind, appWidgetId)
         if (noData(ctx, v, kind, appWidgetId)) {
-            applyList(ctx, v, kind)
+            applyList(ctx, v, kind, appWidgetId)
             return v
         }
         val items = WidgetData.todayRows(ctx)
         val done = items.count { it.done }
         big(ctx, v, "$done / ${items.size} done", kind, WHITE, appWidgetId)
         empty(ctx, v, "Nothing planned for today", kind)
-        applyList(ctx, v, kind)
+        applyList(ctx, v, kind, appWidgetId)
         return v
     }
 

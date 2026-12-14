@@ -911,6 +911,14 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                 }
 
                 window.__authFlowStateV300 = 'Verified';
+                // v2.18.48 RED LIST #1 FIX: Clear stale logout/guest flags IMMEDIATELY on verified login
+                // BEFORE cloud fetch & SSE connect so isUserLoggedInAndVerifiedV300() is NEVER false on PC PWA!
+                try {
+                    localStorage.removeItem('study_tracker_force_login');
+                    localStorage.removeItem('study_tracker_guest_mode');
+                    localStorage.setItem('student_onboarding_done', 'true');
+                } catch (_) {}
+
                 if (user.email && !String(user.email).includes('*')) {
                     try { localStorage.setItem('study_tracker_user_full_email_v300', String(user.email).trim()); } catch (_) { /* ignore */ }
                 } else {
@@ -921,7 +929,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                 window.currentUser = user;
                 window.updateAuthUI(user);
 
-                const resolvedSyncKey = String(user.syncKey || user.userId || user.uid || '').trim();
+                let resolvedSyncKey = String(user.syncKey || user.userId || user.uid || '').trim();
                 const cleanAuthMail = String(user.email || '').trim().toLowerCase();
                 const isOwnerEmailMatch = cleanAuthMail === 'av357740@gmail.com' || cleanAuthMail === 'kabir@gmail.com';
                 const isOwnerAccount = Boolean(isOwnerEmailMatch || (resolvedSyncKey === 'user_k6ybd5g2smygt8sf' && (!cleanAuthMail || user.isOwner === true)));
@@ -935,6 +943,24 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                     localStorage.removeItem('study_tracker_linked_quinary_id');
                     localStorage.removeItem('study_tracker_requested_alias_id_v305');
                 }
+
+                // Persist verified auth user early so every sync/SSE helper sees verified state immediately
+                try {
+                    const earlySessionTok = String(user.sessionToken || localStorage.getItem('study_tracker_session_token') || '').trim();
+                    if (earlySessionTok) localStorage.setItem('study_tracker_session_token', earlySessionTok);
+                    const earlyAuthPayload = {
+                        uid: user.uid || user.userId || resolvedSyncKey,
+                        userId: user.userId || user.uid || resolvedSyncKey,
+                        syncKey: resolvedSyncKey,
+                        email: (user.email && !String(user.email).includes('*')) ? String(user.email).trim() : (localStorage.getItem('study_tracker_user_full_email_v300') || ''),
+                        maskedEmail: user.maskedEmail,
+                        displayName: user.displayName || '',
+                        emailVerified: true,
+                        isOwner: isOwnerAccount,
+                        sessionToken: earlySessionTok || undefined
+                    };
+                    localStorage.setItem('study_tracker_auth_user', JSON.stringify(earlyAuthPayload));
+                } catch (_) {}
 
                 let localLangNeedsCloudPush = false;
                 const prevLangBeforeAuth = (typeof data !== 'undefined' && data && data.settings && data.settings.language) ? data.settings.language : (localStorage.getItem('studyTrackerLang') || 'hi');
@@ -972,20 +998,30 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                         }
                     } catch (_) {}
 
-                    // v2.18.36: Fetch fresh cloud data FIRST (with 1 automatic retry on transient error); only initialize empty state if server confirms brand-new 0-item account!
+                    // v2.18.48 RED LIST #1 FIX: Always force fresh cloud hydration with cache-buster + credentials
+                    // on PC PWA & Mobile APK login, and adopt canonical resolvedUserId so both devices stay locked to the same key!
                     let cloudFetchOk = false;
                     let cloudHadData = false;
                     let serverQuotaFallback = false;
-                    const dataUrl = `/api/user-data/${encodeURIComponent(resolvedSyncKey)}` + (user._explicitInteractiveLogin ? '?fresh=1' : '');
-                    for (let loginAttempt = 1; loginAttempt <= 2; loginAttempt++) {
+                    const dataUrl = `/api/user-data/${encodeURIComponent(resolvedSyncKey)}?fresh=1&_ts=${Date.now()}`;
+                    for (let loginAttempt = 1; loginAttempt <= 3; loginAttempt++) {
                         try {
-                            const dataRes = await fetch(dataUrl, {
-                                headers: { 'Accept': 'application/json' },
+                            const dataRes = await fetch(dataUrl + (loginAttempt > 1 ? `&retry=${loginAttempt}` : ''), {
+                                credentials: 'include',
+                                headers: { 'Accept': 'application/json', 'Cache-Control': 'no-cache' },
                                 cache: 'no-store'
                             });
                             if (dataRes.ok) {
                                 cloudFetchOk = true;
                                 const dataJson = await dataRes.json();
+                                const serverCanonUid = String(dataJson?.resolvedUserId || dataJson?.userId || '').trim();
+                                if (serverCanonUid && !serverCanonUid.startsWith('guest_local_') && serverCanonUid !== resolvedSyncKey) {
+                                    resolvedSyncKey = serverCanonUid;
+                                    user.syncKey = serverCanonUid;
+                                    user.userId = serverCanonUid;
+                                    localStorage.setItem('study_tracker_mcp_user_id', resolvedSyncKey);
+                                    mcpUserId = resolvedSyncKey;
+                                }
                                 serverQuotaFallback = Boolean(dataJson && (dataJson.quotaLimited || dataJson.source === 'quota-limited-fallback' || dataJson.source === 'auto-initialized'));
                                 const serverFullMail = (dataJson && (dataJson.userEmail || dataJson.data?.settings?.userProfile?.email)) || '';
                                 if (serverFullMail && !String(serverFullMail).includes('*')) {
@@ -1017,18 +1053,30 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                         if (typeof data !== 'undefined' && data) {
                                             Object.keys(data).forEach(k => delete data[k]);
                                             Object.assign(data, dataJson.data);
+                                            if (typeof window.sanitizeAndMigrateClientData === 'function') {
+                                                try { window.sanitizeAndMigrateClientData(data, { isRemote: true }); } catch (_) {}
+                                            }
+                                            window.data = data;
                                         }
                                         if (typeof window.safeSetLocalStorageMainDbV212 === 'function') {
-                                            window.safeSetLocalStorageMainDbV212('pravejStudyTracker', dataJson.data);
+                                            window.safeSetLocalStorageMainDbV212('pravejStudyTracker', data || dataJson.data);
+                                        }
+                                        if (typeof window.AndroidSync !== 'undefined' && window.AndroidSync) {
+                                            try {
+                                                if (typeof window.AndroidSync.setKey === 'function') window.AndroidSync.setKey(resolvedSyncKey);
+                                                if (typeof window.AndroidSync.pushSnapshotJson === 'function') {
+                                                    window.AndroidSync.pushSnapshotJson(JSON.stringify({ success: true, data: data || dataJson.data }));
+                                                }
+                                            } catch (_) {}
                                         }
                                     }
                                 }
                                 break;
                             }
                         } catch (e) {
-                            if (loginAttempt === 2) console.warn('Error loading synced study data:', e);
+                            if (loginAttempt === 3) console.warn('Error loading synced study data:', e);
                         }
-                        if (loginAttempt === 1) await new Promise(r => setTimeout(r, 350));
+                        if (loginAttempt < 3) await new Promise(r => setTimeout(r, 350 * loginAttempt));
                     }
                     if (!cloudHadData && savedTargetFastBoot && !isOwnerAccount) {
                         // Offline or transient cloud blip: restore target account's scoped fast-boot snapshot instead of blanking!
@@ -1190,6 +1238,15 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                 }
                 if (typeof window.refreshCurrentView === 'function') {
                     window.refreshCurrentView({ preserveViewport: true, silentSync: true });
+                }
+                if (typeof window.__stHotRefreshActiveViewV248 === 'function') {
+                    try { window.__stHotRefreshActiveViewV248(); } catch (_) {}
+                }
+                if (typeof window.STClockEngine !== 'undefined' && typeof window.renderClockPage === 'function' && document.getElementById('page-clock')?.classList?.contains('active')) {
+                    try { window.renderClockPage(); } catch (_) {}
+                }
+                if (typeof window.__stStartLiveDeltaProbeV248 === 'function') {
+                    try { window.__stStartLiveDeltaProbeV248(); } catch (_) {}
                 }
                 window.hideAuthModal();
                 return { entered: true, state: 'Verified', syncKey: resolvedSyncKey };
@@ -3115,11 +3172,12 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                     const cleanUserId = encodeURIComponent(rawSyncUid);
                     const currentLocalStr = (typeof window.safeJsonStringify === 'function') ? window.safeJsonStringify(localData) : JSON.stringify(localData);
 
-                    // STEP 1: Pull remote data first ONLY when no local write is waiting to be pushed (prevents stale cloud from reverting fresh local task/chapter/note/toggle actions)
+                    // STEP 1: Pull remote data first ONLY when no local write is waiting to be pushed
+                    // v2.18.48: Reduced cooldown to 2500ms (was 15000ms) so PC PWA <-> Mobile APK live edits arrive immediately!
                     const hasPendingLocalWrite = Boolean(
                         window.__pendingSave ||
                         (window.__pendingSaveUntil && Date.now() < window.__pendingSaveUntil) ||
-                        (window.__lastLocalWriteTs && (Date.now() - window.__lastLocalWriteTs < 15000))
+                        (window.__lastLocalWriteTs && (Date.now() - window.__lastLocalWriteTs < 2500))
                     );
                     if (!hasPendingLocalWrite) {
                     try {
@@ -3139,8 +3197,9 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                             } catch (_) {}
                         }
                         if (!resOk) {
-                            const res = await __fetchWithTimeout(`/api/user-data/${cleanUserId}`, {
-                                headers: { 'Accept': 'application/json' },
+                            const res = await __fetchWithTimeout(`/api/user-data/${cleanUserId}?_ts=${Date.now()}`, {
+                                credentials: 'include',
+                                headers: { 'Accept': 'application/json', 'Cache-Control': 'no-cache' },
                                 cache: 'no-store'
                             }, 15000);
                             if (res.ok) {
@@ -3152,7 +3211,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                             const wroteWhileFetching = Boolean(
                                 window.__pendingSave ||
                                 (window.__pendingSaveUntil && Date.now() < window.__pendingSaveUntil) ||
-                                (window.__lastLocalWriteTs && (Date.now() - window.__lastLocalWriteTs < 15000))
+                                (window.__lastLocalWriteTs && (Date.now() - window.__lastLocalWriteTs < 2500))
                             );
                             const isSyncQuotaFallback = Boolean(json.quotaLimited || json.source === 'quota-limited-fallback');
                             if (!wroteWhileFetching && !isSyncQuotaFallback && json && json.data && Object.keys(json.data).length > 0) {
@@ -3514,18 +3573,138 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                             handleMcpPushRefresh();
                         });
                         es.onerror = () => {
-                            if (typeof navigator !== 'undefined' && navigator.onLine === false) {
-                                try { es.close(); } catch (_) { /* ignore */ }
-                                window.__studyTrackerSyncEventSource = null;
-                                window.__studyTrackerSyncSseUid = '';
-                            }
+                            try { es.close(); } catch (_) { /* ignore */ }
+                            window.__studyTrackerSyncEventSource = null;
+                            window.__studyTrackerSyncSseUid = '';
+                            if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+                            const nextDelay = Math.min(15000, Number(window.__stSseRetryMsV248 || 2500));
+                            window.__stSseRetryMsV248 = Math.min(15000, Math.round(nextDelay * 1.5));
+                            clearTimeout(window.__stSseReconnectTimerV248);
+                            window.__stSseReconnectTimerV248 = setTimeout(() => {
+                                if (typeof navigator === 'undefined' || navigator.onLine !== false) {
+                                    connectSseWhenOnline();
+                                }
+                            }, nextDelay);
                         };
+                        es.onopen = () => {
+                            window.__stSseRetryMsV248 = 2500;
+                            window.__stSseLastActivityAtV248 = Date.now();
+                        };
+                        es.addEventListener('connected', () => {
+                            window.__stSseRetryMsV248 = 2500;
+                            window.__stSseLastActivityAtV248 = Date.now();
+                        });
+                        window.__stSseLastActivityAtV248 = Date.now();
                         window.__studyTrackerSyncEventSource = es;
                     } catch (_) { /* ignore */ }
                 };
                 window.reconnectStudyTrackerSseV217 = connectSseWhenOnline;
                 connectSseWhenOnline();
-                window.addEventListener('online', () => connectSseWhenOnline());
+                window.addEventListener('online', () => {
+                    connectSseWhenOnline();
+                    if (typeof window.__stCheckLiveDeltaOnceV248 === 'function') window.__stCheckLiveDeltaOnceV248('online');
+                });
+                document.addEventListener('visibilitychange', () => {
+                    if (!document.hidden) {
+                        connectSseWhenOnline();
+                        if (typeof window.__stCheckLiveDeltaOnceV248 === 'function') window.__stCheckLiveDeltaOnceV248('visibility');
+                    }
+                });
+
+                // v2.18.48 RED LIST #1 FIX: Hot-refresh active page (Notes #page-notices, Clock, ClassMate, Career, Home, Subjects) on remote sync without breaking typing focus!
+                window.__stHotRefreshActiveViewV248 = function() {
+                    try {
+                        const activeEl = document.activeElement;
+                        const isTypingInFormField = Boolean(
+                            activeEl &&
+                            (activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'INPUT' || activeEl.isContentEditable) &&
+                            activeEl.type !== 'checkbox' && activeEl.type !== 'radio' && activeEl.type !== 'button'
+                        );
+                        if ((document.getElementById('page-notices')?.classList?.contains('active') || document.getElementById('page-notes')?.classList?.contains('active')) && !isTypingInFormField && typeof window.renderNoticesPage === 'function') {
+                            window.renderNoticesPage();
+                        }
+                        if (document.getElementById('page-clock')?.classList?.contains('active') && !isTypingInFormField && typeof window.renderClockPage === 'function') {
+                            window.renderClockPage();
+                        }
+                        if (document.getElementById('page-classmate')?.classList?.contains('active') && !isTypingInFormField && typeof window.renderClassMatePage === 'function') {
+                            window.renderClassMatePage();
+                        }
+                        if (document.getElementById('page-exams')?.classList?.contains('active') && !isTypingInFormField && typeof window.renderExamsPage === 'function') {
+                            window.renderExamsPage();
+                        }
+                        if (document.getElementById('page-home')?.classList?.contains('active') && !isTypingInFormField && typeof window.renderHomePage === 'function') {
+                            window.renderHomePage();
+                        }
+                        if (document.getElementById('page-subjects')?.classList?.contains('active') && !isTypingInFormField && typeof window.renderSubjectsPage === 'function') {
+                            window.renderSubjectsPage();
+                        }
+                        if (typeof window.AndroidSync !== 'undefined' && window.AndroidSync && typeof window.AndroidSync.pushSnapshotJson === 'function' && window.data) {
+                            window.AndroidSync.pushSnapshotJson(JSON.stringify({ success: true, data: window.data }));
+                        }
+                    } catch (_) {}
+                };
+
+                // v2.18.48 RED LIST #1 FIX: 5-second active-tab lightweight version probe (0.4KB, 0 Firestore writes)
+                // Guarantees instant PC PWA <-> Mobile APK sync even across Cloud Run multi-instance or laptop sleep!
+                window.__stCheckLiveDeltaOnceV248 = async function(reason) {
+                    try {
+                        if (document.hidden || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
+                        if (window.__pendingSave || (window.__pendingSaveUntil && Date.now() < window.__pendingSaveUntil)) return;
+                        if (window.__syncRunning || window.__autoPullInFlightV305 || window.__stDeltaProbeBusyV248) return;
+                        if (!window.isUserLoggedInAndVerifiedV300 || !window.isUserLoggedInAndVerifiedV300()) return;
+                        const uid = String(localStorage.getItem('study_tracker_mcp_user_id') || (typeof mcpUserId !== 'undefined' ? mcpUserId : '') || '').trim();
+                        if (!uid || uid.startsWith('guest_local_')) return;
+                        const localVer = Number((window.data && window.data.version) || window.__lastSyncedDataVersionV306 || 0);
+                        window.__stDeltaProbeBusyV248 = true;
+                        const r = await fetch(`/api/user-data/${encodeURIComponent(uid)}?checkOnly=1&sinceVersion=${encodeURIComponent(String(localVer))}&_ts=${Date.now()}`, {
+                            credentials: 'include',
+                            headers: { 'Accept': 'application/json' },
+                            cache: 'no-store'
+                        });
+                        if (r.ok) {
+                            const j = await r.json().catch(() => null);
+                            if (j && j.success && j.unchanged !== true) {
+                                const srvVer = Number(j.version || j.data?.version || 0);
+                                const srvUp = Number(j.lastUpdated || j.data?.updatedAt || 0);
+                                const locUp = Number((window.data && window.data.updatedAt) || window.__lastSyncedUpdatedAtV306 || 0);
+                                if ((srvVer > 0 && srvVer !== localVer) || srvUp > locUp) {
+                                    if (typeof window.executeAutoSafePullFromMcpV305 === 'function') {
+                                        await window.executeAutoSafePullFromMcpV305('delta_probe_' + (reason || 'tick'), null, null, true);
+                                        if (typeof window.__stHotRefreshActiveViewV248 === 'function') window.__stHotRefreshActiveViewV248();
+                                    } else {
+                                        await performCloudSync(true);
+                                    }
+                                }
+                            }
+                        }
+                    } catch (_) {
+                    } finally {
+                        window.__stDeltaProbeBusyV248 = false;
+                    }
+                };
+
+                window.__stStartLiveDeltaProbeV248 = function() {
+                    if (window.__stLiveDeltaTimerV248) return;
+                    window.__stLiveDeltaTimerV248 = setInterval(() => {
+                        if (!document.hidden) {
+                            window.__stCheckLiveDeltaOnceV248('poll5s');
+                        }
+                    }, 5000);
+                };
+                window.__stStartLiveDeltaProbeV248();
+
+                // Listen for Service Worker notification click deep-link messages on PC PWA
+                try {
+                    if (typeof navigator !== 'undefined' && navigator.serviceWorker) {
+                        navigator.serviceWorker.addEventListener('message', (ev) => {
+                            const msg = ev && ev.data;
+                            if (msg && msg.type === 'st_deep_link' && typeof window.__stOpenDeepLinkV248 === 'function') {
+                                window.__stOpenDeepLinkV248(msg.tab || 'home', msg.subTab || '', msg.itemId || '');
+                            }
+                        });
+                    }
+                } catch (_) {}
+
                 try {
                     if (typeof BroadcastChannel !== 'undefined') {
                         if (!window.__stTabInstanceIdV217) {
@@ -11089,6 +11268,11 @@ window.triggerPwaInstall = () => {
                 if (window.__shownAppOpenAiToastV306) {
                     window.enqueueAiActivityToastV306(incomingAct, false);
                 }
+                if (typeof window.__stSendDesktopNotifV248 === 'function' && !window.AndroidAlarm) {
+                    const aiTitle = '🤖 ' + String(incomingAct.model || 'AI / MCP') + ' सिंक अपडेट';
+                    const aiBody = String(incomingAct.workSummary || incomingAct.shortName || 'Study Tracker डेटा अपडेट हुआ।');
+                    window.__stSendDesktopNotifV248(aiTitle, aiBody, { tab: 'mcp', tag: 'ai_' + (incomingAct.id || Date.now()) });
+                }
             }
             if (eventType === 'ai_activity' && !payload?.version) {
                 return;
@@ -11098,9 +11282,8 @@ window.triggerPwaInstall = () => {
                 return;
             }
             const isRemoteDevicePush = Boolean(
-                payload?.sourceDeviceId &&
-                window.__stDeviceInstanceIdV217 &&
-                payload.sourceDeviceId !== window.__stDeviceInstanceIdV217
+                !payload?.sourceDeviceId ||
+                (window.__stDeviceInstanceIdV217 && payload.sourceDeviceId !== window.__stDeviceInstanceIdV217)
             );
             await window.executeAutoSafePullFromMcpV305('sse_' + (eventType || 'push'), payload?.requestId || null, incomingAct, isRemoteDevicePush);
         } catch (_) {}
@@ -11108,7 +11291,7 @@ window.triggerPwaInstall = () => {
 
     window.executeAutoSafePullFromMcpV305 = async function(triggerReason, requestId, incomingAiActivity, isRemoteDevicePush) {
         const hasActivePendingSave = Boolean(window.__pendingSave || (window.__pendingSaveUntil && Date.now() < window.__pendingSaveUntil));
-        const withinLocalCooldown = Boolean(!isRemoteDevicePush && window.__lastLocalWriteTs && (Date.now() - window.__lastLocalWriteTs < 15000));
+        const withinLocalCooldown = Boolean(!isRemoteDevicePush && window.__lastLocalWriteTs && (Date.now() - window.__lastLocalWriteTs < 2500));
         if (hasActivePendingSave || withinLocalCooldown) {
             if (isRemoteDevicePush) {
                 window.__autoPullQueuedV306 = { triggerReason, requestId, incomingAiActivity, isRemoteDevicePush: true };
@@ -11130,6 +11313,9 @@ window.triggerPwaInstall = () => {
                 source: 'mcp_auto_sync_' + (triggerReason || 'poll'),
                 forceSaveLocal: true
             });
+            if (pullRes && pullRes.success && typeof window.__stHotRefreshActiveViewV248 === 'function') {
+                window.__stHotRefreshActiveViewV248();
+            }
             await fetch('/api/sync/ack', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -11156,7 +11342,7 @@ window.triggerPwaInstall = () => {
                 if (newLatestAct) {
                     window.enqueueAiActivityToastV306(newLatestAct, false);
                 } else if (typeof window.showUndoRibbonV272 === 'function') {
-                    window.showUndoRibbonV272('🔄 MCP Auto-Sync: ' + pullRes.diffSummary, null, 'info');
+                    window.showUndoRibbonV272('🔄 Live Sync: ' + pullRes.diffSummary, null, 'info');
                 }
             }
             if (typeof window.updateExamPageLastAiStripV306 === 'function') {

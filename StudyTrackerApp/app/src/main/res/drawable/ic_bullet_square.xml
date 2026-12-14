@@ -1,8 +1,7 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- small "square" point shown before list items -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="22dp" android:height="22dp"
     android:viewportWidth="22" android:viewportHeight="22">
     <path android:fillColor="#C8D6EC"
-        android:pathData="M8.5,8.5 h5 v5 h-5 z" />
+        android:pathData="M8.2,8.2 L13.8,8.2 L13.8,13.8 L8.2,13.8 Z" />
 </vector>

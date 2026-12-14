@@ -32,6 +32,14 @@ data class RowItem(
 /** One day of the last-7-days graph. */
 data class DayStat(val label: String, val pct: Int, val done: Int, val total: Int)
 
+/** Parsed exam date supporting exact personal overrides, single dates, and date ranges. */
+data class ParsedExamDate(
+    val startYmd: String,
+    val endYmd: String,
+    val rangeLabel: String,
+    val isRange: Boolean
+)
+
 /** Shared data layer for all widgets: fetches /api/user-data/<syncKey> and caches it. */
 object WidgetData {
 
@@ -253,11 +261,17 @@ object WidgetData {
     fun refresh(ctx: Context): Boolean {
         val urlStr = endpoint(ctx) ?: return false
         return try {
-            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+            val freshUrl = if (urlStr.contains("?")) "$urlStr&fresh=1" else "$urlStr?fresh=1"
+            val conn = (URL(freshUrl).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 12000
                 readTimeout = 12000
                 setRequestProperty("Accept", "application/json")
+            }
+            val code = conn.responseCode
+            if (code !in 200..299) {
+                conn.disconnect()
+                return false
             }
             val body = conn.inputStream.bufferedReader().use { it.readText() }
             conn.disconnect()
@@ -265,6 +279,37 @@ object WidgetData {
             prefs(ctx).edit().putString(KEY_JSON, body).putLong(KEY_TS, System.currentTimeMillis()).apply()
             true
         } catch (e: Exception) {
+            false
+        }
+    }
+
+    /**
+     * v2.18.48: Instant local snapshot push from WebView saveData() so Android widgets,
+     * Clock alarms, and ClassMate reminders update in <200ms without waiting for network.
+     */
+    fun saveLocalSnapshotJson(ctx: Context, rawJson: String): Boolean {
+        val trimmed = rawJson.trim()
+        if (trimmed.isEmpty() || !trimmed.startsWith("{")) return false
+        return try {
+            val parsed = JSONObject(trimmed)
+            val wrapped = if (parsed.has("data") && parsed.optJSONObject("data") != null) {
+                parsed.toString()
+            } else {
+                JSONObject().put("success", true).put("data", parsed).toString()
+            }
+            prefs(ctx).edit()
+                .putString(KEY_JSON, wrapped)
+                .putLong(KEY_TS, System.currentTimeMillis())
+                .putBoolean(KEY_BUSY, false)
+                .apply()
+            updateAllWidgets(ctx)
+            try {
+                SmartNotificationEngine.scheduleClockItems(ctx)
+                ReminderScheduler.reschedule(ctx)
+            } catch (_: Exception) {
+            }
+            true
+        } catch (_: Exception) {
             false
         }
     }
@@ -290,8 +335,8 @@ object WidgetData {
      * yesterday and tomorrow, so a small clock/timezone difference never leaves
      * the two "Today" widgets empty.
      */
-    fun todayPlan(ctx: Context): JSONObject? {
-        val plans = study(ctx)?.optJSONObject("dailyPlan") ?: return null
+    private fun findTodayPlanObj(data: JSONObject?): JSONObject? {
+        val plans = data?.optJSONObject("dailyPlan") ?: return null
         val today = todayStr()
         plans.optJSONObject(today)?.let { return it }
         for (k in neighbourDates()) plans.optJSONObject(k)?.let { return it }
@@ -302,6 +347,8 @@ object WidgetData {
         }
         return null
     }
+
+    fun todayPlan(ctx: Context): JSONObject? = findTodayPlanObj(study(ctx))
 
     /** yesterday, today, tomorrow as "yyyy-MM-dd". */
     private fun neighbourDates(): List<String> {
@@ -685,37 +732,47 @@ object WidgetData {
             for (i in 0 until tasks.length()) {
                 val t = tasks.optJSONObject(i) ?: continue
                 if (t.optBoolean("isExamForm", false)) continue
+                if (t.optBoolean("deleted", false)) continue
                 val st = t.optString("status", "Pending")
-                if (st == "Deleted" || st == "Completed") continue
+                if (st == "Deleted") continue
                 val del = t.optJSONArray("deletedInstances")
                 if (del != null) {
                     var gone = false
                     for (k in 0 until del.length()) if (del.optString(k) == today) gone = true
                     if (gone) continue
                 }
-                val show = if (t.optBoolean("isRepeating", false)) {
+                val isRep = t.optBoolean("isRepeating", false)
+                val showAndDone: Pair<Boolean, Boolean> = if (isRep) {
                     val days = t.optJSONArray("repeatDays")
                     var onDay = days == null
                     if (days != null) for (k in 0 until days.length()) if (days.optInt(k, -1) == dayOfWeek(today)) onDay = true
-                    onDay && t.optString("lastCompletedDate", "") != today
+                    val doneToday = t.optString("lastCompletedDate", "") == today
+                    onDay to doneToday
                 } else {
-                    t.optString("date", "") == today && st == "Pending"
+                    val taskDate = t.optString("date", "")
+                    val completedDate = t.optString("completedDate", "")
+                    val isForToday = taskDate == today || (st == "Completed" && completedDate == today)
+                    val isDone = st == "Completed"
+                    (isForToday && (st == "Pending" || isDone)) to isDone
                 }
-                if (!show) continue
+                if (!showAndDone.first) continue
                 val id = t.optString("id", "")
                 if (!seen.add(id)) continue
-                out.add(RowItem(t.optString("description", "Task"), false, "other", id))
+                out.add(RowItem(t.optString("description", "Task"), showAndDone.second, "other", id))
             }
             // postponed other tasks for today
             val postponed = arr(root, "postponedOtherTasks")
             for (i in 0 until postponed.length()) {
                 val t = postponed.optJSONObject(i) ?: continue
                 if (t.optBoolean("isExamForm", false)) continue
+                if (t.optBoolean("deleted", false)) continue
                 if (t.optString("date", "") != today) continue
-                if (t.optString("status", "") != "Pending") continue
+                val st = t.optString("status", "Pending")
+                if (st == "Deleted") continue
+                if (st != "Pending" && st != "Completed") continue
                 val id = t.optString("id", "")
                 if (!seen.add(id)) continue
-                out.add(RowItem(t.optString("description", "Task"), false, "other", id))
+                out.add(RowItem(t.optString("description", "Task"), st == "Completed", "other", id))
             }
         } catch (e: Exception) {
         }
@@ -771,30 +828,206 @@ object WidgetData {
         return out
     }
 
+    private val MONTH_MAP = mapOf(
+        "jan" to 1, "january" to 1,
+        "feb" to 2, "february" to 2,
+        "mar" to 3, "march" to 3,
+        "apr" to 4, "april" to 4,
+        "may" to 5,
+        "jun" to 6, "june" to 6,
+        "jul" to 7, "july" to 7,
+        "aug" to 8, "august" to 8,
+        "sep" to 9, "sept" to 9, "september" to 9,
+        "oct" to 10, "october" to 10,
+        "nov" to 11, "november" to 11,
+        "dec" to 12, "december" to 12
+    )
+    private val MONTH_SHORT = arrayOf("", "Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec")
+
+    private fun pad2(n: Int): String = if (n < 10) "0$n" else "$n"
+
+    private fun inferYear(month: Int, day: Int): Int {
+        val cal = Calendar.getInstance()
+        val curY = cal.get(Calendar.YEAR)
+        val cand = Calendar.getInstance().apply { set(curY, month - 1, day, 0, 0, 0) }
+        val diffDays = TimeUnit.MILLISECONDS.toDays(cand.timeInMillis - cal.timeInMillis)
+        return if (diffDays < -30) curY + 1 else curY
+    }
+
+    private fun validYmd(y: Int, m: Int, d: Int): String? {
+        if (y !in 2000..2100 || m !in 1..12 || d !in 1..31) return null
+        return "$y-${pad2(m)}-${pad2(d)}"
+    }
+
+    private fun formatRangeLabel(startYmd: String, endYmd: String): String {
+        val sp = startYmd.split("-")
+        val ep = endYmd.split("-")
+        if (sp.size != 3 || ep.size != 3) return startYmd
+        val sm = sp[1].toIntOrNull() ?: return startYmd
+        val sd = sp[2].toIntOrNull() ?: return startYmd
+        val em = ep[1].toIntOrNull() ?: return startYmd
+        val ed = ep[2].toIntOrNull() ?: return startYmd
+        val smStr = MONTH_SHORT.getOrElse(sm) { "" }
+        val emStr = MONTH_SHORT.getOrElse(em) { "" }
+        return if (sm == em && sp[0] == ep[0]) "$sd–$ed $smStr" else "$sd $smStr–$ed $emStr"
+    }
+
+    /**
+     * v2.18.48: Parses an exam's countdown date, honoring:
+     * 1) Explicit exact personal date (exactExamDate / personalExamDate / confirmedExamDate / userExamDate / myExamDate)
+     * 2) Explicit range fields (examDateStart / examDateEnd)
+     * 3) Date range strings in examDate (e.g. "23-29 May 2026", "23–29 May", "May 23-29, 2026", "2026-05-23 to 2026-05-29")
+     *    -> counts down to startYmd while preserving rangeLabel!
+     * 4) Single ISO or natural date strings.
+     */
+    fun parseExamDateRange(e: JSONObject?): ParsedExamDate? {
+        if (e == null) return null
+        try {
+            val isoRegex = Regex("^(\\d{4})-(\\d{2})-(\\d{2})")
+            // 1. Exact personal override takes top precedence
+            for (k in arrayOf("exactExamDate", "personalExamDate", "confirmedExamDate", "userExamDate", "myExamDate")) {
+                val v = e.optString(k, "").trim()
+                val m = isoRegex.find(v)
+                if (m != null) {
+                    val ymd = "${m.groupValues[1]}-${m.groupValues[2]}-${m.groupValues[3]}"
+                    return ParsedExamDate(ymd, ymd, prettyDate(ymd), false)
+                }
+            }
+            // 2. Explicit start/end fields
+            val startField = e.optString("examDateStart", e.optString("startDate", "")).trim()
+            val endField = e.optString("examDateEnd", e.optString("endDate", "")).trim()
+            val sm = isoRegex.find(startField)
+            if (sm != null) {
+                val sYmd = "${sm.groupValues[1]}-${sm.groupValues[2]}-${sm.groupValues[3]}"
+                val em = isoRegex.find(endField)
+                val eYmd = if (em != null) "${em.groupValues[1]}-${em.groupValues[2]}-${em.groupValues[3]}" else sYmd
+                val isRng = eYmd != sYmd && eYmd > sYmd
+                val lbl = if (isRng) formatRangeLabel(sYmd, eYmd) else prettyDate(sYmd)
+                return ParsedExamDate(sYmd, eYmd, lbl, isRng)
+            }
+
+            // 3. Parse examDate string
+            val raw = e.optString("examDate", "").trim()
+            if (raw.isEmpty()) return null
+            val norm = raw.replace('–', '-').replace('—', '-').replace(Regex("\\s+"), " ").trim()
+
+            // 3a. ISO range: 2026-05-23 to 2026-05-29
+            Regex("(\\d{4}-\\d{2}-\\d{2})\\s*(?:to|-)\\s*(\\d{4}-\\d{2}-\\d{2})", RegexOption.IGNORE_CASE).find(norm)?.let { m ->
+                val sYmd = m.groupValues[1]
+                val eYmd = m.groupValues[2]
+                val isRng = eYmd > sYmd
+                return ParsedExamDate(sYmd, eYmd, if (isRng) formatRangeLabel(sYmd, eYmd) else prettyDate(sYmd), isRng)
+            }
+
+            // 3b. Plain ISO single date
+            isoRegex.find(norm)?.let { m ->
+                val ymd = "${m.groupValues[1]}-${m.groupValues[2]}-${m.groupValues[3]}"
+                return ParsedExamDate(ymd, ymd, prettyDate(ymd), false)
+            }
+
+            // 3c. Same-month range: "23-29 May 2026" or "23 to 29 May"
+            Regex("\\b(\\d{1,2})\\s*(?:to|-)\\s*(\\d{1,2})\\s+([A-Za-z]{3,9})(?:,?\\s*(\\d{4}))?", RegexOption.IGNORE_CASE).find(norm)?.let { m ->
+                val d1 = m.groupValues[1].toIntOrNull() ?: return@let
+                val d2 = m.groupValues[2].toIntOrNull() ?: return@let
+                val mon = MONTH_MAP[m.groupValues[3].lowercase(Locale.US)] ?: return@let
+                val yr = m.groupValues[4].toIntOrNull() ?: inferYear(mon, d1)
+                val sYmd = validYmd(yr, mon, d1) ?: return@let
+                val eYmd = validYmd(yr, mon, d2) ?: sYmd
+                val isRng = d2 > d1
+                return ParsedExamDate(sYmd, eYmd, if (isRng) formatRangeLabel(sYmd, eYmd) else prettyDate(sYmd), isRng)
+            }
+
+            // 3d. Month-first range: "May 23-29, 2026" or "May 23 to 29"
+            Regex("\\b([A-Za-z]{3,9})\\s+(\\d{1,2})\\s*(?:to|-)\\s*(\\d{1,2})(?:,?\\s*(\\d{4}))?", RegexOption.IGNORE_CASE).find(norm)?.let { m ->
+                val mon = MONTH_MAP[m.groupValues[1].lowercase(Locale.US)] ?: return@let
+                val d1 = m.groupValues[2].toIntOrNull() ?: return@let
+                val d2 = m.groupValues[3].toIntOrNull() ?: return@let
+                val yr = m.groupValues[4].toIntOrNull() ?: inferYear(mon, d1)
+                val sYmd = validYmd(yr, mon, d1) ?: return@let
+                val eYmd = validYmd(yr, mon, d2) ?: sYmd
+                val isRng = d2 > d1
+                return ParsedExamDate(sYmd, eYmd, if (isRng) formatRangeLabel(sYmd, eYmd) else prettyDate(sYmd), isRng)
+            }
+
+            // 3e. Cross-month range: "28 May - 2 Jun 2026"
+            Regex("\\b(\\d{1,2})\\s+([A-Za-z]{3,9})\\s*(?:to|-)\\s*(\\d{1,2})\\s+([A-Za-z]{3,9})(?:,?\\s*(\\d{4}))?", RegexOption.IGNORE_CASE).find(norm)?.let { m ->
+                val d1 = m.groupValues[1].toIntOrNull() ?: return@let
+                val m1 = MONTH_MAP[m.groupValues[2].lowercase(Locale.US)] ?: return@let
+                val d2 = m.groupValues[3].toIntOrNull() ?: return@let
+                val m2 = MONTH_MAP[m.groupValues[4].lowercase(Locale.US)] ?: return@let
+                val yr = m.groupValues[5].toIntOrNull() ?: inferYear(m1, d1)
+                val endYr = if (m2 < m1) yr + 1 else yr
+                val sYmd = validYmd(yr, m1, d1) ?: return@let
+                val eYmd = validYmd(endYr, m2, d2) ?: sYmd
+                return ParsedExamDate(sYmd, eYmd, formatRangeLabel(sYmd, eYmd), true)
+            }
+
+            // 3f. Single natural date: "23 May 2026" or "23 May"
+            Regex("\\b(\\d{1,2})\\s+([A-Za-z]{3,9})(?:,?\\s*(\\d{4}))?", RegexOption.IGNORE_CASE).find(norm)?.let { m ->
+                val d1 = m.groupValues[1].toIntOrNull() ?: return@let
+                val mon = MONTH_MAP[m.groupValues[2].lowercase(Locale.US)] ?: return@let
+                val yr = m.groupValues[3].toIntOrNull() ?: inferYear(mon, d1)
+                val sYmd = validYmd(yr, mon, d1) ?: return@let
+                return ParsedExamDate(sYmd, sYmd, prettyDate(sYmd), false)
+            }
+
+            // 3g. Single natural month-first: "May 23, 2026"
+            Regex("\\b([A-Za-z]{3,9})\\s+(\\d{1,2})(?:,?\\s*(\\d{4}))?", RegexOption.IGNORE_CASE).find(norm)?.let { m ->
+                val mon = MONTH_MAP[m.groupValues[1].lowercase(Locale.US)] ?: return@let
+                val d1 = m.groupValues[2].toIntOrNull() ?: return@let
+                val yr = m.groupValues[3].toIntOrNull() ?: inferYear(mon, d1)
+                val sYmd = validYmd(yr, mon, d1) ?: return@let
+                return ParsedExamDate(sYmd, sYmd, prettyDate(sYmd), false)
+            }
+
+            // 3h. DD/MM/YYYY or DD-MM-YYYY
+            Regex("\\b(\\d{1,2})[/-](\\d{1,2})[/-](\\d{4})\\b").find(norm)?.let { m ->
+                val d1 = m.groupValues[1].toIntOrNull() ?: return@let
+                val mon = m.groupValues[2].toIntOrNull() ?: return@let
+                val yr = m.groupValues[3].toIntOrNull() ?: return@let
+                val sYmd = validYmd(yr, mon, d1) ?: return@let
+                return ParsedExamDate(sYmd, sYmd, prettyDate(sYmd), false)
+            }
+        } catch (_: Exception) {
+        }
+        return null
+    }
+
+    /**
+     * v2.18.48: Android home-screen widget strictly displays ONLY Selected Recruitment items
+     * from `selectedRecruitments[]` (confirmed user choice).
+     */
     fun recruitmentRows(ctx: Context): List<RowItem> {
         val out = ArrayList<RowItem>()
-        val tasks = arr(study(ctx), "otherTasks")
+        val selected = arr(study(ctx), "selectedRecruitments")
         val today = todayStr()
-        val list = ArrayList<Pair<Int, RowItem>>()
-        for (i in 0 until tasks.length()) {
-            val t = tasks.optJSONObject(i) ?: continue
-            if (!t.optBoolean("isExamForm", false)) continue
-            if (t.optBoolean("deleted", false)) continue
-            if (t.optBoolean("isExpired", false) || t.optBoolean("isMissedRecruitment", false)) continue
-            val st = t.optString("status", "Pending")
-            if (st == "Completed" || st == "Deleted") continue
-            // the form deadline is formEndDate; when a form has no end date the
-            // exam date is used, so the form is never silently left out
-            var d = t.optString("formEndDate", "")
-            if (d.length < 10) d = t.optString("examDate", "")
-            if (d.length < 10) continue
-            val days = daysBetween(today, d.substring(0, 10)) ?: continue
-            if (days < 0) continue
-            val label = t.optString("description", t.optString("name", "Recruitment"))
-            list.add(days to RowItem("$label  ·  $days d", false, "other", t.optString("id", "")))
+        val dated = ArrayList<Pair<Int, RowItem>>()
+        val undated = ArrayList<RowItem>()
+        for (i in 0 until selected.length()) {
+            val r = selected.optJSONObject(i) ?: continue
+            if (r.optBoolean("deleted", false)) continue
+            val st = r.optString("status", "")
+            if (st.equals("Deleted", ignoreCase = true)) continue
+            val label = r.optString("title", "")
+                .ifBlank { r.optString("name", "") }
+                .ifBlank { r.optString("postName", "") }
+                .ifBlank { r.optString("description", "Selected Recruitment") }
+            var d = r.optString("formEndDate", "")
+            if (d.length < 10) d = r.optString("lastDate", "")
+            if (d.length < 10) d = r.optString("applyEndDate", "")
+            if (d.length < 10) d = r.optString("examDate", "")
+            val parsedDays = if (d.length >= 10) daysBetween(today, d.substring(0, 10)) else null
+            if (parsedDays != null && parsedDays >= 0) {
+                val meta = if (parsedDays == 0) "Today" else "$parsedDays d"
+                dated.add(parsedDays to RowItem("$label  ·  $meta", false, "", "", marker = "bullet"))
+            } else {
+                val badge = if (st.isNotBlank() && !st.equals("Pending", ignoreCase = true)) st else "Selected"
+                undated.add(RowItem("$label  ·  $badge", false, "", "", marker = "bullet"))
+            }
         }
-        list.sortBy { it.first }
-        list.forEach { out.add(it.second) }
+        dated.sortBy { it.first }
+        dated.forEach { out.add(it.second) }
+        undated.forEach { out.add(it) }
         return out
     }
 
@@ -806,15 +1039,18 @@ object WidgetData {
         val tbaList = ArrayList<RowItem>()
         for (i in 0 until exams.length()) {
             val e = exams.optJSONObject(i) ?: continue
+            if (e.optBoolean("deleted", false)) continue
             val st = e.optString("status", "")
             val resSt = e.optString("resultStatus", "")
             if (st == "Recruitment Completed" || st == "Not Qualified" || resSt == "Not Qualified") continue
             val name = e.optString("name", "Exam")
-            val d = e.optString("examDate", "")
-            if (d.length >= 10) {
-                val days = daysBetween(today, d.substring(0, 10))
+            val parsed = parseExamDateRange(e)
+            if (parsed != null) {
+                val days = daysBetween(today, parsed.startYmd)
                 if (days != null && days >= 0) {
-                    list.add(days to RowItem("$name  ·  $days d", false, "", "", marker = "bullet"))
+                    val dayTxt = if (days == 0) "Today" else "$days d"
+                    val rowTxt = if (parsed.isRange) "$name  ·  $dayTxt (${parsed.rangeLabel})" else "$name  ·  $dayTxt"
+                    list.add(days to RowItem(rowTxt, false, "", "", marker = "bullet"))
                     continue
                 }
             }
@@ -849,6 +1085,21 @@ object WidgetData {
                     for (i in 0 until tasks.length()) {
                         val t = tasks.optJSONObject(i) ?: continue
                         if (t.optString("id", "") == id) {
+                            if (t.optBoolean("isRepeating", false)) {
+                                t.put("lastCompletedDate", today)
+                            } else {
+                                t.put("status", "Completed")
+                                t.put("completedDate", today)
+                            }
+                            changed = true
+                        }
+                    }
+                }
+                val postponed = data.optJSONArray("postponedOtherTasks")
+                if (postponed != null) {
+                    for (i in 0 until postponed.length()) {
+                        val t = postponed.optJSONObject(i) ?: continue
+                        if (t.optString("id", "") == id) {
                             t.put("status", "Completed")
                             t.put("completedDate", today)
                             changed = true
@@ -856,7 +1107,7 @@ object WidgetData {
                     }
                 }
             } else {
-                val plan = data.optJSONObject("dailyPlan")?.optJSONObject(today)
+                val plan = findTodayPlanObj(data)
                 if (plan != null) {
                     val done = plan.optJSONArray("completedSubjects") ?: JSONArray()
                     var has = false
@@ -878,15 +1129,13 @@ object WidgetData {
                         plan.put("completedTasks", ct)
                     }
                 }
-                // Also mark the chapter Completed in subjects[] and completedChaptersLedger
+                // Also mark the chapter Completed in subjects[] (supports array & legacy object forms)
                 val subjects = data.optJSONArray("subjects")
                 if (subjects != null) {
                     for (sIdx in 0 until subjects.length()) {
                         val s = subjects.optJSONObject(sIdx) ?: continue
                         if (s.optString("id", "") == id || s.optString("name", "") == id) {
-                            val chapters = s.optJSONArray("chapters") ?: continue
-                            for (cIdx in 0 until chapters.length()) {
-                                val ch = chapters.optJSONObject(cIdx) ?: continue
+                            for (ch in chaptersOf(s)) {
                                 if (chapterId.isBlank() || ch.optString("id", "") == chapterId) {
                                     ch.put("status", "Completed")
                                     ch.put("completed", true)
@@ -947,7 +1196,8 @@ object WidgetData {
         val urlStr = endpoint(ctx) ?: return false
         if (id.isBlank()) return false
         return try {
-            val conn = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+            val freshUrl = if (urlStr.contains("?")) "$urlStr&fresh=1" else "$urlStr?fresh=1"
+            val conn = (URL(freshUrl).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 12000
                 readTimeout = 12000
@@ -963,12 +1213,26 @@ object WidgetData {
                 for (i in 0 until tasks.length()) {
                     val t = tasks.optJSONObject(i) ?: continue
                     if (t.optString("id", "") == id) {
-                        t.put("status", "Completed")
-                        t.put("completedDate", today)
+                        if (t.optBoolean("isRepeating", false)) {
+                            t.put("lastCompletedDate", today)
+                        } else {
+                            t.put("status", "Completed")
+                            t.put("completedDate", today)
+                        }
+                    }
+                }
+                val postponed = root.optJSONArray("postponedOtherTasks")
+                if (postponed != null) {
+                    for (i in 0 until postponed.length()) {
+                        val t = postponed.optJSONObject(i) ?: continue
+                        if (t.optString("id", "") == id) {
+                            t.put("status", "Completed")
+                            t.put("completedDate", today)
+                        }
                     }
                 }
             } else {
-                val plan = root.optJSONObject("dailyPlan")?.optJSONObject(today)
+                val plan = findTodayPlanObj(root)
                 if (plan != null) {
                     val done = plan.optJSONArray("completedSubjects") ?: JSONArray()
                     var has = false
@@ -993,9 +1257,7 @@ object WidgetData {
                         val sId = s.optString("id", "")
                         val sName = s.optString("name", "")
                         if (sId == id || sName == id) {
-                            val chapters = s.optJSONArray("chapters") ?: continue
-                            for (cIdx in 0 until chapters.length()) {
-                                val ch = chapters.optJSONObject(cIdx) ?: continue
+                            for (ch in chaptersOf(s)) {
                                 val chId = ch.optString("id", "")
                                 if (chapterId.isBlank() || chId == chapterId) {
                                     ch.put("status", "Completed")
@@ -1020,7 +1282,9 @@ object WidgetData {
             }
 
             root.put("updatedAt", System.currentTimeMillis())
-            val payload = JSONObject().put("data", root)
+            val payload = JSONObject()
+                .put("data", root)
+                .put("sourceDeviceId", "android_widget")
             val post = (URL(urlStr).openConnection() as HttpURLConnection).apply {
                 requestMethod = "POST"
                 doOutput = true
@@ -1035,7 +1299,7 @@ object WidgetData {
             if (ok) {
                 try {
                     val wrapped = JSONObject().put("success", true).put("data", root)
-                    prefs(ctx).edit().putString(KEY_JSON, wrapped.toString()).apply()
+                    prefs(ctx).edit().putString(KEY_JSON, wrapped.toString()).putLong(KEY_TS, System.currentTimeMillis()).apply()
                 } catch (e: Exception) {
                 }
             }
@@ -1231,18 +1495,19 @@ object WidgetData {
 
     /**
      * Fetch fresh data from the server and redraw every widget. Shows the
-     * in-flight refresh icon first, then the "N min ago" text once it is done.
+     * in-flight refresh icon only when [showSpinner] is true so automatic background
+     * ticks never flicker or cause double redraw races.
      */
-    fun refreshAndUpdate(ctx: Context) {
-        setRefreshing(ctx, true)
-        updateAllWidgets(ctx)
+    fun refreshAndUpdate(ctx: Context, showSpinner: Boolean = false) {
+        if (showSpinner) {
+            setRefreshing(ctx, true)
+            updateAllWidgets(ctx)
+        }
         refresh(ctx)
-        setRefreshing(ctx, false)
+        if (showSpinner || isRefreshing(ctx)) {
+            setRefreshing(ctx, false)
+        }
         updateAllWidgets(ctx)
-        // TASK 3: every time the app refreshes its data, the ClassMate reminders
-        // are mirrored into native alarms again (a reminder may have been added,
-        // removed or re-timed on the website). Guarded: a failure here must never
-        // break the widget refresh.
         try {
             ReminderScheduler.reschedule(ctx)
             SmartNotificationEngine.scheduleClockItems(ctx)
@@ -1272,24 +1537,35 @@ object WidgetData {
         return PendingIntent.getBroadcast(ctx, 7001, i, flags)
     }
 
-    fun examDays(ctx: Context): Int? = nearestDays(arr(study(ctx), "exams"), "examDate")
-    fun recruitDays(ctx: Context): Int? =
-        nearestDays(arr(study(ctx), "otherTasks"), "formEndDate", onlyForms = true, fallbackField = "examDate")
-
-    private fun nearestDays(
-        list: JSONArray,
-        dateField: String,
-        onlyForms: Boolean = false,
-        fallbackField: String = ""
-    ): Int? {
+    fun examDays(ctx: Context): Int? {
+        val exams = arr(study(ctx), "exams")
         val today = todayStr()
         var best: Int? = null
-        for (i in 0 until list.length()) {
-            val o = list.optJSONObject(i) ?: continue
-            if (onlyForms && !o.optBoolean("isExamForm", false)) continue
-            if (o.optBoolean("deleted", false)) continue
-            var d = o.optString(dateField, "")
-            if (d.length < 10 && fallbackField.isNotEmpty()) d = o.optString(fallbackField, "")
+        for (i in 0 until exams.length()) {
+            val e = exams.optJSONObject(i) ?: continue
+            if (e.optBoolean("deleted", false)) continue
+            val st = e.optString("status", "")
+            val resSt = e.optString("resultStatus", "")
+            if (st == "Recruitment Completed" || st == "Not Qualified" || resSt == "Not Qualified") continue
+            val parsed = parseExamDateRange(e) ?: continue
+            val days = daysBetween(today, parsed.startYmd) ?: continue
+            if (days >= 0 && (best == null || days < best!!)) best = days
+        }
+        return best
+    }
+
+    fun recruitDays(ctx: Context): Int? {
+        val selected = arr(study(ctx), "selectedRecruitments")
+        val today = todayStr()
+        var best: Int? = null
+        for (i in 0 until selected.length()) {
+            val r = selected.optJSONObject(i) ?: continue
+            if (r.optBoolean("deleted", false)) continue
+            if (r.optString("status", "").equals("Deleted", ignoreCase = true)) continue
+            var d = r.optString("formEndDate", "")
+            if (d.length < 10) d = r.optString("lastDate", "")
+            if (d.length < 10) d = r.optString("applyEndDate", "")
+            if (d.length < 10) d = r.optString("examDate", "")
             if (d.length < 10) continue
             val days = daysBetween(today, d.substring(0, 10)) ?: continue
             if (days >= 0 && (best == null || days < best!!)) best = days
@@ -1304,18 +1580,26 @@ object WidgetData {
         val exams = arr(s, "exams")
         val today = todayStr()
         var name = ""
+        var rangeLbl = ""
         var best = Int.MAX_VALUE
         for (i in 0 until exams.length()) {
             val e = exams.optJSONObject(i) ?: continue
-            val d = e.optString("examDate", "")
-            if (d.length < 10) continue
-            val days = daysBetween(today, d.substring(0, 10)) ?: continue
-            if (days >= 0 && days < best) { best = days; name = e.optString("name", "") }
+            if (e.optBoolean("deleted", false)) continue
+            val st = e.optString("status", "")
+            val resSt = e.optString("resultStatus", "")
+            if (st == "Recruitment Completed" || st == "Not Qualified" || resSt == "Not Qualified") continue
+            val parsed = parseExamDateRange(e) ?: continue
+            val days = daysBetween(today, parsed.startYmd) ?: continue
+            if (days >= 0 && days < best) {
+                best = days
+                name = e.optString("name", "")
+                rangeLbl = if (parsed.isRange) " (${parsed.rangeLabel})" else ""
+            }
         }
         if (name.isNotBlank()) {
-            out.add(RowItem("TARGET · $name", false, "", "", marker = "bullet"))
-            // big = true: the countdown is drawn LARGER than the body text
-            out.add(RowItem("$best DAYS LEFT", false, "", "", marker = "bullet", big = true))
+            out.add(RowItem("TARGET · $name$rangeLbl", false, "", "", marker = "bullet"))
+            val cntTxt = if (best == 0) "EXAM TODAY" else "$best DAYS LEFT"
+            out.add(RowItem(cntTxt, false, "", "", marker = "bullet", big = true))
         }
         return out
     }
@@ -1385,9 +1669,9 @@ object WidgetData {
         val list = ArrayList<Pair<Int, RowItem>>()
         for (i in 0 until exams.length()) {
             val e = exams.optJSONObject(i) ?: continue
-            val d = e.optString("examDate", "")
-            if (d.length < 10) continue
-            val days = daysBetween(today, d.substring(0, 10)) ?: continue
+            if (e.optBoolean("deleted", false)) continue
+            val parsed = parseExamDateRange(e) ?: continue
+            val days = daysBetween(today, parsed.startYmd) ?: continue
             if (days < 0 || days > 2) continue
             val name = e.optString("name", "Exam")
             val whenTxt = when (days) {
@@ -1395,7 +1679,8 @@ object WidgetData {
                 1 -> "1 day left"
                 else -> "$days days left"
             }
-            list.add(days to RowItem("$name  ·  $whenTxt", false, "", "", marker = "bullet"))
+            val rng = if (parsed.isRange) " (${parsed.rangeLabel})" else ""
+            list.add(days to RowItem("$name  ·  $whenTxt$rng", false, "", "", marker = "bullet"))
         }
         list.sortBy { it.first }
         list.forEach { out.add(it.second) }
