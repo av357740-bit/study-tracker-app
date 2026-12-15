@@ -33,10 +33,20 @@ class ReminderReceiver : BroadcastReceiver() {
             }
             val toneUri = intent?.getStringExtra(ReminderScheduler.EXTRA_TONE_URI).orEmpty()
             val toneSource = intent?.getStringExtra(ReminderScheduler.EXTRA_TONE_SOURCE).orEmpty()
-            val snoozeDefault = try {
-                ClassMate.settings(WidgetData.study(app)).defaultSnooze
+            val cmSettings = try {
+                ClassMate.settings(WidgetData.study(app))
             } catch (e: Exception) {
-                10
+                ClassMateSettings()
+            }
+            val snoozeDefault = cmSettings.defaultSnooze
+            val isTest = id == ReminderScheduler.TEST_ID
+            val isOfficialClock = id.startsWith("clock_") || id.startsWith("clk_") || id == ReminderScheduler.TIMER_ID
+
+            // v2.19.0: Respect Study Alerts & Class Schedules Top Master Toggle strictly on Android!
+            // If Master Switch is OFF, suppress any queued Study Alert broadcast (Official Clock & Test alarms still ring).
+            if (!isTest && !isOfficialClock && !cmSettings.masterEnabled) {
+                try { ReminderScheduler.reschedule(app) } catch (_: Exception) {}
+                return
             }
 
             // 1. ring: full-screen, high-priority notification with actions + custom per-item audio

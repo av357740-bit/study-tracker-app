@@ -1,19 +1,19 @@
-# Google Play Protect Hardening — One-Time Persistent Release Keystore Setup
+# Google Play Protect Hardening (v2.19.0) — 100% Free One-Time Persistent Release Keystore Setup
 
-Why Play Protect warned previously:
+Why Play Protect warned previously (Play Protect चेतावनी क्यों आती थी):
 1. Without a persistent Release Keystore, GitHub Actions created a brand-new random `debug.keystore` on every build. Play Protect flags constantly changing unknown keys.
-2. Restricted permissions (`USE_EXACT_ALARM` and `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`) have now been removed from `AndroidManifest.xml`, `allowBackup="false"` is enabled, and APK Signature Schemes V1 + V2 + V3 are active.
+2. In **v2.19.0**, unused TWA (`androidbrowserhelper` / exported `DelegationService`) bloat and restricted permissions (`USE_EXACT_ALARM`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`) have been completely removed from `AndroidManifest.xml` and `build.gradle`, `allowBackup="false"` is enabled, and APK Signature Schemes V1 + V2 + V3 are active.
 
-## One-Time 3-Step Setup (Takes 2 Minutes)
+## 100% Free One-Time 3-Step Setup (सिर्फ़ 2 मिनट, बिल्कुल मुफ़्त)
 
-### Step 1: Generate Your Permanent Release Keystore (Once on PC or Termux)
+### Step 1: Generate Your Permanent Release Keystore (PC या Termux पर एक बार चलाएँ)
 ```bash
 keytool -genkeypair -v -keystore studytracker-release.keystore \
   -alias studytracker -keyalg RSA -keysize 2048 -validity 10000
 ```
-Remember the **Keystore Password** and **Key Password** you choose!
+अपना **Keystore Password** और **Key Password** सुरक्षित याद रखें!
 
-### Step 2: Convert Keystore to Base64
+### Step 2: Convert Keystore to Base64 (कीस्टोर को Base64 टेक्स्ट में बदलें)
 - **Linux / Mac / Git Bash / Termux:**
   ```bash
   base64 -w 0 studytracker-release.keystore > keystore.b64.txt
@@ -23,11 +23,12 @@ Remember the **Keystore Password** and **Key Password** you choose!
   [Convert]::ToBase64String([IO.File]::ReadAllBytes("studytracker-release.keystore")) | Out-File -Encoding ascii keystore.b64.txt
   ```
 
-### Step 3: Add 4 GitHub Repository Secrets
+### Step 3: Add 4 GitHub Repository Secrets (GitHub में 4 सीक्रेट डालें — 100% Free)
 Go to your GitHub Repo → **Settings → Secrets and variables → Actions → New repository secret**:
-1. `ANDROID_KEYSTORE_BASE64` → paste contents of `keystore.b64.txt`
-2. `ANDROID_KEYSTORE_PASSWORD` → your keystore password
+1. `ANDROID_KEYSTORE_BASE64` → `keystore.b64.txt` का पूरा कंटेंट पेस्ट करें
+2. `ANDROID_KEYSTORE_PASSWORD` → आपका keystore password
 3. `ANDROID_KEY_ALIAS` → `studytracker`
-4. `ANDROID_KEY_PASSWORD` → your key password
+4. `ANDROID_KEY_PASSWORD` → आपका key password
 
-From now on, every GitHub Action APK build will be signed with your **same permanent V1+V2+V3 Release Keystore**!
+इसके बाद हर बार GitHub Actions से बनने वाला `StudyTracker-Android-v2.19.0.apk` आपकी **स्थायी V1+V2+V3 Release Key** से साइन होगा, जिससे फ़ोन पर Play Protect वेरिफ़िकेशन स्मूथ और सुरक्षित रहेगा।
+

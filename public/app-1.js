@@ -7,6 +7,38 @@ window.escapeHtml = window.escapeHtml || function(str) {
 };
 var escapeHtml = window.escapeHtml;
 
+// v2.19.0: Fresh Cold Launch Reset — every time app is closed & reopened, reset Notes -> Personal, Career -> Govt / All, and clear all search boxes!
+(function applyFreshColdLaunchResetV219() {
+    try {
+        if (typeof sessionStorage !== 'undefined' && !sessionStorage.getItem('st_cold_boot_v219')) {
+            sessionStorage.setItem('st_cold_boot_v219', '1');
+            window.__stIsFreshColdBootV219 = true;
+            if (typeof localStorage !== 'undefined') {
+                localStorage.setItem('study_tracker_notes_tab', 'personal');
+                localStorage.setItem('study_tracker_exam_filter', 'all');
+                localStorage.setItem('study_tracker_career_sector_v244', 'govt');
+                localStorage.removeItem('study_tracker_url_search');
+            }
+            const clearAllSearchDomInputs = function() {
+                try {
+                    const searchIds = ['search-input', 'exam-search-input', 'personal-notes-search-input', 'future-task-search-tab', 'url-search-input', 'notes-search-input'];
+                    searchIds.forEach(function(id) {
+                        const el = document.getElementById(id);
+                        if (el && 'value' in el) el.value = '';
+                    });
+                } catch (_) {}
+            };
+            if (typeof document !== 'undefined') {
+                if (document.readyState === 'loading') {
+                    document.addEventListener('DOMContentLoaded', clearAllSearchDomInputs, { once: true });
+                } else {
+                    clearAllSearchDomInputs();
+                }
+            }
+        }
+    } catch (_) {}
+})();
+
 window.maskEmailAddressV300 = function(rawEmail) {
     var s = String(rawEmail || '').trim();
     if (!s || s.indexOf('@') === -1) return s;
@@ -86,7 +118,7 @@ window.data = window.data || {
     postponedChapters: [],
     tombstones: {},
     gamification: { xp: 0, level: 1, streak: 0, badges: [], completedHistory: [] },
-    settings: { studentName: 'Student', dailyTargetHours: 8, planMode: (typeof localStorage !== 'undefined' && ['foundation_cycle', 'railway_cycle', 'custom_cycle'].includes(String(localStorage.getItem('studyTracker_cachedPlanMode') || '').trim())) ? String(localStorage.getItem('studyTracker_cachedPlanMode')).trim() : 'foundation_cycle', language: (typeof localStorage !== 'undefined' && (localStorage.getItem('studyTrackerLangExplicitV236') || localStorage.getItem('studyTrackerLang')) === 'en') ? 'en' : 'hi', theme: 'system', appVersion: (window.ST_APP_VERSION || '2.18.48') },
+    settings: { studentName: 'Student', dailyTargetHours: 8, planMode: (typeof localStorage !== 'undefined' && ['foundation_cycle', 'railway_cycle', 'custom_cycle'].includes(String(localStorage.getItem('studyTracker_cachedPlanMode') || '').trim())) ? String(localStorage.getItem('studyTracker_cachedPlanMode')).trim() : 'foundation_cycle', language: (typeof localStorage !== 'undefined' && (localStorage.getItem('studyTrackerLangExplicitV236') || localStorage.getItem('studyTrackerLang')) === 'en') ? 'en' : 'hi', theme: 'system', appVersion: (window.ST_APP_VERSION || '2.19.0') },
     updatedAt: 0,
     version: 1
 };
@@ -606,7 +638,7 @@ window.prewarmOfflinePwaCacheV273 = async function () {
     try {
         if (typeof caches === 'undefined' || !caches.open) return false;
         if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
-        const cache = await caches.open('study-tracker-shell-v2.18.48-b2236');
+        const cache = await caches.open('study-tracker-shell-v2.19.0-b2237');
         const coreUrls = [
             '/',
             '/index.html',
@@ -614,12 +646,12 @@ window.prewarmOfflinePwaCacheV273 = async function () {
             '/icon-192.png',
             '/icon-512.png',
             '/apple-touch-icon.png',
-            '/app-1.js?v=2.18.48&b=2236',
-            '/app-2.js?v=2.18.48&b=2236',
-            '/app-3.js?v=2.18.48&b=2236',
-            '/app-4.js?v=2.18.48&b=2236',
-            '/clock-notify-engine.js?v=2.18.48&b=2236',
-            '/firebase-boot.js?v=2.18.48&b=2236'
+            '/app-1.js?v=2.19.0&b=2237',
+            '/app-2.js?v=2.19.0&b=2237',
+            '/app-3.js?v=2.19.0&b=2237',
+            '/app-4.js?v=2.19.0&b=2237',
+            '/clock-notify-engine.js?v=2.19.0&b=2237',
+            '/firebase-boot.js?v=2.19.0&b=2237'
         ];
         await Promise.allSettled(coreUrls.map(function (u) {
             return fetch(u, { cache: 'no-cache' }).then(function (resp) {
@@ -1646,9 +1678,12 @@ window.getCanonicalExamFilterStateV218 = function (srcData, referenceDateStr, se
         private: allActiveUpcomingForms.filter(isPriv).length + allSelectedRecruitments.filter(isPriv).length + allCanonicalExams.filter(isPriv).length
     };
 
+    const liveWindowSector = (typeof window !== 'undefined' && window.currentCareerSectorV244)
+        ? window.currentCareerSectorV244
+        : (typeof localStorage !== 'undefined' && localStorage.getItem('study_tracker_career_sector_v244')) || 'govt';
     const resolvedSector = (sectorFilter === 'all')
         ? 'all'
-        : normSec(sectorFilter || (typeof window !== 'undefined' && window.currentCareerSectorV244) || 'govt');
+        : normSec(sectorFilter || liveWindowSector || 'govt');
     const matchSector = function (item) {
         if (resolvedSector === 'all') return true;
         return normSec(item && (item.jobSector || item.sector)) === resolvedSector;
@@ -3671,6 +3706,269 @@ if (typeof document !== 'undefined' && document.addEventListener && !window.__st
         }
     }, { passive: true });
 }
+
+// =============================================================================
+// v2.19.0 UNIVERSAL 7-DAY WEEKLY + 14-DAY ROUTINE CYCLE ENGINE & DAY PICKER
+// Shared across Other Tasks, Official Clock (Alarms & Reminders), and
+// Study Alerts & Class Schedules (AI ClassMate). Mobile + PC touch-first!
+// =============================================================================
+(function initRoutineCycle14EngineV219() {
+    if (typeof window === 'undefined') return;
+    const WEEK_SHORT_EN = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
+    const WEEK_SHORT_HI = ['रवि', 'सोम', 'मंगल', 'बुध', 'गुरु', 'शुक्र', 'शनि'];
+    // Display order Mon..Sun (matches Indian study routine & Add Task modal)
+    const DISPLAY_ORDER_7 = [1, 2, 3, 4, 5, 6, 0];
+
+    function toSafeLocalDate(input) {
+        if (input instanceof Date && !isNaN(input.getTime())) return input;
+        if (typeof input === 'string' && /^\d{4}-\d{2}-\d{2}/.test(input)) {
+            const p = input.slice(0, 10).split('-').map(Number);
+            return new Date(p[0], p[1] - 1, p[2], 12, 0, 0, 0);
+        }
+        return new Date();
+    }
+
+    function getIsoWeekNumber(dateInput) {
+        const d0 = toSafeLocalDate(dateInput);
+        const d = new Date(Date.UTC(d0.getFullYear(), d0.getMonth(), d0.getDate()));
+        d.setUTCDate(d.getUTCDate() + 4 - (d.getUTCDay() || 7));
+        const yearStart = new Date(Date.UTC(d.getUTCFullYear(), 0, 1));
+        return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
+    }
+
+    // Returns 0..13 (exact parity with Study Tracker's 14-day routine cycle):
+    // Week 1 (odd ISO week): 0=Sun..6=Sat | Week 2 (even ISO week): 7=Sun..13=Sat
+    function getCycleDayIndex(dateInput) {
+        const d = toSafeLocalDate(dateInput);
+        const dow = d.getDay();
+        const isWeek2 = (getIsoWeekNumber(d) % 2 === 0);
+        return dow + (isWeek2 ? 7 : 0);
+    }
+
+    function sanitizeWeeklyDays(arr) {
+        if (!Array.isArray(arr)) return [];
+        return Array.from(new Set(arr.map(Number).filter(n => !isNaN(n) && n >= 0 && n <= 6))).sort((a, b) => a - b);
+    }
+
+    function sanitizeCycleDays(arr) {
+        if (!Array.isArray(arr)) return [];
+        return Array.from(new Set(arr.map(Number).filter(n => !isNaN(n) && n >= 0 && n <= 13))).sort((a, b) => a - b);
+    }
+
+    function matchesRepeatSchedule(item, dateInput) {
+        if (!item || typeof item !== 'object') return true;
+        const d = toSafeLocalDate(dateInput);
+        const mode = String(item.repeatMode || '').toLowerCase();
+        const cDays = sanitizeCycleDays(item.cycleDays);
+        if (mode === 'cycle14' && cDays.length > 0) {
+            return cDays.includes(getCycleDayIndex(d));
+        }
+        const wDays = sanitizeWeeklyDays(item.repeatDays || item.days || item.customDays);
+        if (wDays.length === 0) return true;
+        return wDays.includes(d.getDay());
+    }
+
+    function formatRepeatBadge(item, isHi) {
+        if (!item || typeof item !== 'object') return isHi ? 'रोज़ाना' : 'Daily';
+        const labels = isHi ? WEEK_SHORT_HI : WEEK_SHORT_EN;
+        const mode = String(item.repeatMode || '').toLowerCase();
+        const cDays = sanitizeCycleDays(item.cycleDays);
+        if (mode === 'cycle14' && cDays.length > 0) {
+            if (cDays.length === 14) return isHi ? '14-दिन साइकिल (रोज़ाना)' : '14-Day Cycle (All)';
+            const w1 = cDays.filter(x => x < 7);
+            const w2 = cDays.filter(x => x >= 7);
+            const parts = [];
+            if (w1.length === 7) parts.push('W1 All');
+            else if (w1.length > 0) parts.push('W1: ' + w1.map(x => labels[x]).join(','));
+            if (w2.length === 7) parts.push('W2 All');
+            else if (w2.length > 0) parts.push('W2: ' + w2.map(x => labels[x - 7]).join(','));
+            return (isHi ? '14-दिन: ' : '14d: ') + parts.join(' • ');
+        }
+        const wDays = sanitizeWeeklyDays(item.repeatDays || item.days || item.customDays);
+        if (wDays.length === 0 || wDays.length === 7) return isHi ? 'रोज़ाना' : 'Daily';
+        return wDays.map(d => labels[d]).join(', ');
+    }
+
+    function renderDualDayPickerHtml(prefix, opts) {
+        opts = opts || {};
+        const isHi = Boolean(opts.isHi);
+        const mode = (opts.repeatMode === 'cycle14') ? 'cycle14' : 'weekly';
+        const weeklySet = new Set(sanitizeWeeklyDays(opts.repeatDays));
+        const cycleSet = new Set(sanitizeCycleDays(opts.cycleDays));
+        const todayCycleIdx = getCycleDayIndex(new Date());
+        const todayWeekLabel = todayCycleIdx < 7
+            ? (isHi ? 'आज: Week 1 • ' + WEEK_SHORT_HI[todayCycleIdx] : 'Today: Week 1 • ' + WEEK_SHORT_EN[todayCycleIdx])
+            : (isHi ? 'आज: Week 2 • ' + WEEK_SHORT_HI[todayCycleIdx - 7] : 'Today: Week 2 • ' + WEEK_SHORT_EN[todayCycleIdx - 7]);
+
+        const btnBase = 'min-h-[42px] rounded-xl text-[11px] font-extrabold border transition-all flex flex-col items-center justify-center leading-tight cursor-pointer select-none px-1';
+        const onCls = 'bg-indigo-600 text-white border-indigo-600 shadow-sm active';
+        const offCls = 'bg-white dark:bg-slate-800 text-slate-700 dark:text-slate-200 border-slate-200 dark:border-slate-700 hover:border-indigo-400';
+
+        const week7Btns = DISPLAY_ORDER_7.map(d => {
+            const active = weeklySet.has(d);
+            const isSun = d === 0;
+            const ring = (d === new Date().getDay()) ? ' ring-2 ring-amber-400/70' : '';
+            return `<button type="button" data-dp-prefix="${prefix}" data-dp-kind="weekly" data-dp-val="${d}" onclick="window.stRoutineCycleV219.toggleDay('${prefix}','weekly',${d})" class="${btnBase} ${active ? onCls : offCls}${(!active && isSun) ? ' text-rose-500 dark:text-rose-400' : ''}${ring}"><span>${WEEK_SHORT_EN[d]}</span>${isHi ? `<span class="text-[9px] opacity-80">${WEEK_SHORT_HI[d]}</span>` : ''}</button>`;
+        }).join('');
+
+        const makeRow14 = (weekOffset, weekTitle) => {
+            const rowBtns = DISPLAY_ORDER_7.map((dow, pos) => {
+                const idx = dow + weekOffset;
+                const dayNum = (weekOffset === 0 ? pos + 1 : pos + 8);
+                const active = cycleSet.has(idx);
+                const isToday = idx === todayCycleIdx;
+                const isSun = dow === 0;
+                const ring = isToday ? ' ring-2 ring-emerald-400' : '';
+                return `<button type="button" data-dp-prefix="${prefix}" data-dp-kind="cycle14" data-dp-val="${idx}" onclick="window.stRoutineCycleV219.toggleDay('${prefix}','cycle14',${idx})" class="${btnBase} ${active ? onCls : offCls}${(!active && isSun) ? ' text-rose-500 dark:text-rose-400' : ''}${ring}"><span class="text-[10px]">D${dayNum}</span><span class="text-[9px] opacity-85">${WEEK_SHORT_EN[dow]}</span></button>`;
+            }).join('');
+            return `<div class="space-y-1.5">
+                <div class="flex items-center justify-between text-[10px] font-extrabold uppercase tracking-wider text-slate-500 dark:text-slate-400 px-0.5">
+                    <span>${weekTitle}</span>
+                    <button type="button" onclick="window.stRoutineCycleV219.applyPreset('${prefix}','${weekOffset === 0 ? 'w1' : 'w2'}')" class="text-indigo-600 dark:text-indigo-400 hover:underline cursor-pointer">${isHi ? 'पूरा सप्ताह चुनें' : 'Toggle Week'}</button>
+                </div>
+                <div class="grid grid-cols-7 gap-1">${rowBtns}</div>
+            </div>`;
+        };
+
+        return `<div id="${prefix}-dual-picker" data-dp-mode="${mode}" class="space-y-2.5">
+            <div class="flex items-center justify-between gap-2 flex-wrap">
+                <div class="inline-flex rounded-xl p-1 bg-slate-100 dark:bg-slate-800/90 border border-slate-200 dark:border-slate-700">
+                    <button type="button" id="${prefix}-mode-weekly" onclick="window.stRoutineCycleV219.switchMode('${prefix}','weekly')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold transition-all cursor-pointer ${mode === 'weekly' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'}">${isHi ? '7-दिन साप्ताहिक' : '7-Day Weekly'}</button>
+                    <button type="button" id="${prefix}-mode-cycle14" onclick="window.stRoutineCycleV219.switchMode('${prefix}','cycle14')" class="px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold transition-all cursor-pointer ${mode === 'cycle14' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300'}">${isHi ? '14-दिन रूटीन साइकिल' : '14-Day Routine'}</button>
+                </div>
+                <span class="text-[10px] font-bold px-2 py-0.5 rounded-md bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800/60">${todayWeekLabel}</span>
+            </div>
+            <div id="${prefix}-panel-weekly" class="${mode === 'weekly' ? '' : 'hidden'} space-y-2">
+                <div class="grid grid-cols-7 gap-1">${week7Btns}</div>
+                <div class="flex items-center gap-1.5 flex-wrap text-[10px] font-bold">
+                    <button type="button" onclick="window.stRoutineCycleV219.applyPreset('${prefix}','daily7')" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 cursor-pointer">${isHi ? 'रोज़ाना (7)' : 'Every Day'}</button>
+                    <button type="button" onclick="window.stRoutineCycleV219.applyPreset('${prefix}','weekdays')" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 cursor-pointer">${isHi ? 'सोम–शनि' : 'Mon–Sat'}</button>
+                    <button type="button" onclick="window.stRoutineCycleV219.applyPreset('${prefix}','clear7')" class="px-2 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 cursor-pointer">${isHi ? 'हटाएं' : 'Clear'}</button>
+                </div>
+            </div>
+            <div id="${prefix}-panel-cycle14" class="${mode === 'cycle14' ? '' : 'hidden'} space-y-2.5">
+                ${makeRow14(0, isHi ? 'सप्ताह 1 (दिन 1–7)' : 'Week 1 (Day 1–7)')}
+                ${makeRow14(7, isHi ? 'सप्ताह 2 (दिन 8–14)' : 'Week 2 (Day 8–14)')}
+                <div class="flex items-center gap-1.5 flex-wrap text-[10px] font-bold">
+                    <button type="button" onclick="window.stRoutineCycleV219.applyPreset('${prefix}','all14')" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 cursor-pointer">${isHi ? 'सभी 14 दिन' : 'All 14 Days'}</button>
+                    <button type="button" onclick="window.stRoutineCycleV219.applyPreset('${prefix}','alt14')" class="px-2 py-1 rounded-lg bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 hover:bg-indigo-100 dark:hover:bg-indigo-900/40 cursor-pointer">${isHi ? 'एक दिन छोड़कर' : 'Alternate Days'}</button>
+                    <button type="button" onclick="window.stRoutineCycleV219.applyPreset('${prefix}','clear14')" class="px-2 py-1 rounded-lg bg-rose-50 dark:bg-rose-950/40 text-rose-600 dark:text-rose-300 cursor-pointer">${isHi ? 'हटाएं' : 'Clear'}</button>
+                </div>
+            </div>
+        </div>`;
+    }
+
+    function paintBtn(btn, isOn) {
+        if (!btn) return;
+        const val = Number(btn.getAttribute('data-dp-val'));
+        const isSun = (val === 0 || val === 7);
+        if (isOn) {
+            btn.classList.add('bg-indigo-600', 'text-white', 'border-indigo-600', 'shadow-sm', 'active');
+            btn.classList.remove('bg-white', 'dark:bg-slate-800', 'text-slate-700', 'dark:text-slate-200', 'border-slate-200', 'dark:border-slate-700', 'text-rose-500', 'dark:text-rose-400');
+        } else {
+            btn.classList.remove('bg-indigo-600', 'text-white', 'border-indigo-600', 'shadow-sm', 'active');
+            btn.classList.add('bg-white', 'dark:bg-slate-800', 'text-slate-700', 'dark:text-slate-200', 'border-slate-200', 'dark:border-slate-700');
+            if (isSun) btn.classList.add('text-rose-500', 'dark:text-rose-400');
+        }
+    }
+
+    function switchMode(prefix, mode) {
+        const root = document.getElementById(prefix + '-dual-picker');
+        if (!root) return;
+        const m = mode === 'cycle14' ? 'cycle14' : 'weekly';
+        root.setAttribute('data-dp-mode', m);
+        const pw = document.getElementById(prefix + '-panel-weekly');
+        const pc = document.getElementById(prefix + '-panel-cycle14');
+        const bw = document.getElementById(prefix + '-mode-weekly');
+        const bc = document.getElementById(prefix + '-mode-cycle14');
+        if (pw) pw.classList.toggle('hidden', m !== 'weekly');
+        if (pc) pc.classList.toggle('hidden', m !== 'cycle14');
+        if (bw) {
+            bw.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold transition-all cursor-pointer ' + (m === 'weekly' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300');
+        }
+        if (bc) {
+            bc.className = 'px-2.5 py-1.5 rounded-lg text-[11px] font-extrabold transition-all cursor-pointer ' + (m === 'cycle14' ? 'bg-indigo-600 text-white shadow-sm' : 'text-slate-600 dark:text-slate-300');
+        }
+    }
+
+    function toggleDay(prefix, kind, val) {
+        const btn = document.querySelector(`[data-dp-prefix="${prefix}"][data-dp-kind="${kind}"][data-dp-val="${val}"]`);
+        if (!btn) return;
+        paintBtn(btn, !btn.classList.contains('active'));
+    }
+
+    function applyPreset(prefix, preset) {
+        if (preset === 'daily7' || preset === 'weekdays' || preset === 'clear7') {
+            const target = preset === 'daily7' ? [0,1,2,3,4,5,6] : (preset === 'weekdays' ? [1,2,3,4,5,6] : []);
+            document.querySelectorAll(`[data-dp-prefix="${prefix}"][data-dp-kind="weekly"]`).forEach(b => {
+                paintBtn(b, target.includes(Number(b.getAttribute('data-dp-val'))));
+            });
+            return;
+        }
+        if (preset === 'w1' || preset === 'w2') {
+            const range = preset === 'w1' ? [0,1,2,3,4,5,6] : [7,8,9,10,11,12,13];
+            const btns = Array.from(document.querySelectorAll(`[data-dp-prefix="${prefix}"][data-dp-kind="cycle14"]`))
+                .filter(b => range.includes(Number(b.getAttribute('data-dp-val'))));
+            const allOn = btns.every(b => b.classList.contains('active'));
+            btns.forEach(b => paintBtn(b, !allOn));
+            return;
+        }
+        const target14 = preset === 'all14'
+            ? [0,1,2,3,4,5,6,7,8,9,10,11,12,13]
+            : (preset === 'alt14' ? [1,3,5,0,8,10,12] : []);
+        document.querySelectorAll(`[data-dp-prefix="${prefix}"][data-dp-kind="cycle14"]`).forEach(b => {
+            paintBtn(b, target14.includes(Number(b.getAttribute('data-dp-val'))));
+        });
+    }
+
+    function setPickerState(prefix, repeatMode, repeatDays, cycleDays) {
+        const mode = (repeatMode === 'cycle14') ? 'cycle14' : 'weekly';
+        switchMode(prefix, mode);
+        const wSet = new Set(sanitizeWeeklyDays(repeatDays));
+        const cSet = new Set(sanitizeCycleDays(cycleDays));
+        document.querySelectorAll(`[data-dp-prefix="${prefix}"][data-dp-kind="weekly"]`).forEach(b => {
+            paintBtn(b, wSet.has(Number(b.getAttribute('data-dp-val'))));
+        });
+        document.querySelectorAll(`[data-dp-prefix="${prefix}"][data-dp-kind="cycle14"]`).forEach(b => {
+            paintBtn(b, cSet.has(Number(b.getAttribute('data-dp-val'))));
+        });
+    }
+
+    function readPickerState(prefix) {
+        const root = document.getElementById(prefix + '-dual-picker');
+        const mode = (root && root.getAttribute('data-dp-mode') === 'cycle14') ? 'cycle14' : 'weekly';
+        const repeatDays = [];
+        const cycleDays = [];
+        document.querySelectorAll(`[data-dp-prefix="${prefix}"][data-dp-kind="weekly"].active`).forEach(b => {
+            const v = Number(b.getAttribute('data-dp-val'));
+            if (!isNaN(v) && v >= 0 && v <= 6) repeatDays.push(v);
+        });
+        document.querySelectorAll(`[data-dp-prefix="${prefix}"][data-dp-kind="cycle14"].active`).forEach(b => {
+            const v = Number(b.getAttribute('data-dp-val'));
+            if (!isNaN(v) && v >= 0 && v <= 13) cycleDays.push(v);
+        });
+        return {
+            repeatMode: mode,
+            repeatDays: sanitizeWeeklyDays(repeatDays),
+            cycleDays: sanitizeCycleDays(cycleDays)
+        };
+    }
+
+    window.stRoutineCycleV219 = {
+        getIsoWeekNumber,
+        getCycleDayIndex,
+        sanitizeWeeklyDays,
+        sanitizeCycleDays,
+        matchesRepeatSchedule,
+        formatRepeatBadge,
+        renderDualDayPickerHtml,
+        switchMode,
+        toggleDay,
+        applyPreset,
+        setPickerState,
+        readPickerState
+    };
+})();
 
 
 

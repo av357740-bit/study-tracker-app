@@ -55,11 +55,11 @@ document.addEventListener('DOMContentLoaded', () => {
             if (typeof caches !== 'undefined' && caches.keys) {
                 caches.keys().then(keys => {
                     keys.forEach(k => {
-                        if (k !== 'study-tracker-shell-v2.18.48-b2236') caches.delete(k).catch(() => {});
+                        if (k !== 'study-tracker-shell-v2.19.0-b2237') caches.delete(k).catch(() => {});
                     });
                 }).catch(() => {});
             }
-            const swUrl = '/sw.js?v=2.18.48&b=2236';
+            const swUrl = '/sw.js?v=2.19.0&b=2237';
             const reloadOnceForFreshAppV242 = (targetVer) => {
                 try {
                     const key = 'st_auto_reloaded_ver_v242';
@@ -161,13 +161,31 @@ document.addEventListener('DOMContentLoaded', () => {
         "current-affairs": ["1. National Affairs & Govt Schemes","2. International Summits & Treaties","3. Economy, Banking & GDP Updates","4. Sports Tournaments & Winners","5. Awards, Honors & Person in News","6. Science, Defence & Space Tech","7. Books, Authors & Important Days","8. State Initiatives & Indices Rankings"]
     };
 
-    const CURRENT_APP_VERSION = (typeof window !== 'undefined' && window.ST_APP_VERSION) ? String(window.ST_APP_VERSION) : "2.18.48";
+    const CURRENT_APP_VERSION = (typeof window !== 'undefined' && window.ST_APP_VERSION) ? String(window.ST_APP_VERSION) : "2.19.0";
     if (typeof window !== 'undefined') window.CURRENT_APP_VERSION = CURRENT_APP_VERSION; // Also compatible with legacy changelog check: const CURRENT_APP_VERSION_LEGACY = "20.9.1 (v2.9.1)"; // v3.0.0: Exam Full-Screen Reader Mode, Instant Day/Count Stability, Unified AI/MCP Hub, 238 Links Auto-Recovery, SMTP/Firebase Email Multi-Tier & 12 Backend Stability Guards
     // DPT feature completely removed in Fix Prompt #8
     const REVISION_EXCLUDED_SUBJECTS =['static-gk', 'संविधान-articles', 'maths-formulas'];
     
     // Updates Logic (Auto-limits to 10 in UI with realistic past dates)
     const updateNotes = {
+        "2.19.0": {
+            date: "2026-12-14",
+            popupLines: [
+                "अल्ट्रा-फास्ट Hot/Cold Delta क्लाउड सिंक (90% तक कम राइट्स), 7-दिन + 14-दिन रूटीन साइकिल डे पिकर, और Official Clock के सभी 5 टैब + MCP टूल्स व Repeating Delete विकल्प जोड़े गए।",
+                "Study Alerts & Class Schedules मास्टर ऑन/ऑफ टॉगल, सख्त Govt बनाम Private करियर सेपरेशन, Home Fill Form दो-टैब (Govt/Private), Fresh Open सर्च रीसेट और अपग्रेडेड Android विजेट्स व APK बिल्ड।"
+            ],
+            popupLinesEn: [
+                "Ultra-fast Hot/Cold Delta cloud sync (>90% fewer Firestore writes), universal 7-Day + 14-Day Routine Cycle day picker, full 5-tab Official Clock MCP suite, and Skip-Once vs Delete-Permanently dialog.",
+                "Renamed Study Alerts & Class Schedules with top master toggle, strict Govt vs Private career separation, 2-tab Fill Form (Govt/Private), fresh-launch search reset, and upgraded Android widgets & slim Play-Protect APK."
+            ],
+            features: [
+                { "title": "Hot/Cold Delta क्लाउड सिंक + SSE रियल-टाइम + 1-राउंडट्रिप ऑटो-रिकवरी ⚡🔄", "note": "PC PWA और Android APK के बीच बदलाव अब 90% से ज़्यादा कम Firestore राइट-यूनिट में सिंक होते हैं, ईमेल लॉगिन पर डेटा एक ही राउंडट्रिप में रिस्टोर होता है और स्क्रॉल/सेव बिल्कुल लैग-फ्री व ऑफलाइन-रेडी है।" },
+                { "title": "7-दिन वीकली + 14-दिन रूटीन साइकिल डे पिकर (Web + Clock + Android + AI) 📆🔁", "note": "Other Tasks, Official Clock Alarms, Reminders और Study Alerts जोड़ते/एडिट करते समय अब आप 7-दिन (Sun–Sat) या 14-दिन (Week 1 व Week 2) रूटीन साइकिल चुन सकते हैं — जो PC, Android विजेट व AI टूल्स सब जगह समान काम करता है।" },
+                { "title": "Official Clock 5-टैब ओवरहॉल + Repeating Delete + Stopwatch नोट्स सेव ⏰⏱️", "note": "दोहराए जाने वाले अलार्म/रिमाइंडर हटाने पर अब 'केवल अगला स्किप करें' या 'हमेशा के लिए हटाएँ' विकल्प मिलता है, Stopwatch लैप्स को कॉपी या Study Notes में सेव कर सकते हैं और AI को सभी 5 Clock MCP टूल्स का पूरा कंट्रोल मिला।" },
+                { "title": "Study Alerts & Class Schedules मास्टर टॉगल + सख्त Govt/Private सेपरेशन 🛡️🏛️🏢", "note": "AI ClassMate का नाम बदलकर Study Alerts & Class Schedules किया गया और ऊपर मास्टर ऑन/ऑफ स्विच जोड़ा गया; Career में Govt और Private जॉब्स सख्ती से अलग रहेंगे (AI फर्स्ट-स्टेप ऑटो-फिक्स + 45→0 बैज ग्लिच फिक्स), Fill Form टैब में केवल Selected भर्तियाँ Govt/Private टैब में दिखेंगी।" },
+                { "title": "Fresh Open रीसेट + अपग्रेडेड Android विजेट्स व स्लिम APK बिल्ड 📱✨", "note": "ऐप बंद कर दोबारा खोलने पर सभी सर्च बॉक्स अपने-आप साफ़ होंगे व डिफ़ॉल्ट व्यू खुलेगा; Android Selected Recruitment विजेट में Govt और Private अलग सेक्शन दिखेंगे, टिक किए टास्क तुरंत सेव होंगे और Play Protect के लिए APK को स्लिम व क्लीन किया गया।" }
+            ]
+        },
         "2.18.48": {
             date: "2026-12-13",
             popupLines: [
@@ -1115,7 +1133,7 @@ document.addEventListener('DOMContentLoaded', () => {
             "notes_placeholder": "e.g., Registration no., website link...", "delete_exam": "Delete Exam", "no_upcoming_exams": "No upcoming exams.", "edit_exam": "Edit Exam",
             "application_receipt": "Application Receipt", "view_receipt": "View Current Receipt", "receipt_attached": "Receipt Attached",
             "history_exams": "History", "no_history_exams": "No past exams found in your history.", "no_upcoming_exams_filter": "There are no upcoming exams scheduled.", "no_applied_forms_filter": "No forms currently in 'Applied' status.",
-            "ai_classmate": "AI ClassMate", "all_subjects": "All Subjects",
+            "ai_classmate": "Study Alerts", "all_subjects": "All Subjects",
             "avg_time_per_q": "Avg. Time / Q (s)", "add_new_subject": "Add New Subject",
             "enter_subject_name": "Enter the new subject name:", "subject_exists": "A subject with this name already exists.",
             "delete_all": "Delete All", "delete_all_chapters_confirm": "Are you sure you want to delete ALL chapters for this subject? This cannot be undone.",
@@ -1203,7 +1221,7 @@ document.addEventListener('DOMContentLoaded', () => {
             "notes_placeholder": "उदा., पंजीकरण संख्या, वेबसाइट लिंक...", "delete_exam": "परीक्षा हटाएं", "no_upcoming_exams": "कोई आगामी परीक्षा नहीं है।", "edit_exam": "परीक्षा संपादित करें",
             "application_receipt": "आवेदन रसीद", "view_receipt": "वर्तमान रसीद देखें", "receipt_attached": "रसीद संलग्न है",
             "history_exams": "इतिहास", "no_history_exams": "आपके इतिहास में कोई पिछली परीक्षा नहीं मिली।", "no_upcoming_exams_filter": "कोई आगामी परीक्षा निर्धारित नहीं है।", "no_applied_forms_filter": "'आवेदन किया गया' स्थिति में वर्तमान में कोई फॉर्म नहीं है।",
-            "ai_classmate": "AI ClassMate", "all_subjects": "सभी विषय",
+            "ai_classmate": "स्टडी अलर्ट्स", "all_subjects": "सभी विषय",
             "avg_time_per_q": "औसत समय/प्रश्न (से)", "add_new_subject": "नया विषय जोड़ें",
             "enter_subject_name": "नए विषय का नाम दर्ज करें:", "subject_exists": "इस नाम का विषय पहले से मौजूद है।",
             "delete_all": "सभी हटाएं", "delete_all_chapters_confirm": "क्या आप वाकई इस विषय के सभी चैप्टर्स को हटाना चाहते हैं? यह क्रिया पूर्ववत् नहीं की जा सकती।",
@@ -2131,14 +2149,24 @@ document.addEventListener('DOMContentLoaded', () => {
 
                 if (!task.isExamForm && (task.isRepeating || descLower.includes('daily') || descLower.includes('routine task') || descLower.includes('revision daily'))) {
                     task.isRepeating = true;
-                    if (Array.isArray(task.repeatDays)) {
-                        task.repeatDays = Array.from(new Set(task.repeatDays.map(Number).filter(n => !isNaN(n) && n >= 0 && n <= 6)));
-                    } else if (descLower.includes('sunday')) {
-                        task.repeatDays = [0];
-                    } else {
-                        task.repeatDays = [];
+                    if (Array.isArray(task.cycleDays)) {
+                        task.cycleDays = Array.from(new Set(task.cycleDays.map(Number).filter(n => !isNaN(n) && n >= 0 && n <= 13))).sort((a, b) => a - b);
                     }
-                    task.frequency = task.repeatDays.length === 1 ? 'weekly' : (task.repeatDays.length >= 2 && task.repeatDays.length <= 6 ? 'custom' : 'daily');
+                    if (task.repeatMode === 'cycle14' && Array.isArray(task.cycleDays) && task.cycleDays.length > 0) {
+                        task.repeatMode = 'cycle14';
+                        task.repeatDays = Array.from(new Set(task.cycleDays.map(c => c % 7))).sort((a, b) => a - b);
+                        task.frequency = task.cycleDays.length === 14 ? 'daily' : 'cycle14';
+                    } else {
+                        task.repeatMode = 'weekly';
+                        if (Array.isArray(task.repeatDays)) {
+                            task.repeatDays = Array.from(new Set(task.repeatDays.map(Number).filter(n => !isNaN(n) && n >= 0 && n <= 6)));
+                        } else if (descLower.includes('sunday')) {
+                            task.repeatDays = [0];
+                        } else {
+                            task.repeatDays = [];
+                        }
+                        task.frequency = task.repeatDays.length === 1 ? 'weekly' : (task.repeatDays.length >= 2 && task.repeatDays.length <= 6 ? 'custom' : 'daily');
+                    }
                     if (isExplicitlyUndoneTask) {
                         task.status = 'Pending';
                         task.completed = false;
@@ -2588,17 +2616,23 @@ document.addEventListener('DOMContentLoaded', () => {
                     }
 
                     const stringifiedData = window.safeSetLocalStorageMainDbV212(DB_KEY, data);
-                    if (typeof window.saveFastBootSnapshotV233 === 'function') {
-                        window.saveFastBootSnapshotV233(data);
-                    }
-                    if (typeof window.mirrorOfflineStudyDataV273 === 'function') {
-                        window.mirrorOfflineStudyDataV273(stringifiedData);
-                    }
                     try {
                         if (window.AndroidSync && typeof window.AndroidSync.pushSnapshotJson === 'function' && stringifiedData) {
                             window.AndroidSync.pushSnapshotJson(stringifiedData);
                         }
                     } catch (_) {}
+                    // v2.19.0 Performance: Defer secondary offline/fast-boot mirrors off the hot click frame so scrolling & popups stay 60fps!
+                    const runDeferredMirrorsV219 = () => {
+                        try {
+                            if (typeof window.saveFastBootSnapshotV233 === 'function') window.saveFastBootSnapshotV233(data);
+                            if (typeof window.mirrorOfflineStudyDataV273 === 'function') window.mirrorOfflineStudyDataV273(stringifiedData);
+                        } catch (_) {}
+                    };
+                    if (typeof window.requestIdleCallback === 'function') {
+                        window.requestIdleCallback(runDeferredMirrorsV219, { timeout: 600 });
+                    } else {
+                        setTimeout(runDeferredMirrorsV219, 250);
+                    }
                     try {
                         if (typeof BroadcastChannel !== 'undefined') {
                             if (!window.__stTabSyncChannelV217) {
@@ -2627,7 +2661,21 @@ document.addEventListener('DOMContentLoaded', () => {
                             window.showUndoRibbonV272('इंटरनेट नहीं है — बदलाव बाद में sync होंगे', null, 'info');
                         }
                     } else if (typeof performCloudSync === 'function') {
-                        performCloudSync(true);
+                        // v2.19.0 Quota & Performance Shield: Coalesce rapid clicks into 1 cloud write (2.2s), or push immediately when forceImmediate=true!
+                        if (window.__stCloudPushTimerV219) {
+                            clearTimeout(window.__stCloudPushTimerV219);
+                            window.__stCloudPushTimerV219 = null;
+                        }
+                        if (forceImmediate) {
+                            performCloudSync(true);
+                        } else {
+                            window.__stCloudPushDirtyV219 = true;
+                            window.__stCloudPushTimerV219 = setTimeout(() => {
+                                window.__stCloudPushTimerV219 = null;
+                                window.__stCloudPushDirtyV219 = false;
+                                try { performCloudSync(true); } catch (_) {}
+                            }, 2200);
+                        }
                     }
                 } catch (err) {
                     console.warn("Storage auto-heal handled:", err);
@@ -2635,9 +2683,24 @@ document.addEventListener('DOMContentLoaded', () => {
             };
 
             executeSafeSave();
-        }, forceImmediate ? 0 : 120);
+        }, forceImmediate ? 0 : 140);
     };
     window.saveData = saveData;
+    if (typeof window !== 'undefined' && !window.__stCloudFlushOnHideV219) {
+        window.__stCloudFlushOnHideV219 = true;
+        const flushPendingCloudPushV219 = () => {
+            if (window.__stCloudPushDirtyV219) {
+                if (window.__stCloudPushTimerV219) {
+                    clearTimeout(window.__stCloudPushTimerV219);
+                    window.__stCloudPushTimerV219 = null;
+                }
+                window.__stCloudPushDirtyV219 = false;
+                try { if (typeof performCloudSync === 'function') performCloudSync(true); } catch (_) {}
+            }
+        };
+        document.addEventListener('visibilitychange', () => { if (document.hidden) flushPendingCloudPushV219(); });
+        window.addEventListener('pagehide', flushPendingCloudPushV219);
+    }
 
     // Cloud-First RAM + Instant Fast-Boot Read Cache Engine v2.18.33 (Zero Skeleton Refresh + Full Offline Support + Clean Logout/Reset Wipe)
     (function initCloudFirstStorageV222() {
@@ -2806,6 +2869,15 @@ let allCharts = {};
         safeInitialize(data.settings, 'showFillFormTab', false);
         safeInitialize(data.settings, 'showOtherTasksTab', false);
         safeInitialize(data.settings, 'enableMissedChapters', false);
+        if (window.__stIsFreshColdBootV219) {
+            try {
+                personalNotesSearchQuery = '';
+                ['search-input', 'exam-search-input', 'personal-notes-search-input', 'future-task-search-tab', 'url-search-input'].forEach(id => {
+                    const el = document.getElementById(id);
+                    if (el && 'value' in el) el.value = '';
+                });
+            } catch (_) {}
+        }
 
         // SPLASH SCREEN LOGIC (v2.7.3 Section 4: Instant <50ms open when offline or cached)
         const splash = document.getElementById('app-splash-screen');
@@ -3366,9 +3438,12 @@ let allCharts = {};
         const currentDayIndex = todayDateObj.getDay(); // 0 = Sun, 1 = Mon...
 
         (data.otherTasks || []).forEach(task => {
-            // Check if repeating AND repeats on today's specific day (empty repeatDays = daily) AND is not excluded for today
-            const shouldRepeatToday = task.isRepeating && 
-                                      (!Array.isArray(task.repeatDays) || task.repeatDays.length === 0 || task.repeatDays.map(Number).includes(currentDayIndex));
+            // v2.19.0: Supports BOTH 7-day weekly and 14-day routine cycle repeat schedules!
+            const shouldRepeatToday = task.isRepeating && (
+                (window.stRoutineCycleV219 && typeof window.stRoutineCycleV219.matchesRepeatSchedule === 'function')
+                    ? window.stRoutineCycleV219.matchesRepeatSchedule(task, todayDateObj)
+                    : (!Array.isArray(task.repeatDays) || task.repeatDays.length === 0 || task.repeatDays.map(Number).includes(currentDayIndex))
+            );
             
             // Check if specifically deleted for today
             const isDeletedForToday = task.deletedInstances && task.deletedInstances.includes(todayStr);
@@ -7975,14 +8050,14 @@ let allCharts = {};
                                     <span class="text-xs font-extrabold text-indigo-800 dark:text-indigo-200">🏛️ Government Jobs + Entrance/Degree Prompt</span>
                                     <button type="button" onclick="window.copyMcpPresetFieldValV217(document.getElementById('mcp-prompt-govt-auto').value, this)" class="px-2.5 py-1 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-[11px] font-bold cursor-pointer active:scale-95">📋 Copy</button>
                                 </div>
-                                <textarea id="mcp-prompt-govt-auto" readonly rows="4" class="w-full text-[11px] font-mono bg-white/90 dark:bg-slate-900/80 p-2 rounded-lg border border-indigo-200/80 dark:border-indigo-800/60 text-slate-700 dark:text-slate-200 resize-none">First call get_ai_instructions, read my Personal Notes (🤖 AI Instructions & Eligibility — never save to AI Memory), then call check_job_aggregator_urls to open ALL saved links across ALL subfolders of 🤖 AI Instructions + search broader authentic .gov.in/.nic.in portals. Also call get_exams_and_history(filter="all", jobSector="govt") and get_selected_rejected_recruitments(jobSector="govt") to avoid duplicates & rejected entries. MANDATORILY search BOTH Government Jobs AND eligible Entrance/Qualification Degree/Diploma exams (D.El.Ed, B.Ed, CTET, STET, ITI, Polytechnic, Apprenticeships). Add every eligible form via add_upcoming_exam_form with MANDATORY Salary/Pay Scale (or Future Pay Scale for degree/entrance), Qualification, Selection Process, Fee, Advt No., Syllabus & Official URL.</textarea>
+                                <textarea id="mcp-prompt-govt-auto" readonly rows="4" class="w-full text-[11px] font-mono bg-white/90 dark:bg-slate-900/80 p-2 rounded-lg border border-indigo-200/80 dark:border-indigo-800/60 text-slate-700 dark:text-slate-200 resize-none">FIRST STEP (MANDATORY): Call separate_govt_private_recruitments(action="fix") so ZERO Private jobs remain mixed in Government Jobs (and NEVER mix Govt & Private again!). Then call get_ai_instructions, read my Personal Notes (🤖 AI Instructions & Eligibility — never save to AI Memory), call check_job_aggregator_urls across ALL subfolders of 🤖 AI Instructions + search broader authentic .gov.in/.nic.in portals. Also call get_exams_and_history(filter="all", jobSector="govt") and get_selected_rejected_recruitments(jobSector="govt") to avoid duplicates & rejected entries. MANDATORILY search BOTH Government Jobs AND eligible Entrance/Qualification Degree/Diploma exams (D.El.Ed, B.Ed, CTET, STET, ITI, Polytechnic, Apprenticeships). Add every eligible Govt form ONLY via add_upcoming_exam_form with MANDATORY Salary/Pay Scale (or Future Pay Scale for degree/entrance), Qualification, Selection Process, Fee, Advt No., Syllabus & Official URL.</textarea>
                             </div>
                             <div class="p-3.5 rounded-xl bg-teal-50/60 dark:bg-teal-950/30 border border-teal-200 dark:border-teal-800/70 space-y-2">
                                 <div class="flex items-center justify-between gap-2">
                                     <span class="text-xs font-extrabold text-teal-800 dark:text-teal-200">🏢 Private Jobs + Career Programs Prompt</span>
                                     <button type="button" onclick="window.copyMcpPresetFieldValV217(document.getElementById('mcp-prompt-private-auto').value, this)" class="px-2.5 py-1 rounded-lg bg-teal-600 hover:bg-teal-700 text-white text-[11px] font-bold cursor-pointer active:scale-95">📋 Copy</button>
                                 </div>
-                                <textarea id="mcp-prompt-private-auto" readonly rows="4" class="w-full text-[11px] font-mono bg-white/90 dark:bg-slate-900/80 p-2 rounded-lg border border-teal-200/80 dark:border-teal-800/60 text-slate-700 dark:text-slate-200 resize-none">First call get_ai_instructions, read my Personal Notes (eligibility, skills, location — never save to AI Memory), then call check_job_aggregator_urls to open ALL saved links across ALL subfolders of 🤖 AI Instructions + search broader reputable company career portals (TCS, Infosys, Wipro, HCL, HDFC, ICICI, L&T, Tata, Reliance, Jio, etc. — zero fake consultancies or fee-demanding scams). Also call get_private_jobs(section="all") + get_selected_rejected_recruitments(jobSector="private") to skip duplicates & rejected jobs. Include authentic Private Jobs, Corporate Apprenticeships & verified Skill/Career Programs. Add ONLY via add_private_job with MANDATORY Salary/CTC (or Stipend), Company Name, Location, Work Mode, Experience, Qualification, Selection Process, Syllabus/Skills, full Govt-grade structured Notes & official apply URL.</textarea>
+                                <textarea id="mcp-prompt-private-auto" readonly rows="4" class="w-full text-[11px] font-mono bg-white/90 dark:bg-slate-900/80 p-2 rounded-lg border border-teal-200/80 dark:border-teal-800/60 text-slate-700 dark:text-slate-200 resize-none">FIRST STEP (MANDATORY): Call separate_govt_private_recruitments(action="fix") so ZERO Private jobs remain mixed in Government Jobs (and NEVER mix Govt & Private again!). Then call get_ai_instructions, read my Personal Notes (eligibility, skills, location — never save to AI Memory), call check_job_aggregator_urls across ALL subfolders of 🤖 AI Instructions + search broader reputable company career portals (TCS, Infosys, Wipro, HCL, HDFC, ICICI, L&T, Tata, Reliance, Jio, etc. — zero fake consultancies or fee-demanding scams). Also call get_private_jobs(section="all") + get_selected_rejected_recruitments(jobSector="private") to skip duplicates & rejected jobs. Include authentic Private Jobs, Corporate Apprenticeships & verified Skill/Career Programs. Add ONLY via add_private_job with MANDATORY Salary/CTC (or Stipend), Company Name, Location, Work Mode, Experience, Qualification, Selection Process, Syllabus/Skills, full Govt-grade structured Notes & official apply URL.</textarea>
                             </div>
                         </div>
                     </div>
@@ -12921,7 +12996,10 @@ let allCharts = {};
             );
 
             if (task.isRepeating) {
-                if (Array.isArray(task.repeatDays) && task.repeatDays.length > 0 && !task.repeatDays.map(Number).includes(todayWeekday)) return false;
+                const matchesToday = (window.stRoutineCycleV219 && typeof window.stRoutineCycleV219.matchesRepeatSchedule === 'function')
+                    ? window.stRoutineCycleV219.matchesRepeatSchedule(task, todayStr)
+                    : (!Array.isArray(task.repeatDays) || task.repeatDays.length === 0 || task.repeatDays.map(Number).includes(todayWeekday));
+                if (!matchesToday) return false;
                 return true; // Show both pending and completed-today repeating tasks (completed ones render in green!)
             } else {
                 return (task.date === todayStr && (task.status === 'Pending' || isTaskUndone || doneToday)) || doneToday;
@@ -13736,33 +13814,79 @@ let allCharts = {};
         renderFillFormTab();
     };
 
+    window.currentFillFormSectorV219 = window.currentFillFormSectorV219 || 'govt';
+    window.setFillFormSectorV219 = (sec) => {
+        window.currentFillFormSectorV219 = sec === 'private' ? 'private' : 'govt';
+        renderFillFormTab();
+    };
+
     const renderFillFormTab = () => {
         const container = document.getElementById('fill-form-container');
         if(!container) return;
         if (data.settings.showFillFormTab === false) {
-            container.innerHTML = renderDisabledFeatureCardHTML('Fill Form Tab', 'डैशबोर्ड पर अपकमिंग रिक्रूटमेंट फॉर्म टैब अभी बंद है।', 'settings-fillform-toggle', 'rose');
-            if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
+            container.innerHTML = renderDisabledFeatureCardHTML('Fill Form Tab', 'डैशबोर्ड पर चयनित फॉर्म (Fill Form) टैब अभी बंद है।', 'settings-fillform-toggle', 'rose');
+            if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons({ root: container });
             return;
         }
         const todayStr = getLocalDateString();
+        const isHiFill = typeof window.isAppHindiModeV306 === 'function' ? window.isAppHindiModeV306() : false;
+        const normSec = (typeof window.normalizeJobSectorClientV244 === 'function')
+            ? window.normalizeJobSectorClientV244
+            : (v) => String(v || '').toLowerCase().trim() === 'private' ? 'private' : 'govt';
 
-        const recruitmentSplit = typeof window.autoMoveExpiredRecruitmentsClientV274 === 'function'
-            ? window.autoMoveExpiredRecruitmentsClientV274(data, todayStr)
-            : null;
-        let examForms = recruitmentSplit && Array.isArray(recruitmentSplit.activeItems)
-            ? recruitmentSplit.activeItems.filter(task => !(task.deletedInstances && task.deletedInstances.includes(todayStr)))
-            : (data.otherTasks || []).filter(task => {
-                if (!task.isExamForm) return false;
-                if (task.status === 'Completed' || task.status === 'Deleted') return false;
-                if (task.deletedInstances && task.deletedInstances.includes(todayStr)) return false;
-                return true;
-            });
+        // v2.19.0: Home "Fill Form" shows ONLY Selected Recruitments, strictly split into Government & Private tabs!
+        const allSelectedRaw = Array.isArray(data.selectedRecruitments) ? data.selectedRecruitments : [];
+        const mapSelectedToCard = (item) => ({
+            id: item.id,
+            sourceTaskId: item.sourceTaskId || item.id,
+            jobSector: normSec(item.jobSector || item.sector),
+            companyName: item.companyName || '',
+            jobLocation: item.jobLocation || '',
+            workMode: item.workMode || '',
+            experienceRequired: item.experienceRequired || '',
+            authenticityVerified: Boolean(item.authenticityVerified),
+            description: item.name || item.description || 'Selected Recruitment',
+            name: item.name || item.description || 'Selected Recruitment',
+            title: item.name || item.description || 'Selected Recruitment',
+            date: item.lastDate || item.formEndDate || todayStr,
+            dueDate: item.lastDate || item.formEndDate || todayStr,
+            isExamForm: true,
+            formStartDate: item.formStartDate || item.startDate || '',
+            formEndDate: item.formEndDate || item.lastDate || todayStr,
+            expectedExamDate: item.expectedExamDate || '',
+            isExpectedDateEstimated: Boolean(item.isExpectedDateEstimated),
+            mode: item.mode || 'Online',
+            priorityLevel: item.priorityLevel || item.priority || 'normal',
+            priority: item.priority || item.priorityLevel || 'normal',
+            advtNo: item.advtNo || '',
+            fee: item.fee || '',
+            totalPosts: item.totalPosts,
+            eligibilityPercent: item.eligibilityPercent,
+            eligibility: item.eligibility,
+            qualification: item.qualification || '',
+            selectionProcess: item.selectionProcess || '',
+            ageLimit: item.ageLimit || '',
+            department: item.department || item.organization || '',
+            salary: item.salary || '',
+            syllabus: item.syllabus || '',
+            officialUrl: item.officialUrl || '',
+            formNotes: item.formNotes || item.notes || '',
+            notes: item.notes || item.formNotes || '',
+            aiModel: item.aiModel || 'Manual / User',
+            aiUpdates: Array.isArray(item.aiUpdates) ? item.aiUpdates : [],
+            createdAt: item.createdAt || item.triagedAt || item.updatedAt,
+            updatedAt: item.updatedAt || item.triagedAt || item.createdAt
+        });
 
-        // Same real filters/sorts as the Exams page.
+        const govtSelected = allSelectedRaw.filter(it => normSec(it?.jobSector || it?.sector) === 'govt').map(mapSelectedToCard);
+        const privSelected = allSelectedRaw.filter(it => normSec(it?.jobSector || it?.sector) === 'private').map(mapSelectedToCard);
+
+        const activeFillSector = window.currentFillFormSectorV219 === 'private' ? 'private' : 'govt';
+        let examForms = activeFillSector === 'private' ? privSelected : govtSelected;
+
         const fillFormSortMode = window.currentFillFormSortMode || 'nearest_date';
         examForms = window.sortExamItems(examForms, fillFormSortMode, true);
 
-        const isHiFill = typeof window.isAppHindiModeV306 === 'function' ? window.isAppHindiModeV306() : false;
         const fillSortOptions = [
             { value: 'nearest_date', icon: '📅', text: isHiFill ? 'नज़दीकी तारीख पहले' : 'Nearest Date First' },
             { value: 'most_posts', icon: '👥', text: isHiFill ? 'सबसे ज़्यादा पद वाला पहले' : 'Most Posts First' },
@@ -13774,22 +13898,38 @@ let allCharts = {};
             { value: 'online', icon: '🌐', text: isHiFill ? 'ऑनलाइन' : 'Online' },
             { value: 'offline', icon: '🏢', text: isHiFill ? 'ऑफलाइन' : 'Offline' }
         ];
-        const sortBarHtml = `<div class=\"flex items-center justify-between gap-2 mb-3 flex-wrap\">
-            <label for=\"fill-form-sort-select\" class=\"text-xs font-bold text-gray-500 dark:text-gray-400 flex items-center gap-1 shrink-0\"><i data-lucide=\"arrow-up-down\" class=\"w-3.5 h-3.5 text-primary\"></i> <span>Sort:</span></label>
-            <div class=\"flex flex-col items-end gap-0.5 shrink-0\">
-                <select id=\"fill-form-sort-select\" onchange=\"window.setFillFormSortMode(this.value)\" class=\"px-3 py-2 text-xs sm:text-sm font-bold bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-gray-800 dark:text-gray-200 focus:ring-2 focus:ring-primary outline-none transition-all cursor-pointer shadow-sm\">
-                    ${fillSortOptions.map(o => `<option value=\"${o.value}\" ${o.value === fillFormSortMode ? 'selected' : ''}>${o.icon} ${o.text}</option>`).join('')}
+
+        const sectorTabsHtml = `<div class="flex flex-wrap items-center justify-between gap-2.5 mb-3 pb-2.5 border-b border-rose-200/70 dark:border-rose-800/50">
+            <div class="inline-flex items-center p-1 rounded-xl bg-white/90 dark:bg-gray-900/80 border border-rose-200 dark:border-rose-800/70 shadow-xs" role="tablist" aria-label="Selected Fill Form Sector Tabs">
+                <button type="button" role="tab" aria-selected="${activeFillSector === 'govt'}" onclick="window.setFillFormSectorV219('govt')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold flex items-center gap-1.5 transition-all ${activeFillSector === 'govt' ? 'bg-indigo-600 text-white shadow-sm' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800'}">
+                    <span>🏛️ ${isHiFill ? 'सरकारी (Government)' : 'Government'}</span>
+                    <span class="px-1.5 py-0.5 rounded-full text-[10px] font-black ${activeFillSector === 'govt' ? 'bg-white/25 text-white' : 'bg-indigo-100 dark:bg-indigo-900/50 text-indigo-700 dark:text-indigo-300'}">${govtSelected.length}</span>
+                </button>
+                <button type="button" role="tab" aria-selected="${activeFillSector === 'private'}" onclick="window.setFillFormSectorV219('private')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-extrabold flex items-center gap-1.5 transition-all ${activeFillSector === 'private' ? 'bg-teal-600 text-white shadow-sm' : 'text-gray-600 dark:text-gray-300 hover:bg-gray-100 dark:hover:bg-gray-800'}">
+                    <span>🏢 ${isHiFill ? 'प्राइवेट (Private)' : 'Private'}</span>
+                    <span class="px-1.5 py-0.5 rounded-full text-[10px] font-black ${activeFillSector === 'private' ? 'bg-white/25 text-white' : 'bg-teal-100 dark:bg-teal-900/50 text-teal-700 dark:text-teal-300'}">${privSelected.length}</span>
+                </button>
+            </div>
+            <div class="flex items-center gap-2 shrink-0">
+                <label for="fill-form-sort-select" class="text-[11px] font-bold text-gray-500 dark:text-gray-400 hidden sm:flex items-center gap-1"><i data-lucide="arrow-up-down" class="w-3.5 h-3.5 text-primary"></i></label>
+                <select id="fill-form-sort-select" onchange="window.setFillFormSortMode(this.value)" class="px-2.5 py-1.5 text-xs font-bold bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-xl text-gray-800 dark:text-gray-200 focus:ring-2 focus:ring-primary outline-none transition-all cursor-pointer shadow-xs">
+                    ${fillSortOptions.map(o => `<option value="${o.value}" ${o.value === fillFormSortMode ? 'selected' : ''}>${o.icon} ${o.text}</option>`).join('')}
                 </select>
-                <span id=\"fill-form-sort-basis\" class=\"text-[10px] text-gray-400 dark:text-gray-500 font-medium\">${window.getSortBasisLabel(fillFormSortMode)}</span>
             </div>
         </div>`;
 
-        if(examForms.length === 0) {
-            container.innerHTML = sortBarHtml + `<div class=\"text-center py-8 text-rose-400/70\"><i data-lucide=\"file-x\" class=\"w-12 h-12 mx-auto mb-2 opacity-50\"></i><p class=\"font-bold\">No Upcoming Recruitment.</p></div>`;
+        if (examForms.length === 0) {
+            const emptyTitle = activeFillSector === 'private'
+                ? (isHiFill ? 'कोई चयनित (Selected) प्राइवेट जॉब नहीं है।' : 'No Selected Private Jobs to Fill.')
+                : (isHiFill ? 'कोई चयनित (Selected) सरकारी भर्ती नहीं है।' : 'No Selected Government Recruitments to Fill.');
+            const emptyHint = isHiFill
+                ? 'Career पेज के Upcoming टैब में किसी भी भर्ती को Select करें — वह यहाँ तुरंत दिखेगी।'
+                : 'Select any recruitment in Career → Upcoming and it will appear here ready to fill.';
+            container.innerHTML = sectorTabsHtml + `<div class="text-center py-8 px-4 text-rose-500/80 dark:text-rose-300/80"><i data-lucide="bookmark-check" class="w-11 h-11 mx-auto mb-2 opacity-45"></i><p class="font-extrabold text-sm">${emptyTitle}</p><p class="text-xs text-gray-500 dark:text-gray-400 mt-1">${emptyHint}</p></div>`;
         } else {
-            container.innerHTML = sortBarHtml + `<div class=\"space-y-3\">${examForms.map(t => generateExamFormCardHTML(t)).join('')}</div>`;
+            container.innerHTML = sectorTabsHtml + `<div class="space-y-3">${examForms.map(t => generateExamFormCardHTML(t, { isSelected: true })).join('')}</div>`;
         }
-        if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons();
+        if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons({ root: container });
     };
 
     const renderOtherTasksTab = () => {
@@ -13826,7 +13966,10 @@ let allCharts = {};
                 ((task.status === 'Completed' || task.completed === true) && String(task.date || '').slice(0, 10) === todayStr)
             );
             if (task.isRepeating) {
-                if (Array.isArray(task.repeatDays) && task.repeatDays.length > 0 && !task.repeatDays.map(Number).includes(todayDay)) return false;
+                const matchesTodayTab = (window.stRoutineCycleV219 && typeof window.stRoutineCycleV219.matchesRepeatSchedule === 'function')
+                    ? window.stRoutineCycleV219.matchesRepeatSchedule(task, todayStr)
+                    : (!Array.isArray(task.repeatDays) || task.repeatDays.length === 0 || task.repeatDays.map(Number).includes(todayDay));
+                if (!matchesTodayTab) return false;
                 shouldShow = true; // Stay visible in green when completed today!
             } else {
                 shouldShow = (task.date === todayStr && (task.status === 'Pending' || isTaskUndoneTab || doneTodayTab)) || doneTodayTab;
@@ -16740,24 +16883,43 @@ const getStatusClass = (status) => ({ 'Completed': 'bg-green-500/20 text-green-7
         const today = getLocalDateString();
         const nowMs = Date.now();
 
-        // v2.18.16 + v2.18.44: Single-source-of-truth canonical state for ALL 8 Career filter badges & BOTH sectors (Mobile + PC)
+        // v2.18.16 + v2.19.0: Atomic single-source-of-truth Career filter badges — ALWAYS reads LIVE sector & guards against transient 45->0 hydration flashes!
         const syncExamFilterBadgesV218 = (preState = null) => {
-            const st = preState || (typeof window.getCanonicalExamFilterStateV218 === 'function'
-                ? window.getCanonicalExamFilterStateV218(data, getLocalDateString(), activeCareerSector)
-                : null);
+            const liveSector = (typeof window.normalizeJobSectorClientV244 === 'function')
+                ? window.normalizeJobSectorClientV244(window.currentCareerSectorV244)
+                : (window.currentCareerSectorV244 === 'private' ? 'private' : 'govt');
+            const usePreState = preState && preState.counts && (!preState.activeSector || preState.activeSector === liveSector);
+            const st = usePreState
+                ? preState
+                : (typeof window.getCanonicalExamFilterStateV218 === 'function'
+                    ? window.getCanonicalExamFilterStateV218(data, getLocalDateString(), liveSector)
+                    : null);
             if (!st || !st.counts) return st;
+
+            const sumCounts = (st.counts.upcoming_forms || 0) + (st.counts.selected_recruitments || 0) + (st.counts.rejected_recruitments || 0) + (st.counts.all || 0);
+            const activeSectorTotal = Number(st.sectorTotals?.[liveSector] || 0);
+            window.__stLastGoodCareerBadgesV219 = window.__stLastGoodCareerBadgesV219 || {};
+
+            // Hydration Glitch Guard: never flash valid sidebar counts to 0 if sectorTotal > 0 or during mid-boot hydration!
+            if (sumCounts === 0 && (activeSectorTotal > 0 || window.__stBootHydrating) && window.__stLastGoodCareerBadgesV219[liveSector]) {
+                return window.__stLastGoodCareerBadgesV219[liveSector];
+            }
+            if (sumCounts > 0 || activeSectorTotal === 0) {
+                window.__stLastGoodCareerBadgesV219[liveSector] = st;
+            }
+
             const setBadge = (id, val) => {
                 const el = document.getElementById(id);
                 if (el) el.textContent = String(val);
             };
-            setBadge('badge-count-upcoming-forms', st.counts.upcoming_forms);
+            setBadge('badge-count-upcoming-forms', st.counts.upcoming_forms || 0);
             setBadge('badge-count-selected-recruitments', st.counts.selected_recruitments || 0);
             setBadge('badge-count-rejected-recruitments', st.counts.rejected_recruitments || 0);
-            setBadge('badge-count-all', st.counts.all);
-            setBadge('badge-count-applied', st.counts.applied);
-            setBadge('badge-count-upcoming', st.counts.upcoming);
-            setBadge('badge-count-in-process', st.counts.in_process);
-            setBadge('badge-count-history', st.counts.history);
+            setBadge('badge-count-all', st.counts.all || 0);
+            setBadge('badge-count-applied', st.counts.applied || 0);
+            setBadge('badge-count-upcoming', st.counts.upcoming || 0);
+            setBadge('badge-count-in-process', st.counts.in_process || 0);
+            setBadge('badge-count-history', st.counts.history || 0);
             if (st.sectorTotals) {
                 setBadge('career-sector-count-govt', st.sectorTotals.govt || 0);
                 setBadge('career-sector-count-private', st.sectorTotals.private || 0);
@@ -22458,9 +22620,24 @@ window.restorePreResetBackup = restorePreResetBackup;
                 };
             }
 
+            // v2.19.0: Mount Dual-Mode 7-Day Weekly + 14-Day Routine Cycle Picker inside #other-task-dual-picker-mount
+            const dualMount = document.getElementById('other-task-dual-picker-mount');
+            const isHiTaskModal = typeof window.isAppHindiModeV306 === 'function' ? window.isAppHindiModeV306() : false;
+            const editTaskObjV219 = editTaskId
+                ? ((data.otherTasks || []).find(t => t.id === editTaskId) || (data.postponedOtherTasks || []).find(t => t.id === editTaskId) || null)
+                : null;
+            if (dualMount && window.stRoutineCycleV219) {
+                dualMount.innerHTML = window.stRoutineCycleV219.renderDualDayPickerHtml('ot', {
+                    isHi: isHiTaskModal,
+                    repeatMode: editTaskObjV219?.repeatMode || 'weekly',
+                    repeatDays: editTaskObjV219?.repeatDays || [],
+                    cycleDays: editTaskObjV219?.cycleDays || []
+                });
+            }
+
             // Edit Mode Pre-fill
             if (editTaskId) {
-                const task = (data.otherTasks || []).find(t => t.id === editTaskId) || (data.postponedOtherTasks || []).find(t => t.id === editTaskId);
+                const task = editTaskObjV219;
                 if (task) {
                     modalTitle.textContent = "Edit Task";
                     descInput.value = task.description;
@@ -22473,14 +22650,8 @@ window.restorePreResetBackup = restorePreResetBackup;
                     if (task.isRepeating) {
                         repeatCheckbox.checked = true;
                         if (dayContainer) dayContainer.style.display = 'block';
-                        if (task.repeatDays) {
-                            task.repeatDays.forEach(dayIndex => {
-                                const btn = document.querySelector(`.day-selector-btn[data-day="${dayIndex}"]`);
-                                if (btn) {
-                                    btn?.classList?.add('bg-indigo-600', 'text-white', 'active');
-                                    btn?.classList?.remove('bg-white', 'dark:bg-gray-900');
-                                }
-                            });
+                        if (window.stRoutineCycleV219) {
+                            window.stRoutineCycleV219.setPickerState('ot', task.repeatMode || 'weekly', task.repeatDays || [], task.cycleDays || []);
                         }
                     }
                 }
@@ -22562,21 +22733,36 @@ window.restorePreResetBackup = restorePreResetBackup;
                 return;
             }
 
+            let selectedRepeatMode = 'weekly';
             let selectedRepeatDays = [];
+            let selectedCycleDays = [];
             if (isTaskRepeating) {
-                const activeButtons = document.querySelectorAll('.day-selector-btn.active');
-                activeButtons.forEach(btn => {
-                    selectedRepeatDays.push(parseInt(btn.dataset.day));
-                });
-                if (selectedRepeatDays.length === 0) {
+                if (window.stRoutineCycleV219 && typeof window.stRoutineCycleV219.readPickerState === 'function') {
+                    const dp = window.stRoutineCycleV219.readPickerState('ot');
+                    selectedRepeatMode = dp.repeatMode;
+                    selectedRepeatDays = dp.repeatDays;
+                    selectedCycleDays = dp.cycleDays;
+                } else {
+                    const activeButtons = document.querySelectorAll('.day-selector-btn.active');
+                    activeButtons.forEach(btn => {
+                        selectedRepeatDays.push(parseInt(btn.dataset.day));
+                    });
+                }
+                const pickedCount = selectedRepeatMode === 'cycle14' ? selectedCycleDays.length : selectedRepeatDays.length;
+                if (pickedCount === 0) {
                     alert('कृपया दोहराने के लिए कम से कम एक दिन चुनें।');
                     return;
+                }
+                if (selectedRepeatMode === 'cycle14') {
+                    selectedRepeatDays = Array.from(new Set(selectedCycleDays.map(c => c % 7))).sort((a, b) => a - b);
                 }
             }
 
             const computedFrequency = !isTaskRepeating
                 ? 'once'
-                : (selectedRepeatDays.length === 1 ? 'weekly' : (selectedRepeatDays.length >= 2 && selectedRepeatDays.length <= 6 ? 'custom' : 'daily'));
+                : (selectedRepeatMode === 'cycle14'
+                    ? (selectedCycleDays.length === 14 ? 'daily' : 'cycle14')
+                    : (selectedRepeatDays.length === 1 ? 'weekly' : (selectedRepeatDays.length >= 2 && selectedRepeatDays.length <= 6 ? 'custom' : 'daily')));
 
             // High Performance Data Object
             if (editId) {
@@ -22592,7 +22778,9 @@ window.restorePreResetBackup = restorePreResetBackup;
                     taskToEdit.subjectName = taskTag || 'Other Task';
                     taskToEdit.subject = taskTag || 'Other Task';
                     taskToEdit.isRepeating = isTaskRepeating;
+                    taskToEdit.repeatMode = selectedRepeatMode;
                     taskToEdit.repeatDays = selectedRepeatDays;
+                    taskToEdit.cycleDays = selectedCycleDays;
                     taskToEdit.frequency = computedFrequency;
                     taskToEdit.priority = isHighPriority;
                     taskToEdit.priorityLevel = isHighPriority ? 'high' : 'normal';
@@ -22639,7 +22827,9 @@ window.restorePreResetBackup = restorePreResetBackup;
                     isCompleted: false,
                     completedDate: null,
                     isRepeating: isTaskRepeating,
+                    repeatMode: selectedRepeatMode,
                     repeatDays: selectedRepeatDays,
+                    cycleDays: selectedCycleDays,
                     frequency: computedFrequency,
                     lastCompletedDate: null,
                     deletedInstances: [],

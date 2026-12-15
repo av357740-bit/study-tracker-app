@@ -110,8 +110,8 @@
 // app-1.js compares this value with the live server (/api/version) and forces
 // a cache-busting reload if a deploy ever leaves an older cached build behind.
 // ============================================================================
-window.ST_APP_VERSION = '2.18.48';
-window.ST_BUILD_ID = '2.18.48';
+window.ST_APP_VERSION = '2.19.0';
+window.ST_BUILD_ID = '2.19.0';
 window.escapeHtml = window.escapeHtml || function(str) {
     return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 };
@@ -135,7 +135,7 @@ var escapeHtml = window.escapeHtml;
 })();
 </script>
 <title>Study Tracker</title>
-<meta name="description" content="Digital Study Tracker, Routine Planner & AI ClassMate Smart Alarm with Cloud Sync">
+<meta name="description" content="Digital Study Tracker, Routine Planner, Official Clock & Study Alerts with Cloud Sync">
 
 <!-- PWA & Mobile Web App Theme Colors (White #ffffff for Light, #05041A for Dark) -->
 <meta name="theme-color" id="theme-color-meta" content="#ffffff">
@@ -232,11 +232,11 @@ var escapeHtml = window.escapeHtml;
 
 <!-- OpenGraph & Social Cards -->
 <meta property="og:title" content="Study Tracker">
-<meta property="og:description" content="Digital Study Tracker, Routine Planner & AI ClassMate Smart Alarm with Cloud Sync">
+<meta property="og:description" content="Digital Study Tracker, Routine Planner, Official Clock & Study Alerts with Cloud Sync">
 <meta property="og:image" content="/icon-512.png">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:title" content="Study Tracker">
-<meta name="twitter:description" content="Digital Study Tracker, Routine Planner & AI ClassMate Smart Alarm with Cloud Sync">
+<meta name="twitter:description" content="Digital Study Tracker, Routine Planner, Official Clock & Study Alerts with Cloud Sync">
 <meta name="twitter:image" content="/icon-512.png">
 
 <!-- Apple-specific meta tags for Add to Home Screen -->
@@ -268,10 +268,10 @@ var escapeHtml = window.escapeHtml;
 <script src="https://cdn.jsdelivr.net/npm/marked@15.0.7/marked.min.js" async></script>
 
 <!-- Global Polyfills & Safety Guards (Ensures zero ReferenceErrors across all browsers, test runners & contexts) -->
-<script src="/app-1.js?v=2.18.48&b=2236"></script>
+<script src="/app-1.js?v=2.19.0&b=2237"></script>
 
 <!-- Firebase Modular SDK for Persistent Cloud Firestore & Auth (Async module so gstatic network never delays first paint!) -->
-<script type="module" async src="/firebase-boot.js?v=2.18.48&b=2236"></script>
+<script type="module" async src="/firebase-boot.js?v=2.19.0&b=2237"></script>
 
 <!-- Google Fonts (Non-blocking async load with instant fallback) -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1897,7 +1897,7 @@ var escapeHtml = window.escapeHtml;
         <nav class="flex-grow p-4 space-y-2 no-scrollbar overflow-y-auto">
             <button data-page="home" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-lg font-semibold text-base"><i data-lucide="home" class="w-5 h-5"></i> <span data-translate="home">Home</span></button>
             <button data-page="subjects" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-lg font-semibold text-base"><i data-lucide="book-open" class="w-5 h-5"></i> <span data-translate="subjects">Subjects</span></button>
-            <button data-page="classmate" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-lg font-semibold text-base"><i data-lucide="bell-ring" class="w-5 h-5 text-indigo-500"></i> <span data-translate="ai_classmate">AI ClassMate</span></button>
+            <button data-page="classmate" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-lg font-semibold text-base"><i data-lucide="bell-ring" class="w-5 h-5 text-indigo-500"></i> <span data-translate="ai_classmate">Study Alerts</span></button>
             <button data-page="clock" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-lg font-semibold text-base"><i data-lucide="clock" class="w-5 h-5 text-amber-500"></i> <span>Clock</span></button>
             <button data-page="exams" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-lg font-semibold text-base"><i data-lucide="briefcase" class="w-5 h-5"></i> <span data-translate="career">Career</span></button>
             <button data-page="url" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-lg font-semibold text-base"><i data-lucide="globe" class="w-5 h-5"></i> <span>URL</span></button>
@@ -2229,30 +2229,48 @@ var escapeHtml = window.escapeHtml;
                         </div>
                     </div>
 
-                    <!-- S9: Compact Header with 3-Line Sidebar Trigger on Left + Add & Test Icon Buttons in Top-Right Corner -->
-                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-indigo-200/80 dark:border-indigo-900/60 p-3 sm:p-3.5 shadow-sm">
+                    <!-- S9 + v2.19.0: Study Alerts & Class Schedules Header with Top Master On/Off Toggle -->
+                    <div class="bg-white dark:bg-slate-900 rounded-2xl border border-indigo-200/80 dark:border-indigo-900/60 p-3 sm:p-3.5 shadow-sm space-y-2.5">
                         <div class="flex items-center justify-between gap-2">
                             <div class="flex items-center gap-2.5 min-w-0">
-                                <button type="button" id="classmate-sidebar-trigger" onclick="window.openClassMateSidebarV215 && window.openClassMateSidebarV215()" class="p-2 bg-slate-100 dark:bg-slate-800 rounded-xl shadow-xs border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 shrink-0 cursor-pointer" title="श्रेणी मेनू खोलें" aria-label="Open ClassMate Categories">
+                                <button type="button" id="classmate-sidebar-trigger" onclick="window.openClassMateSidebarV215 && window.openClassMateSidebarV215()" class="p-2 bg-slate-100 dark:bg-slate-800 rounded-xl shadow-xs border border-slate-200 dark:border-slate-700 hover:bg-slate-200 dark:hover:bg-slate-700 shrink-0 cursor-pointer" title="श्रेणी मेनू खोलें" aria-label="Open Study Alerts Categories">
                                     <i data-lucide="menu" class="w-5 h-5 text-indigo-600 dark:text-indigo-400"></i>
                                 </button>
                                 <div class="min-w-0">
                                     <div class="flex items-center gap-1.5 flex-wrap">
-                                        <h2 class="text-base sm:text-lg font-black text-slate-900 dark:text-white whitespace-nowrap">AI ClassMate</h2>
+                                        <h2 class="text-sm sm:text-lg font-black text-slate-900 dark:text-white leading-tight">Study Alerts &amp; Class Schedules</h2>
                                         <span id="classmate-active-count-badge" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-indigo-100 dark:bg-indigo-950/80 text-indigo-700 dark:text-indigo-300 border border-indigo-300 dark:border-indigo-800 whitespace-nowrap">0 Active</span>
                                         <span id="classmate-page-perm-chip" class="hidden sm:inline-block px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border border-slate-300 dark:border-indigo-700 whitespace-nowrap">Notifications: —</span>
                                     </div>
-                                    <p id="cm-page-subtitle" class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">सक्रिय दृश्य: All</p>
+                                    <p id="cm-page-subtitle" class="text-[11px] text-slate-500 dark:text-slate-400 mt-0.5 truncate">स्टडी अलर्ट्स व क्लास शेड्यूल • Official Clock से अलग</p>
                                 </div>
                             </div>
                             <div class="flex items-center gap-1.5 shrink-0">
-                                <button type="button" id="classmate-test-alarm-btn" onclick="window.triggerClassMateTestAlarmV304(3)" class="px-2.5 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 text-rose-600 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-xs font-extrabold flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap" title="टेस्ट अलार्म बजाएँ">
+                                <button type="button" id="classmate-test-alarm-btn" onclick="window.triggerClassMateTestAlarmV304(3)" class="px-2.5 py-2 rounded-xl bg-rose-50 dark:bg-rose-950/50 hover:bg-rose-100 text-rose-600 dark:text-rose-300 border border-rose-200 dark:border-rose-800 text-xs font-extrabold flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap" title="टेस्ट अलर्ट बजाएँ">
                                     <span>🔔</span><span id="cm-btn-test-alarm-text" class="text-[11px]">टेस्ट</span>
                                 </button>
-                                <button type="button" id="classmate-add-reminder-btn" onclick="window.openClassMateReminderModalV304()" class="px-3 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white text-xs font-extrabold shadow-sm flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap" title="नया रिमाइंडर जोड़ें">
+                                <button type="button" id="classmate-add-reminder-btn" onclick="window.openClassMateReminderModalV304()" class="px-3 py-2 rounded-xl bg-gradient-to-r from-indigo-600 to-purple-600 hover:from-indigo-700 hover:to-purple-700 text-white text-xs font-extrabold shadow-sm flex items-center justify-center gap-1 cursor-pointer whitespace-nowrap" title="नया स्टडी अलर्ट जोड़ें">
                                     <span>＋</span><span id="cm-btn-new-reminder-text" class="text-[11px]">नया</span>
                                 </button>
                             </div>
+                        </div>
+                        <!-- v2.19.0 TOP MASTER ON/OFF TOGGLE BAR -->
+                        <div id="cm-top-master-bar" class="flex items-center justify-between gap-3 px-3 py-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700">
+                            <div class="min-w-0">
+                                <div class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white flex items-center gap-1.5">
+                                    <span id="cm-top-master-dot" class="inline-block w-2.5 h-2.5 rounded-full bg-emerald-500"></span>
+                                    <span id="cm-top-master-title">Study Alerts Master Switch</span>
+                                </div>
+                                <p id="cm-top-master-desc" class="text-[11px] text-slate-500 dark:text-slate-400 leading-snug">बंद करने पर सभी Study Alerts व नोटिफ़िकेशन तुरंत बंद हो जाएंगे (Official Clock अलग से चलता रहेगा)</p>
+                            </div>
+                            <label class="relative inline-flex items-center cursor-pointer shrink-0 min-h-[44px] px-1">
+                                <input type="checkbox" id="cm-top-master-toggle" checked onchange="window.toggleStudyAlertsMasterV219 && window.toggleStudyAlertsMasterV219(this.checked)" class="sr-only peer" aria-label="Toggle all Study Alerts and Class Schedules">
+                                <div class="w-14 h-8 bg-slate-300 dark:bg-slate-700 rounded-full peer peer-checked:bg-emerald-600 after:content-[''] after:absolute after:top-[11px] after:left-[8px] after:bg-white after:rounded-full after:h-6 after:w-6 after:transition-all peer-checked:after:translate-x-6 shadow-inner"></div>
+                            </label>
+                        </div>
+                        <div id="cm-master-paused-banner" class="hidden px-3.5 py-2.5 rounded-xl bg-amber-50 dark:bg-amber-950/50 border border-amber-300 dark:border-amber-800 text-amber-900 dark:text-amber-200 text-xs font-bold flex items-center justify-between gap-2 flex-wrap">
+                            <span>⏸️ सभी Study Alerts &amp; Class Schedules अभी बंद (OFF) हैं — कोई भी अलर्ट या नोटिफ़िकेशन नहीं बजेगा।</span>
+                            <button type="button" onclick="window.toggleStudyAlertsMasterV219 && window.toggleStudyAlertsMasterV219(true)" class="px-3 py-1.5 rounded-lg bg-emerald-600 text-white text-[11px] font-extrabold cursor-pointer">चालू करें (Turn ON)</button>
                         </div>
                         <div id="cm-v215-command-center-bar" class="hidden"></div>
                     </div>
@@ -2459,7 +2477,7 @@ html.dark #classmate-settings-drawer.cm7-drawer{
             <div class="cm7-row">
                 <div class="cm7-row-text">
                     <div class="cm7-row-label">Master on/off switch</div>
-                    <div class="cm7-row-desc">सारे AI ClassMate अलार्म चालू/बंद करें</div>
+                    <div class="cm7-row-desc">सारे Study Alerts &amp; Class Schedules अलर्ट चालू/बंद करें</div>
                 </div>
                 <input type="checkbox" id="cm-setting-master-enabled" class="cm7-switch" checked onchange="window.updateClassMateSettingsFromUiV304()" aria-label="Master switch">
             </div>
@@ -4423,7 +4441,7 @@ html.dark #classmate-settings-drawer.cm7-drawer{
     <div id="mobile-nav-scroller">
         <button data-page="home" class="mobile-nav-btn active"><i data-lucide="home"></i><span>Home</span></button>
         <button data-page="subjects" class="mobile-nav-btn"><i data-lucide="book-open"></i><span>Subs</span></button>
-        <button data-page="classmate" class="mobile-nav-btn"><i data-lucide="bell-ring"></i><span>ClassMate</span></button>
+        <button data-page="classmate" class="mobile-nav-btn"><i data-lucide="bell-ring"></i><span>Study Alerts</span></button>
         <button data-page="clock" class="mobile-nav-btn"><i data-lucide="clock"></i><span>Clock</span></button>
         <button data-page="exams" class="mobile-nav-btn"><i data-lucide="briefcase"></i><span>Career</span></button>
         <button data-page="calendar" class="mobile-nav-btn"><i data-lucide="calendar"></i><span>Cal</span></button>
@@ -5163,16 +5181,8 @@ html.dark #classmate-settings-drawer.cm7-drawer{
                 </label>
                 
                 <div id="day-selection-container" style="display: none;" class="mt-4 pt-3 border-t border-indigo-200 dark:border-indigo-800/50">
-                    <p class="text-xs font-bold text-indigo-600 dark:text-indigo-300 mb-3 uppercase tracking-wider text-center bg-white/50 dark:bg-black/20 py-1 rounded">Select Days to Repeat</p>
-                    <div class="grid grid-cols-7 gap-1">
-                        <button type="button" class="day-selector-btn h-10 rounded-lg text-xs font-bold flex flex-col items-center justify-center bg-white dark:bg-gray-800 border shadow-sm hover:border-indigo-500 transition-all" data-day="1">Mon</button>
-                        <button type="button" class="day-selector-btn h-10 rounded-lg text-xs font-bold flex flex-col items-center justify-center bg-white dark:bg-gray-800 border shadow-sm hover:border-indigo-500 transition-all" data-day="2">Tue</button>
-                        <button type="button" class="day-selector-btn h-10 rounded-lg text-xs font-bold flex flex-col items-center justify-center bg-white dark:bg-gray-800 border shadow-sm hover:border-indigo-500 transition-all" data-day="3">Wed</button>
-                        <button type="button" class="day-selector-btn h-10 rounded-lg text-xs font-bold flex flex-col items-center justify-center bg-white dark:bg-gray-800 border shadow-sm hover:border-indigo-500 transition-all" data-day="4">Thu</button>
-                        <button type="button" class="day-selector-btn h-10 rounded-lg text-xs font-bold flex flex-col items-center justify-center bg-white dark:bg-gray-800 border shadow-sm hover:border-indigo-500 transition-all" data-day="5">Fri</button>
-                        <button type="button" class="day-selector-btn h-10 rounded-lg text-xs font-bold flex flex-col items-center justify-center bg-white dark:bg-gray-800 border shadow-sm hover:border-indigo-500 transition-all" data-day="6">Sat</button>
-                        <button type="button" class="day-selector-btn h-10 rounded-lg text-xs font-bold flex flex-col items-center justify-center bg-white dark:bg-gray-800 border shadow-sm hover:border-red-500 text-red-500 transition-all" data-day="0">Sun</button>
-                    </div>
+                    <p class="text-xs font-bold text-indigo-600 dark:text-indigo-300 mb-2.5 uppercase tracking-wider text-center bg-white/50 dark:bg-black/20 py-1 rounded">Select Repeat Days (7-Day Weekly / 14-Day Routine Cycle)</p>
+                    <div id="other-task-dual-picker-mount"></div>
                 </div>
             </div>
 
@@ -5280,7 +5290,7 @@ html.dark #classmate-settings-drawer.cm7-drawer{
                 <i data-lucide="bell-plus" class="w-5 h-5"></i>
             </div>
             <div>
-                <h3 id="cm-modal-heading" class="text-base sm:text-lg font-black text-slate-900 dark:text-white">नया AI ClassMate Reminder / Alarm</h3>
+                <h3 id="cm-modal-heading" class="text-base sm:text-lg font-black text-slate-900 dark:text-white">नया Study Alert / Class Schedule</h3>
                 <p class="text-[11px] text-slate-500 dark:text-slate-400">क्लास शिफ्ट करने के लिए समय (Time) बदलकर Save करें</p>
             </div>
         </div>
@@ -5317,7 +5327,8 @@ html.dark #classmate-settings-drawer.cm7-drawer{
                         <option value="once">एक बार (Once)</option>
                         <option value="daily">रोज़ (Daily)</option>
                         <option value="weekdays">सोम–शनि (Mon–Sat)</option>
-                        <option value="custom">हफ़्ते के चुने दिन (Custom Days)</option>
+                        <option value="custom">हफ़्ते के चुने दिन (7-Day Custom)</option>
+                        <option value="cycle14">14-दिन रूटीन साइकिल (14-Day Cycle)</option>
                     </select>
                 </div>
                 <div>
@@ -5325,21 +5336,13 @@ html.dark #classmate-settings-drawer.cm7-drawer{
                     <select id="cm-form-level" class="w-full p-2.5 rounded-xl bg-gray-50 dark:bg-gray-800 border border-gray-200 dark:border-gray-700 font-bold">
                         <option value="1">🔔 Level 1 — Normal (1x Sound + Banner)</option>
                         <option value="2">⚡ Level 2 — Important (Persistent + Snooze/Done)</option>
-                        <option value="3" selected>🚨 Level 3 — Full-Screen Alarm (5m Loop + DND Bypass)</option>
+                        <option value="3" selected>🚨 Level 3 — Full-Screen Alert (5m Loop + DND Bypass)</option>
                     </select>
                 </div>
             </div>
             <div id="cm-form-custom-days-box" class="hidden p-2.5 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
-                <p class="text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-1.5">दिन चुनें:</p>
-                <div class="flex flex-wrap gap-1.5">
-                    <label class="px-2 py-1 rounded bg-white dark:bg-slate-900 border text-xs font-bold cursor-pointer"><input type="checkbox" class="cm-day-cb mr-1" value="0">Sun</label>
-                    <label class="px-2 py-1 rounded bg-white dark:bg-slate-900 border text-xs font-bold cursor-pointer"><input type="checkbox" class="cm-day-cb mr-1" value="1" checked>Mon</label>
-                    <label class="px-2 py-1 rounded bg-white dark:bg-slate-900 border text-xs font-bold cursor-pointer"><input type="checkbox" class="cm-day-cb mr-1" value="2" checked>Tue</label>
-                    <label class="px-2 py-1 rounded bg-white dark:bg-slate-900 border text-xs font-bold cursor-pointer"><input type="checkbox" class="cm-day-cb mr-1" value="3" checked>Wed</label>
-                    <label class="px-2 py-1 rounded bg-white dark:bg-slate-900 border text-xs font-bold cursor-pointer"><input type="checkbox" class="cm-day-cb mr-1" value="4" checked>Thu</label>
-                    <label class="px-2 py-1 rounded bg-white dark:bg-slate-900 border text-xs font-bold cursor-pointer"><input type="checkbox" class="cm-day-cb mr-1" value="5" checked>Fri</label>
-                    <label class="px-2 py-1 rounded bg-white dark:bg-slate-900 border text-xs font-bold cursor-pointer"><input type="checkbox" class="cm-day-cb mr-1" value="6" checked>Sat</label>
-                </div>
+                <p class="text-[11px] font-bold text-slate-600 dark:text-slate-300 mb-2">दिन चुनें (7-Day Weekly / 14-Day Routine Cycle):</p>
+                <div id="cm-dual-picker-mount"></div>
             </div>
             <div>
                 <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">7. वजह / नोट (Reason / Subject Detail)</label>
@@ -5571,7 +5574,7 @@ html.dark #classmate-settings-drawer.cm7-drawer{
         </div>
     </div>
 </div>
-<script src="/app-2.js?v=2.18.48&b=2236"></script>
+<script src="/app-2.js?v=2.19.0&b=2237"></script>
 
     <!-- OneSignal SDK (Non-blocking async so it never delays DOMContentLoaded) -->
     <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" async></script>
@@ -5739,11 +5742,11 @@ html.dark #classmate-settings-drawer.cm7-drawer{
         });
     </script>
 
-    <script src="/app-3.js?v=2.18.48&b=2236"></script>
+    <script src="/app-3.js?v=2.19.0&b=2237"></script>
 
-    <script src="/app-4.js?v=2.18.48&b=2236"></script>
+    <script src="/app-4.js?v=2.19.0&b=2237"></script>
 
-    <script src="/clock-notify-engine.js?v=2.18.48&b=2236"></script>
+    <script src="/clock-notify-engine.js?v=2.19.0&b=2237"></script>
 
 
 <!-- FLOATING BOTTOM/TOP PWA INSTALL BANNER -->

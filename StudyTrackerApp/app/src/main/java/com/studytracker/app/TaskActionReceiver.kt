@@ -38,13 +38,13 @@ class TaskActionReceiver : BroadcastReceiver() {
         Thread {
             try {
                 val ok = WidgetData.markComplete(ctx, kind, id, chapter)
-                WidgetData.refresh(ctx)          // pull the confirmed copy
-                WidgetData.updateAllWidgets(ctx)
-                if (!ok) {
+                if (ok) {
+                    WidgetData.updateAllWidgets(ctx)
+                } else {
                     android.os.Handler(ctx.mainLooper).post {
                         Toast.makeText(
                             ctx,
-                            "Could not reach the server - it will sync on the next refresh",
+                            "Saved locally — will sync to cloud when online",
                             Toast.LENGTH_SHORT
                         ).show()
                     }

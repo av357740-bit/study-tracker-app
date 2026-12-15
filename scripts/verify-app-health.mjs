@@ -913,6 +913,94 @@ async function main() {
             `privNoSalBlocked=${privNoSalBlockedOk}, privRichNotes=${privNotesRichOk}, govtNoSalBlocked=${govtNoSalBlockedOk}, deledWithFutureSalary=${govtDeledOk}`
         );
 
+        // 10h. v2.19.0 Official Clock 5-Tab Full MCP Suite (Alarms cycle14+skip_next, Reminders, Timers, Stopwatch+SaveToNotes, Settings)
+        const callMcp = async (id, name, argsObj) => fetchJson(`${BASE_URL}/api/mcp`, {
+            method: 'POST',
+            headers: mcpHeaders,
+            body: JSON.stringify({ jsonrpc: '2.0', id, method: 'tools/call', params: { name, arguments: argsObj } })
+        });
+        const almAdd = await callMcp(801, 'manage_clock_alarms', { action: 'add', label: 'Cycle14 Audit Alarm', time: '06:30', repeatMode: 'cycle14', cycleDays: [1, 8] });
+        let almId = '';
+        try { const p = JSON.parse(almAdd.json?.result?.content?.[0]?.text || '{}'); almId = p?.alarm?.id || p?.alarms?.slice(-1)?.[0]?.id || ''; } catch (_) {}
+        const almSkip = almId ? await callMcp(802, 'manage_clock_alarms', { action: 'skip_next', id: almId, date: '2029-12-15' }) : { json: { result: { isError: true } } };
+        const almUndo = almId ? await callMcp(803, 'manage_clock_alarms', { action: 'undo_skip', id: almId, date: '2029-12-15' }) : { json: { result: { isError: true } } };
+        const almDel = almId ? await callMcp(804, 'manage_clock_alarms', { action: 'delete_permanent', id: almId }) : { json: { result: { isError: true } } };
+        const almOk = Boolean(almId) && !almAdd.json?.result?.isError && !almSkip.json?.result?.isError && !almUndo.json?.result?.isError && !almDel.json?.result?.isError;
+
+        const remAdd = await callMcp(805, 'manage_clock_reminders', { action: 'add', title: 'Cycle14 Audit Reminder', time: '18:00', repeatMode: 'cycle14', cycleDays: [2, 9] });
+        let remId = '';
+        try { const p = JSON.parse(remAdd.json?.result?.content?.[0]?.text || '{}'); remId = p?.reminder?.id || p?.reminders?.slice(-1)?.[0]?.id || ''; } catch (_) {}
+        const remSkip = remId ? await callMcp(806, 'manage_clock_reminders', { action: 'skip_next', id: remId, date: '2029-12-16' }) : { json: { result: { isError: true } } };
+        const remDel = remId ? await callMcp(807, 'manage_clock_reminders', { action: 'delete_permanent', id: remId }) : { json: { result: { isError: true } } };
+        const remOk = Boolean(remId) && !remAdd.json?.result?.isError && !remSkip.json?.result?.isError && !remDel.json?.result?.isError;
+
+        const tmrAdd = await callMcp(808, 'manage_clock_timers', { action: 'add', label: 'Pomodoro Audit', durationSec: 1500 });
+        let tmrId = '';
+        try { const p = JSON.parse(tmrAdd.json?.result?.content?.[0]?.text || '{}'); tmrId = p?.timer?.id || p?.timers?.slice(-1)?.[0]?.id || ''; } catch (_) {}
+        const tmrDel = tmrId ? await callMcp(809, 'manage_clock_timers', { action: 'delete', id: tmrId }) : { json: { result: { isError: true } } };
+        const tmrOk = Boolean(tmrId) && !tmrAdd.json?.result?.isError && !tmrDel.json?.result?.isError;
+
+        const swStart = await callMcp(810, 'manage_clock_stopwatch', { action: 'start' });
+        const swLap = await callMcp(811, 'manage_clock_stopwatch', { action: 'lap', note: 'Lap 1 Audit' });
+        const swPause = await callMcp(812, 'manage_clock_stopwatch', { action: 'pause' });
+        const swSave = await callMcp(813, 'manage_clock_stopwatch', { action: 'save_to_notes', title: 'Stopwatch Audit Note' });
+        const swReset = await callMcp(814, 'manage_clock_stopwatch', { action: 'reset' });
+        const swOk = !swStart.json?.result?.isError && !swLap.json?.result?.isError && !swPause.json?.result?.isError && !swSave.json?.result?.isError && !swReset.json?.result?.isError;
+
+        const clkSetUpd = await callMcp(815, 'manage_clock_settings', { action: 'update', format24h: true, defaultSnooze: 5 });
+        const clkSetGet = await callMcp(816, 'manage_clock_settings', { action: 'get' });
+        let clkSetParsed = {};
+        try { clkSetParsed = JSON.parse(clkSetGet.json?.result?.content?.[0]?.text || '{}'); } catch (_) {}
+        const clkSetOk = !clkSetUpd.json?.result?.isError && !clkSetGet.json?.result?.isError && clkSetParsed?.settings?.format24h === true && Number(clkSetParsed?.settings?.defaultSnooze) === 5;
+
+        record(
+            '10h. v2.19.0 Official Clock 5-Tab MCP Suite (Alarms cycle14+skip, Reminders, Timers, Stopwatch+Notes, Settings)',
+            almOk && remOk && tmrOk && swOk && clkSetOk,
+            `alarms=${almOk}, reminders=${remOk}, timers=${tmrOk}, stopwatch=${swOk}, settings=${clkSetOk}`
+        );
+
+        // 10i. v2.19.0 Study Alerts Master Toggle + Cycle14 & Strict Bidirectional Govt/Private Separation Shield
+        const cmOff = await callMcp(820, 'manage_classmate_reminders', { action: 'master_toggle', masterEnabled: false });
+        const cmOn = await callMcp(821, 'manage_classmate_reminders', { action: 'master_toggle', masterEnabled: true });
+        const cmAdd = await callMcp(822, 'manage_classmate_reminders', { action: 'add', title: 'Maths Cycle14 Alert', time: '09:30', repeat: 'cycle14', repeatMode: 'cycle14', cycleDays: [1, 8] });
+        let cmOffP = {}, cmOnP = {}, cmAddP = {};
+        try { cmOffP = JSON.parse(cmOff.json?.result?.content?.[0]?.text || '{}'); } catch (_) {}
+        try { cmOnP = JSON.parse(cmOn.json?.result?.content?.[0]?.text || '{}'); } catch (_) {}
+        try { cmAddP = JSON.parse(cmAdd.json?.result?.content?.[0]?.text || '{}'); } catch (_) {}
+        const cmMasterCycleOk = !cmOff.json?.result?.isError && cmOffP?.masterEnabled === false && !cmOn.json?.result?.isError && cmOnP?.masterEnabled === true && !cmAdd.json?.result?.isError && cmAddP?.reminder?.repeatMode === 'cycle14';
+
+        const privInGovtBlocked = await callMcp(823, 'add_upcoming_exam_form', {
+            formName: 'TCS Ninja Software Engineer Hiring 2029',
+            startDate: '2029-12-10',
+            endDate: futureEnd,
+            fee: '₹0',
+            salary: '₹3.6 LPA',
+            qualification: 'Graduate',
+            selectionProcess: 'NQT -> Interview',
+            officialUrl: 'https://www.tcs.com/careers',
+            notes: 'TCS private campus hiring'
+        });
+        const privInGovtOk = Boolean(privInGovtBlocked.json?.result?.isError) && /PRIVATE_JOB_IN_GOVT_TOOL_BLOCKED/i.test(privInGovtBlocked.text);
+
+        const govtInPrivBlocked = await callMcp(824, 'add_private_job', {
+            jobTitle: 'SSC CGL Combined Graduate Level 2029',
+            companyName: 'Staff Selection Commission (SSC)',
+            salary: '₹44,900 - ₹1,42,400',
+            lastDate: futureEnd,
+            officialUrl: 'https://ssc.gov.in'
+        });
+        const govtInPrivOk = Boolean(govtInPrivBlocked.json?.result?.isError) && /GOVT_JOB_IN_PRIVATE_TOOL_BLOCKED/i.test(govtInPrivBlocked.text);
+
+        const sepAudit = await callMcp(825, 'separate_govt_private_recruitments', { action: 'audit' });
+        const sepFix = await callMcp(826, 'separate_govt_private_recruitments', { action: 'fix' });
+        const sepOk = !sepAudit.json?.result?.isError && !sepFix.json?.result?.isError;
+
+        record(
+            '10i. v2.19.0 Study Alerts Master+Cycle14 & Bidirectional Govt/Private Separation Shield',
+            cmMasterCycleOk && privInGovtOk && govtInPrivOk && sepOk,
+            `studyAlertsMasterCycle=${cmMasterCycleOk}, privInGovtBlocked=${privInGovtOk}, govtInPrivBlocked=${govtInPrivOk}, separatorTool=${sepOk}`
+        );
+
         // 11. Connected List Visibility + Terminate Shield -> 401
         const listAfterAuth = await fetchJson(`${BASE_URL}/api/keys/list?userId=${encodeURIComponent(TEST_UID)}`);
         const activeAfterAuth = (listAfterAuth.json?.keys || []).filter(k => String(k.status || '').toLowerCase() === 'active' && !k.awaitingFirstAuth);

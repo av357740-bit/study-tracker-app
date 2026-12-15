@@ -24,11 +24,15 @@ data class ClassMateReminder(
     val type: String,
     val customDays: List<Int>,    // 1 = Monday ... 7 = Sunday; empty = no day information
     val toneUri: String = "",
-    val toneSource: String = "builtin"
+    val toneSource: String = "builtin",
+    val repeatMode: String = "weekly",
+    val cycleDays: List<Int> = emptyList(),
+    val skippedDate: String = ""
 )
 
-/** The ClassMate settings that change how the alarm engine behaves. */
+/** The Study Alerts & Class Schedules settings that change how the alarm engine behaves. */
 data class ClassMateSettings(
+    val masterEnabled: Boolean = true,
     val quietEnabled: Boolean = false,
     val quietStart: String = "22:00",
     val quietEnd: String = "07:00",
@@ -109,6 +113,7 @@ object ClassMate {
     private fun parseSettings(s: JSONObject): ClassMateSettings {
         return try {
             ClassMateSettings(
+                masterEnabled = boolOf(s, true, "enabled", "masterEnabled"),
                 quietEnabled = boolOf(s, false, "quietHoursEnabled", "quietEnabled", "quietHours", "doNotDisturb"),
                 quietStart = timeString(str(s, "quietHoursStart", "quietStart", "quietFrom"), "22:00"),
                 quietEnd = timeString(str(s, "quietHoursEnd", "quietEnd", "quietTo"), "07:00"),
@@ -140,19 +145,33 @@ object ClassMate {
             } else {
                 toneObj?.optString("uri", "").orEmpty()
             }
+            val cycleDaysList = ArrayList<Int>()
+            val cArr = o.optJSONArray("cycleDays")
+            if (cArr != null) {
+                for (ci in 0 until cArr.length()) {
+                    val v = cArr.optInt(ci, -1)
+                    if (v in 0..13 && !cycleDaysList.contains(v)) cycleDaysList.add(v)
+                }
+            }
+            val rawRepMode = str(o, "repeatMode").lowercase(Locale.US)
+            val repNorm = normalizeRepeat(str(o, *REPEAT_KEYS.toTypedArray()))
+            val finalRepeatMode = if (rawRepMode == "cycle14" || repNorm == "cycle14" || cycleDaysList.isNotEmpty()) "cycle14" else "weekly"
             ClassMateReminder(
                 id = id,
-                title = title.ifBlank { "ClassMate reminder" },
+                title = title.ifBlank { "Study Alert" },
                 time = time,
                 date = normalizeDate(str(o, *DATE_KEYS.toTypedArray())),
-                repeat = normalizeRepeat(str(o, *REPEAT_KEYS.toTypedArray())),
+                repeat = if (finalRepeatMode == "cycle14") "cycle14" else repNorm,
                 level = intOf(o, 2, *LEVEL_KEYS.toTypedArray()).coerceIn(1, 3),
                 enabled = boolOf(o, true, *ENABLED_KEYS.toTypedArray()),
                 notes = str(o, *NOTES_KEYS.toTypedArray()),
                 type = str(o, "type", "category", "kind"),
                 customDays = dayList(o, *DAY_KEYS.toTypedArray()),
                 toneUri = tUri,
-                toneSource = tSrc
+                toneSource = tSrc,
+                repeatMode = finalRepeatMode,
+                cycleDays = cycleDaysList,
+                skippedDate = normalizeDate(str(o, "skippedDate"))
             )
         } catch (e: Exception) {
             null
@@ -366,11 +385,12 @@ object ClassMate {
         }
     }
 
-    /** once | daily | weekdays | custom */
+    /** once | daily | weekdays | custom | cycle14 */
     fun normalizeRepeat(raw: String): String {
         val t = raw.trim().lowercase(Locale.US)
         return when {
             t.isEmpty() -> "once"
+            t.contains("cycle14") || t.contains("14") -> "cycle14"
             t.contains("weekday") || t.contains("workday") || t.contains("mon-fri") -> "weekdays"
             t.contains("daily") || t.contains("everyday") || t.contains("every day") -> "daily"
             t.contains("custom") || t.contains("weekly") || t.contains("select") ||

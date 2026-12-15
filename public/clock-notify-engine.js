@@ -776,33 +776,55 @@
         const [hh, mm] = String(item.time || '07:00').split(':').map(n => parseInt(n, 10));
         if (isNaN(hh) || isNaN(mm)) return null;
 
-        if (isReminder && item.date) {
-            const parts = String(item.date).split('-').map(n => parseInt(n, 10));
-            if (parts.length === 3) {
-                const dt = new Date(parts[0], parts[1] - 1, parts[2], hh, mm, 0, 0);
-                if (dt.getTime() > now.getTime()) return dt.getTime();
-                if (item.repeat === 'daily') {
-                    const nxt = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh, mm, 0, 0);
-                    if (nxt.getTime() <= now.getTime()) nxt.setDate(nxt.getDate() + 1);
-                    return nxt.getTime();
-                }
-                if (item.repeat === 'weekly') {
-                    while (dt.getTime() <= now.getTime()) dt.setDate(dt.getDate() + 7);
-                    return dt.getTime();
-                }
-                if (item.repeat === 'monthly') {
-                    while (dt.getTime() <= now.getTime()) dt.setMonth(dt.getMonth() + 1);
-                    return dt.getTime();
+        const skippedSet = new Set(Array.isArray(item.skippedDates) ? item.skippedDates.map(String) : []);
+        const toLocalIso = (dtObj) => `${dtObj.getFullYear()}-${String(dtObj.getMonth() + 1).padStart(2, '0')}-${String(dtObj.getDate()).padStart(2, '0')}`;
+        const matchesCycleOrWeek = (dtObj) => {
+            if (window.stRoutineCycleV219 && typeof window.stRoutineCycleV219.matchesRepeatSchedule === 'function') {
+                return window.stRoutineCycleV219.matchesRepeatSchedule(item, dtObj);
+            }
+            const daysArr = Array.isArray(item.days) && item.days.length > 0 ? item.days : null;
+            return !daysArr || daysArr.includes(dtObj.getDay());
+        };
+        const isCycle14 = item.repeatMode === 'cycle14' && Array.isArray(item.cycleDays) && item.cycleDays.length > 0;
+        if (isReminder) {
+            if (isCycle14 || (item.repeat === 'custom' && Array.isArray(item.days) && item.days.length > 0)) {
+                for (let add = 0; add <= 28; add++) {
+                    const cand = new Date(now.getFullYear(), now.getMonth(), now.getDate() + add, hh, mm, 0, 0);
+                    if (cand.getTime() <= now.getTime()) continue;
+                    if (skippedSet.has(toLocalIso(cand))) continue;
+                    if (matchesCycleOrWeek(cand)) return cand.getTime();
                 }
                 return null;
             }
+            if (item.date) {
+                const p = String(item.date).split('-').map(Number);
+                if (p.length === 3 && p[0] > 2000) {
+                    const dt = new Date(p[0], p[1] - 1, p[2], hh, mm, 0, 0);
+                    if (dt.getTime() > now.getTime() && !skippedSet.has(toLocalIso(dt))) return dt.getTime();
+                    if (item.repeat === 'daily') {
+                        const nxt = new Date(now.getFullYear(), now.getMonth(), now.getDate(), hh, mm, 0, 0);
+                        while (nxt.getTime() <= now.getTime() || skippedSet.has(toLocalIso(nxt))) nxt.setDate(nxt.getDate() + 1);
+                        return nxt.getTime();
+                    }
+                    if (item.repeat === 'weekly') {
+                        while (dt.getTime() <= now.getTime() || skippedSet.has(toLocalIso(dt))) dt.setDate(dt.getDate() + 7);
+                        return dt.getTime();
+                    }
+                    if (item.repeat === 'monthly') {
+                        while (dt.getTime() <= now.getTime() || skippedSet.has(toLocalIso(dt))) dt.setMonth(dt.getMonth() + 1);
+                        return dt.getTime();
+                    }
+                    return null;
+                }
+            }
         }
 
-        const days = Array.isArray(item.days) && item.days.length > 0 ? item.days : null;
-        for (let add = 0; add <= 7; add++) {
+        const horizon = isCycle14 ? 28 : 14;
+        for (let add = 0; add <= horizon; add++) {
             const cand = new Date(now.getFullYear(), now.getMonth(), now.getDate() + add, hh, mm, 0, 0);
             if (cand.getTime() <= now.getTime()) continue;
-            if (!days || days.includes(cand.getDay())) return cand.getTime();
+            if (skippedSet.has(toLocalIso(cand))) continue;
+            if (matchesCycleOrWeek(cand)) return cand.getTime();
         }
         return null;
     };
@@ -872,16 +894,22 @@
                </div>`
             : list.map(a => {
                 const nextMs = computeNextTriggerMs(a, false);
+                const repBadge = (window.stRoutineCycleV219 && (a.repeatMode === 'cycle14' || (Array.isArray(a.days) && a.days.length > 0)))
+                    ? window.stRoutineCycleV219.formatRepeatBadge(a, hi)
+                    : repeatDaysText(a.days);
+                const todayIsoA = getTodayISO();
+                const activeSkipsA = Array.isArray(a.skippedDates) ? a.skippedDates.filter(d => String(d) >= todayIsoA) : [];
                 return `
                 <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border ${a.enabled ? 'border-indigo-300/80 dark:border-indigo-700/70 shadow-sm' : 'border-slate-200 dark:border-slate-800 opacity-75'} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div class="min-w-0 space-y-1">
                         <div class="flex items-baseline gap-2.5 flex-wrap">
                             <span class="text-2xl sm:text-3xl font-black tracking-tight tabular-nums text-slate-900 dark:text-white">${esc(formatClockTime(a.time, cd.settings.format24h))}</span>
-                            ${a.enabled && nextMs ? `<span class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400">${hi ? 'बजेगा' : 'in'} ${esc(formatCountdownShort(nextMs))}</span>` : ''}
+                            ${a.enabled && nextMs ? `<span class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">${hi ? 'बजेगा' : 'in'} ${esc(formatCountdownShort(nextMs))}</span>` : ''}
+                            ${activeSkipsA.length > 0 ? `<button type="button" onclick="window.STClockEngine.undoSkipAlarm('${esc(a.id)}')" class="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 cursor-pointer">⏭️ ${hi ? 'स्किप: ' + activeSkipsA[0] + ' (Undo)' : 'Skipped: ' + activeSkipsA[0] + ' (Undo)'}</button>` : ''}
                         </div>
                         <div class="text-sm font-bold text-slate-800 dark:text-slate-100 truncate">${esc(a.label || (hi ? 'स्टडी अलार्म' : 'Study Alarm'))}</div>
                         <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                            <span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800">${esc(repeatDaysText(a.days))}</span>
+                            <span class="px-2 py-0.5 rounded-md ${a.repeatMode === 'cycle14' ? 'bg-violet-100 dark:bg-violet-950/70 text-violet-700 dark:text-violet-300' : 'bg-slate-100 dark:bg-slate-800'}">${esc(repBadge)}</span>
                             <span class="px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 max-w-[200px] truncate">${esc(toneBadgeLabel(a.tone))}</span>
                             <span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800">💤 ${Number(a.snoozeMinutes) || 10}m</span>
                         </div>
@@ -902,7 +930,7 @@
             <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
                 <div>
                     <h3 class="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white">${hi ? 'आपके अलार्म (Official Alarms)' : 'Your Alarms'}</h3>
-                    <p class="text-xs text-slate-500 dark:text-slate-400">${hi ? 'ऐप बंद होने या स्क्रीन लॉक होने पर भी Android पर सही समय पर बजेगा।' : 'Rings reliably on Android even when closed or locked.'}</p>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">${hi ? '7-दिन साप्ताहिक व 14-दिन रूटीन साइकिल सपोर्ट — Android पर स्क्रीन लॉक में भी बजेगा।' : '7-Day Weekly & 14-Day Routine Cycle — rings reliably even when locked.'}</p>
                 </div>
                 <button type="button" onclick="window.STClockEngine.openAlarmModal()" class="min-h-[44px] px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-extrabold shadow-sm cursor-pointer active:scale-95 transition">
                     + ${hi ? 'नया अलार्म' : 'Add Alarm'}
@@ -919,21 +947,28 @@
             important: 'bg-amber-100 text-amber-800 dark:bg-amber-950/70 dark:text-amber-300',
             normal: 'bg-sky-100 text-sky-700 dark:bg-sky-950/70 dark:text-sky-300'
         };
+        const todayIsoR = getTodayISO();
         const cards = list.length === 0
             ? `<div class="p-8 text-center rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-dashed border-slate-300 dark:border-slate-700 space-y-2">
                     <div class="text-3xl">🔔</div>
                     <p class="font-extrabold text-sm text-slate-800 dark:text-slate-100">${hi ? 'कोई रिमाइंडर सेव नहीं है' : 'No clock reminders yet'}</p>
                     <p class="text-xs text-slate-500 dark:text-slate-400">${hi ? 'फॉर्म भरने, मॉक टेस्ट या किसी ज़रूरी काम का अलग टोन वाला रिमाइंडर जोड़ें।' : 'Add dated reminders with priority and custom ringtone.'}</p>
                </div>`
-            : list.map(r => `
+            : list.map(r => {
+                const remRepLabel = (r.repeatMode === 'cycle14' && window.stRoutineCycleV219)
+                    ? window.stRoutineCycleV219.formatRepeatBadge(r, hi)
+                    : (r.repeat === 'custom' && window.stRoutineCycleV219 ? window.stRoutineCycleV219.formatRepeatBadge(r, hi) : (r.repeat || 'once'));
+                const activeSkipsR = Array.isArray(r.skippedDates) ? r.skippedDates.filter(d => String(d) >= todayIsoR) : [];
+                return `
                 <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border ${r.enabled ? 'border-emerald-300/80 dark:border-emerald-700/70 shadow-sm' : 'border-slate-200 dark:border-slate-800 opacity-75'} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div class="min-w-0 space-y-1">
                         <div class="flex items-center gap-2 flex-wrap">
                             <span class="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white">${esc(r.title || 'Reminder')}</span>
                             <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold uppercase ${prioStyle[r.priority] || prioStyle.normal}">${esc(r.priority || 'normal')}</span>
+                            ${activeSkipsR.length > 0 ? `<button type="button" onclick="window.STClockEngine.undoSkipReminder('${esc(r.id)}')" class="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 cursor-pointer">⏭️ ${hi ? 'स्किप: ' + activeSkipsR[0] + ' (Undo)' : 'Skipped: ' + activeSkipsR[0] + ' (Undo)'}</button>` : ''}
                         </div>
                         <div class="text-xs font-bold text-indigo-600 dark:text-indigo-400 tabular-nums">
-                            📅 ${esc(r.date || getTodayISO())} &nbsp;•&nbsp; ⏰ ${esc(formatClockTime(r.time, cd.settings.format24h))} &nbsp;•&nbsp; 🔁 ${esc(r.repeat || 'once')}
+                            📅 ${esc(r.date || getTodayISO())} &nbsp;•&nbsp; ⏰ ${esc(formatClockTime(r.time, cd.settings.format24h))} &nbsp;•&nbsp; 🔁 ${esc(remRepLabel)}
                         </div>
                         ${r.notes ? `<p class="text-xs text-slate-600 dark:text-slate-400 break-words">${esc(r.notes)}</p>` : ''}
                         <div class="text-[11px] font-semibold text-indigo-700 dark:text-indigo-300">${esc(toneBadgeLabel(r.tone))}</div>
@@ -947,8 +982,8 @@
                             <div class="w-12 h-7 bg-slate-300 dark:bg-slate-700 rounded-full peer peer-checked:bg-emerald-600 after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:rounded-full after:h-[22px] after:w-[22px] after:transition-all peer-checked:after:translate-x-5"></div>
                         </label>
                     </div>
-                </div>
-            `).join('');
+                </div>`;
+            }).join('');
 
         return `
             <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
@@ -1008,6 +1043,14 @@
                     </button>
                     <button type="button" onclick="window.STClockEngine.swReset()" class="min-h-[48px] rounded-2xl font-extrabold text-sm border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer active:scale-95 transition">
                         ↺ ${hi ? 'रीसेट' : 'Reset'}
+                    </button>
+                </div>
+                <div class="flex items-center justify-center gap-2 flex-wrap">
+                    <button type="button" onclick="window.STClockEngine.swCopyLaps()" ${curMs > 0 || swLaps.length > 0 ? '' : 'disabled'} class="min-h-[40px] px-3.5 rounded-xl text-xs font-extrabold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 disabled:opacity-40 cursor-pointer">
+                        📋 ${hi ? 'लैप कॉपी करें' : 'Copy Laps'}
+                    </button>
+                    <button type="button" onclick="window.STClockEngine.swSaveToNotes()" ${curMs > 0 ? '' : 'disabled'} class="min-h-[40px] px-3.5 rounded-xl text-xs font-extrabold border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 disabled:opacity-40 cursor-pointer">
+                        📝 ${hi ? 'स्टडी नोट्स में सेव करें' : 'Save to Study Notes'}
                     </button>
                 </div>
                 <div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 text-left overflow-hidden">
@@ -1742,11 +1785,16 @@
         (cd.alarms || []).forEach(a => {
             if (!a || !a.enabled) return;
             if (a.time !== hhmm) return;
-            if (Array.isArray(a.days) && a.days.length > 0 && !a.days.includes(dow)) return;
+            if (Array.isArray(a.skippedDates) && a.skippedDates.includes(today)) return;
+            const matchesTodayA = (window.stRoutineCycleV219 && typeof window.stRoutineCycleV219.matchesRepeatSchedule === 'function')
+                ? window.stRoutineCycleV219.matchesRepeatSchedule(a, now)
+                : (!Array.isArray(a.days) || a.days.length === 0 || a.days.includes(dow));
+            if (!matchesTodayA) return;
             const key = `alarm_${a.id}_${today}_${hhmm}`;
             if (firedMinuteKeys.has(key)) return;
             firedMinuteKeys.add(key);
-            if (!Array.isArray(a.days) || a.days.length === 0) {
+            const isRepA = (a.repeatMode === 'cycle14' && Array.isArray(a.cycleDays) && a.cycleDays.length > 0) || (Array.isArray(a.days) && a.days.length > 0);
+            if (!isRepA) {
                 a.enabled = false;
                 saveAppData();
             }
@@ -1758,11 +1806,19 @@
         (cd.reminders || []).forEach(r => {
             if (!r || !r.enabled) return;
             if (r.time !== hhmm) return;
-            if (r.date && r.repeat === 'once' && r.date !== today) return;
+            if (Array.isArray(r.skippedDates) && r.skippedDates.includes(today)) return;
+            if (r.repeatMode === 'cycle14' || r.repeat === 'custom') {
+                const matchesTodayR = (window.stRoutineCycleV219 && typeof window.stRoutineCycleV219.matchesRepeatSchedule === 'function')
+                    ? window.stRoutineCycleV219.matchesRepeatSchedule(r, now)
+                    : true;
+                if (!matchesTodayR) return;
+            } else if (r.date && r.repeat === 'once' && r.date !== today) {
+                return;
+            }
             const key = `rem_${r.id}_${today}_${hhmm}`;
             if (firedMinuteKeys.has(key)) return;
             firedMinuteKeys.add(key);
-            if (r.repeat === 'once') {
+            if (r.repeat === 'once' && r.repeatMode !== 'cycle14') {
                 r.enabled = false;
                 saveAppData();
             }
@@ -1810,20 +1866,16 @@
                     </div>
                     <div>
                         <div class="flex items-center justify-between mb-1.5">
-                            <label class="font-bold text-slate-700 dark:text-slate-300">${hi ? 'दोहराव दिन (Repeat Days)' : 'Repeat Days'}</label>
-                            <div class="flex gap-1.5 text-[11px]">
-                                <button type="button" onclick="window.STClockEngine.setModalDays([0,1,2,3,4,5,6])" class="px-2 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 font-bold cursor-pointer">Daily</button>
-                                <button type="button" onclick="window.STClockEngine.setModalDays([])" class="px-2 py-0.5 rounded bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 font-bold cursor-pointer">Once</button>
-                            </div>
+                            <label class="font-bold text-slate-700 dark:text-slate-300">${hi ? 'दोहराव दिन (7-दिन / 14-दिन साइकिल)' : 'Repeat Schedule (7-Day / 14-Day Cycle)'}</label>
                         </div>
-                        <div class="grid grid-cols-7 gap-1.5">
-                            ${DAY_LABELS.map((d, idx) => `
-                                <label class="flex flex-col items-center justify-center min-h-[42px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 cursor-pointer text-[11px] font-extrabold">
-                                    <input type="checkbox" class="st-alarm-day-cb mb-0.5 accent-indigo-600" value="${idx}" ${days.includes(idx) ? 'checked' : ''}>
-                                    <span>${d}</span>
-                                </label>
-                            `).join('')}
-                        </div>
+                        ${window.stRoutineCycleV219
+                            ? window.stRoutineCycleV219.renderDualDayPickerHtml('clk_alm', {
+                                isHi: hi,
+                                repeatMode: existing?.repeatMode || 'weekly',
+                                repeatDays: days,
+                                cycleDays: existing?.cycleDays || []
+                            })
+                            : `<div class="grid grid-cols-7 gap-1.5">${DAY_LABELS.map((d, idx) => `<label class="flex flex-col items-center justify-center min-h-[42px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 cursor-pointer text-[11px] font-extrabold"><input type="checkbox" class="st-alarm-day-cb mb-0.5 accent-indigo-600" value="${idx}" ${days.includes(idx) ? 'checked' : ''}><span>${d}</span></label>`).join('')}</div>`}
                     </div>
                     <label class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 cursor-pointer">
                         <span class="font-bold text-slate-700 dark:text-slate-200">📳 ${hi ? 'वाइब्रेशन चालू रखें (Vibrate)' : 'Vibrate on alarm'}</span>
@@ -1854,13 +1906,24 @@
             const label = (document.getElementById('st-alarm-label')?.value || '').trim() || (isHindi() ? 'स्टडी अलार्म' : 'Study Alarm');
             const snoozeMinutes = Number(document.getElementById('st-alarm-snooze')?.value) || 10;
             const vibration = Boolean(document.getElementById('st-alarm-vibrate')?.checked);
-            const days = Array.from(document.querySelectorAll('.st-alarm-day-cb:checked')).map(cb => Number(cb.value));
+            let repeatMode = 'weekly';
+            let days = [];
+            let cycleDays = [];
+            if (window.stRoutineCycleV219 && document.getElementById('clk_alm-dual-picker')) {
+                const dp = window.stRoutineCycleV219.readPickerState('clk_alm');
+                repeatMode = dp.repeatMode;
+                days = dp.repeatMode === 'cycle14' ? Array.from(new Set(dp.cycleDays.map(c => c % 7))).sort((a, b) => a - b) : dp.repeatDays;
+                cycleDays = dp.cycleDays;
+            } else {
+                days = Array.from(document.querySelectorAll('.st-alarm-day-cb:checked')).map(cb => Number(cb.value));
+            }
             const tone = readToneFromPicker('clock-alarm');
 
             const idx = id ? cd.alarms.findIndex(a => a.id === id) : -1;
+            const prevSkips = idx >= 0 && Array.isArray(cd.alarms[idx].skippedDates) ? cd.alarms[idx].skippedDates : [];
             const rec = {
                 id: idx >= 0 ? id : ('clk_alm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
-                time, label, days, snoozeMinutes, vibration, tone, enabled: true, updatedAt: Date.now()
+                time, label, days, repeatMode, cycleDays, skippedDates: prevSkips, snoozeMinutes, vibration, tone, enabled: true, updatedAt: Date.now()
             };
             if (idx >= 0) cd.alarms[idx] = rec;
             else cd.alarms.unshift(rec);
@@ -1880,7 +1943,82 @@
             saveAppData();
             renderClockPage();
         },
+        openRepeatDeleteDialog(kind, item) {
+            ensureClockModalsExist();
+            const hi = isHindi();
+            const titleText = kind === 'alarm' ? (item.label || (hi ? 'अलार्म' : 'Alarm')) : (item.title || (hi ? 'रिमाइंडर' : 'Reminder'));
+            const nextMs = computeNextTriggerMs(item, kind === 'reminder');
+            const nextIso = nextMs
+                ? `${new Date(nextMs).getFullYear()}-${String(new Date(nextMs).getMonth() + 1).padStart(2, '0')}-${String(new Date(nextMs).getDate()).padStart(2, '0')}`
+                : getTodayISO();
+            const card = document.getElementById('st-clock-editor-card');
+            card.innerHTML = `
+                <div class="space-y-4 text-sm">
+                    <div class="flex items-start justify-between gap-2">
+                        <div>
+                            <h3 class="text-base sm:text-lg font-black text-slate-900 dark:text-white">🗑️ ${hi ? 'रिपीटिंग ' + (kind === 'alarm' ? 'अलार्म' : 'रिमाइंडर') + ' हटाएं?' : 'Delete Repeating ' + (kind === 'alarm' ? 'Alarm' : 'Reminder') + '?'}</h3>
+                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-semibold">${esc(titleText)}</p>
+                        </div>
+                        <button type="button" onclick="window.STClockEngine.closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer">✕</button>
+                    </div>
+                    <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                        ${hi
+                            ? `क्या आप केवल अगली बार (<strong>${esc(nextIso)}</strong>) को स्किप करना चाहते हैं या इसे हमेशा के लिए हटाना चाहते हैं?`
+                            : `Would you like to skip only the next occurrence (<strong>${esc(nextIso)}</strong>) or delete it permanently?`}
+                    </p>
+                    <div class="flex flex-col gap-2.5 pt-1">
+                        <button type="button" onclick="window.STClockEngine.${kind === 'alarm' ? 'skipNextAlarm' : 'skipNextReminder'}('${esc(item.id)}','${esc(nextIso)}')" class="w-full min-h-[46px] px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-xs sm:text-sm cursor-pointer active:scale-95 transition">
+                            ⏭️ ${hi ? 'केवल अगली बार स्किप करें (Skip Next Once)' : 'Skip Next Occurrence Once'}
+                        </button>
+                        <button type="button" onclick="window.STClockEngine.${kind === 'alarm' ? 'deleteAlarmPermanent' : 'deleteReminderPermanent'}('${esc(item.id)}')" class="w-full min-h-[46px] px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs sm:text-sm cursor-pointer active:scale-95 transition">
+                            🗑️ ${hi ? 'स्थायी रूप से हटाएं (Delete Permanently)' : 'Delete Permanently'}
+                        </button>
+                        <button type="button" onclick="window.STClockEngine.closeModal()" class="w-full min-h-[42px] px-4 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-xs sm:text-sm cursor-pointer">
+                            ${hi ? 'रद्द करें (Cancel)' : 'Cancel'}
+                        </button>
+                    </div>
+                </div>
+            `;
+            const m = document.getElementById('st-clock-editor-modal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        },
         deleteAlarm(id) {
+            const cd = ensureClockData();
+            const idStr = String(id || '').trim();
+            const found = cd.alarms.find(x => String(x.id) === idStr);
+            const isRep = Boolean(found && ((found.repeatMode === 'cycle14' && Array.isArray(found.cycleDays) && found.cycleDays.length > 0) || (Array.isArray(found.days) && found.days.length > 0)));
+            if (found && isRep) {
+                this.openRepeatDeleteDialog('alarm', found);
+                return;
+            }
+            this.deleteAlarmPermanent(idStr);
+        },
+        skipNextAlarm(id, dateIso) {
+            const cd = ensureClockData();
+            const a = cd.alarms.find(x => String(x.id) === String(id));
+            if (!a) return;
+            if (!Array.isArray(a.skippedDates)) a.skippedDates = [];
+            const dStr = String(dateIso || getTodayISO()).slice(0, 10);
+            if (!a.skippedDates.includes(dStr)) a.skippedDates.push(dStr);
+            a.skippedDates = a.skippedDates.slice(-14);
+            a.updatedAt = Date.now();
+            this.closeModal();
+            saveAppData();
+            renderClockPage();
+            toast(isHindi() ? `⏭️ अगला अलार्म (${dStr}) स्किप किया गया!` : `⏭️ Next alarm (${dStr}) skipped once!`, 'info');
+        },
+        undoSkipAlarm(id) {
+            const cd = ensureClockData();
+            const a = cd.alarms.find(x => String(x.id) === String(id));
+            if (!a) return;
+            a.skippedDates = [];
+            a.updatedAt = Date.now();
+            saveAppData();
+            renderClockPage();
+            toast(isHindi() ? '✅ स्किप हटाया गया — अलार्म फिर सक्रिय है!' : '✅ Skip cleared — alarm active!', 'success');
+        },
+        deleteAlarmPermanent(id) {
             const cd = ensureClockData();
             const idStr = String(id || '').trim();
             cd.alarms = cd.alarms.filter(x => String(x.id) !== idStr);
@@ -1888,9 +2026,10 @@
                 cd.deletedIds.push(idStr);
                 if (cd.deletedIds.length > 200) cd.deletedIds = cd.deletedIds.slice(-200);
             }
+            this.closeModal();
             saveAppData();
             renderClockPage();
-            toast(isHindi() ? 'अलार्म हटाया गया।' : 'Alarm deleted.', 'info');
+            toast(isHindi() ? 'अलार्म स्थायी रूप से हटाया गया।' : 'Alarm deleted permanently.', 'info');
         },
         openReminderModal(editId) {
             ensureClockModalsExist();
@@ -1898,6 +2037,7 @@
             const hi = isHindi();
             const existing = editId ? cd.reminders.find(r => r.id === editId) : null;
             const tone = existing ? normalizeTone(existing.tone) : normalizeTone(cd.settings.defaultTone);
+            const showCustomDays = Boolean(existing && (existing.repeat === 'custom' || existing.repeatMode === 'cycle14'));
             const card = document.getElementById('st-clock-editor-card');
             card.innerHTML = `
                 <div class="flex items-center justify-between mb-4">
@@ -1923,10 +2063,12 @@
                     <div class="grid grid-cols-2 gap-3">
                         <div>
                             <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">${hi ? 'दोहराव (Repeat)' : 'Repeat'}</label>
-                            <select id="st-rem-repeat" class="w-full min-h-[44px] px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-bold">
+                            <select id="st-rem-repeat" onchange="document.getElementById('st-rem-days-wrap')?.classList.toggle('hidden', this.value !== 'custom' && this.value !== 'cycle14')" class="w-full min-h-[44px] px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-bold">
                                 <option value="once" ${(!existing || existing.repeat === 'once') ? 'selected' : ''}>Once</option>
                                 <option value="daily" ${existing && existing.repeat === 'daily' ? 'selected' : ''}>Daily</option>
                                 <option value="weekly" ${existing && existing.repeat === 'weekly' ? 'selected' : ''}>Weekly</option>
+                                <option value="custom" ${existing && existing.repeat === 'custom' && existing.repeatMode !== 'cycle14' ? 'selected' : ''}>${hi ? 'चुने हुए दिन (7-Day)' : 'Custom Days (7-Day)'}</option>
+                                <option value="cycle14" ${existing && existing.repeatMode === 'cycle14' ? 'selected' : ''}>${hi ? '14-दिन रूटीन साइकिल' : '14-Day Routine Cycle'}</option>
                                 <option value="monthly" ${existing && existing.repeat === 'monthly' ? 'selected' : ''}>Monthly</option>
                             </select>
                         </div>
@@ -1938,6 +2080,16 @@
                                 <option value="urgent" ${existing && existing.priority === 'urgent' ? 'selected' : ''}>Urgent (Alarm)</option>
                             </select>
                         </div>
+                    </div>
+                    <div id="st-rem-days-wrap" class="${showCustomDays ? '' : 'hidden'} p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700">
+                        ${window.stRoutineCycleV219
+                            ? window.stRoutineCycleV219.renderDualDayPickerHtml('clk_rem', {
+                                isHi: hi,
+                                repeatMode: existing?.repeatMode === 'cycle14' ? 'cycle14' : 'weekly',
+                                repeatDays: existing?.days || [1,2,3,4,5,6],
+                                cycleDays: existing?.cycleDays || []
+                            })
+                            : ''}
                     </div>
                     <div>
                         <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">${hi ? 'नोट्स (Notes)' : 'Notes'}</label>
@@ -1962,15 +2114,26 @@
             const title = (document.getElementById('st-rem-title')?.value || '').trim() || 'Reminder';
             const date = (document.getElementById('st-rem-date')?.value || getTodayISO()).trim();
             const time = (document.getElementById('st-rem-time')?.value || '18:00').trim();
-            const repeat = (document.getElementById('st-rem-repeat')?.value || 'once').trim();
+            let repeat = (document.getElementById('st-rem-repeat')?.value || 'once').trim();
             const priority = (document.getElementById('st-rem-priority')?.value || 'important').trim();
             const notes = (document.getElementById('st-rem-notes')?.value || '').trim();
             const tone = readToneFromPicker('clock-rem');
+            let repeatMode = 'weekly';
+            let days = [];
+            let cycleDays = [];
+            if ((repeat === 'custom' || repeat === 'cycle14') && window.stRoutineCycleV219 && document.getElementById('clk_rem-dual-picker')) {
+                const dp = window.stRoutineCycleV219.readPickerState('clk_rem');
+                repeatMode = (repeat === 'cycle14' || dp.repeatMode === 'cycle14') ? 'cycle14' : 'weekly';
+                days = repeatMode === 'cycle14' ? Array.from(new Set(dp.cycleDays.map(c => c % 7))).sort((a, b) => a - b) : dp.repeatDays;
+                cycleDays = dp.cycleDays;
+                if (repeatMode === 'cycle14') repeat = 'cycle14';
+            }
 
             const idx = id ? cd.reminders.findIndex(r => r.id === id) : -1;
+            const prevSkips = idx >= 0 && Array.isArray(cd.reminders[idx].skippedDates) ? cd.reminders[idx].skippedDates : [];
             const rec = {
                 id: idx >= 0 ? id : ('clk_rem_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
-                title, date, time, repeat, priority, notes, tone, enabled: true, updatedAt: Date.now()
+                title, date, time, repeat, repeatMode, days, cycleDays, skippedDates: prevSkips, priority, notes, tone, enabled: true, updatedAt: Date.now()
             };
             if (idx >= 0) cd.reminders[idx] = rec;
             else cd.reminders.unshift(rec);
@@ -1993,14 +2156,50 @@
         deleteReminder(id) {
             const cd = ensureClockData();
             const idStr = String(id || '').trim();
+            const found = cd.reminders.find(x => String(x.id) === idStr);
+            const isRep = Boolean(found && (found.repeat && found.repeat !== 'once' || found.repeatMode === 'cycle14'));
+            if (found && isRep) {
+                this.openRepeatDeleteDialog('reminder', found);
+                return;
+            }
+            this.deleteReminderPermanent(idStr);
+        },
+        skipNextReminder(id, dateIso) {
+            const cd = ensureClockData();
+            const r = cd.reminders.find(x => String(x.id) === String(id));
+            if (!r) return;
+            if (!Array.isArray(r.skippedDates)) r.skippedDates = [];
+            const dStr = String(dateIso || getTodayISO()).slice(0, 10);
+            if (!r.skippedDates.includes(dStr)) r.skippedDates.push(dStr);
+            r.skippedDates = r.skippedDates.slice(-14);
+            r.updatedAt = Date.now();
+            this.closeModal();
+            saveAppData();
+            renderClockPage();
+            toast(isHindi() ? `⏭️ अगला रिमाइंडर (${dStr}) स्किप किया गया!` : `⏭️ Next reminder (${dStr}) skipped once!`, 'info');
+        },
+        undoSkipReminder(id) {
+            const cd = ensureClockData();
+            const r = cd.reminders.find(x => String(x.id) === String(id));
+            if (!r) return;
+            r.skippedDates = [];
+            r.updatedAt = Date.now();
+            saveAppData();
+            renderClockPage();
+            toast(isHindi() ? '✅ स्किप हटाया गया — रिमाइंडर फिर सक्रिय है!' : '✅ Skip cleared — reminder active!', 'success');
+        },
+        deleteReminderPermanent(id) {
+            const cd = ensureClockData();
+            const idStr = String(id || '').trim();
             cd.reminders = cd.reminders.filter(x => String(x.id) !== idStr);
             if (idStr && !cd.deletedIds.includes(idStr)) {
                 cd.deletedIds.push(idStr);
                 if (cd.deletedIds.length > 200) cd.deletedIds = cd.deletedIds.slice(-200);
             }
+            this.closeModal();
             saveAppData();
             renderClockPage();
-            toast(isHindi() ? 'रिमाइंडर हटाया गया।' : 'Reminder deleted.', 'info');
+            toast(isHindi() ? 'रिमाइंडर स्थायी रूप से हटाया गया।' : 'Reminder deleted permanently.', 'info');
         },
         runSavedTimer(id) {
             const cd = ensureClockData();
@@ -2080,6 +2279,41 @@
             swLaps = [];
             if (swRafId) cancelAnimationFrame(swRafId);
             renderClockPage();
+        },
+        swCopyLaps() {
+            const total = formatStopwatch(getStopwatchCurrentMs());
+            const lines = [`Stopwatch Total: ${total}`].concat(
+                swLaps.slice().reverse().map(l => `Lap #${l.num}: +${formatStopwatch(l.lapMs)} (Total ${formatStopwatch(l.totalMs)})`)
+            );
+            const text = lines.join('\n');
+            try {
+                if (navigator.clipboard && navigator.clipboard.writeText) {
+                    navigator.clipboard.writeText(text);
+                }
+            } catch (_) {}
+            toast(isHindi() ? '📋 स्टॉपवॉच लैप्स कॉपी हो गए!' : '📋 Stopwatch laps copied!', 'success');
+        },
+        swSaveToNotes() {
+            const curMs = getStopwatchCurrentMs();
+            if (curMs <= 0) return;
+            const d = window.data || {};
+            if (!Array.isArray(d.personalNotes)) d.personalNotes = [];
+            const totalStr = formatStopwatch(curMs);
+            const lapsText = swLaps.length > 0
+                ? '\n' + swLaps.slice().reverse().map(l => `• Lap #${l.num}: +${formatStopwatch(l.lapMs)} (Total ${formatStopwatch(l.totalMs)})`).join('\n')
+                : '';
+            const todayStr = getTodayISO();
+            d.personalNotes.unshift({
+                id: 'sw_note_' + Date.now(),
+                title: `⏱️ Study Session — ${todayStr} (${totalStr})`,
+                text: `Total Study Stopwatch Time: ${totalStr}${lapsText}`,
+                category: 'Study Log',
+                pinned: false,
+                createdAt: Date.now(),
+                updatedAt: Date.now()
+            });
+            saveAppData();
+            toast(isHindi() ? '📝 स्टडी सेशन Personal Notes में सेव हो गया!' : '📝 Session saved to Personal Notes!', 'success');
         },
         snoozeRinging() {
             stopAllAudioPreview();

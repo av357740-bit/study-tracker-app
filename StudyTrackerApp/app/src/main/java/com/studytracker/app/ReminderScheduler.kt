@@ -73,6 +73,15 @@ object ReminderScheduler {
             val cache = WidgetData.study(app)
             val reminders = ClassMate.reminders(cache)
             val settings = ClassMate.settings(cache)
+            // v2.19.0: Top Master Switch OFF -> cancel & do not schedule any Study Alerts!
+            if (!settings.masterEnabled) {
+                prefs(app).edit()
+                    .putStringSet(KEY_IDS, emptySet<String>())
+                    .putInt(KEY_LAST_COUNT, 0)
+                    .putString(KEY_LAST_NEXT, "")
+                    .apply()
+                return
+            }
             val ids = HashSet<String>()
             var count = 0
             var nextAt = Long.MAX_VALUE
@@ -413,7 +422,9 @@ object ReminderScheduler {
             var base = now
             if (startDate != null && startDate.after(now)) base = startDate
 
-            for (i in 0 until 15) {
+            val horizon = if (r.repeatMode == "cycle14" || r.repeat == "cycle14") 29 else 15
+            val ymdFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+            for (i in 0 until horizon) {
                 val c = base.clone() as Calendar
                 c.add(Calendar.DAY_OF_YEAR, i)
                 c.set(Calendar.HOUR_OF_DAY, hour)
@@ -421,6 +432,7 @@ object ReminderScheduler {
                 c.set(Calendar.SECOND, 0)
                 c.set(Calendar.MILLISECOND, 0)
                 if (!c.after(now)) continue
+                if (r.skippedDate.isNotBlank() && ymdFmt.format(c.time) == r.skippedDate) continue
                 if (!matchesDay(r, c)) continue
                 return deferPastQuiet(c, s)
             }
@@ -432,6 +444,9 @@ object ReminderScheduler {
 
     private fun matchesDay(r: ClassMateReminder, c: Calendar): Boolean {
         return try {
+            if (r.repeatMode == "cycle14" || r.repeat == "cycle14") {
+                return if (r.cycleDays.isEmpty()) true else r.cycleDays.contains(WidgetData.cycleDayIndex(c))
+            }
             when (r.repeat) {
                 "daily" -> true
                 "weekdays" -> {

@@ -580,7 +580,7 @@ object SmartNotificationEngine {
             val scheduled = mutableSetOf<String>()
             val nowMs = System.currentTimeMillis()
 
-            // Schedule Alarms via setAlarmClock (Doze-proof exact wake-up)
+            // Schedule Alarms via setAlarmClock (Doze-proof exact wake-up; supports 7-day, 14-day cycle, skippedDates)
             val alarms = cd.optJSONArray("alarms") ?: JSONArray()
             for (i in 0 until alarms.length()) {
                 val a = alarms.optJSONObject(i) ?: continue
@@ -589,8 +589,7 @@ object SmartNotificationEngine {
                 if (id.isBlank()) continue
                 val timeStr = a.optString("time", "06:00")
                 val label = a.optString("label", "Study Alarm").ifBlank { "Study Alarm" }
-                val daysArr = a.optJSONArray("days")
-                val triggerMs = nextAlarmMillis(timeStr, daysArr, nowMs) ?: continue
+                val triggerMs = nextAlarmMillis(a, nowMs) ?: continue
                 val tone = a.optJSONObject("tone")
                 val toneSource = tone?.optString("source", "builtin") ?: "builtin"
                 val toneUri = if (toneSource == "builtin") (tone?.optString("id", "classic_bell") ?: "classic_bell") else (tone?.optString("uri", "") ?: "")
@@ -599,7 +598,7 @@ object SmartNotificationEngine {
                 scheduled.add(id)
             }
 
-            // Schedule Clock Reminders
+            // Schedule Clock Reminders (supports 7-day, 14-day cycle, skippedDates)
             val reminders = cd.optJSONArray("reminders") ?: JSONArray()
             for (i in 0 until reminders.length()) {
                 val r = reminders.optJSONObject(i) ?: continue
@@ -608,11 +607,9 @@ object SmartNotificationEngine {
                 if (id.isBlank()) continue
                 val title = r.optString("title", "Clock Reminder").ifBlank { "Clock Reminder" }
                 val timeStr = r.optString("time", "18:00")
-                val dateStr = r.optString("date", "")
-                val repeat = r.optString("repeat", "once")
                 val priority = r.optString("priority", "important")
                 val notes = r.optString("notes", "")
-                val triggerMs = nextReminderMillis(dateStr, timeStr, repeat, nowMs) ?: continue
+                val triggerMs = nextReminderMillis(r, nowMs) ?: continue
                 val level = if (priority == "urgent") 3 else if (priority == "important") 2 else 1
                 val tone = r.optJSONObject("tone")
                 val toneSource = tone?.optString("source", "builtin") ?: "builtin"
@@ -700,18 +697,45 @@ object SmartNotificationEngine {
         return PendingIntent.getBroadcast(ctx, reqCode, intent, flags)
     }
 
-    private fun nextAlarmMillis(hhmm: String, daysArr: JSONArray?, nowMs: Long): Long? {
+    private fun skippedDatesSet(obj: JSONObject?): Set<String> {
+        val out = HashSet<String>()
+        val arr = obj?.optJSONArray("skippedDates") ?: return out
+        for (i in 0 until arr.length()) {
+            val s = arr.optString(i, "").trim()
+            if (s.length >= 10) out.add(s.substring(0, 10))
+        }
+        return out
+    }
+
+    private fun nextAlarmMillis(a: JSONObject, nowMs: Long): Long? {
+        val hhmm = a.optString("time", "06:00")
         val p = hhmm.split(":")
         if (p.size != 2) return null
         val hh = p[0].toIntOrNull() ?: return null
         val mm = p[1].toIntOrNull() ?: return null
+        val skipped = skippedDatesSet(a)
+        val ymdFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+
+        val repeatMode = a.optString("repeatMode", "weekly").lowercase(Locale.US)
+        val cycleArr = a.optJSONArray("cycleDays")
+        val cycleSet = mutableSetOf<Int>()
+        if (cycleArr != null) {
+            for (i in 0 until cycleArr.length()) {
+                val d = cycleArr.optInt(i, -1)
+                if (d in 0..13) cycleSet.add(d)
+            }
+        }
+        val isCycle14 = repeatMode == "cycle14" && cycleSet.isNotEmpty()
+
         val days = mutableSetOf<Int>()
+        val daysArr = a.optJSONArray("days")
         if (daysArr != null) {
             for (i in 0 until daysArr.length()) {
                 days.add(daysArr.optInt(i, -1))
             }
         }
-        for (add in 0..7) {
+        val horizon = if (isCycle14) 28 else 14
+        for (add in 0..horizon) {
             val cal = Calendar.getInstance().apply {
                 timeInMillis = nowMs
                 add(Calendar.DAY_OF_YEAR, add)
@@ -721,13 +745,29 @@ object SmartNotificationEngine {
                 set(Calendar.MILLISECOND, 0)
             }
             if (cal.timeInMillis <= nowMs + 5000L) continue
-            val jsDow = cal.get(Calendar.DAY_OF_WEEK) - 1 // Sun=0..Sat=6
-            if (days.isEmpty() || days.contains(jsDow)) return cal.timeInMillis
+            if (skipped.contains(ymdFmt.format(cal.time))) continue
+            if (isCycle14) {
+                if (cycleSet.contains(WidgetData.cycleDayIndex(cal))) return cal.timeInMillis
+            } else {
+                val jsDow = cal.get(Calendar.DAY_OF_WEEK) - 1 // Sun=0..Sat=6
+                if (days.isEmpty() || days.contains(jsDow)) return cal.timeInMillis
+            }
         }
         return null
     }
 
-    private fun nextReminderMillis(dateStr: String, hhmm: String, repeat: String, nowMs: Long): Long? {
+    private fun nextReminderMillis(r: JSONObject, nowMs: Long): Long? {
+        val hhmm = r.optString("time", "18:00")
+        val dateStr = r.optString("date", "")
+        val repeat = r.optString("repeat", "once").lowercase(Locale.US)
+        val repeatMode = r.optString("repeatMode", "weekly").lowercase(Locale.US)
+        val skipped = skippedDatesSet(r)
+        val ymdFmt = SimpleDateFormat("yyyy-MM-dd", Locale.US)
+
+        if (repeatMode == "cycle14" || repeat == "cycle14" || repeat == "custom") {
+            return nextAlarmMillis(r, nowMs)
+        }
+
         val tp = hhmm.split(":")
         if (tp.size != 2) return null
         val hh = tp[0].toIntOrNull() ?: return null
@@ -742,18 +782,31 @@ object SmartNotificationEngine {
                 if (y != null && mo != null && da != null) {
                     cal.set(y, mo - 1, da, hh, mm, 0)
                     cal.set(Calendar.MILLISECOND, 0)
-                    if (cal.timeInMillis > nowMs + 5000L) return cal.timeInMillis
+                    if (cal.timeInMillis > nowMs + 5000L && !skipped.contains(ymdFmt.format(cal.time))) {
+                        return cal.timeInMillis
+                    }
                 }
             }
         }
         return when (repeat) {
-            "daily" -> nextAlarmMillis(hhmm, null, nowMs)
+            "daily" -> {
+                val dailyObj = JSONObject().put("time", hhmm).put("skippedDates", r.optJSONArray("skippedDates"))
+                nextAlarmMillis(dailyObj, nowMs)
+            }
             "weekly" -> {
-                while (cal.timeInMillis <= nowMs + 5000L) cal.add(Calendar.DAY_OF_YEAR, 7)
+                var guard = 0
+                while ((cal.timeInMillis <= nowMs + 5000L || skipped.contains(ymdFmt.format(cal.time))) && guard < 12) {
+                    cal.add(Calendar.DAY_OF_YEAR, 7)
+                    guard++
+                }
                 cal.timeInMillis
             }
             "monthly" -> {
-                while (cal.timeInMillis <= nowMs + 5000L) cal.add(Calendar.MONTH, 1)
+                var guard = 0
+                while ((cal.timeInMillis <= nowMs + 5000L || skipped.contains(ymdFmt.format(cal.time))) && guard < 12) {
+                    cal.add(Calendar.MONTH, 1)
+                    guard++
+                }
                 cal.timeInMillis
             }
             else -> null
@@ -773,7 +826,7 @@ object SmartNotificationEngine {
             val a = alarms.optJSONObject(i) ?: continue
             if (!a.optBoolean("enabled", false)) continue
             val t = a.optString("time", "")
-            val ms = nextAlarmMillis(t, a.optJSONArray("days"), nowMs) ?: continue
+            val ms = nextAlarmMillis(a, nowMs) ?: continue
             if (ms < bestMs) {
                 bestMs = ms
                 bestTime = format12h(t)
@@ -786,7 +839,7 @@ object SmartNotificationEngine {
             val r = reminders.optJSONObject(i) ?: continue
             if (!r.optBoolean("enabled", false)) continue
             val t = r.optString("time", "")
-            val ms = nextReminderMillis(r.optString("date", ""), t, r.optString("repeat", "once"), nowMs) ?: continue
+            val ms = nextReminderMillis(r, nowMs) ?: continue
             if (ms < bestMs) {
                 bestMs = ms
                 bestTime = format12h(t)

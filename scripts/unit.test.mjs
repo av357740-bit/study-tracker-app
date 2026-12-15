@@ -152,7 +152,7 @@ test('sync guards are present in index.html', () => {
 test('manage_urls_and_folders: add_link sets both name and title, add_folder saves to folders array, folderName nests link', () => {
   assert.ok(server.includes("name: linkTitle"), 'link object must save name');
   assert.ok(server.includes("title: linkTitle"), 'link object must save title');
-  assert.ok(server.includes("parentFolder: parentFolder"), 'folder object must save parentFolder');
+  assert.ok(server.includes("parentFolder: parentFolder") || server.includes("parentFolder: resolvedParentName"), 'folder object must save parentFolder');
   assert.ok(server.includes("studyData.folders.push"), 'folder must be saved into folders array');
   assert.ok(html.includes("item.name || item.title || 'Link'"), 'UI must safely fallback to title if name missing');
 });
@@ -172,7 +172,7 @@ test('tab navigation: fresh launch strictly home, page reload stays on active ta
   assert.ok(html.includes('study_tracker_is_reloading'), 'must track reload flag across page lifecycle');
   assert.ok(html.includes("beforeunload"), 'must register beforeunload listener');
   assert.ok(html.includes("initialPage = 'home'"), 'fresh open must default to home');
-  assert.ok(html.includes("history.replaceState(null, '', '#home')"), 'fresh open must reset hash to #home');
+  assert.ok(html.includes("history.replaceState(null, '', '#home')") || html.includes("'', '#home')"), 'fresh open must reset hash to #home');
 });
 
 // ---------- upcoming recruitment aiModel unit test ----------

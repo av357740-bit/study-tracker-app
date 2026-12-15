@@ -56,10 +56,11 @@ class WidgetListService : RemoteViewsService() {
                 row.setTextViewTextSize(R.id.row_state, TypedValue.COMPLEX_UNIT_SP, 9f * scale)
                 row.setTextViewText(R.id.row_text, item.text)
 
-                // The SINGLE nearest/latest item is highlighted GREEN; every other
-                // row stays white. In the Day widget the nearest exam is shown as
-                // two lines (TARGET + countdown), so both lines are highlighted.
-                val highlighted = position == 0 || (kind == "day" && position == 1)
+                // Highlight the first real item green (skipping section headers in Selected Recruitment)
+                val firstRecruitIdx = if (kind == "recruit") items.indexOfFirst { !it.header && it.marker == "bullet" } else 0
+                val highlighted = (kind == "recruit" && position == firstRecruitIdx) ||
+                    (kind != "recruit" && position == 0) ||
+                    (kind == "day" && position == 1)
 
                 val density = ctx.resources.displayMetrics.density
                 val bStyle = WidgetData.bulletStyle(ctx, kind)

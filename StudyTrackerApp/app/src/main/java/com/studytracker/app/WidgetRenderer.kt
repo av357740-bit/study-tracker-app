@@ -218,7 +218,7 @@ object WidgetRenderer {
         return v
     }
 
-    // ------------------------------------------------------------ Selected Recruitment
+    // ------------------------------------------------------------ Selected Recruitment (Govt & Private)
     fun recruit(ctx: Context, appWidgetId: Int = 0): RemoteViews {
         val kind = "recruit"
         val v = base(ctx, "SELECTED RECRUITMENT", kind, appWidgetId, deepLinkTab = "selected_recruitments")
@@ -227,20 +227,21 @@ object WidgetRenderer {
             return v
         }
         val items = WidgetData.recruitmentRows(ctx)
-        count(ctx, v, items.size, kind)
-        if (items.isEmpty()) {
+        val realItems = items.filter { !it.header && it.marker == "bullet" }
+        count(ctx, v, realItems.size, kind)
+        if (realItems.isEmpty()) {
             big(ctx, v, "No selected recruitment", kind, WHITE, appWidgetId)
             empty(ctx, v, "Select jobs in Career tab", kind)
         } else {
             val days = WidgetData.recruitDays(ctx)
             val bigTxt = when {
-                days == null -> "${items.size} selected"
+                days == null -> "${realItems.size} selected"
                 days == 0 -> "LAST DAY TODAY"
                 days == 1 -> "1 day left"
                 else -> "$days days left"
             }
             big(ctx, v, bigTxt, kind, HIGHLIGHT, appWidgetId)
-            sub(ctx, v, items[0].text.substringBefore("  ·  "), kind)
+            sub(ctx, v, realItems[0].text.substringBefore("  ·  "), kind)
         }
         applyList(ctx, v, kind, appWidgetId)
         return v

@@ -258,11 +258,15 @@ object WidgetData {
     }
 
     /** Fetch the latest data from the Study Tracker server. Returns true on success. */
-    fun refresh(ctx: Context): Boolean {
+    fun refresh(ctx: Context, forceFresh: Boolean = false): Boolean {
         val urlStr = endpoint(ctx) ?: return false
         return try {
-            val freshUrl = if (urlStr.contains("?")) "$urlStr&fresh=1" else "$urlStr?fresh=1"
-            val conn = (URL(freshUrl).openConnection() as HttpURLConnection).apply {
+            val reqUrl = if (forceFresh) {
+                if (urlStr.contains("?")) "$urlStr&fresh=1" else "$urlStr?fresh=1"
+            } else {
+                urlStr
+            }
+            val conn = (URL(reqUrl).openConnection() as HttpURLConnection).apply {
                 requestMethod = "GET"
                 connectTimeout = 12000
                 readTimeout = 12000
@@ -276,7 +280,7 @@ object WidgetData {
             val body = conn.inputStream.bufferedReader().use { it.readText() }
             conn.disconnect()
             JSONObject(body)                       // must be valid JSON
-            prefs(ctx).edit().putString(KEY_JSON, body).putLong(KEY_TS, System.currentTimeMillis()).apply()
+            prefs(ctx).edit().putString(KEY_JSON, body).putLong(KEY_TS, System.currentTimeMillis()).commit()
             true
         } catch (e: Exception) {
             false
@@ -284,8 +288,9 @@ object WidgetData {
     }
 
     /**
-     * v2.18.48: Instant local snapshot push from WebView saveData() so Android widgets,
-     * Clock alarms, and ClassMate reminders update in <200ms without waiting for network.
+     * v2.19.0: Instant local snapshot push from WebView saveData() using synchronous commit()
+     * so Android widgets (RemoteViewsService IPC), Clock alarms, and Study Alerts reflect
+     * task completions in <150ms without stale SharedPreferences race conditions.
      */
     fun saveLocalSnapshotJson(ctx: Context, rawJson: String): Boolean {
         val trimmed = rawJson.trim()
@@ -301,7 +306,7 @@ object WidgetData {
                 .putString(KEY_JSON, wrapped)
                 .putLong(KEY_TS, System.currentTimeMillis())
                 .putBoolean(KEY_BUSY, false)
-                .apply()
+                .commit()
             updateAllWidgets(ctx)
             try {
                 SmartNotificationEngine.scheduleClockItems(ctx)
@@ -743,9 +748,21 @@ object WidgetData {
                 }
                 val isRep = t.optBoolean("isRepeating", false)
                 val showAndDone: Pair<Boolean, Boolean> = if (isRep) {
-                    val days = t.optJSONArray("repeatDays")
-                    var onDay = days == null
-                    if (days != null) for (k in 0 until days.length()) if (days.optInt(k, -1) == dayOfWeek(today)) onDay = true
+                    val repeatMode = t.optString("repeatMode", "weekly").lowercase(Locale.US)
+                    val cycleDays = t.optJSONArray("cycleDays")
+                    val onDay = if (repeatMode == "cycle14" && cycleDays != null && cycleDays.length() > 0) {
+                        val cIdx = cycleDayIndexForYmd(today)
+                        var hit = false
+                        for (k in 0 until cycleDays.length()) if (cycleDays.optInt(k, -1) == cIdx) hit = true
+                        hit
+                    } else {
+                        val days = t.optJSONArray("repeatDays")
+                        var hit = days == null || days.length() == 0
+                        if (days != null && days.length() > 0) {
+                            for (k in 0 until days.length()) if (days.optInt(k, -1) == dayOfWeek(today)) hit = true
+                        }
+                        hit
+                    }
                     val doneToday = t.optString("lastCompletedDate", "") == today
                     onDay to doneToday
                 } else {
@@ -784,6 +801,26 @@ object WidgetData {
             val d = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(ymd) ?: return -1
             val c = Calendar.getInstance(); c.time = d; c.get(Calendar.DAY_OF_WEEK) - 1
         } catch (e: Exception) { -1 }
+    }
+
+    /** 14-Day Routine Cycle index (0..6 = Week 1 Sun..Sat, 7..13 = Week 2 Sun..Sat), matching Web JS ISO-week parity. */
+    fun cycleDayIndex(cal: Calendar): Int {
+        val dow = cal.get(Calendar.DAY_OF_WEEK) - 1 // 0=Sun..6=Sat
+        val isoCal = Calendar.getInstance().apply {
+            firstDayOfWeek = Calendar.MONDAY
+            minimalDaysInFirstWeek = 4
+            timeInMillis = cal.timeInMillis
+        }
+        val isoWeek = isoCal.get(Calendar.WEEK_OF_YEAR)
+        return dow + if (isoWeek % 2 == 0) 7 else 0
+    }
+
+    fun cycleDayIndexForYmd(ymd: String): Int {
+        return try {
+            val d = SimpleDateFormat("yyyy-MM-dd", Locale.US).parse(ymd) ?: return -1
+            val c = Calendar.getInstance(); c.time = d
+            cycleDayIndex(c)
+        } catch (_: Exception) { -1 }
     }
 
     /**
@@ -994,24 +1031,37 @@ object WidgetData {
     }
 
     /**
-     * v2.18.48: Android home-screen widget strictly displays ONLY Selected Recruitment items
-     * from `selectedRecruitments[]` (confirmed user choice).
+     * v2.19.0: Android home-screen Selected Recruitment widget strictly displays ONLY
+     * `selectedRecruitments[]` items, cleanly split into two sections:
+     *   1. GOVERNMENT SELECTED
+     *   2. PRIVATE SELECTED
      */
     fun recruitmentRows(ctx: Context): List<RowItem> {
         val out = ArrayList<RowItem>()
         val selected = arr(study(ctx), "selectedRecruitments")
         val today = todayStr()
-        val dated = ArrayList<Pair<Int, RowItem>>()
-        val undated = ArrayList<RowItem>()
+        val govtDated = ArrayList<Pair<Int, RowItem>>()
+        val govtUndated = ArrayList<RowItem>()
+        val privDated = ArrayList<Pair<Int, RowItem>>()
+        val privUndated = ArrayList<RowItem>()
+
         for (i in 0 until selected.length()) {
             val r = selected.optJSONObject(i) ?: continue
             if (r.optBoolean("deleted", false)) continue
             val st = r.optString("status", "")
             if (st.equals("Deleted", ignoreCase = true)) continue
-            val label = r.optString("title", "")
+            val sector = r.optString("jobSector", r.optString("sector", "govt")).trim().lowercase(Locale.US)
+            val isPrivate = sector == "private"
+            val company = r.optString("companyName", "").trim()
+            val baseLabel = r.optString("title", "")
                 .ifBlank { r.optString("name", "") }
                 .ifBlank { r.optString("postName", "") }
                 .ifBlank { r.optString("description", "Selected Recruitment") }
+            val label = if (isPrivate && company.isNotBlank() && !baseLabel.contains(company, ignoreCase = true)) {
+                "$company — $baseLabel"
+            } else {
+                baseLabel
+            }
             var d = r.optString("formEndDate", "")
             if (d.length < 10) d = r.optString("lastDate", "")
             if (d.length < 10) d = r.optString("applyEndDate", "")
@@ -1019,15 +1069,34 @@ object WidgetData {
             val parsedDays = if (d.length >= 10) daysBetween(today, d.substring(0, 10)) else null
             if (parsedDays != null && parsedDays >= 0) {
                 val meta = if (parsedDays == 0) "Today" else "$parsedDays d"
-                dated.add(parsedDays to RowItem("$label  ·  $meta", false, "", "", marker = "bullet"))
+                val row = RowItem("$label  ·  $meta", false, "", "", marker = "bullet")
+                if (isPrivate) privDated.add(parsedDays to row) else govtDated.add(parsedDays to row)
             } else {
                 val badge = if (st.isNotBlank() && !st.equals("Pending", ignoreCase = true)) st else "Selected"
-                undated.add(RowItem("$label  ·  $badge", false, "", "", marker = "bullet"))
+                val row = RowItem("$label  ·  $badge", false, "", "", marker = "bullet")
+                if (isPrivate) privUndated.add(row) else govtUndated.add(row)
             }
         }
-        dated.sortBy { it.first }
-        dated.forEach { out.add(it.second) }
-        undated.forEach { out.add(it) }
+        govtDated.sortBy { it.first }
+        privDated.sortBy { it.first }
+        val govtTotal = govtDated.size + govtUndated.size
+        val privTotal = privDated.size + privUndated.size
+        if (govtTotal > 0 || privTotal > 0) {
+            out.add(RowItem("GOVERNMENT ($govtTotal)", false, "", "", header = true))
+            if (govtTotal == 0) {
+                out.add(RowItem("No selected government jobs", false, "", "", marker = "none"))
+            } else {
+                govtDated.forEach { out.add(it.second) }
+                govtUndated.forEach { out.add(it) }
+            }
+            out.add(RowItem("PRIVATE ($privTotal)", false, "", "", header = true))
+            if (privTotal == 0) {
+                out.add(RowItem("No selected private jobs", false, "", "", marker = "none"))
+            } else {
+                privDated.forEach { out.add(it.second) }
+                privUndated.forEach { out.add(it) }
+            }
+        }
         return out
     }
 
@@ -1148,7 +1217,7 @@ object WidgetData {
                     }
                 }
             }
-            if (changed) prefs(ctx).edit().putString(KEY_JSON, root.toString()).apply()
+            if (changed) prefs(ctx).edit().putString(KEY_JSON, root.toString()).putLong(KEY_TS, System.currentTimeMillis()).commit()
             changed
         } catch (e: Exception) {
             false
@@ -1299,7 +1368,7 @@ object WidgetData {
             if (ok) {
                 try {
                     val wrapped = JSONObject().put("success", true).put("data", root)
-                    prefs(ctx).edit().putString(KEY_JSON, wrapped.toString()).putLong(KEY_TS, System.currentTimeMillis()).apply()
+                    prefs(ctx).edit().putString(KEY_JSON, wrapped.toString()).putLong(KEY_TS, System.currentTimeMillis()).commit()
                 } catch (e: Exception) {
                 }
             }
@@ -1503,7 +1572,7 @@ object WidgetData {
             setRefreshing(ctx, true)
             updateAllWidgets(ctx)
         }
-        refresh(ctx)
+        refresh(ctx, forceFresh = showSpinner)
         if (showSpinner || isRefreshing(ctx)) {
             setRefreshing(ctx, false)
         }

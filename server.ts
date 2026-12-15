@@ -688,6 +688,65 @@ function normalizeJobSectorServerV244(val: any): 'govt' | 'private' {
   return String(val || '').toLowerCase().trim() === 'private' ? 'private' : 'govt';
 }
 
+function detectIntendedJobSectorV219(item: any): 'govt' | 'private' | 'unknown' {
+  if (!item || typeof item !== 'object') return 'unknown';
+  const combined = `${item.name || ''} ${item.description || ''} ${item.title || ''} ${item.companyName || ''} ${item.department || ''} ${item.organization || ''} ${item.officialUrl || ''} ${item.url || ''} ${item.notes || ''} ${item.formNotes || ''}`.toLowerCase();
+  const hasGovDomain = /\.(gov\.in|nic\.in|ac\.in|edu\.in)\b/i.test(combined);
+  const hasGovKeyword = /\b(ssc|upsc|rrb|rrc|ibps|sbi|rbi|nabard|drdo|isro|barc|bhel|ntpc|ongc|iocl|sail|gail|bel|hal|cil|coal india|npcil|aiims|esic|epfo|lic|fci|cisf|crpf|bsf|itbp|ssb|nsg|nda|cds|afcat|agniveer|indian army|indian navy|indian air force|police|constable|daroga|si recruitment|patwari|lekhpal|gram sevak|panchayat|bpsc|uppsc|mppsc|rpsc|hssc|jssc|wbpsc|bssc|upsssc|dsssb|kvs|nvs|ctet|stet|tet|d\.el\.ed|deled|b\.ed|bed entrance|polytechnic|sarkari|government|govt|psu|ordnance|central govt|state govt|railway|municipal|high court|supreme court|district court|postal|gds|india post)\b/i.test(combined);
+  const hasPrivateCompany = /\b(pvt\.?\s*ltd|private\s*limited|llp|tcs|tata consultancy|infosys|wipro|hcl\s*tech|tech mahindra|cognizant|accenture|capgemini|amazon|flipkart|jio|reliance|tata\s*(steel|motors|power|electronics|digital)|l&t|larsen\s*&\s*toubro|mahindra|adani|bajaj|maruti\s*suzuki|hyundai|hero\s*motocorp|ashok\s*leyland|hdfc\s*bank|icici\s*bank|axis\s*bank|kotak|indusind|zoho|swiggy|zomato|paytm|phonepe|razorpay|google|microsoft|ibm|deloitte|pwc|ernst\s*&\s*young|kpmg|bosch|siemens|schneider|honeywell|mrf|apollo\s*tyres|ultratech|jsw|vedanta|hindalco|dabur|itc\s*limited|hindustan\s*unilever|nestle|corporate\s*apprentice|private\s*job|private\s*sector|campus\s*hiring)\b/i.test(combined);
+  if (hasGovDomain || (hasGovKeyword && !hasPrivateCompany)) return 'govt';
+  if (hasPrivateCompany && !hasGovDomain && !hasGovKeyword) return 'private';
+  if (String(item.companyName || '').trim() && !hasGovDomain && !hasGovKeyword) return 'private';
+  return 'unknown';
+}
+
+function auditAndSeparateGovtPrivateRecruitmentsV219(studyData: any, applyFix = false): {
+  scannedCount: number;
+  movedToPrivate: Array<{ list: string; id: string; name: string }>;
+  movedToGovt: Array<{ list: string; id: string; name: string }>;
+  alreadyClean: boolean;
+} {
+  const movedToPrivate: Array<{ list: string; id: string; name: string }> = [];
+  const movedToGovt: Array<{ list: string; id: string; name: string }> = [];
+  let scannedCount = 0;
+  if (!studyData || typeof studyData !== 'object') {
+    return { scannedCount: 0, movedToPrivate, movedToGovt, alreadyClean: true };
+  }
+  const processArr = (arr: any[], listName: string, filterFn?: (x: any) => boolean) => {
+    if (!Array.isArray(arr)) return;
+    for (const item of arr) {
+      if (!item || typeof item !== 'object') continue;
+      if (filterFn && !filterFn(item)) continue;
+      scannedCount++;
+      const current = normalizeJobSectorServerV244(item.jobSector || item.sector);
+      const detected = detectIntendedJobSectorV219(item);
+      if (detected === 'private' && current !== 'private') {
+        if (applyFix) {
+          item.jobSector = 'private';
+          item.updatedAt = Date.now();
+        }
+        movedToPrivate.push({ list: listName, id: String(item.id || ''), name: String(item.name || item.description || 'Untitled') });
+      } else if (detected === 'govt' && current !== 'govt') {
+        if (applyFix) {
+          item.jobSector = 'govt';
+          item.updatedAt = Date.now();
+        }
+        movedToGovt.push({ list: listName, id: String(item.id || ''), name: String(item.name || item.description || 'Untitled') });
+      }
+    }
+  };
+  processArr(studyData.otherTasks, 'upcoming', (t) => Boolean(t.isExamForm && t.status !== 'Deleted'));
+  processArr(studyData.selectedRecruitments, 'selected');
+  processArr(studyData.rejectedRecruitments, 'rejected');
+  processArr(studyData.exams, 'applied', (e) => !e.deleted && e.status !== 'Deleted');
+  return {
+    scannedCount,
+    movedToPrivate,
+    movedToGovt,
+    alreadyClean: movedToPrivate.length === 0 && movedToGovt.length === 0
+  };
+}
+
 function normalizeTriageEntryV242(entry: any, listType: 'selected' | 'rejected'): any | null {
   if (!entry || typeof entry !== 'object') return null;
   const name = sanitizeString(entry.name || entry.description || entry.title || '').trim();
@@ -2528,7 +2587,16 @@ async function maybeRefreshCacheFromFirestoreV220(targetId: string, forceCloud =
       return Number(cn.updatedAt || 0) > Number(match.updatedAt || 0) || String(cn.text || '') !== String(match.text || '') || String(cn.title || '') !== String(match.title || '');
     });
     const isCloudNewer = cloudVer > localVer || cloudUpd > localUpd || cloudNotesLen !== localNotesLen || cloudHasNewerNote;
-    if (!isCloudNewer) return null;
+    // v2.19.0: Also check tiny Hot Delta subdoc (<20 KiB) so hot-only saves across instances are ALWAYS picked up immediately!
+    let hotOverlayApplied = false;
+    try {
+      const hotSnap = await readHotDeltaDocV219(targetId, true);
+      if (hotSnap && Number(hotSnap.updatedAt || 0) > Math.max(localUpd, cloudUpd)) {
+        applyHotDeltaOverlayV219(parsed, hotSnap);
+        hotOverlayApplied = true;
+      }
+    } catch (_) {}
+    if (!isCloudNewer && !hotOverlayApplied) return null;
     await hydrateSplitSubcollectionsV290(targetId, parsed);
     const pendingEntry = getDurablePendingWrite(targetId);
     let unified = mergeStudyData(cachedEntry.data, parsed);
@@ -7396,10 +7464,16 @@ function mergeStudyData(base: any, incoming: any): any {
       }
       return Array.from(m.values());
     };
+    const bSw = (bClk.stopwatch && typeof bClk.stopwatch === 'object') ? bClk.stopwatch : null;
+    const iSw = (iClk.stopwatch && typeof iClk.stopwatch === 'object') ? iClk.stopwatch : null;
+    const mergedStopwatch = (bSw && iSw)
+      ? (Number(iSw.updatedAt || 0) >= Number(bSw.updatedAt || 0) ? iSw : bSw)
+      : (iSw || bSw || { running: false, elapsedMs: 0, startedAt: 0, laps: [] });
     result.clockData = {
       alarms: mergeClkList(bClk.alarms, iClk.alarms),
       reminders: mergeClkList(bClk.reminders, iClk.reminders),
       timers: mergeClkList(bClk.timers, iClk.timers),
+      stopwatch: mergedStopwatch,
       deletedIds: Array.from(delClkSet).slice(-200),
       settings: { ...(bClk.settings || {}), ...(iClk.settings || {}) }
     };
@@ -7808,8 +7882,10 @@ function mergeStudyData(base: any, incoming: any): any {
 export interface SaveResult {
   success: boolean;
   status?: 'Success' | 'Queued' | 'Error';
-  persisted?: 'firestore' | 'firestore_coalesced' | 'queued';
+  persisted?: 'firestore' | 'firestore_coalesced' | 'firestore_hot_delta' | 'queued';
   coalesced?: boolean;
+  hotDeltaBytes?: number;
+  savedBytes?: number;
   error?: string;
   message?: string;
   verified?: boolean;
@@ -7866,6 +7942,210 @@ function passesShrinkGuard(baseData: any, incomingData: any): boolean {
     return false;
   }
   return true;
+}
+
+// ============================================================================
+// v2.19.0 HOT/COLD DELTA FIRESTORE ENGINE (100% Free-Tier Quota Shield)
+// Saves daily changing state (~8-22 KiB) to users/{uid}/subcollections/hot_delta_v219
+// instead of rewriting the full 300-500 KiB main doc on every single task tick.
+// Cuts daily Firestore Enterprise write units by >90% for 24x7 uninterrupted sync!
+// ============================================================================
+const hotColdStateMapV219 = new Map<string, { coldHash: string; lastColdAt: number; lastHotHash: string }>();
+const hotDeltaMemoryCacheV219 = new Map<string, { delta: any; fetchedAt: number }>();
+
+function computeColdStructuralHashV219(d: any): string {
+  try {
+    if (!d || typeof d !== 'object') return '';
+    const coldStruct = {
+      subjects: Array.isArray(d.subjects) ? d.subjects.map((s: any) => ({
+        id: s?.id || '',
+        name: s?.name || '',
+        category: s?.category || '',
+        color: s?.color || '',
+        icon: s?.icon || '',
+        totalChapters: s?.totalChapters || 0,
+        chapters: Array.isArray(s?.chapters) ? s.chapters.map((c: any) => ({
+          id: c?.id || '',
+          name: c?.name || '',
+          topic: c?.topic || '',
+          notes: c?.notes || '',
+          videoUrl: c?.videoUrl || '',
+          pdfUrl: c?.pdfUrl || ''
+        })) : []
+      })) : [],
+      routine: d.routine || null,
+      customRoutine: d.customRoutine || null,
+      folders: Array.isArray(d.folders) ? d.folders : [],
+      savedLinks: Array.isArray(d.savedLinks) ? d.savedLinks : [],
+      urlsTree: Array.isArray(d.urlsTree) ? d.urlsTree : [],
+      mockTests: Array.isArray(d.mockTests) ? d.mockTests.length : 0
+    };
+    return crypto.createHash('sha1').update(JSON.stringify(coldStruct)).digest('hex');
+  } catch (_) {
+    return '';
+  }
+}
+
+function buildHotDeltaPayloadV219(d: any, nowTs: number): any {
+  const cutoff14d = new Date(nowTs - 14 * 86400000).toISOString().slice(0, 10);
+  const recentDailyPlan: Record<string, any> = {};
+  if (d?.dailyPlan && typeof d.dailyPlan === 'object') {
+    for (const [k, v] of Object.entries(d.dailyPlan)) {
+      if (k >= cutoff14d) recentDailyPlan[k] = v;
+    }
+  }
+  const completedChaptersDelta: Record<string, Record<string, any>> = {};
+  if (Array.isArray(d?.subjects)) {
+    for (const s of d.subjects) {
+      if (!s || !Array.isArray(s.chapters)) continue;
+      const sKey = String(s.id || s.name || '');
+      if (!sKey) continue;
+      const chMap: Record<string, any> = {};
+      for (const c of s.chapters) {
+        if (!c) continue;
+        const cKey = String(c.id || c.name || '');
+        if (!cKey) continue;
+        if (c.status === 'Completed' || c.completed === true || c.explicitlyUndone === true || (Array.isArray(c.revisions) && c.revisions.length > 0)) {
+          chMap[cKey] = {
+            st: c.status || (c.completed ? 'Completed' : 'Pending'),
+            cp: Boolean(c.completed || c.status === 'Completed'),
+            ca: Number(c.completedAt || 0) || 0,
+            eu: Boolean(c.explicitlyUndone),
+            eua: Number(c.explicitlyUndoneAt || 0) || 0,
+            rv: Array.isArray(c.revisions) ? c.revisions.slice(-10) : undefined
+          };
+        }
+      }
+      if (Object.keys(chMap).length > 0) completedChaptersDelta[sKey] = chMap;
+    }
+  }
+  const rawTombstones = d?.tombstones && typeof d.tombstones === 'object' ? Object.entries(d.tombstones) : [];
+  const compactTombstones: Record<string, any> = {};
+  rawTombstones
+    .sort((a: any, b: any) => Number(b?.[1]?.deletedAt || 0) - Number(a?.[1]?.deletedAt || 0))
+    .slice(0, 120)
+    .forEach(([k, v]) => { compactTombstones[k] = v; });
+
+  return {
+    schema: 'hot_delta_v219',
+    version: Number(d?.version || 0),
+    updatedAt: Number(d?.updatedAt || nowTs),
+    lastUpdated: Number(d?.lastUpdated || nowTs),
+    backupRestoredAt: Number(d?.backupRestoredAt || 0),
+    intentionallyResetAt: Number(d?.intentionallyResetAt || 0),
+    todayPlan: d?.todayPlan || null,
+    dailyPlan: recentDailyPlan,
+    otherTasks: Array.isArray(d?.otherTasks) ? d.otherTasks : [],
+    clockData: d?.clockData || null,
+    classMate: d?.classMate || null,
+    selectedRecruitments: Array.isArray(d?.selectedRecruitments) ? d.selectedRecruitments : [],
+    rejectedRecruitments: Array.isArray(d?.rejectedRecruitments) ? d.rejectedRecruitments : [],
+    exams: Array.isArray(d?.exams) ? d.exams : [],
+    personalNotes: Array.isArray(d?.personalNotes) ? d.personalNotes : [],
+    settings: d?.settings || null,
+    tombstones: compactTombstones,
+    completedChaptersDelta
+  };
+}
+
+function applyHotDeltaOverlayV219(docData: any, hotDelta: any): boolean {
+  if (!docData || typeof docData !== 'object' || !hotDelta || typeof hotDelta !== 'object') return false;
+  const docUpd = Number(docData.updatedAt || docData.lastUpdated || 0);
+  const docResetAt = Number(docData.intentionallyResetAt || 0);
+  const docRestoreAt = Number(docData.backupRestoredAt || 0);
+  const hotUpd = Number(hotDelta.updatedAt || hotDelta.lastUpdated || 0);
+  if (hotUpd <= 0) return false;
+  if (docResetAt > 0 && hotUpd <= docResetAt) return false;
+  if (docRestoreAt > 0 && hotUpd < docRestoreAt) return false;
+  if (hotUpd <= docUpd && Number(hotDelta.version || 0) <= Number(docData.version || 0)) return false;
+
+  if (hotDelta.todayPlan && typeof hotDelta.todayPlan === 'object') docData.todayPlan = hotDelta.todayPlan;
+  if (hotDelta.dailyPlan && typeof hotDelta.dailyPlan === 'object') {
+    docData.dailyPlan = { ...(docData.dailyPlan || {}), ...hotDelta.dailyPlan };
+  }
+  if (Array.isArray(hotDelta.otherTasks)) docData.otherTasks = hotDelta.otherTasks;
+  if (hotDelta.clockData && typeof hotDelta.clockData === 'object') docData.clockData = hotDelta.clockData;
+  if (hotDelta.classMate && typeof hotDelta.classMate === 'object') docData.classMate = hotDelta.classMate;
+  if (Array.isArray(hotDelta.selectedRecruitments)) docData.selectedRecruitments = hotDelta.selectedRecruitments;
+  if (Array.isArray(hotDelta.rejectedRecruitments)) docData.rejectedRecruitments = hotDelta.rejectedRecruitments;
+  if (Array.isArray(hotDelta.exams)) docData.exams = hotDelta.exams;
+  if (Array.isArray(hotDelta.personalNotes)) docData.personalNotes = hotDelta.personalNotes;
+  if (hotDelta.settings && typeof hotDelta.settings === 'object') {
+    docData.settings = { ...(docData.settings || {}), ...hotDelta.settings };
+  }
+  if (hotDelta.tombstones && typeof hotDelta.tombstones === 'object') {
+    docData.tombstones = { ...(docData.tombstones || {}), ...hotDelta.tombstones };
+  }
+  if (hotDelta.completedChaptersDelta && typeof hotDelta.completedChaptersDelta === 'object' && Array.isArray(docData.subjects)) {
+    for (const s of docData.subjects) {
+      if (!s || !Array.isArray(s.chapters)) continue;
+      const sKey = String(s.id || s.name || '');
+      const chMap = hotDelta.completedChaptersDelta[sKey];
+      if (!chMap || typeof chMap !== 'object') continue;
+      for (const c of s.chapters) {
+        if (!c) continue;
+        const cKey = String(c.id || c.name || '');
+        const entry = chMap[cKey];
+        if (!entry) continue;
+        const entryTs = Math.max(Number(entry.ca || 0), Number(entry.eua || 0));
+        const curTs = Math.max(Number(c.completedAt || 0), Number(c.explicitlyUndoneAt || 0));
+        if (entryTs >= curTs) {
+          c.status = entry.st || (entry.cp ? 'Completed' : 'Pending');
+          c.completed = Boolean(entry.cp);
+          if (entry.ca) c.completedAt = entry.ca;
+          c.explicitlyUndone = Boolean(entry.eu);
+          if (entry.eua) c.explicitlyUndoneAt = entry.eua;
+          if (Array.isArray(entry.rv)) c.revisions = entry.rv;
+        }
+      }
+    }
+  }
+  docData.version = Math.max(Number(docData.version || 0), Number(hotDelta.version || 0));
+  docData.updatedAt = Math.max(docUpd, hotUpd);
+  docData.lastUpdated = Math.max(Number(docData.lastUpdated || 0), hotUpd);
+  return true;
+}
+
+async function readHotDeltaDocV219(targetId: string, forceCloud = false): Promise<any | null> {
+  if (!targetId || targetId === 'default_user' || targetId.startsWith('guest_local_')) return null;
+  const cached = hotDeltaMemoryCacheV219.get(targetId);
+  if (!forceCloud && cached && (Date.now() - cached.fetchedAt) < 15000) {
+    return cached.delta;
+  }
+  if (Date.now() < firestoreReadQuotaExhaustedUntil || Date.now() < firestoreDailyQuotaExhaustedUntil || Boolean(quotaTelemetryStore?.googleRealQuotaExhausted)) {
+    return cached?.delta || null;
+  }
+  try {
+    const snap: any = await firestoreRestGetDoc(`users/${targetId}/subcollections`, 'hot_delta_v219', 3000);
+    if (snap?.exists && snap.data?.deltaJson) {
+      const parsed = typeof snap.data.deltaJson === 'string' ? JSON.parse(snap.data.deltaJson) : snap.data.deltaJson;
+      if (parsed && typeof parsed === 'object') {
+        hotDeltaMemoryCacheV219.set(targetId, { delta: parsed, fetchedAt: Date.now() });
+        return parsed;
+      }
+    }
+  } catch (_) {}
+  return cached?.delta || null;
+}
+
+async function writeHotDeltaDocV219(targetId: string, hotDelta: any, nowTs: number): Promise<{ success: boolean; bytes: number; error?: string; status?: number }> {
+  try {
+    const deltaJson = JSON.stringify(hotDelta);
+    const bytes = Buffer.byteLength(deltaJson, 'utf8');
+    hotDeltaMemoryCacheV219.set(targetId, { delta: hotDelta, fetchedAt: nowTs });
+    const res: any = await firestoreRestSetDoc(`users/${targetId}/subcollections`, 'hot_delta_v219', {
+      userId: targetId,
+      schema: 'hot_delta_v219',
+      deltaJson,
+      updatedAt: nowTs,
+      lastUpdated: nowTs,
+      version: Number(hotDelta.version || 0),
+      appVersion: APP_VERSION
+    }, 5500);
+    return { success: Boolean(res?.success), bytes, error: res?.error, status: res?.status };
+  } catch (e: any) {
+    return { success: false, bytes: 0, error: e?.message || 'hot_delta_write_failed' };
+  }
 }
 
 async function saveUserStudyData(
@@ -8194,8 +8474,77 @@ async function saveUserStudyData(
     const existingCoalesce = coalesceMapV238.get(targetId);
     const recentlyFlushedMs = existingCoalesce ? (now - Number(existingCoalesce.lastFlushAt || 0)) : 999999;
 
-    // If a cloud write for this user happened within the last 8s (and this isn't an explicit reset), coalesce into ONE deferred GZIP write!
-    if (!isExplicitReset && recentlyFlushedMs < 8000 && Date.now() >= firestoreDailyQuotaExhaustedUntil && !Boolean(quotaTelemetryStore?.googleRealQuotaExhausted)) {
+    // v2.19.0 HOT/COLD DELTA FAST PATH:
+    // If heavy cold data (subjects structure, routine, bookmarks) has NOT changed since the last main-doc flush
+    // (and < 45 mins have elapsed), write ONLY the compact hot_delta_v219 subdoc (~8-22 KiB = ~10-22 write units
+    // instead of 350-500 write units!). This cuts daily Firestore Free-Tier write usage by >90%!
+    const coldHashV219 = computeColdStructuralHashV219(finalData);
+    const prevColdStateV219 = hotColdStateMapV219.get(targetId);
+    const hotDeltaObjV219 = buildHotDeltaPayloadV219(finalData, now);
+    const hotDeltaJsonPreview = JSON.stringify(hotDeltaObjV219);
+    const hotDeltaBytesV219 = Buffer.byteLength(hotDeltaJsonPreview, 'utf8');
+    const hotHashV219 = crypto.createHash('sha1').update(hotDeltaJsonPreview).digest('hex');
+    const canUseHotDeltaOnlyV219 = Boolean(
+      !isExplicitReset &&
+      !isBackupRestore &&
+      coldHashV219 &&
+      prevColdStateV219 &&
+      prevColdStateV219.coldHash === coldHashV219 &&
+      (now - prevColdStateV219.lastColdAt) < (45 * 60 * 1000) &&
+      hotDeltaBytesV219 > 0 &&
+      hotDeltaBytesV219 < 85000 &&
+      studyJsonBytes > (hotDeltaBytesV219 * 2)
+    );
+
+    if (canUseHotDeltaOnlyV219 && Date.now() >= firestoreDailyQuotaExhaustedUntil && !Boolean(quotaTelemetryStore?.googleRealQuotaExhausted)) {
+      // Skip no-op identical hot delta writes
+      if (prevColdStateV219 && prevColdStateV219.lastHotHash === hotHashV219) {
+        return {
+          success: true,
+          status: 'Success',
+          persisted: 'firestore',
+          deduplicated: true,
+          verified: true,
+          liveInApp: true,
+          localPersisted: true,
+          lastUpdated: now,
+          userId: targetId,
+          restUsed: true,
+          merged: mergedFlag,
+          version: finalData.version
+        };
+      }
+      const hotWriteRes = await writeHotDeltaDocV219(targetId, hotDeltaObjV219, now);
+      if (hotWriteRes.success) {
+        hotColdStateMapV219.set(targetId, {
+          coldHash: coldHashV219,
+          lastColdAt: prevColdStateV219!.lastColdAt,
+          lastHotHash: hotHashV219
+        });
+        if (mainContentHash) {
+          setPersistedWriteHashV218(`main_doc__${targetId}`, mainContentHash);
+        }
+        clearDurablePendingWrite(targetId);
+        return {
+          success: true,
+          status: 'Success',
+          persisted: 'firestore_hot_delta',
+          hotDeltaBytes: hotWriteRes.bytes,
+          savedBytes: Math.max(0, studyJsonBytes - hotWriteRes.bytes),
+          verified: true,
+          liveInApp: true,
+          localPersisted: true,
+          lastUpdated: now,
+          userId: targetId,
+          restUsed: true,
+          merged: mergedFlag,
+          version: finalData.version
+        };
+      }
+    }
+
+    // If a cloud write for this user happened within the last 10s (and this isn't an explicit reset/backup restore), coalesce into ONE deferred write!
+    if (!isExplicitReset && !isBackupRestore && recentlyFlushedMs < 10000 && Date.now() >= firestoreDailyQuotaExhaustedUntil && !Boolean(quotaTelemetryStore?.googleRealQuotaExhausted)) {
       if (existingCoalesce?.timer) clearTimeout(existingCoalesce.timer);
       const scheduledEntry = {
         payload: primaryDocPayload,
@@ -8210,13 +8559,26 @@ async function saveUserStudyData(
           cur.timer = null;
           cur.lastFlushAt = Date.now();
           try {
+            const cHash = computeColdStructuralHashV219(cur.finalData);
+            const pState = hotColdStateMapV219.get(targetId);
+            const hObj = buildHotDeltaPayloadV219(cur.finalData, Date.now());
+            const hBytes = Buffer.byteLength(JSON.stringify(hObj), 'utf8');
+            if (cHash && pState && pState.coldHash === cHash && (Date.now() - pState.lastColdAt) < (45 * 60 * 1000) && hBytes < 85000 && cur.rawBytes > (hBytes * 2)) {
+              const hw = await writeHotDeltaDocV219(targetId, hObj, Date.now());
+              if (hw.success && cur.mainContentHash) {
+                setPersistedWriteHashV218(`main_doc__${targetId}`, cur.mainContentHash);
+                clearDurablePendingWrite(targetId);
+              }
+              return;
+            }
             const flushRes: any = await firestoreRestSetDoc('users', targetId, cur.payload, 6500);
             if (flushRes?.success && cur.mainContentHash) {
+              hotColdStateMapV219.set(targetId, { coldHash: cHash, lastColdAt: Date.now(), lastHotHash: '' });
               setPersistedWriteHashV218(`main_doc__${targetId}`, cur.mainContentHash);
               clearDurablePendingWrite(targetId);
             }
           } catch (_) {}
-        }, 8000)
+        }, 10000)
       };
       coalesceMapV238.set(targetId, scheduledEntry);
       return {
@@ -8295,6 +8657,10 @@ async function saveUserStudyData(
 
     if (restSuccess) {
       coalesceMapV238.set(targetId, { timer: null, payload: null, finalData, mainContentHash, rawBytes: studyJsonBytes, isExplicitReset: false, lastFlushAt: Date.now() });
+      // v2.19.0: Record full cold baseline so subsequent daily hot ticks use tiny hot_delta_v219 writes!
+      if (coldHashV219) {
+        hotColdStateMapV219.set(targetId, { coldHash: coldHashV219, lastColdAt: Date.now(), lastHotHash: hotHashV219 });
+      }
       // Persist confirmed content hash so identical writes skip Firestore cleanly (Leak #6)
       if (mainContentHash) {
         setPersistedWriteHashV218(`main_doc__${targetId}`, mainContentHash);
@@ -8614,8 +8980,8 @@ const PORT = 3000;
 // Extra observability, security, timeouts and data-integrity guards.
 // ==============================================================================
 
-const APP_VERSION = '2.18.48';
-const SERVER_VERSION = '2.18.48';
+const APP_VERSION = '2.19.0';
+const SERVER_VERSION = '2.19.0';
 const EMAIL_BRAND_NAME = 'AI Study Tracker';
 const EMAIL_TEAM_SIGNATURE = 'AI Study Tracker Team';
 
@@ -9890,7 +10256,32 @@ app.post('/api/auth/login', async (req, res) => {
     } else if (result.httpOnlyCookie) {
       res.setHeader('Set-Cookie', result.httpOnlyCookie);
     }
-    return res.status(200).json(result);
+    // v2.19.0 RED LIST #1 PERMANENT FIX: Resolve canonical UID + pre-hydrate full cloud + hot_delta data
+    // directly on /api/auth/login so PC PWA & Android APK restore ALL user data automatically in 1 round-trip!
+    let initialStudyData: any = null;
+    const rawLoginUid = String(loggedAcc?.userId || result.user?.userId || result.userId || result.uid || '').trim();
+    const canonicalLoginUid = (cleanEmail === 'av357740@gmail.com' || cleanEmail === 'kabir@gmail.com')
+      ? KABIR_OWNER_USER_ID
+      : resolveCanonicalLinkedUserId(rawLoginUid || cleanEmail);
+    if (canonicalLoginUid) {
+      try {
+        const hyd: any = await Promise.race([
+          getUserStudyData(canonicalLoginUid, true).catch(() => null),
+          new Promise(r => setTimeout(() => r(null), 4200))
+        ]);
+        if (hyd && hyd.data && typeof hyd.data === 'object' && Object.keys(hyd.data).length > 0) {
+          initialStudyData = hyd.data;
+        }
+      } catch (_) {}
+    }
+    return res.status(200).json({
+      ...result,
+      canonicalUserId: canonicalLoginUid || rawLoginUid,
+      syncKey: canonicalLoginUid || result.syncKey || rawLoginUid,
+      userId: canonicalLoginUid || result.userId || rawLoginUid,
+      uid: canonicalLoginUid || result.uid || rawLoginUid,
+      initialStudyData
+    });
   } catch (err: any) {
     recordAppErrorLogV270({ page: 'login', errorMessage: err?.message || 'Login error', severity: 'error' });
     return res.status(500).json({ success: false, error: err?.message || 'लॉगिन में त्रुटि हुई।' });
@@ -15890,9 +16281,13 @@ const USER_TIER_TOOLS = new Set<string>([
   'get_quota_telemetry',
   'system_self_heal_and_repair',
   'manage_classmate_reminders',
+  'manage_study_alerts',
   'manage_clock_alarms',
   'manage_clock_reminders',
   'manage_clock_timers',
+  'manage_clock_stopwatch',
+  'manage_clock_settings',
+  'separate_govt_private_recruitments',
   'update_upcoming_recruitment',
   'update_upcoming_exam_form',
   'edit_upcoming_recruitment',
@@ -22566,27 +22961,30 @@ const MCP_TOOLS = [
   },
   {
     "name": "manage_classmate_reminders",
-    "description": "Full management of Study Tracker AI ClassMate study reminders & Level-3 Full-Screen Alarms: list, create/add, edit/update/shift, toggle on/off, snooze, skip_today, stop, delete, accept/reject auto-suggestions, update_settings, or test_alarm. ALWAYS use Study Tracker's own reminder/alarm tools instead of Android's system clock.",
+    "description": "Full management of Study Tracker 'Study Alerts & Class Schedules' (formerly AI ClassMate — strictly separate from Official Clock!): list, create/add, edit/update/shift, toggle on/off, master_toggle (turn ALL Study Alerts ON or OFF from top master switch), snooze, skip_today, stop, delete, accept/reject auto-suggestions, update_settings, or test_alarm. Supports both 7-Day Weekly and 14-Day Routine Cycle (repeatMode='cycle14', cycleDays=[0..13]).",
     "inputSchema": {
       "type": "object",
       "properties": {
         "userId": { "type": "string" },
-        "action": { "type": "string", "enum": ["list", "create", "add", "edit", "update", "shift", "toggle", "snooze", "skip_today", "stop", "delete", "accept_suggestion", "reject_suggestion", "update_settings", "test_alarm"] },
+        "action": { "type": "string", "enum": ["list", "create", "add", "edit", "update", "shift", "toggle", "master_toggle", "snooze", "skip_today", "stop", "delete", "accept_suggestion", "reject_suggestion", "update_settings", "test_alarm"] },
         "reminderId": { "type": "string" },
         "suggestionId": { "type": "string" },
         "title": { "type": "string" },
         "type": { "type": "string", "enum": ["class_study", "task_reminder", "exam_countdown", "form_last_date", "custom_shift"] },
         "date": { "type": "string", "description": "YYYY-MM-DD (IST)" },
         "time": { "type": "string", "description": "HH:MM 24h or 12h AM/PM (IST)" },
-        "repeat": { "type": "string", "enum": ["once", "daily", "weekdays", "custom"] },
+        "repeat": { "type": "string", "enum": ["once", "daily", "weekdays", "custom", "cycle14"] },
+        "repeatMode": { "type": "string", "enum": ["weekly", "cycle14"], "description": "Use 'weekly' (7-day) or 'cycle14' (14-day routine cycle)" },
         "weekdays": { "type": "array", "items": { "type": "integer" }, "description": "Days of week 0=Sun..6=Sat" },
+        "cycleDays": { "type": "array", "items": { "type": "integer" }, "description": "14-day routine cycle days: 0..6 = Week 1 Sun..Sat, 7..13 = Week 2 Sun..Sat" },
         "level": { "type": "integer", "enum": [1, 2, 3] },
-        "enabled": { "type": "boolean", "description": "Optional explicit on/off state for toggle/edit" },
+        "enabled": { "type": "boolean", "description": "Explicit on/off state for toggle/edit/master_toggle" },
+        "masterEnabled": { "type": "boolean", "description": "Explicit master switch state for action='master_toggle'" },
         "snoozeMinutes": { "type": "number" },
         "note": { "type": "string" },
         "settings": {
           "type": "object",
-          "description": "Optional ClassMate reminder settings",
+          "description": "Optional Study Alerts & Class Schedules settings",
           "properties": {
             "enabled": { "type": "boolean" },
             "soundEnabled": { "type": "boolean" },
@@ -22601,16 +22999,19 @@ const MCP_TOOLS = [
   },
   {
     "name": "manage_clock_alarms",
-    "description": "Full view, add, edit, toggle on/off, and delete access to Study Tracker Official Clock Alarms (synced live across PC PWA & Android APK). ALWAYS use this tool when the user asks to set, view, change, toggle, or delete an alarm inside Study Tracker instead of the phone's default clock app.",
+    "description": "Full view, add, edit, toggle on/off, skip_next (skip upcoming occurrence once), undo_skip, and delete_permanent access to Study Tracker Official Clock Alarms (synced live across PC PWA & Android APK). Supports both 7-Day Weekly (days: 0..6) and 14-Day Routine Cycle (repeatMode: 'cycle14', cycleDays: 0..13). ALWAYS use this tool for Official Clock alarms instead of Android's system clock.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "userId": { "type": "string" },
-        "action": { "type": "string", "enum": ["list", "add", "create", "edit", "update", "toggle", "delete"], "description": "Action to perform (default: list)" },
-        "alarmId": { "type": "string", "description": "Alarm ID (required for edit/toggle/delete)" },
+        "action": { "type": "string", "enum": ["list", "add", "create", "edit", "update", "toggle", "skip_next", "undo_skip", "delete", "delete_permanent"], "description": "Action to perform (default: list)" },
+        "alarmId": { "type": "string", "description": "Alarm ID (required for edit/toggle/skip_next/undo_skip/delete)" },
         "time": { "type": "string", "description": "Alarm time in HH:MM 24h or 12h AM/PM format (IST), e.g. '06:00' or '6:30 AM'" },
         "label": { "type": "string", "description": "Alarm label/title, e.g. 'Morning Revision'" },
-        "days": { "type": "array", "items": { "type": "integer" }, "description": "Repeat days array (0=Sun..6=Sat); empty [] for one-time alarm" },
+        "repeatMode": { "type": "string", "enum": ["weekly", "cycle14"], "description": "Use 'weekly' (7-day) or 'cycle14' (14-day routine cycle)" },
+        "days": { "type": "array", "items": { "type": "integer" }, "description": "7-day repeat array (0=Sun..6=Sat); empty [] for one-time alarm" },
+        "cycleDays": { "type": "array", "items": { "type": "integer" }, "description": "14-day cycle repeat array (0..6 = W1 Sun..Sat, 7..13 = W2 Sun..Sat)" },
+        "skipDate": { "type": "string", "description": "Optional YYYY-MM-DD date to skip (default: next upcoming date / today IST)" },
         "snoozeMinutes": { "type": "integer", "description": "Snooze duration in minutes (default: 10)" },
         "vibration": { "type": "boolean", "description": "Enable vibration (default: true)" },
         "enabled": { "type": "boolean", "description": "Optional explicit enabled state (true/false)" }
@@ -22619,17 +23020,21 @@ const MCP_TOOLS = [
   },
   {
     "name": "manage_clock_reminders",
-    "description": "Full view, add, edit, toggle on/off, and delete access to Study Tracker Official Clock Reminders (synced live across PC PWA & Android APK). ALWAYS use this tool for Clock reminders instead of Android's system clock/reminder app.",
+    "description": "Full view, add, edit, toggle on/off, skip_next, undo_skip, and delete_permanent access to Study Tracker Official Clock Reminders (synced live across PC PWA & Android APK). Supports 7-Day Weekly and 14-Day Routine Cycle (repeatMode: 'cycle14', cycleDays: 0..13). ALWAYS use this tool for Official Clock reminders instead of Android's system clock/reminder app.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "userId": { "type": "string" },
-        "action": { "type": "string", "enum": ["list", "add", "create", "edit", "update", "toggle", "delete"], "description": "Action to perform (default: list)" },
-        "reminderId": { "type": "string", "description": "Clock Reminder ID (required for edit/toggle/delete)" },
+        "action": { "type": "string", "enum": ["list", "add", "create", "edit", "update", "toggle", "skip_next", "undo_skip", "delete", "delete_permanent"], "description": "Action to perform (default: list)" },
+        "reminderId": { "type": "string", "description": "Clock Reminder ID (required for edit/toggle/skip_next/undo_skip/delete)" },
         "title": { "type": "string", "description": "Reminder title" },
         "date": { "type": "string", "description": "Date in YYYY-MM-DD format (IST, default: today)" },
         "time": { "type": "string", "description": "Time in HH:MM 24h or 12h AM/PM format (IST), e.g. '18:00'" },
-        "repeat": { "type": "string", "enum": ["once", "daily", "weekly", "monthly"], "description": "Repeat cadence (default: once)" },
+        "repeat": { "type": "string", "enum": ["once", "daily", "weekly", "monthly", "custom", "cycle14"], "description": "Repeat cadence (default: once)" },
+        "repeatMode": { "type": "string", "enum": ["weekly", "cycle14"], "description": "Use 'weekly' or 'cycle14' for 14-day routine cycle" },
+        "days": { "type": "array", "items": { "type": "integer" }, "description": "7-day weekdays (0=Sun..6=Sat) when repeat='custom'" },
+        "cycleDays": { "type": "array", "items": { "type": "integer" }, "description": "14-day cycle days (0..13) when repeat='cycle14'" },
+        "skipDate": { "type": "string", "description": "Optional YYYY-MM-DD date to skip" },
         "priority": { "type": "string", "enum": ["normal", "important", "urgent"], "description": "Priority level (default: important)" },
         "notes": { "type": "string", "description": "Optional reminder notes" },
         "enabled": { "type": "boolean", "description": "Optional explicit enabled state (true/false)" }
@@ -22649,6 +23054,53 @@ const MCP_TOOLS = [
         "durationMinutes": { "type": "number", "description": "Duration in minutes (1 to 720, default: 25)" },
         "mode": { "type": "string", "enum": ["custom", "pomodoro"], "description": "Timer mode (default: custom)" },
         "autoStart": { "type": "boolean", "description": "Whether timer should be marked running immediately" }
+      }
+    }
+  },
+  {
+    "name": "manage_clock_stopwatch",
+    "description": "Full control of Study Tracker Official Clock Stopwatch (synced across PC PWA & Android APK): status/list, start, pause, lap, reset, and save_to_notes (saves recorded laps into Study Notes).",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "action": { "type": "string", "enum": ["status", "list", "start", "pause", "lap", "reset", "save_to_notes"], "description": "Stopwatch action (default: status)" },
+        "lapLabel": { "type": "string", "description": "Optional label for lap or Study Notes title" }
+      }
+    }
+  },
+  {
+    "name": "manage_clock_settings",
+    "description": "View or update Study Tracker Official Clock Settings (synced live across PC PWA & Android APK): format24h, defaultSnooze, vibration, gradualVolume, and defaultTone.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "action": { "type": "string", "enum": ["get", "update"], "description": "Action to perform (default: get)" },
+        "format24h": { "type": "boolean", "description": "Use 24-hour clock format (false = 12-hour AM/PM)" },
+        "defaultSnooze": { "type": "integer", "description": "Default snooze minutes (1-60)" },
+        "vibration": { "type": "boolean", "description": "Enable vibration by default" },
+        "gradualVolume": { "type": "boolean", "description": "Gradually ramp alarm volume" },
+        "defaultTone": {
+          "type": "object",
+          "properties": {
+            "source": { "type": "string" },
+            "id": { "type": "string" },
+            "name": { "type": "string" },
+            "uri": { "type": "string" }
+          }
+        }
+      }
+    }
+  },
+  {
+    "name": "separate_govt_private_recruitments",
+    "description": "MANDATORY FIRST-STEP CAREER SECTOR AUDIT & AUTO-SEPARATOR: Inspects all Upcoming, Selected, Rejected, and Applied Career entries to ensure Government Jobs & Entrance/Degree forms (jobSector='govt') and Private Company Jobs (jobSector='private') are strictly separated with ZERO mixing. Call with action='fix' on first Career check.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "action": { "type": "string", "enum": ["audit", "fix"], "description": "Use 'audit' to inspect or 'fix' to automatically move misclassified Private/Govt entries into their exact sector (default: fix)" }
       }
     }
   },
@@ -24706,6 +25158,16 @@ async function handleMcpToolCall(rawName: string, args: any) {
         return toolError('MISSING_MANDATORY_FIELD', `Mandatory field(s) missing: ${norm.emptyFields.join(', ')}.`);
       }
       const desc = norm.fields.name || sanitizeString(args.recruitmentName || args.formName || args.description || args.title || 'New Task');
+      if (isForm) {
+        const reqSector = String(args.jobSector || args.sector || '').toLowerCase().trim();
+        const inferredSector = detectIntendedJobSectorV219({ name: desc, companyName: args.companyName, department: args.department, officialUrl: norm.fields.officialUrl || args.officialUrl || '', notes: norm.fields.formNotes || args.notes || '' });
+        if (reqSector === 'private' || inferredSector === 'private') {
+          return toolError(
+            'PRIVATE_JOB_IN_GOVT_TOOL_BLOCKED',
+            `STRICT SECTOR SEPARATION: "${desc}" is a Private sector job. NEVER add Private jobs via Government recruitment tools (${normalizedName}). Call \`add_private_job\` instead with jobTitle, companyName, salary, and officialUrl!`
+          );
+        }
+      }
       const normDesc = normalizeForDedup(desc);
       const normAggressiveDesc = normalizeRecruitmentExamNameForDedupV307(desc);
       const normAdvt = normalizeForDedup(norm.fields.advtNo || '');
@@ -27233,24 +27695,41 @@ async function handleMcpToolCall(rawName: string, args: any) {
       responseData.settings = { ...studyData.settings };
       responseData.savedFields = { ...studyData.settings };
       responseData.message = 'Settings updated.';
-    } else if (normalizedName === 'manage_classmate_reminders') {
+    } else if (normalizedName === 'manage_classmate_reminders' || normalizedName === 'manage_study_alerts') {
       const act = String(args.action || 'list').toLowerCase();
       const cm = sanitizeClassMateDataV304(studyData);
       const suggestions = buildClassMateAutoSuggestionsServerV304(studyData);
       const resolvedCmId = String(args.reminderId || args.id || '').trim();
-      if (act === 'create' || act === 'add' || act === 'edit' || act === 'update' || act === 'shift') {
+      if (act === 'master_toggle') {
+        if (!cm.settings || typeof cm.settings !== 'object') cm.settings = { enabled: true };
+        const nextVal = args.masterEnabled !== undefined
+          ? Boolean(args.masterEnabled)
+          : (args.enabled !== undefined ? Boolean(args.enabled) : !(cm.settings.enabled !== false));
+        cm.settings.enabled = nextVal;
+        modified = true;
+        responseData.masterEnabled = nextVal;
+        responseData.message = `Study Alerts & Class Schedules master switch is now ${nextVal ? 'ON' : 'OFF (all alerts paused)'}.`;
+      } else if (act === 'create' || act === 'add' || act === 'edit' || act === 'update' || act === 'shift') {
         const remId = resolvedCmId || ('cm_mcp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6));
         const existingIdx = (cm.reminders || []).findIndex((r: any) => String(r.id) === remId);
         const prev = existingIdx >= 0 ? cm.reminders[existingIdx] : null;
         const newTime = parseTime12hTo24hServerV304(args.time || prev?.time || '19:00', '19:00');
+        const cycleDaysArr = Array.isArray(args.cycleDays)
+          ? args.cycleDays.map((d: any) => Number(d)).filter((d: number) => Number.isInteger(d) && d >= 0 && d <= 13)
+          : (Array.isArray(prev?.cycleDays) ? prev.cycleDays : []);
+        const repeatModeVal = (args.repeatMode === 'cycle14' || args.repeat === 'cycle14' || (cycleDaysArr.length > 0 && args.repeatMode !== 'weekly'))
+          ? 'cycle14'
+          : (prev?.repeatMode === 'cycle14' && args.repeatMode !== 'weekly' ? 'cycle14' : 'weekly');
         const newRem = {
           id: remId,
-          title: String(args.title || prev?.title || 'आपका क्लास / पढ़ाई Reminder 📚').trim(),
+          title: String(args.title || prev?.title || 'Study Alert / Class Schedule 📚').trim(),
           type: args.type || prev?.type || 'class_study',
           date: args.date || prev?.date || getIstDateStr(),
           time: newTime,
-          repeat: args.repeat || prev?.repeat || 'daily',
-          weekdays: Array.isArray(args.weekdays) ? args.weekdays : (prev?.weekdays || [1, 2, 3, 4, 5, 6]),
+          repeat: repeatModeVal === 'cycle14' ? 'cycle14' : (args.repeat || prev?.repeat || 'daily'),
+          repeatMode: repeatModeVal,
+          weekdays: Array.isArray(args.weekdays) ? args.weekdays.map((d: any) => Number(d)).filter((d: number) => Number.isInteger(d) && d >= 0 && d <= 6) : (prev?.weekdays || [1, 2, 3, 4, 5, 6]),
+          cycleDays: cycleDaysArr,
           level: Number(args.level || prev?.level || 3),
           enabled: args.enabled !== undefined ? Boolean(args.enabled) : (prev ? prev.enabled !== false : true),
           note: String(args.note ?? prev?.note ?? ''),
@@ -27266,7 +27745,7 @@ async function handleMcpToolCall(rawName: string, args: any) {
       } else if (act === 'toggle') {
         const target = (cm.reminders || []).find((r: any) => resolvedCmId && String(r.id) === resolvedCmId)
           || (args.title ? (cm.reminders || []).find((r: any) => String(r.title || '').toLowerCase().includes(String(args.title).toLowerCase())) : null);
-        if (!target) return toolError('NOT_FOUND', 'ClassMate reminder not found for toggle. Provide a valid reminderId or title.');
+        if (!target) return toolError('NOT_FOUND', 'Study Alert not found for toggle. Provide a valid reminderId or title.');
         target.enabled = args.enabled !== undefined ? Boolean(args.enabled) : !(target.enabled !== false);
         target.updatedAt = new Date().toISOString();
         modified = true;
@@ -27359,14 +27838,22 @@ async function handleMcpToolCall(rawName: string, args: any) {
           cm.dismissedSuggestions.push(sId);
           modified = true;
         }
-      } else if (act === 'update_settings' && args.settings) {
-        cm.settings = { ...cm.settings, ...args.settings };
+      } else if (act === 'update_settings') {
+        const nextSettings: any = { ...(cm.settings || {}), ...(args.settings && typeof args.settings === 'object' ? args.settings : {}) };
+        if (args.soundEnabled !== undefined) nextSettings.soundEnabled = Boolean(args.soundEnabled);
+        if (args.vibrationEnabled !== undefined) nextSettings.vibrationEnabled = Boolean(args.vibrationEnabled);
+        if (args.quietHoursStart !== undefined) nextSettings.quietHoursStart = String(args.quietHoursStart);
+        if (args.quietHoursEnd !== undefined) nextSettings.quietHoursEnd = String(args.quietHoursEnd);
+        if (args.masterEnabled !== undefined) nextSettings.enabled = Boolean(args.masterEnabled);
+        cm.settings = nextSettings;
         modified = true;
       } else if (act === 'test_alarm') {
         const target = (cm.reminders || []).find((r: any) => String(r.id) === String(args.reminderId)) || cm.reminders[0];
-        responseData.testDispatch = await dispatchClassMateFcmAndWebPushV304(effectiveUserId, target || { id: 'cm_test', title: 'Test Class Alarm 📚', time: '19:00', level: 3 }, { triggerSource: 'mcp_test_alarm' });
+        responseData.testDispatch = await dispatchClassMateFcmAndWebPushV304(effectiveUserId, target || { id: 'cm_test', title: 'Test Study Alert 📚', time: '19:00', level: 3 }, { triggerSource: 'mcp_test_alarm' });
       }
       responseData.action = act;
+      responseData.featureName = 'Study Alerts & Class Schedules';
+      responseData.masterEnabled = cm.settings?.enabled !== false;
       responseData.settings = cm.settings;
       responseData.remindersCount = (cm.reminders || []).length;
       responseData.reminders = cm.reminders;
@@ -27374,7 +27861,7 @@ async function handleMcpToolCall(rawName: string, args: any) {
     } else if (normalizedName === 'manage_clock_alarms') {
       const act = String(args.action || 'list').toLowerCase();
       if (!studyData.clockData || typeof studyData.clockData !== 'object') {
-        studyData.clockData = { alarms: [], reminders: [], timers: [], deletedIds: [], settings: { format24h: false, defaultSnooze: 10, vibration: true, gradualVolume: true } };
+        studyData.clockData = { alarms: [], reminders: [], timers: [], deletedIds: [], stopwatch: { running: false, elapsedMs: 0, startedAt: 0, laps: [] }, settings: { format24h: false, defaultSnooze: 10, vibration: true, gradualVolume: true } };
       }
       if (!Array.isArray(studyData.clockData.alarms)) studyData.clockData.alarms = [];
       if (!Array.isArray(studyData.clockData.deletedIds)) studyData.clockData.deletedIds = [];
@@ -27391,11 +27878,20 @@ async function handleMcpToolCall(rawName: string, args: any) {
         const daysArr = Array.isArray(args.days)
           ? args.days.map((d: any) => Number(d)).filter((d: number) => Number.isInteger(d) && d >= 0 && d <= 6)
           : (Array.isArray(prev?.days) ? prev.days : [0, 1, 2, 3, 4, 5, 6]);
+        const cycleDaysArr = Array.isArray(args.cycleDays)
+          ? args.cycleDays.map((d: any) => Number(d)).filter((d: number) => Number.isInteger(d) && d >= 0 && d <= 13)
+          : (Array.isArray(prev?.cycleDays) ? prev.cycleDays : []);
+        const repeatModeVal = (args.repeatMode === 'cycle14' || (cycleDaysArr.length > 0 && args.repeatMode !== 'weekly'))
+          ? 'cycle14'
+          : 'weekly';
         const rec = {
           id: alarmId,
           time: parsedTime,
           label: String(args.label ?? prev?.label ?? 'Study Alarm').trim() || 'Study Alarm',
+          repeatMode: repeatModeVal,
           days: daysArr,
+          cycleDays: cycleDaysArr,
+          skippedDates: Array.isArray(prev?.skippedDates) ? prev.skippedDates : [],
           snoozeMinutes: Math.max(1, Math.min(60, Number(args.snoozeMinutes ?? prev?.snoozeMinutes ?? 10))),
           vibration: args.vibration !== undefined ? Boolean(args.vibration) : (prev ? prev.vibration !== false : true),
           tone: prev?.tone || studyData.clockData.settings?.defaultTone || { source: 'builtin', id: 'classic_bell', name: 'Classic Alarm', uri: '' },
@@ -27416,7 +27912,27 @@ async function handleMcpToolCall(rawName: string, args: any) {
         modified = true;
         responseData.alarm = target;
         responseData.message = `Clock alarm "${target.label}" is now ${target.enabled ? 'ON' : 'OFF'}.`;
-      } else if (act === 'delete') {
+      } else if (act === 'skip_next') {
+        const target = alarms.find((a: any) => resolvedAlarmId && String(a.id) === resolvedAlarmId)
+          || (args.label ? alarms.find((a: any) => String(a.label || '').toLowerCase().includes(String(args.label).toLowerCase())) : null);
+        if (!target) return toolError('NOT_FOUND', 'Clock alarm not found for skip_next.');
+        const skipIso = /^\d{4}-\d{2}-\d{2}$/.test(String(args.skipDate || '')) ? String(args.skipDate) : getIstDateStr();
+        if (!Array.isArray(target.skippedDates)) target.skippedDates = [];
+        if (!target.skippedDates.includes(skipIso)) target.skippedDates.push(skipIso);
+        target.updatedAt = Date.now();
+        modified = true;
+        responseData.alarm = target;
+        responseData.skippedDate = skipIso;
+        responseData.message = `Skipped next occurrence (${skipIso}) of Clock alarm "${target.label}".`;
+      } else if (act === 'undo_skip') {
+        const target = alarms.find((a: any) => resolvedAlarmId && String(a.id) === resolvedAlarmId);
+        if (!target) return toolError('NOT_FOUND', 'Clock alarm not found for undo_skip.');
+        target.skippedDates = [];
+        target.updatedAt = Date.now();
+        modified = true;
+        responseData.alarm = target;
+        responseData.message = `Cleared skipped dates for Clock alarm "${target.label}".`;
+      } else if (act === 'delete' || act === 'delete_permanent') {
         const idStr = resolvedAlarmId;
         const before = alarms.length;
         studyData.clockData.alarms = alarms.filter((a: any) => String(a.id) !== idStr);
@@ -27427,7 +27943,7 @@ async function handleMcpToolCall(rawName: string, args: any) {
         }
         modified = studyData.clockData.alarms.length !== before;
         responseData.deleted = modified;
-        responseData.message = modified ? `Deleted Study Tracker Clock alarm "${idStr}".` : `Alarm "${idStr}" was not found.`;
+        responseData.message = modified ? `Deleted Study Tracker Clock alarm "${idStr}" permanently.` : `Alarm "${idStr}" was not found.`;
       }
       responseData.action = act;
       responseData.alarmsCount = studyData.clockData.alarms.length;
@@ -27435,7 +27951,7 @@ async function handleMcpToolCall(rawName: string, args: any) {
     } else if (normalizedName === 'manage_clock_reminders') {
       const act = String(args.action || 'list').toLowerCase();
       if (!studyData.clockData || typeof studyData.clockData !== 'object') {
-        studyData.clockData = { alarms: [], reminders: [], timers: [], deletedIds: [], settings: { format24h: false, defaultSnooze: 10, vibration: true, gradualVolume: true } };
+        studyData.clockData = { alarms: [], reminders: [], timers: [], deletedIds: [], stopwatch: { running: false, elapsedMs: 0, startedAt: 0, laps: [] }, settings: { format24h: false, defaultSnooze: 10, vibration: true, gradualVolume: true } };
       }
       if (!Array.isArray(studyData.clockData.reminders)) studyData.clockData.reminders = [];
       if (!Array.isArray(studyData.clockData.deletedIds)) studyData.clockData.deletedIds = [];
@@ -27449,12 +27965,29 @@ async function handleMcpToolCall(rawName: string, args: any) {
           return toolError('NOT_FOUND', `Clock reminder "${remId}" not found.`);
         }
         const parsedTime = parseTime12hTo24hServerV304(args.time || prev?.time || '18:00', '18:00');
+        const daysArr = Array.isArray(args.days)
+          ? args.days.map((d: any) => Number(d)).filter((d: number) => Number.isInteger(d) && d >= 0 && d <= 6)
+          : (Array.isArray(prev?.days) ? prev.days : []);
+        const cycleDaysArr = Array.isArray(args.cycleDays)
+          ? args.cycleDays.map((d: any) => Number(d)).filter((d: number) => Number.isInteger(d) && d >= 0 && d <= 13)
+          : (Array.isArray(prev?.cycleDays) ? prev.cycleDays : []);
+        const repeatModeVal = (args.repeatMode === 'cycle14' || args.repeat === 'cycle14' || (cycleDaysArr.length > 0 && args.repeatMode !== 'weekly'))
+          ? 'cycle14'
+          : 'weekly';
+        const validRepeats = ['once', 'daily', 'weekly', 'monthly', 'custom', 'cycle14'];
+        const repeatVal = repeatModeVal === 'cycle14'
+          ? 'cycle14'
+          : (validRepeats.includes(String(args.repeat || '')) ? String(args.repeat) : (prev?.repeat || 'once'));
         const rec = {
           id: remId,
           title: String(args.title ?? prev?.title ?? 'Study Reminder').trim() || 'Study Reminder',
           date: String(args.date || prev?.date || getIstDateStr()).slice(0, 10),
           time: parsedTime,
-          repeat: ['once', 'daily', 'weekly', 'monthly'].includes(String(args.repeat || '')) ? String(args.repeat) : (prev?.repeat || 'once'),
+          repeat: repeatVal,
+          repeatMode: repeatModeVal,
+          days: daysArr,
+          cycleDays: cycleDaysArr,
+          skippedDates: Array.isArray(prev?.skippedDates) ? prev.skippedDates : [],
           priority: ['normal', 'important', 'urgent'].includes(String(args.priority || '')) ? String(args.priority) : (prev?.priority || 'important'),
           notes: String(args.notes ?? prev?.notes ?? ''),
           tone: prev?.tone || studyData.clockData.settings?.defaultTone || { source: 'builtin', id: 'classic_bell', name: 'Classic Alarm', uri: '' },
@@ -27475,7 +28008,27 @@ async function handleMcpToolCall(rawName: string, args: any) {
         modified = true;
         responseData.reminder = target;
         responseData.message = `Clock reminder "${target.title}" is now ${target.enabled ? 'ON' : 'OFF'}.`;
-      } else if (act === 'delete') {
+      } else if (act === 'skip_next') {
+        const target = reminders.find((r: any) => resolvedClkRemId && String(r.id) === resolvedClkRemId)
+          || (args.title ? reminders.find((r: any) => String(r.title || '').toLowerCase().includes(String(args.title).toLowerCase())) : null);
+        if (!target) return toolError('NOT_FOUND', 'Clock reminder not found for skip_next.');
+        const skipIso = /^\d{4}-\d{2}-\d{2}$/.test(String(args.skipDate || '')) ? String(args.skipDate) : getIstDateStr();
+        if (!Array.isArray(target.skippedDates)) target.skippedDates = [];
+        if (!target.skippedDates.includes(skipIso)) target.skippedDates.push(skipIso);
+        target.updatedAt = Date.now();
+        modified = true;
+        responseData.reminder = target;
+        responseData.skippedDate = skipIso;
+        responseData.message = `Skipped next occurrence (${skipIso}) of Clock reminder "${target.title}".`;
+      } else if (act === 'undo_skip') {
+        const target = reminders.find((r: any) => resolvedClkRemId && String(r.id) === resolvedClkRemId);
+        if (!target) return toolError('NOT_FOUND', 'Clock reminder not found for undo_skip.');
+        target.skippedDates = [];
+        target.updatedAt = Date.now();
+        modified = true;
+        responseData.reminder = target;
+        responseData.message = `Cleared skipped dates for Clock reminder "${target.title}".`;
+      } else if (act === 'delete' || act === 'delete_permanent') {
         const idStr = resolvedClkRemId;
         const before = reminders.length;
         studyData.clockData.reminders = reminders.filter((r: any) => String(r.id) !== idStr);
@@ -27486,7 +28039,7 @@ async function handleMcpToolCall(rawName: string, args: any) {
         }
         modified = studyData.clockData.reminders.length !== before;
         responseData.deleted = modified;
-        responseData.message = modified ? `Deleted Study Tracker Clock reminder "${idStr}".` : `Clock reminder "${idStr}" was not found.`;
+        responseData.message = modified ? `Deleted Study Tracker Clock reminder "${idStr}" permanently.` : `Clock reminder "${idStr}" was not found.`;
       }
       responseData.action = act;
       responseData.remindersCount = studyData.clockData.reminders.length;
@@ -27494,7 +28047,7 @@ async function handleMcpToolCall(rawName: string, args: any) {
     } else if (normalizedName === 'manage_clock_timers') {
       const act = String(args.action || 'list').toLowerCase();
       if (!studyData.clockData || typeof studyData.clockData !== 'object') {
-        studyData.clockData = { alarms: [], reminders: [], timers: [], deletedIds: [], settings: { format24h: false, defaultSnooze: 10, vibration: true, gradualVolume: true } };
+        studyData.clockData = { alarms: [], reminders: [], timers: [], deletedIds: [], stopwatch: { running: false, elapsedMs: 0, startedAt: 0, laps: [] }, settings: { format24h: false, defaultSnooze: 10, vibration: true, gradualVolume: true } };
       }
       if (!Array.isArray(studyData.clockData.timers)) studyData.clockData.timers = [];
       if (!Array.isArray(studyData.clockData.deletedIds)) studyData.clockData.deletedIds = [];
@@ -27566,6 +28119,120 @@ async function handleMcpToolCall(rawName: string, args: any) {
       responseData.action = act;
       responseData.timersCount = studyData.clockData.timers.length;
       responseData.timers = studyData.clockData.timers;
+    } else if (normalizedName === 'manage_clock_stopwatch') {
+      const act = String(args.action || 'status').toLowerCase();
+      if (!studyData.clockData || typeof studyData.clockData !== 'object') {
+        studyData.clockData = { alarms: [], reminders: [], timers: [], deletedIds: [], stopwatch: { running: false, elapsedMs: 0, startedAt: 0, laps: [] }, settings: { format24h: false, defaultSnooze: 10, vibration: true, gradualVolume: true } };
+      }
+      if (!studyData.clockData.stopwatch || typeof studyData.clockData.stopwatch !== 'object') {
+        studyData.clockData.stopwatch = { running: false, elapsedMs: 0, startedAt: 0, laps: [] };
+      }
+      const sw = studyData.clockData.stopwatch;
+      if (!Array.isArray(sw.laps)) sw.laps = [];
+      const currentElapsedMs = () => Number(sw.elapsedMs || 0) + (sw.running && sw.startedAt ? Math.max(0, Date.now() - Number(sw.startedAt)) : 0);
+      const fmtSw = (ms: number) => {
+        const cs = Math.floor((ms % 1000) / 10);
+        const totalSec = Math.floor(ms / 1000);
+        const s = totalSec % 60;
+        const m = Math.floor(totalSec / 60) % 60;
+        const h = Math.floor(totalSec / 3600);
+        return h > 0
+          ? `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(cs).padStart(2, '0')}`
+          : `${String(m).padStart(2, '0')}:${String(s).padStart(2, '0')}.${String(cs).padStart(2, '0')}`;
+      };
+      if (act === 'start') {
+        if (!sw.running) {
+          sw.running = true;
+          sw.startedAt = Date.now();
+          modified = true;
+        }
+        responseData.message = 'Study Tracker Stopwatch started.';
+      } else if (act === 'pause') {
+        if (sw.running) {
+          sw.elapsedMs = currentElapsedMs();
+          sw.running = false;
+          sw.startedAt = 0;
+          modified = true;
+        }
+        responseData.message = `Study Tracker Stopwatch paused at ${fmtSw(sw.elapsedMs)}.`;
+      } else if (act === 'lap') {
+        const totalMs = currentElapsedMs();
+        const prevTotal = sw.laps.length > 0 ? Number(sw.laps[0].totalMs || 0) : 0;
+        const lapObj = {
+          num: sw.laps.length + 1,
+          label: sanitizeString(args.lapLabel || '').trim(),
+          splitMs: Math.max(0, totalMs - prevTotal),
+          totalMs,
+          recordedAt: Date.now()
+        };
+        sw.laps.unshift(lapObj);
+        modified = true;
+        responseData.lap = lapObj;
+        responseData.message = `Recorded Lap #${lapObj.num} at ${fmtSw(totalMs)}.`;
+      } else if (act === 'reset') {
+        sw.running = false;
+        sw.elapsedMs = 0;
+        sw.startedAt = 0;
+        sw.laps = [];
+        modified = true;
+        responseData.message = 'Study Tracker Stopwatch reset to 00:00.00.';
+      } else if (act === 'save_to_notes') {
+        const totalMs = currentElapsedMs();
+        const title = sanitizeString(args.lapLabel || `Stopwatch Study Session (${getIstDateStr()})`).trim();
+        const lapLines = sw.laps.length > 0
+          ? sw.laps.slice().reverse().map((l: any) => `Lap #${l.num}: Split ${fmtSw(Number(l.splitMs || 0))} | Total ${fmtSw(Number(l.totalMs || 0))}${l.label ? ` — ${l.label}` : ''}`).join('\n')
+          : 'No laps recorded.';
+        const noteText = `⏱️ Stopwatch Total: ${fmtSw(totalMs)}\nDate: ${getIstDateStr()}\n\n${lapLines}`;
+        if (!Array.isArray(studyData.notes)) studyData.notes = [];
+        const newNote = {
+          id: 'note_sw_mcp_' + Date.now(),
+          title,
+          content: noteText,
+          category: 'Personal',
+          pinned: false,
+          createdAt: Date.now(),
+          updatedAt: Date.now()
+        };
+        studyData.notes.unshift(newNote);
+        modified = true;
+        responseData.savedNote = newNote;
+        responseData.message = `Saved stopwatch session (${fmtSw(totalMs)}) to Study Notes.`;
+      }
+      responseData.action = act;
+      responseData.stopwatch = { ...sw, currentElapsedMs: currentElapsedMs(), formatted: fmtSw(currentElapsedMs()) };
+    } else if (normalizedName === 'manage_clock_settings') {
+      const act = String(args.action || 'get').toLowerCase();
+      if (!studyData.clockData || typeof studyData.clockData !== 'object') {
+        studyData.clockData = { alarms: [], reminders: [], timers: [], deletedIds: [], stopwatch: { running: false, elapsedMs: 0, startedAt: 0, laps: [] }, settings: { format24h: false, defaultSnooze: 10, vibration: true, gradualVolume: true } };
+      }
+      if (!studyData.clockData.settings || typeof studyData.clockData.settings !== 'object') {
+        studyData.clockData.settings = { format24h: false, defaultSnooze: 10, vibration: true, gradualVolume: true };
+      }
+      const st = studyData.clockData.settings;
+      if (act === 'update') {
+        if (args.format24h !== undefined) st.format24h = Boolean(args.format24h);
+        if (args.defaultSnooze !== undefined) st.defaultSnooze = Math.max(1, Math.min(60, Math.round(Number(args.defaultSnooze))));
+        if (args.vibration !== undefined) st.vibration = Boolean(args.vibration);
+        if (args.gradualVolume !== undefined) st.gradualVolume = Boolean(args.gradualVolume);
+        if (args.defaultTone && typeof args.defaultTone === 'object') st.defaultTone = args.defaultTone;
+        st.updatedAt = Date.now();
+        modified = true;
+        responseData.message = 'Updated Study Tracker Official Clock settings.';
+      }
+      responseData.action = act;
+      responseData.settings = st;
+    } else if (normalizedName === 'separate_govt_private_recruitments') {
+      const act = String(args.action || 'fix').toLowerCase();
+      const applyFix = act !== 'audit';
+      const report = auditAndSeparateGovtPrivateRecruitmentsV219(studyData, applyFix);
+      if (applyFix && !report.alreadyClean) {
+        modified = true;
+      }
+      responseData.action = act;
+      responseData.report = report;
+      responseData.message = report.alreadyClean
+        ? `Scanned ${report.scannedCount} Career entries — Government & Private sectors are 100% cleanly separated.`
+        : `${applyFix ? 'Separated' : 'Found'} ${report.movedToPrivate.length} Private item(s) out of Govt and ${report.movedToGovt.length} Govt item(s) out of Private across ${report.scannedCount} entries.`;
     } else if (normalizedName === 'get_app_manifest') {
       // Section 9.1: Complete machine-readable manifest of Study Tracker
       const fullManifest = buildCompleteAppManifest();
@@ -29215,6 +29882,20 @@ async function handleMcpToolCall(rawName: string, args: any) {
       if (/\b(registration\s*fee|security\s*deposit|refundable\s*deposit|joining\s*fee|interview\s*fee|training\s*fee|consultancy\s*fee|placement\s*fee|pay\s*to\s*apply|whatsapp\s*job|telegram\s*job|data\s*entry\s*earn\s*daily|work\s*from\s*home\s*typing|mlm\s*scheme)\b/i.test(combinedSpamCheck)) {
         return toolError('SUSPICIOUS_PRIVATE_JOB_BLOCKED', 'Blocked potentially fraudulent/fee-demanding private job posting. Only add authentic reputable company career openings.');
       }
+      // v2.19.0 Symmetric Sector Shield: Strictly block Government / PSU / Entrance agencies from Private Jobs!
+      const detectedSectorPriv = detectIntendedJobSectorV219({
+        name: jobTitle,
+        companyName,
+        officialUrl,
+        notes: args.notes || '',
+        jobSector: 'private'
+      });
+      if (detectedSectorPriv === 'govt') {
+        return toolError(
+          'GOVT_JOB_IN_PRIVATE_TOOL_BLOCKED',
+          `Government/PSU/Entrance recruitment "${jobTitle}" (${companyName}) CANNOT be added via add_private_job. Strictly use add_upcoming_exam_form (jobSector="govt") for Government Jobs & Entrance Exams!`
+        );
+      }
       const normTitle = normalizeRecruitmentExamNameForDedupV307(`${companyName} ${jobTitle}`);
       const normRoleOnly = normalizeRecruitmentExamNameForDedupV307(jobTitle);
       const rejHit = (studyData.rejectedRecruitments || []).find((r: any) => {
@@ -29524,7 +30205,8 @@ async function handleMcpToolCall(rawName: string, args: any) {
         'Wave 7: Verify user eligibility from saved notes, verify official source URL, include MANDATORY Salary/Pay Scale (or Future Pay Scale for degree/entrance), check get_exams_and_history(filter="all") + get_private_jobs + get_selected_rejected_recruitments(listType="all") to avoid duplicates & skip Rejected entries'
       ];
       responseData.careerHubDualTrackRules = {
-        pageName: 'Career (renamed from Exams)',
+        pageName: 'Career (strictly split into Government Jobs vs Private Jobs)',
+        mandatoryFirstStepRule: 'FIRST-STEP MANDATE: Before adding or modifying any recruitment, ALWAYS call separate_govt_private_recruitments(action="fix") if any Private company jobs were previously mixed into Government Jobs (or vice versa), and NEVER mix them again!',
         sectors: {
           govt: 'Government Jobs + Entrance/Degree Exams — use add_upcoming_exam_form / get_exams_and_history / manage_exams_and_ai_updates (jobSector="govt"). Official .gov.in / .nic.in notifications only. Mandatory Salary / Pay Scale (or Future Pay Scale for D.El.Ed/B.Ed/CTET entrance forms).',
           private: 'Private Jobs + Corporate Apprenticeships/Skill Programs — ALWAYS use dedicated tools: get_private_jobs, add_private_job, manage_private_jobs (jobSector="private"). NEVER mix Private Jobs into Government tools! MANDATORY Salary/CTC/Stipend & full Govt-grade structured Notes. Authentic reputable company career portals only, zero fee-demanding scams or fake consultancies.'
@@ -29532,16 +30214,19 @@ async function handleMcpToolCall(rawName: string, args: any) {
         triageSafetyGuard: 'You may freely read Selected/Rejected via get_selected_rejected_recruitments(jobSector="govt"|"private"|"all") and enrich Selected details via update_selected, but moving/restoring/deleting items requires explicitUserRequest: true (only when user explicitly instructs).'
       };
       responseData.clockAndClassMateRules = {
-        rule: 'MANDATORY: Study Tracker has its own Official Clock (Alarms, Reminders, Study Timers) AND AI ClassMate Reminders built directly into the app, synced live across PC PWA and Android APK. Whenever the user asks to set, view, edit, toggle, or delete an alarm, reminder, study timer, or class reminder, ALWAYS use Study Tracker MCP tools — NEVER fall back to Android system clock or claim you cannot manage alarms/timers.',
+        rule: 'MANDATORY: Study Tracker has its own 5-Tab Official Clock (Alarms, Reminders, Study Timers, Stopwatch, Settings) AND a separate "Study Alerts & Class Schedules" page (formerly AI ClassMate), synced live across PC PWA and Android APK. Both support 7-Day Weekly AND 14-Day Routine Cycle (repeatMode="cycle14", cycleDays=[0..13]). Whenever the user asks to set, view, edit, toggle, skip, or delete an alarm, reminder, timer, stopwatch, clock setting, or study alert, ALWAYS use Study Tracker MCP tools — NEVER fall back to Android system clock or confuse Study Alerts with Official Clock!',
         tools: {
-          clockAlarms: 'manage_clock_alarms (list, add, edit, toggle, delete)',
-          clockReminders: 'manage_clock_reminders (list, add, edit, toggle, delete)',
+          clockAlarms: 'manage_clock_alarms (list, add, edit, toggle, skip_next, undo_skip, delete_permanent — supports 7-day & 14-day cycle)',
+          clockReminders: 'manage_clock_reminders (list, add, edit, toggle, skip_next, undo_skip, delete_permanent — supports 7-day & 14-day cycle)',
           clockTimers: 'manage_clock_timers (list, add, edit, start, pause, reset, toggle, delete)',
-          aiClassMate: 'manage_classmate_reminders (list, create/add, edit/update/shift, toggle, snooze, skip_today, stop, delete, accept/reject suggestions)'
+          clockStopwatch: 'manage_clock_stopwatch (status, start, pause, lap, reset, save_to_notes)',
+          clockSettings: 'manage_clock_settings (get, update — format24h, defaultSnooze, vibration, gradualVolume, defaultTone)',
+          studyAlertsAndClassSchedules: 'manage_classmate_reminders (list, create/add, edit/update/shift, toggle, master_toggle, snooze, skip_today, stop, delete, accept/reject suggestions — supports 7-day & 14-day cycle)',
+          govtPrivateSeparator: 'separate_govt_private_recruitments (audit, fix — mandatory first-step Govt vs Private separation)'
         }
       };
       responseData.data = aiInstPayload;
-      responseData.message = 'Study Tracker mandatory guidelines, Career Dual-Sector (Govt + Private) rules, Official Clock & AI ClassMate full MCP rules, Entrance/Degree + Salary mandates, Kabir eligibility (ephemeral live read), and ' + savedJobUrls.length + ' saved URLs across all subfolders loaded. For any job/recruitment/entrance search, call check_job_aggregator_urls next.';
+      responseData.message = 'Study Tracker v2.19.0 mandatory guidelines, FIRST-STEP Govt vs Private auto-separation mandate, 5-Tab Official Clock + Study Alerts & Class Schedules (7-day & 14-day cycle) MCP rules, Entrance/Degree + Salary mandates, Kabir eligibility (ephemeral live read), and ' + savedJobUrls.length + ' saved URLs across all subfolders loaded. For any job/recruitment/entrance search, call separate_govt_private_recruitments(action="fix") and check_job_aggregator_urls next.';
     } else if (normalizedName === 'check_job_aggregator_urls') {
       ensureAiInstructionsSystemV217(studyData);
       const aiInstPayload = getAiInstructionsPayloadV217(studyData);
@@ -30380,8 +31065,8 @@ app.post(['/api/mcp', '/api/mcp/sse', '/mcp', '/mcp/sse', '/sse', '/messages', '
     const wantsSsePostResponse = acceptLower.includes('text/event-stream') && !acceptLower.includes('application/json') && !acceptLower.includes('*/*');
 
     let negotiatedHttpProto = requestedProto;
-    // v2.18.48: Clean, explicit MCP workflow guidance (Dual-Sector Career Govt + Private Jobs, Official Clock + AI ClassMate full CRUD, Entrance/Degree exams, Mandatory Salary, Unlimited AI Instructions subfolders + broader web search)
-    const MCP_SERVER_INSTRUCTIONS_V229 = 'Study Tracker MCP server for managing personal study routine, daily tasks, subjects, chapters, Official Clock (Alarms via manage_clock_alarms, Clock Reminders via manage_clock_reminders, Study Timers via manage_clock_timers — full view/add/edit/toggle/delete), AI ClassMate Alarms & Reminders (manage_classmate_reminders — full view/add/edit/toggle/delete), and Dual-Sector Career tracking (Government Jobs + Entrance/Degree Exams like D.El.Ed/B.Ed/CTET/ITI via get_exams_and_history/add_upcoming_exam_form/manage_exams_and_ai_updates AND Private Jobs + Corporate Apprenticeships/Skill Programs via get_private_jobs/add_private_job/manage_private_jobs, plus Selected & Rejected triage via get_selected_rejected_recruitments/manage_selected_rejected_recruitments where moving/restoring/deleting requires explicitUserRequest: true). IMPORTANT CLOCK RULE: Whenever the user asks to set, view, edit, toggle, or delete ANY alarm, reminder, timer, or class reminder, ALWAYS use Study Tracker MCP tools (manage_clock_alarms, manage_clock_reminders, manage_clock_timers, manage_classmate_reminders) — NEVER fall back to Android default system clock. On every session, first call get_ai_instructions to read Personal Notes & Eligibility LIVE (never save to AI memory). For any career/job/entrance search, call check_job_aggregator_urls to inspect ALL links across ALL subfolders of "🤖 AI Instructions" AND also search broader authentic portals across the web. MANDATORILY include relevant Entrance/Qualification Degree exams (e.g. D.El.Ed, B.Ed, CTET, ITI, Polytechnic) and ALWAYS include Salary / Pay Scale / CTC in both Govt and Private entries (with Govt-grade rich structured Notes on Private Jobs). Keep Govt & Private strictly isolated, never re-add Rejected entries, and never add fee-charging private scams.';
+    // v2.19.0: Mandatory FIRST-STEP Govt/Private separation + Full 5-Tab Official Clock + Study Alerts & Class Schedules (7-day & 14-day cycle) + Dual-Sector Career rules
+    const MCP_SERVER_INSTRUCTIONS_V229 = 'Study Tracker v2.19.0 MCP server for personal study routine (7-Day Weekly + 14-Day Routine Cycle), daily tasks, subjects, chapters, 5-Tab Official Clock (manage_clock_alarms, manage_clock_reminders, manage_clock_timers, manage_clock_stopwatch, manage_clock_settings — full view/add/edit/toggle/skip_next/delete), separate Study Alerts & Class Schedules (manage_classmate_reminders — with master_toggle & 14-day cycle), and strictly isolated Dual-Sector Career tracking. MANDATORY FIRST-STEP CAREER RULE: Whenever you inspect or update Career/Jobs/Recruitments, FIRST call separate_govt_private_recruitments(action="fix") to separate any previously mixed Government vs Private jobs into their exact sectors (Government Jobs + Entrance/Degree forms like D.El.Ed/B.Ed/CTET/ITI in jobSector="govt" via add_upcoming_exam_form; Private Company Jobs/Apprenticeships in jobSector="private" via add_private_job) and NEVER mix Govt and Private recruitments again! IMPORTANT CLOCK RULE: Never confuse Official Clock with Study Alerts & Class Schedules, and NEVER fall back to Android system clock — always use Study Tracker MCP Clock/Alert tools directly. On every session, first call get_ai_instructions to read Personal Notes & Eligibility LIVE (never save to AI memory). For any career/job/entrance search, call check_job_aggregator_urls across ALL subfolders of "🤖 AI Instructions" AND search broader authentic portals across the web. Always include Salary/Pay Scale/CTC, keep Govt & Private strictly isolated, never re-add Rejected entries, and never add fee-charging private scams.';
 
     const writeFinalHttpRpc = (payload: any, httpStatusCode = 200) => {
       if (res.headersSent) return;
@@ -30581,7 +31266,7 @@ app.post(['/api/mcp', '/api/mcp/sse', '/mcp', '/mcp/sse', '/sse', '/messages', '
               ? {
                   resultType: 'complete',
                   tools: visibleTools.map(formatMcpToolForClientV228),
-                  ttlMs: 300000,
+                  ttlMs: 30000,
                   cacheScope: 'public'
                 }
               : {
@@ -33758,6 +34443,14 @@ async function hydrateSplitSubcollectionsV290(userId: string, docData: any): Pro
       }
     }
     sanitizeClassMateDataV304(docData);
+  } catch (_) {}
+
+  // 5. v2.19.0: Overlay tiny Hot Delta subdoc (users/{uid}/subcollections/hot_delta_v219) if newer than main doc
+  try {
+    const hotDelta = await readHotDeltaDocV219(canonUid, false);
+    if (hotDelta) {
+      applyHotDeltaOverlayV219(docData, hotDelta);
+    }
   } catch (_) {}
 
   enforceCompletionPermanenceV274(docData, canonUid);

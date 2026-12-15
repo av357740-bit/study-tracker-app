@@ -1,17 +1,17 @@
-// Service worker for Study Tracker PWA v2.18.48 (Instant Cache-First Versioned JS + SWR CDN/Firebase Cache + Fresh HTML Priority + Live Cloud API + Desktop Notification Deep-Link)
-const CACHE_NAME = 'study-tracker-shell-v2.18.48-b2236';
+// Service worker for Study Tracker PWA v2.19.0 (Instant Cache-First Versioned JS + SWR CDN/Firebase Cache + Fresh HTML Priority + Live Cloud API + Desktop Notification Deep-Link)
+const CACHE_NAME = 'study-tracker-shell-v2.19.0-b2237';
 const SHELL_ASSETS = [
   '/',
   '/manifest.json',
   '/icon-192.png',
   '/icon-512.png',
   '/favicon.png',
-  '/app-1.js?v=2.18.48&b=2236',
-  '/app-2.js?v=2.18.48&b=2236',
-  '/app-3.js?v=2.18.48&b=2236',
-  '/app-4.js?v=2.18.48&b=2236',
-  '/clock-notify-engine.js?v=2.18.48&b=2236',
-  '/firebase-boot.js?v=2.18.48&b=2236'
+  '/app-1.js?v=2.19.0&b=2237',
+  '/app-2.js?v=2.19.0&b=2237',
+  '/app-3.js?v=2.19.0&b=2237',
+  '/app-4.js?v=2.19.0&b=2237',
+  '/clock-notify-engine.js?v=2.19.0&b=2237',
+  '/firebase-boot.js?v=2.19.0&b=2237'
 ];
 
 const TRUSTED_CDN_HOSTS = new Set([

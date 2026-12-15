@@ -705,15 +705,16 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
 
                         const maskedMail = window.maskEmailAddressV300(logJson.email || email);
                         const userObj = {
-                            uid: logJson.uid || logJson.userId,
-                            userId: logJson.userId || logJson.uid,
-                            syncKey: logJson.syncKey || logJson.userId || logJson.uid,
+                            uid: logJson.canonicalUserId || logJson.uid || logJson.userId,
+                            userId: logJson.canonicalUserId || logJson.userId || logJson.uid,
+                            syncKey: logJson.canonicalUserId || logJson.syncKey || logJson.userId || logJson.uid,
                             email: logJson.email || email,
                             maskedEmail: maskedMail,
                             displayName: logJson.displayName || 'विद्यार्थी',
                             emailVerified: true,
-                            isOwner: Boolean(logJson.isOwner || (logJson.uid || logJson.userId) === 'user_k6ybd5g2smygt8sf'),
+                            isOwner: Boolean(logJson.isOwner || (logJson.canonicalUserId || logJson.uid || logJson.userId) === 'user_k6ybd5g2smygt8sf'),
                             sessionToken: logJson.sessionToken || '',
+                            initialStudyData: logJson.initialStudyData || null,
                             _explicitInteractiveLogin: true,
                             getIdToken: async () => logJson.idToken || logJson.sessionToken || ''
                         };
@@ -934,6 +935,10 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                 const isOwnerEmailMatch = cleanAuthMail === 'av357740@gmail.com' || cleanAuthMail === 'kabir@gmail.com';
                 const isOwnerAccount = Boolean(isOwnerEmailMatch || (resolvedSyncKey === 'user_k6ybd5g2smygt8sf' && (!cleanAuthMail || user.isOwner === true)));
                 if (isOwnerAccount) {
+                    // v2.19.0 RED LIST #1 FIX: Always lock owner email to canonical UID on both PC PWA and Android APK!
+                    resolvedSyncKey = 'user_k6ybd5g2smygt8sf';
+                    user.syncKey = resolvedSyncKey;
+                    user.userId = resolvedSyncKey;
                     localStorage.setItem('study_tracker_owner_verified_v300', 'true');
                 } else {
                     localStorage.removeItem('study_tracker_owner_verified_v300');
@@ -998,13 +1003,41 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                         }
                     } catch (_) {}
 
-                    // v2.18.48 RED LIST #1 FIX: Always force fresh cloud hydration with cache-buster + credentials
-                    // on PC PWA & Mobile APK login, and adopt canonical resolvedUserId so both devices stay locked to the same key!
+                    // v2.19.0 RED LIST #1 FIX: If /api/auth/login already returned pre-hydrated initialStudyData,
+                    // apply it IMMEDIATELY so both PC PWA and Android APK recover all cloud data in 0ms without manual backup!
                     let cloudFetchOk = false;
                     let cloudHadData = false;
                     let serverQuotaFallback = false;
+                    if (user.initialStudyData && typeof user.initialStudyData === 'object' && Object.keys(user.initialStudyData).length > 0) {
+                        try {
+                            const initCounts = (typeof window.computeClientCanonicalCountsV274 === 'function')
+                                ? window.computeClientCanonicalCountsV274(user.initialStudyData)
+                                : {};
+                            const initTotal = (typeof window.sumCanonicalItemsV305 === 'function')
+                                ? window.sumCanonicalItemsV305(initCounts)
+                                : (Array.isArray(user.initialStudyData.subjects) ? user.initialStudyData.subjects.length : 0);
+                            if (initTotal > 0 || (Array.isArray(user.initialStudyData.subjects) && user.initialStudyData.subjects.length > 0)) {
+                                if (typeof data !== 'undefined' && data) {
+                                    Object.keys(data).forEach(k => delete data[k]);
+                                    Object.assign(data, user.initialStudyData);
+                                    if (typeof window.sanitizeAndMigrateClientData === 'function') {
+                                        try { window.sanitizeAndMigrateClientData(data, { isRemote: true }); } catch (_) {}
+                                    }
+                                    window.data = data;
+                                }
+                                if (typeof window.safeSetLocalStorageMainDbV212 === 'function') {
+                                    window.safeSetLocalStorageMainDbV212('pravejStudyTracker', data || user.initialStudyData);
+                                }
+                                if (window.AndroidSync && typeof window.AndroidSync.pushSnapshotJson === 'function') {
+                                    try { window.AndroidSync.pushSnapshotJson(JSON.stringify(data || user.initialStudyData)); } catch (_) {}
+                                }
+                                cloudFetchOk = true;
+                                cloudHadData = true;
+                            }
+                        } catch (_) {}
+                    }
                     const dataUrl = `/api/user-data/${encodeURIComponent(resolvedSyncKey)}?fresh=1&_ts=${Date.now()}`;
-                    for (let loginAttempt = 1; loginAttempt <= 3; loginAttempt++) {
+                    for (let loginAttempt = 1; loginAttempt <= (cloudHadData ? 1 : 3); loginAttempt++) {
                         try {
                             const dataRes = await fetch(dataUrl + (loginAttempt > 1 ? `&retry=${loginAttempt}` : ''), {
                                 credentials: 'include',
@@ -3683,13 +3716,22 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                     }
                 };
 
+                // v2.19.0 UNIFIED SSE-PRIMARY SYNC ENGINE (replaces redundant 5s + 10s polling loops!):
+                // When SSE live stream is healthy, ZERO 5s polling — only a 45s lightweight RAM-only checkOnly heartbeat
+                // when visible & not scrolling. When SSE disconnects, falls back to 15s checkOnly + instant reconnect!
                 window.__stStartLiveDeltaProbeV248 = function() {
                     if (window.__stLiveDeltaTimerV248) return;
+                    let __unifiedTickV219 = 0;
                     window.__stLiveDeltaTimerV248 = setInterval(() => {
-                        if (!document.hidden) {
-                            window.__stCheckLiveDeltaOnceV248('poll5s');
-                        }
-                    }, 5000);
+                        if (document.hidden) return;
+                        if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+                        if (typeof window.isUserActivelyScrollingV309 === 'function' && window.isUserActivelyScrollingV309()) return;
+                        __unifiedTickV219++;
+                        const sseHealthy = Boolean(window.__studyTrackerSyncEventSource && window.__studyTrackerSyncEventSource.readyState === 1);
+                        // SSE healthy -> 45s RAM-only heartbeat (every 3rd 15s tick); SSE down -> 15s fallback!
+                        if (sseHealthy && (__unifiedTickV219 % 3 !== 0)) return;
+                        window.__stCheckLiveDeltaOnceV248(sseHealthy ? 'sse_heartbeat_45s' : 'sse_fallback_15s');
+                    }, 15000);
                 };
                 window.__stStartLiveDeltaProbeV248();
 
@@ -5335,7 +5377,7 @@ window.triggerPwaInstall = () => {
         const level = Number(reminder.level) || 3;
         const titleText = isPreAlert
             ? `⏳ 10 मिनट में क्लास है: ${reminder.title}`
-            : String(reminder.title || "AI ClassMate Reminder");
+            : String(reminder.title || "Study Alert Reminder");
         const bodyText = isPreAlert
             ? `Pre-Alert (${formatTime12h(reminder.time)}) — अपनी किताब और नोट्स तैयार रखें 📚`
             : `${CLASSMATE_TYPE_META[reminder.type]?.badge || "⏰ Reminder"} • ${formatTime12h(reminder.time)}${reminder.note ? " — " + reminder.note : ""}`;
@@ -5443,7 +5485,7 @@ window.triggerPwaInstall = () => {
 
         if (titleEl) titleEl.textContent = reminder.title || "आपकी क्लास का समय हो गया है! 📚";
         if (clockEl) clockEl.textContent = formatTime12h(reminder.time || getNowHHMMIST());
-        if (reasonEl) reasonEl.textContent = reminder.note || `${CLASSMATE_TYPE_META[reminder.type]?.label || "AI ClassMate"} — समय पर पढ़ाई शुरू करें!`;
+        if (reasonEl) reasonEl.textContent = reminder.note || `${CLASSMATE_TYPE_META[reminder.type]?.label || "Study Alerts"} — समय पर पढ़ाई शुरू करें!`;
         if (badgeEl) badgeEl.textContent = CLASSMATE_TYPE_META[reminder.type]?.badge || "⏰ क्लास / पढ़ाई";
         if (customInput) customInput.value = String(st.defaultSnoozeMinutes || 10);
 
@@ -5679,7 +5721,7 @@ window.triggerPwaInstall = () => {
             window.selectClassMateModalLevel(existing.level || 3);
             window.onClassMateRepeatChange(existing.repeat || "daily");
         } else {
-            if (heading) heading.textContent = "➕ नया AI ClassMate Reminder / Alarm";
+            if (heading) heading.textContent = "➕ नया Study Alert / Class Schedule";
             setBoth("cm-edit-reminder-id", "cm-form-id", "");
             setBoth("cm-input-title", "cm-form-title", "");
             setBoth("cm-input-type", "cm-form-type", "class_study");
@@ -5837,6 +5879,18 @@ window.triggerPwaInstall = () => {
                 ? window.STRingtoneEngine.readToneFromPicker("cm-rem")
                 : null);
 
+        let pickedRepeatMode = directPayload?.repeatMode || (repeat === 'cycle14' ? 'cycle14' : 'weekly');
+        let pickedWeekdays = Array.isArray(directPayload?.weekdays) ? directPayload.weekdays : [...selectedModalWeekdays];
+        let pickedCycleDays = Array.isArray(directPayload?.cycleDays) ? directPayload.cycleDays : [];
+        if (!directPayload && (repeat === 'weekdays' || repeat === 'custom' || repeat === 'cycle14') && window.stRoutineCycleV219 && document.getElementById('cm-dual-picker')) {
+            const dp = window.stRoutineCycleV219.readPickerState('cm');
+            pickedRepeatMode = (repeat === 'cycle14' || dp.repeatMode === 'cycle14') ? 'cycle14' : 'weekly';
+            pickedCycleDays = dp.cycleDays;
+            pickedWeekdays = pickedRepeatMode === 'cycle14'
+                ? Array.from(new Set(dp.cycleDays.map(c => c % 7))).sort((a, b) => a - b)
+                : dp.repeatDays;
+        }
+
         let savedReminder = null;
         const existingIdx = editId ? cm.reminders.findIndex(r => r.id === editId) : -1;
         if (existingIdx >= 0) {
@@ -5848,7 +5902,9 @@ window.triggerPwaInstall = () => {
                 date,
                 time,
                 repeat,
-                weekdays: [...selectedModalWeekdays],
+                repeatMode: pickedRepeatMode,
+                weekdays: pickedWeekdays,
+                cycleDays: pickedCycleDays,
                 customIntervalDays,
                 level,
                 note,
@@ -5869,7 +5925,9 @@ window.triggerPwaInstall = () => {
                 date,
                 time,
                 repeat,
-                weekdays: [...selectedModalWeekdays],
+                repeatMode: pickedRepeatMode,
+                weekdays: pickedWeekdays,
+                cycleDays: pickedCycleDays,
                 customIntervalDays,
                 level,
                 note,
@@ -6349,6 +6407,26 @@ window.triggerPwaInstall = () => {
         const snoozeEl = document.getElementById("cm-setting-default-snooze");
 
         if (masterEl) masterEl.checked = Boolean(st.enabled);
+        const topMasterToggle = document.getElementById("cm-top-master-toggle");
+        const topMasterDot = document.getElementById("cm-top-master-dot");
+        const pausedBanner = document.getElementById("cm-master-paused-banner");
+        const remCardWrap = document.getElementById("classmate-reminders-section-card");
+        const sugCardWrap = document.getElementById("classmate-auto-suggest-panel");
+        const masterOn = Boolean(st.enabled);
+        if (topMasterToggle) topMasterToggle.checked = masterOn;
+        if (topMasterDot) {
+            topMasterDot.className = "inline-block w-2.5 h-2.5 rounded-full " + (masterOn ? "bg-emerald-500" : "bg-rose-500");
+        }
+        if (pausedBanner) pausedBanner.classList.toggle("hidden", masterOn);
+        if (remCardWrap) {
+            remCardWrap.classList.toggle("opacity-45", !masterOn);
+            remCardWrap.classList.toggle("pointer-events-none", !masterOn);
+            remCardWrap.classList.toggle("grayscale-[45%]", !masterOn);
+        }
+        if (sugCardWrap) {
+            sugCardWrap.classList.toggle("opacity-45", !masterOn);
+            sugCardWrap.classList.toggle("pointer-events-none", !masterOn);
+        }
         if (soundEl) soundEl.checked = Boolean(st.soundEnabled);
         if (vibEl) vibEl.checked = Boolean(st.vibrationEnabled);
         if (quietEl) quietEl.checked = Boolean(st.quietHoursEnabled);
@@ -6720,12 +6798,16 @@ window.triggerPwaInstall = () => {
                 if (!r || !r.enabled) return;
                 if (r.skippedDate === todayStr) return;
 
-                // Check if scheduled for today
+                // Check if scheduled for today (supports BOTH 7-day weekly and 14-day routine cycle!)
                 let dueToday = false;
-                if (r.repeat === "daily") dueToday = true;
-                else if (r.repeat === "weekdays") dueToday = Array.isArray(r.weekdays) ? r.weekdays.includes(dayOfWeek) : true;
-                else if (r.repeat === "custom") dueToday = true;
-                else dueToday = (!r.date || r.date === todayStr);
+                if (r.repeat === "cycle14" || r.repeatMode === "cycle14") {
+                    dueToday = (window.stRoutineCycleV219 && typeof window.stRoutineCycleV219.matchesRepeatSchedule === "function")
+                        ? window.stRoutineCycleV219.matchesRepeatSchedule(r, now)
+                        : true;
+                } else if (r.repeat === "daily") dueToday = true;
+                else if (r.repeat === "weekdays" || r.repeat === "custom") {
+                    dueToday = Array.isArray(r.weekdays) && r.weekdays.length > 0 ? r.weekdays.map(Number).includes(dayOfWeek) : true;
+                } else dueToday = (!r.date || r.date === todayStr);
 
                 if (!dueToday) return;
 
@@ -6752,10 +6834,11 @@ window.triggerPwaInstall = () => {
         } catch (_) {}
     }
 
+    // v2.19.0 Performance: 15s minute-precision check (3x fewer wakeups than 5s, zero missed minute triggers!)
     if (typeof window.registerInterval === 'function') {
-        window.registerInterval('classmate_reminders_tick', evaluateDueClassMateRemindersTick, 5000, { pauseWhenHidden: true });
+        window.registerInterval('classmate_reminders_tick', evaluateDueClassMateRemindersTick, 15000, { pauseWhenHidden: true });
     } else {
-        setInterval(evaluateDueClassMateRemindersTick, 5000);
+        setInterval(evaluateDueClassMateRemindersTick, 15000);
     }
 
     // Check URL deep link on startup (e.g. ?classmate_alarm=<id> from Android Notification tap)
@@ -6790,8 +6873,48 @@ window.triggerPwaInstall = () => {
     };
 
     // Bind exact index.html V304 handler aliases & DOM ID bridges
+    window.toggleStudyAlertsMasterV219 = function(enabled) {
+        const cm = window.ensureClassMateDataStructureV304();
+        if (!cm.settings) cm.settings = {};
+        cm.settings.enabled = Boolean(enabled);
+        const drawerMaster = document.getElementById("cm-setting-master-enabled");
+        if (drawerMaster) drawerMaster.checked = cm.settings.enabled;
+        const topMaster = document.getElementById("cm-top-master-toggle");
+        if (topMaster) topMaster.checked = cm.settings.enabled;
+        if (typeof window.saveData === "function") window.saveData(true);
+        if (typeof window.syncClassMateToAndroidBridge === "function") {
+            try { window.syncClassMateToAndroidBridge(); } catch (_) {}
+        }
+        window.renderClassMatePage();
+        if (typeof window.showToast === "function") {
+            window.showToast(
+                cm.settings.enabled
+                    ? "✅ Study Alerts & Class Schedules चालू (ON) हो गए!"
+                    : "⏸️ सभी Study Alerts & Class Schedules बंद (OFF) कर दिए गए!",
+                cm.settings.enabled ? "success" : "info"
+            );
+        }
+    };
     window.openClassMateReminderModalV304 = function(editId) {
         window.openClassMateReminderModal(editId);
+        try {
+            const cm = window.ensureClassMateDataStructureV304();
+            const rec = editId ? (cm.reminders || []).find(r => r && r.id === editId) : null;
+            const mount = document.getElementById("cm-dual-picker-mount");
+            const box = document.getElementById("cm-form-custom-days-box");
+            const repSel = document.getElementById("cm-form-repeat");
+            const isHi = ((window.data?.settings?.language) || "hi") !== "en";
+            if (mount && window.stRoutineCycleV219) {
+                mount.innerHTML = window.stRoutineCycleV219.renderDualDayPickerHtml("cm", {
+                    isHi,
+                    repeatMode: (rec?.repeatMode === "cycle14" || rec?.repeat === "cycle14") ? "cycle14" : "weekly",
+                    repeatDays: Array.isArray(rec?.weekdays) && rec.weekdays.length > 0 ? rec.weekdays : [1,2,3,4,5,6],
+                    cycleDays: Array.isArray(rec?.cycleDays) ? rec.cycleDays : []
+                });
+            }
+            const curRep = repSel ? repSel.value : (rec?.repeat || "daily");
+            if (box) box.classList.toggle("hidden", curRep !== "weekdays" && curRep !== "custom" && curRep !== "cycle14");
+        } catch (_) {}
     };
     window.closeClassMateReminderModalV304 = window.closeClassMateReminderModal;
     window.saveClassMateReminderFromFormV304 = function(ev) {
@@ -6811,13 +6934,28 @@ window.triggerPwaInstall = () => {
             }
             return fVal || iVal || String(defaultVal);
         };
+        const repVal = pickEditedValue("cm-form-repeat", "cm-input-repeat", existing?.repeat, "daily");
+        let repeatMode = repVal === "cycle14" ? "cycle14" : "weekly";
+        let weekdays = Array.isArray(existing?.weekdays) ? existing.weekdays : [1,2,3,4,5,6];
+        let cycleDays = Array.isArray(existing?.cycleDays) ? existing.cycleDays : [];
+        if ((repVal === "weekdays" || repVal === "custom" || repVal === "cycle14") && window.stRoutineCycleV219 && document.getElementById("cm-dual-picker")) {
+            const dp = window.stRoutineCycleV219.readPickerState("cm");
+            repeatMode = (repVal === "cycle14" || dp.repeatMode === "cycle14") ? "cycle14" : "weekly";
+            cycleDays = dp.cycleDays;
+            weekdays = repeatMode === "cycle14"
+                ? Array.from(new Set(dp.cycleDays.map(c => c % 7))).sort((a, b) => a - b)
+                : dp.repeatDays;
+        }
         return window.saveClassMateReminderFromModal({
             id: editId,
-            title: pickEditedValue("cm-form-title", "cm-input-title", existing?.title, "आपका क्लास / पढ़ाई Reminder 📚"),
+            title: pickEditedValue("cm-form-title", "cm-input-title", existing?.title, "आपका क्लास / पढ़ाई Study Alert 📚"),
             type: pickEditedValue("cm-form-type", "cm-input-type", existing?.type, "class_study"),
             date: pickEditedValue("cm-form-date", "cm-input-date", existing?.date, getTodayDateStrIST()),
             time: pickEditedValue("cm-form-time", "cm-input-time", existing?.time, "19:00"),
-            repeat: pickEditedValue("cm-form-repeat", "cm-input-repeat", existing?.repeat, "daily"),
+            repeat: repVal,
+            repeatMode,
+            weekdays,
+            cycleDays,
             level: Number(pickEditedValue("cm-form-level", "cm-input-level", existing?.level, "3")) || 3,
             note: pickEditedValue("cm-form-reason", "cm-input-note", existing?.note, "")
         });
@@ -6830,7 +6968,21 @@ window.triggerPwaInstall = () => {
     };
     window.toggleClassMateCustomDaysV304 = function(repVal) {
         const box = document.getElementById("cm-form-custom-days-box");
-        if (box) box?.classList?.toggle("hidden", repVal !== "weekdays" && repVal !== "custom");
+        const showBox = (repVal === "weekdays" || repVal === "custom" || repVal === "cycle14");
+        if (box) box?.classList?.toggle("hidden", !showBox);
+        if (showBox && window.stRoutineCycleV219) {
+            const mount = document.getElementById("cm-dual-picker-mount");
+            if (mount && !document.getElementById("cm-dual-picker")) {
+                const isHi = ((window.data?.settings?.language) || "hi") !== "en";
+                mount.innerHTML = window.stRoutineCycleV219.renderDualDayPickerHtml("cm", {
+                    isHi,
+                    repeatMode: repVal === "cycle14" ? "cycle14" : "weekly",
+                    repeatDays: [1,2,3,4,5,6],
+                    cycleDays: []
+                });
+            }
+            window.stRoutineCycleV219.switchMode("cm", repVal === "cycle14" ? "cycle14" : "weekly");
+        }
         window.onClassMateRepeatChange(repVal);
     };
     // v7.0: ClassMate settings now live in a right-side slide-in drawer that mirrors the
@@ -10379,7 +10531,7 @@ window.triggerPwaInstall = () => {
                         title: topMissed.title,
                         subtitle: isHi ? `निर्धारित समय: ${topMissed.time} — जब ऐप बंद था तब यह अलार्म ड्यू हुआ था।` : `Scheduled at ${topMissed.time} while the app was closed.`,
                         detailNote: missedAlarms.map(m => `${m.time} - ${m.title}`).join(" • "),
-                        actionLabel: isHi ? "AI ClassMate खोलें" : "Open AI ClassMate"
+                        actionLabel: isHi ? "Study Alerts खोलें" : "Open Study Alerts"
                     }
                 );
                 if (missedCard) spawned.push("missed_alarm");
@@ -11513,6 +11665,7 @@ window.triggerPwaInstall = () => {
             }
         });
     }
+    // v2.19.0: Redundant 10s __autoSyncPollTickV309 consolidated into Unified SSE-Primary engine above (saves CPU/battery/wakeups)!
     let __pollTickCounterV213 = 0;
     const __autoSyncPollTickV309 = function() {
         if (window.__stResetInProgress) return;
@@ -11521,14 +11674,14 @@ window.triggerPwaInstall = () => {
         if (typeof window.isUserActivelyScrollingV309 === 'function' && window.isUserActivelyScrollingV309()) return;
         __pollTickCounterV213++;
         const sseHealthy = Boolean(window.__studyTrackerSyncEventSource && window.__studyTrackerSyncEventSource.readyState === 1);
-        // v2.18.31: When SSE live stream is connected (<1s push), only run lightweight fallback check every 60s (every 6th 10s tick) for ultra-fast zero-jitter performance!
-        if (sseHealthy && (__pollTickCounterV213 % 6 !== 0)) return;
+        // Only run MCP flag check every 90s when SSE is healthy, or every 30s when SSE is down
+        if (sseHealthy && (__pollTickCounterV213 % 3 !== 0)) return;
         window.checkServerMcpAutoSyncFlagV305('realtime_smart_poll');
     };
     if (typeof window.registerInterval === 'function') {
-        window.registerInterval('mcp_realtime_smart_poll_v309', __autoSyncPollTickV309, 10000, { pauseWhenHidden: true });
+        window.registerInterval('mcp_realtime_smart_poll_v309', __autoSyncPollTickV309, 30000, { pauseWhenHidden: true });
     } else {
-        setInterval(__autoSyncPollTickV309, 10000);
+        setInterval(__autoSyncPollTickV309, 30000);
     }
 
     // =========================================================================
