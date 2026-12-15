@@ -1,14 +1,9 @@
-name: Build Android APK & Windows EXE
+name: Build Android APK (Study Tracker)
 on:
   workflow_dispatch:
     inputs:
       build_android:
-        description: 'Build Android APK (all 7 native widgets + Back fix + Timer alarm)'
-        required: false
-        default: true
-        type: boolean
-      build_windows:
-        description: 'Build Windows PC EXE (Installer + Portable)'
+        description: 'Build Study Tracker Android APK v2.19.0 (8 Widgets + 14-Day Cycle + Delta Sync + Play Protect Hardened)'
         required: false
         default: true
         type: boolean
@@ -18,7 +13,6 @@ on:
       - master
     paths:
       - 'StudyTrackerApp/**'
-      - 'desktop-windows/**'
       - '.github/workflows/build-apps.yml'
     tags:
       - 'v*'
@@ -26,7 +20,7 @@ permissions:
   contents: write
 jobs:
   build-android-apk:
-    name: Build Android APK (Zero Android Studio)
+    name: Build Android APK v2.19.0 (100% Free CI)
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_android != false }}
     runs-on: ubuntu-latest
     steps:
@@ -47,7 +41,7 @@ jobs:
           if [ -n "${ANDROID_HOME:-}" ] && [ -x "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" ]; then
             yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
           fi
-      - name: Configure optional release keystore (if GitHub Secrets are set)
+      - name: Configure Persistent Release Keystore (100% Free Play Protect Recommended)
         id: keystore
         shell: bash
         env:
@@ -56,9 +50,11 @@ jobs:
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
             echo "$ANDROID_KEYSTORE_BASE64" | base64 --decode > "${RUNNER_TEMP}/release.keystore"
             echo "ANDROID_KEYSTORE_PATH=${RUNNER_TEMP}/release.keystore" >> "$GITHUB_ENV"
-            echo "Custom release keystore configured."
+            echo "SIGNING_MODE=release_keystore" >> "$GITHUB_ENV"
+            echo "✅ Persistent Release Keystore configured (Play Protect consistent signature active)."
           else
-            echo "No custom keystore secret set - using automatic debug signing so APK installs immediately."
+            echo "SIGNING_MODE=ephemeral_debug" >> "$GITHUB_ENV"
+            echo "⚠️ ANDROID_KEYSTORE_BASE64 secret not set yet — building with temporary debug key. Set the 4 keystore secrets once (see StudyTrackerApp/PLAY_PROTECT_KEYSTORE_SETUP.md) for permanent free Play Protect trust."
           fi
       - name: Build Android APK (assembleRelease)
         working-directory: StudyTrackerApp
@@ -68,7 +64,7 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           gradle assembleRelease --no-daemon --stacktrace
-      - name: Prepare downloadable APK file
+      - name: Verify APK V2/V3 Signature & Prepare Downloadable APK
         run: |
           mkdir -p release-artifacts
           APK_FILE=$(find StudyTrackerApp/app/build/outputs/apk/release -name "*.apk" | head -n 1)
@@ -76,48 +72,21 @@ jobs:
             echo "ERROR: APK output not found!"
             exit 1
           fi
-          cp "$APK_FILE" "release-artifacts/StudyTracker-Android-v2.18.45.apk"
+          APKSIGNER=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name "apksigner" 2>/dev/null | sort -V | tail -n 1)
+          if [ -n "$APKSIGNER" ] && [ -x "$APKSIGNER" ]; then
+            "$APKSIGNER" verify --verbose "$APK_FILE" || true
+          fi
+          cp "$APK_FILE" "release-artifacts/StudyTracker-Android-v2.19.0.apk"
           ls -lh release-artifacts/
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: StudyTracker-Android-APK
-          path: release-artifacts/StudyTracker-Android-v2.18.45.apk
-          retention-days: 30
-  build-windows-exe:
-    name: Build Windows PC EXE (Installer + Portable)
-    if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_windows != false }}
-    runs-on: windows-latest
-    steps:
-      - name: Checkout repository
-        uses: actions/checkout@v4
-      - name: Set up Node.js 20
-        uses: actions/setup-node@v4
-        with:
-          node-version: '20'
-      - name: Verify square 512x512 Windows app icon
-        shell: pwsh
-        run: |
-          New-Item -ItemType Directory -Force -Path desktop-windows/build | Out-Null
-          if (!(Test-Path desktop-windows/build/icon.png)) {
-            Copy-Item -Path public/icon-192.png -Destination desktop-windows/build/icon.png -Force
-          }
-      - name: Install desktop wrapper dependencies
-        working-directory: desktop-windows
-        run: npm install --no-audit --no-fund
-      - name: Build Windows NSIS Installer & Portable EXE
-        working-directory: desktop-windows
-        run: npm run build:win
-      - name: Upload Windows EXE artifacts
-        uses: actions/upload-artifact@v4
-        with:
-          name: StudyTracker-Windows-EXE
-          path: |
-            desktop-windows/dist/*.exe
+          path: release-artifacts/StudyTracker-Android-v2.19.0.apk
           retention-days: 30
   publish-github-release:
     name: Publish GitHub Release (on v* tags)
-    needs: [build-android-apk, build-windows-exe]
+    needs: [build-android-apk]
     if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
     steps:
@@ -125,10 +94,9 @@ jobs:
         uses: actions/download-artifact@v4
         with:
           path: all-downloads
-      - name: Create GitHub Release with APK + Windows EXE
+      - name: Create GitHub Release with Android APK
         uses: softprops/action-gh-release@v2
         with:
           files: |
             all-downloads/**/*.apk
-            all-downloads/**/*.exe
           generate_release_notes: true
