@@ -607,7 +607,7 @@ var escapeHtml = window.escapeHtml;
         overscroll-behavior-y: contain;
         -webkit-overflow-scrolling: touch;
     }
-    .exam-card, .subject-card, .note-card, .url-item {
+    .subject-card, .note-card, .url-item {
         content-visibility: auto;
         contain-intrinsic-size: auto 96px;
     }
@@ -1795,7 +1795,6 @@ var escapeHtml = window.escapeHtml;
 
     <style id="v280-zero-buffering-gpu-css">
       /* Study Tracker v2.8.0 — Phase 1 Zero-Buffering & 60fps Scroll Layer */
-      #exams-list-container > .grid > div,
       #sortable-url-list > .url-item {
         content-visibility: auto;
         contain-intrinsic-size: 0 88px;
@@ -2664,17 +2663,17 @@ html.dark #classmate-settings-drawer.cm7-drawer{
                         </div>
 
                         <!-- Career 2-Way Sector Switcher: Government Jobs | Private Jobs (v2.18.44) -->
-                        <div id="career-sector-switcher-bar" class="px-2.5 sm:px-3 py-2 border-b border-gray-100 dark:border-gray-800 bg-slate-50/80 dark:bg-slate-900/90 flex items-center gap-2 shrink-0">
-                            <div class="grid grid-cols-2 gap-1.5 w-full max-w-md bg-slate-200/70 dark:bg-slate-800 p-1 rounded-xl">
-                                <button type="button" id="career-sector-btn-govt" data-sector="govt" onclick="window.setCareerSectorV244 && window.setCareerSectorV244('govt')" class="career-sector-tab-btn py-2 px-2.5 rounded-lg text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 shadow-sm">
-                                    <span>🏛️</span>
+                        <div id="career-sector-switcher-bar" class="px-2.5 sm:px-3 py-2 border-b border-gray-100 dark:border-gray-800 bg-slate-50/80 dark:bg-slate-900/90 flex items-center gap-2 shrink-0 min-w-0">
+                            <div class="grid grid-cols-2 gap-1.5 w-full max-w-md bg-slate-200/70 dark:bg-slate-800 p-1 rounded-xl min-w-0">
+                                <button type="button" id="career-sector-btn-govt" data-sector="govt" onclick="window.setCareerSectorV244 && window.setCareerSectorV244('govt')" class="career-sector-tab-btn py-2 px-2 sm:px-2.5 rounded-lg text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1 sm:gap-1.5 transition-all cursor-pointer bg-white dark:bg-slate-900 text-indigo-700 dark:text-indigo-300 shadow-sm min-w-0">
+                                    <span class="shrink-0">🏛️</span>
                                     <span class="truncate" data-translate="govt_jobs_tab">Government Jobs</span>
-                                    <span id="career-sector-count-govt" class="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-200">0</span>
+                                    <span id="career-sector-count-govt" class="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-200 shrink-0">0</span>
                                 </button>
-                                <button type="button" id="career-sector-btn-private" data-sector="private" onclick="window.setCareerSectorV244 && window.setCareerSectorV244('private')" class="career-sector-tab-btn py-2 px-2.5 rounded-lg text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1.5 transition-all cursor-pointer text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white">
-                                    <span>🏢</span>
+                                <button type="button" id="career-sector-btn-private" data-sector="private" onclick="window.setCareerSectorV244 && window.setCareerSectorV244('private')" class="career-sector-tab-btn py-2 px-2 sm:px-2.5 rounded-lg text-xs sm:text-sm font-extrabold flex items-center justify-center gap-1 sm:gap-1.5 transition-all cursor-pointer text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white min-w-0">
+                                    <span class="shrink-0">🏢</span>
                                     <span class="truncate" data-translate="private_jobs_tab">Private Jobs</span>
-                                    <span id="career-sector-count-private" class="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-teal-100 dark:bg-teal-900/60 text-teal-700 dark:text-teal-200">0</span>
+                                    <span id="career-sector-count-private" class="text-[10px] font-black px-1.5 py-0.5 rounded-full bg-teal-100 dark:bg-teal-900/60 text-teal-700 dark:text-teal-200 shrink-0">0</span>
                                 </button>
                             </div>
                         </div>
