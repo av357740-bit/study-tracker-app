@@ -1437,8 +1437,15 @@ window.pruneAndNormalizeTriageListsClientV242 = function (targetData, referenceD
             const tTitle = String(t.description || t.name || t.title || '').trim();
             const tNorm = normTitleFn(tTitle);
             const tAdvt = normAdvtFn(t.advtNo || '');
+            const tSec = (typeof window.normalizeJobSectorClientV244 === 'function')
+                ? window.normalizeJobSectorClientV244(t.jobSector || t.sector)
+                : (String(t.jobSector || '').toLowerCase() === 'private' ? 'private' : 'govt');
             const hit = allTriaged.find(function (tr) {
                 if (tId && (tr.sourceTaskId === tId || tr.id === tId)) return true;
+                const trSec = (typeof window.normalizeJobSectorClientV244 === 'function')
+                    ? window.normalizeJobSectorClientV244(tr.jobSector || tr.sector)
+                    : (String(tr.jobSector || '').toLowerCase() === 'private' ? 'private' : 'govt');
+                if (trSec !== tSec) return false;
                 const trNorm = normTitleFn(tr.name);
                 if (tNorm && trNorm && tNorm.length >= 4 && tNorm === trNorm) return true;
                 const trAdvt = normAdvtFn(tr.advtNo || '');
@@ -1549,10 +1556,17 @@ window.autoMoveExpiredRecruitmentsClientV274 = function (targetData, referenceDa
             const tNorm = window.normalizeRecruitmentExamNameClientV213(tRawName);
             const tLow = tRawName.toLowerCase();
             const tAdvt = String(t.advtNo || '').toLowerCase().trim();
+            const tBridgeSec = (typeof window.normalizeJobSectorClientV244 === 'function')
+                ? window.normalizeJobSectorClientV244(t.jobSector || t.sector)
+                : (String(t.jobSector || '').toLowerCase() === 'private' ? 'private' : 'govt');
             const matchedExam = activeExams.find(function (ex) {
                 if (!ex) return false;
                 if (ex.sourceTaskId && t.id && String(ex.sourceTaskId) === String(t.id)) return true;
                 if (t.linkedExamId && ex.id && String(t.linkedExamId) === String(ex.id)) return true;
+                const exSec = (typeof window.normalizeJobSectorClientV244 === 'function')
+                    ? window.normalizeJobSectorClientV244(ex.jobSector || ex.sector)
+                    : (String(ex.jobSector || '').toLowerCase() === 'private' ? 'private' : 'govt');
+                if (exSec !== tBridgeSec) return false;
                 const exRawName = String(ex.name || ex.title || '').trim();
                 const exNorm = window.normalizeRecruitmentExamNameClientV213(exRawName);
                 const exLow = exRawName.toLowerCase();
@@ -2589,9 +2603,9 @@ window.runSelfHealCheckV274 = function (cloudData, localBeforeCounts, sourceLabe
         const tasksSig = otherArr.filter(function (t) { return t && !t.isExamForm && t.status !== 'Deleted'; })
             .map(function (t) { return t.id + ':' + t.status + ':' + (t.completed ? 1 : 0) + ':' + (t.updatedAt || 0); }).join('|');
         const recSig = otherArr.filter(function (t) { return t && t.isExamForm && t.status !== 'Deleted'; })
-            .map(function (t) { return t.id + ':' + t.status + ':' + (t.formEndDate || '') + ':' + (t.updatedAt || 0) + ':' + ((t.aiUpdates || []).length); }).join('|');
+            .map(function (t) { return t.id + ':' + t.status + ':' + (t.jobSector || 'govt') + ':' + (t.formEndDate || '') + ':' + (t.updatedAt || 0) + ':' + ((t.aiUpdates || []).length); }).join('|');
         const examsSig = (d.exams || []).map(function (e) {
-            return e ? (e.id + ':' + e.status + ':' + (e.updatedAt || 0) + ':' + ((e.aiUpdates || []).length)) : '';
+            return e ? (e.id + ':' + e.status + ':' + (e.jobSector || 'govt') + ':' + (e.updatedAt || 0) + ':' + ((e.aiUpdates || []).length)) : '';
         }).join('|');
         const notesSig = (d.personalNotes || []).map(function (n) {
             return n ? (n.id + ':' + (n.title || '') + ':' + quickStringHash(String(n.text || n.content || '')) + ':' + (n.theme || '') + ':' + (n.isLocked ? 1 : 0) + ':' + (n.passwordHash ? 1 : 0) + ':' + (n.lockSeq || 0) + ':' + (n.updatedAt || 0)) : '';

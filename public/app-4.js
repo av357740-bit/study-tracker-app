@@ -2900,14 +2900,25 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                     .sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0))
                     .slice(0, 25);
 
-                // v2.18.42: Merge selectedRecruitments & rejectedRecruitments cleanly & auto-purge expired entries
+                // v2.18.42: Merge selectedRecruitments & rejectedRecruitments cleanly, filter deleted triage tombstones & auto-purge expired entries
+                const tMapTriageMerge = merged.tombstones || {};
+                const filterNotDeletedTriage = (arr) => (Array.isArray(arr) ? arr : []).filter(tr => {
+                    if (!tr || typeof tr !== 'object') return false;
+                    const tid = String(tr.id || '').trim();
+                    const ts = Number(tr.updatedAt || tr.triagedAt || 0);
+                    const tbA = tid ? tMapTriageMerge['triage_' + tid] : null;
+                    const tbB = tid ? tMapTriageMerge[tid] : null;
+                    if (tbA && tbA.deleted === true && (Number(tbA.deletedAt || 0) === 0 || Number(tbA.deletedAt || 0) >= ts)) return false;
+                    if (tbB && tbB.deleted === true && (Number(tbB.deletedAt || 0) === 0 || Number(tbB.deletedAt || 0) >= ts)) return false;
+                    return true;
+                });
                 merged.selectedRecruitments = [
-                    ...(Array.isArray(data.selectedRecruitments) ? data.selectedRecruitments : []),
-                    ...(Array.isArray(incoming.selectedRecruitments) ? incoming.selectedRecruitments : [])
+                    ...filterNotDeletedTriage(data.selectedRecruitments),
+                    ...filterNotDeletedTriage(incoming.selectedRecruitments)
                 ];
                 merged.rejectedRecruitments = [
-                    ...(Array.isArray(data.rejectedRecruitments) ? data.rejectedRecruitments : []),
-                    ...(Array.isArray(incoming.rejectedRecruitments) ? incoming.rejectedRecruitments : [])
+                    ...filterNotDeletedTriage(data.rejectedRecruitments),
+                    ...filterNotDeletedTriage(incoming.rejectedRecruitments)
                 ];
                 if (typeof window !== 'undefined' && typeof window.pruneAndNormalizeTriageListsClientV242 === 'function') {
                     try { window.pruneAndNormalizeTriageListsClientV242(merged); } catch (_) { /* ignore */ }
@@ -11043,6 +11054,10 @@ window.triggerPwaInstall = () => {
                     if (Array.isArray(json.aiActivityLog) && json.aiActivityLog.length > 0) {
                         window.data.aiActivityLog = json.aiActivityLog;
                     }
+                    if (window.__tabRenderCacheV280) delete window.__tabRenderCacheV280.exams;
+                    if (typeof window.syncExamFilterBadgesV218 === 'function') {
+                        try { window.syncExamFilterBadgesV218(); } catch (_) {}
+                    }
                 }
                 if (window.data && window.data.settings) {
                     try {
@@ -11557,7 +11572,10 @@ window.triggerPwaInstall = () => {
                     Number(st.liveServerCounts.tasks || 0) !== Number(localCounts.tasks || 0) ||
                     Number(st.liveServerCounts.exams || 0) !== Number(localCounts.exams || 0) ||
                     Number(st.liveServerCounts.urls || 0) !== Number(localCounts.urls || 0) ||
-                    Number(st.liveServerCounts.upcomingRecruitments || 0) !== Number(localCounts.upcomingRecruitments || 0)
+                    Number(st.liveServerCounts.upcomingRecruitments || 0) !== Number(localCounts.upcomingRecruitments || 0) ||
+                    Number(st.liveServerCounts.selectedRecruitments || 0) !== Number(localCounts.selectedRecruitments || 0) ||
+                    Number(st.liveServerCounts.rejectedRecruitments || 0) !== Number(localCounts.rejectedRecruitments || 0) ||
+                    Number(st.liveServerCounts.missedRecruitments || 0) !== Number(localCounts.missedRecruitments || 0)
                 )
             );
 

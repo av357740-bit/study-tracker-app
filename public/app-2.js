@@ -2845,6 +2845,61 @@ let allCharts = {};
     let currentExamFilter = (typeof localStorage !== 'undefined' && localStorage.getItem('study_tracker_exam_filter'))
         ? localStorage.getItem('study_tracker_exam_filter')
         : 'all';
+    window.currentExamFilter = currentExamFilter;
+    window.setCareerExamFilterV219 = (filterKey, isUserExplicitClick = true) => {
+        currentExamFilter = filterKey || 'all';
+        window.currentExamFilter = currentExamFilter;
+        window.__userExplicitEmptyTabClickV219 = Boolean(isUserExplicitClick);
+        try { localStorage.setItem('study_tracker_exam_filter', currentExamFilter); } catch (_e) {}
+        if (window.__tabRenderCacheV280) delete window.__tabRenderCacheV280.exams;
+        if (typeof renderExamsPage === 'function') renderExamsPage();
+    };
+    window.clearCareerSearchAndSortV219 = () => {
+        currentExamSearchTerm = '';
+        const inp = document.getElementById('exam-search-input');
+        if (inp) inp.value = '';
+        if (window.currentExamSortMode === 'online' || window.currentExamSortMode === 'offline') {
+            window.currentExamSortMode = 'nearest_date';
+            try { localStorage.setItem('study_tracker_exam_sort_mode', 'nearest_date'); } catch (_) {}
+            const sel = document.getElementById('exam-sort-select');
+            if (sel) sel.value = 'nearest_date';
+        }
+        if (window.__tabRenderCacheV280) delete window.__tabRenderCacheV280.exams;
+        if (typeof renderExamsPage === 'function') renderExamsPage();
+    };
+    window.buildCareerEmptyQuickJumpHtmlV219 = (canonState, activeFilter, isPriv, isHi) => {
+        const counts = (canonState && canonState.counts) ? canonState.counts : {};
+        const searchVal = (document.getElementById('exam-search-input')?.value || '').trim();
+        const sortMode = window.currentExamSortMode || 'nearest_date';
+        const resetBtns = [];
+        if (searchVal) {
+            resetBtns.push(`<button type="button" onclick="window.clearCareerSearchAndSortV219()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-amber-100 hover:bg-amber-200 dark:bg-amber-900/50 dark:hover:bg-amber-900/80 text-amber-800 dark:text-amber-200 border border-amber-300/70 dark:border-amber-700/70 cursor-pointer transition-colors">${isHi ? 'खोज साफ़ करें (Clear Search)' : 'Clear Search'}</button>`);
+        }
+        if (sortMode === 'online' || sortMode === 'offline') {
+            resetBtns.push(`<button type="button" onclick="window.clearCareerSearchAndSortV219()" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-sky-100 hover:bg-sky-200 dark:bg-sky-900/50 dark:hover:bg-sky-900/80 text-sky-800 dark:text-sky-200 border border-sky-300/70 dark:border-sky-700/70 cursor-pointer transition-colors">${isHi ? 'सभी मोड दिखाएँ (Online + Offline)' : 'Show All Modes'}</button>`);
+        }
+        const tabMeta = [
+            { key: 'upcoming_forms', label: isPriv ? (isHi ? 'प्राइवेट ओपनिंग्स' : 'Private Openings') : (isHi ? 'अपकमिंग रिक्रूटमेंट' : 'Upcoming Recruitment') },
+            { key: 'selected_recruitments', label: 'Selected' },
+            { key: 'all', label: isPriv ? (isHi ? 'सभी प्राइवेट अप्लाइड' : 'All Applied Private') : (isHi ? 'सभी अप्लाइड (All)' : 'All Applied') },
+            { key: 'applied', label: isHi ? 'अप्लाइड फॉर्म्स' : 'Applied Forms' },
+            { key: 'upcoming', label: isPriv ? (isHi ? 'आगामी इंटरव्यू' : 'Upcoming Interviews') : (isHi ? 'आगामी परीक्षाएँ' : 'Upcoming Exams') },
+            { key: 'in_process', label: 'In Process' },
+            { key: 'rejected_recruitments', label: 'Rejected' },
+            { key: 'history', label: 'History' }
+        ];
+        const jumpChips = tabMeta
+            .filter(t => t.key !== activeFilter && Number(counts[t.key] || 0) > 0)
+            .map(t => `<button type="button" onclick="window.setCareerExamFilterV219('${t.key}', true)" class="px-3 py-1.5 rounded-lg text-xs font-bold bg-indigo-50 hover:bg-indigo-100 dark:bg-indigo-950/60 dark:hover:bg-indigo-900/80 text-indigo-700 dark:text-indigo-200 border border-indigo-200 dark:border-indigo-700/70 cursor-pointer transition-all active:scale-95">${t.label} (${counts[t.key]}) →</button>`);
+        const otherSec = isPriv ? 'govt' : 'private';
+        const otherTotal = Number(canonState?.sectorTotals?.[otherSec] || 0);
+        if (jumpChips.length === 0 && otherTotal > 0) {
+            jumpChips.push(`<button type="button" onclick="window.setCareerSectorV244('${otherSec}')" class="px-3.5 py-1.5 rounded-lg text-xs font-extrabold ${otherSec === 'govt' ? 'bg-indigo-600 hover:bg-indigo-700' : 'bg-teal-600 hover:bg-teal-700'} text-white shadow-xs cursor-pointer transition-all active:scale-95">${otherSec === 'govt' ? (isHi ? `🏛️ Government Jobs देखें (${otherTotal})` : `🏛️ View Government Jobs (${otherTotal})`) : (isHi ? `🏢 Private Jobs देखें (${otherTotal})` : `🏢 View Private Jobs (${otherTotal})`)}</button>`);
+        }
+        const allActions = [...resetBtns, ...jumpChips];
+        if (allActions.length === 0) return '';
+        return `<div class="mt-4 flex flex-wrap items-center justify-center gap-2 max-w-xl mx-auto">${allActions.join('')}</div>`;
+    };
     let animationFrameId;
 
     const pages = document.querySelectorAll('.page');
@@ -5179,7 +5234,23 @@ let allCharts = {};
     window.setCareerSectorV244 = (sectorVal) => {
         const sec = String(sectorVal || 'govt').toLowerCase().trim() === 'private' ? 'private' : 'govt';
         window.currentCareerSectorV244 = sec;
+        window.__userExplicitEmptyTabClickV219 = false;
         try { localStorage.setItem('study_tracker_career_sector_v244', sec); } catch (_) {}
+        if (typeof window.getCanonicalExamFilterStateV218 === 'function') {
+            try {
+                const st = window.getCanonicalExamFilterStateV218(data, getLocalDateString(), sec);
+                const c = st && st.counts ? st.counts : {};
+                if (Number(c[currentExamFilter] || 0) === 0) {
+                    const order = ['upcoming_forms', 'selected_recruitments', 'all', 'applied', 'upcoming', 'in_process', 'rejected_recruitments', 'history'];
+                    const firstPop = order.find(k => Number(c[k] || 0) > 0);
+                    if (firstPop) {
+                        currentExamFilter = firstPop;
+                        window.currentExamFilter = currentExamFilter;
+                        try { localStorage.setItem('study_tracker_exam_filter', currentExamFilter); } catch (_e) {}
+                    }
+                }
+            } catch (_) {}
+        }
         if (window.__tabRenderCacheV280) delete window.__tabRenderCacheV280.exams;
         if (typeof renderExamsPage === 'function') renderExamsPage();
     };
@@ -6233,7 +6304,8 @@ let allCharts = {};
                     : (isPrivateSector
                         ? (isHindi ? 'अभी कोई प्राइवेट जॉब ओपनिंग नहीं जुड़ी है। "+ प्राइवेट जॉब जोड़ें" या AI/MCP से जोड़ें।' : 'No Private Job openings yet. Add one manually or via AI/MCP.')
                         : (isHindi ? 'कोई अपकमिंग रिक्रूटमेंट नहीं मिली।' : 'No upcoming recruitment found.')));
-            html += `<div class="flex flex-col items-center justify-center h-64 text-gray-400 text-center px-4"><i data-lucide="${isPrivateSector ? 'building-2' : 'file-x'}" class="w-12 h-12 mb-2 opacity-20"></i><p class="text-sm font-medium">${emptyTxt}</p></div>`;
+            const quickJumpHtml = window.buildCareerEmptyQuickJumpHtmlV219(canonState, 'upcoming_forms', isPrivateSector, isHindi);
+            html += `<div class="flex flex-col items-center justify-center min-h-[16rem] py-8 text-gray-400 text-center px-4"><i data-lucide="${isPrivateSector ? 'building-2' : 'file-x'}" class="w-12 h-12 mb-2 opacity-20"></i><p class="text-sm font-medium">${emptyTxt}</p>${quickJumpHtml}</div>`;
         } else {
             html += `<div class="grid grid-cols-1 md:grid-cols-2 gap-4">`;
             forms.forEach(task => {
@@ -6864,10 +6936,12 @@ let allCharts = {};
                 : (activeSort === 'online'
                     ? (isHindi ? (isPrivSector ? 'कोई ऑनलाइन Selected प्राइवेट जॉब नहीं मिली।' : 'कोई ऑनलाइन Selected भर्ती नहीं मिली।') : (isPrivSector ? 'No Online Selected private jobs found.' : 'No Online Selected recruitments found.'))
                     : (isHindi ? (isPrivSector ? 'कोई Selected प्राइवेट जॉब नहीं है।' : 'कोई Selected भर्ती नहीं है।') : (isPrivSector ? 'No Selected private jobs yet.' : 'No Selected recruitments yet.')));
-            html += `<div class="flex flex-col items-center justify-center py-16 text-gray-400 text-center px-4">
+            const selQuickJump = window.buildCareerEmptyQuickJumpHtmlV219(canonState, 'selected_recruitments', isPrivSector, isHindi);
+            html += `<div class="flex flex-col items-center justify-center py-12 text-gray-400 text-center px-4">
                 <i data-lucide="bookmark-check" class="w-12 h-12 mb-2 opacity-25 text-emerald-500"></i>
                 <p class="text-sm font-semibold">${emptyMsg}</p>
                 <p class="text-xs mt-1 text-gray-400">${isPrivSector ? (isHindi ? 'Upcoming Private Openings कार्ड पर हरे Select आइकन पर क्लिक करें।' : 'Click the green Select icon on any Upcoming Private Job card.') : (isHindi ? 'Upcoming Recruitment कार्ड पर हरे Select आइकन पर क्लिक करें।' : 'Click the green Select icon on any Upcoming Recruitment card.')}</p>
+                ${selQuickJump}
             </div>`;
         } else {
             html += `<div class="grid grid-cols-1 md:grid-cols-2 gap-4">`;
@@ -6930,10 +7004,12 @@ let allCharts = {};
         `;
 
         if (items.length === 0) {
-            html += `<div class="flex flex-col items-center justify-center py-16 text-gray-400 text-center px-4">
+            const rejQuickJump = window.buildCareerEmptyQuickJumpHtmlV219(canonState, 'rejected_recruitments', isPrivSector, isHindi);
+            html += `<div class="flex flex-col items-center justify-center py-12 text-gray-400 text-center px-4">
                 <i data-lucide="ban" class="w-12 h-12 mb-2 opacity-25 text-red-500"></i>
                 <p class="text-sm font-semibold">${isPrivSector ? (isHindi ? 'कोई Rejected प्राइवेट जॉब नहीं है।' : 'No Rejected private jobs yet.') : (isHindi ? 'कोई Rejected भर्ती नहीं है।' : 'No Rejected recruitments yet.')}</p>
                 <p class="text-xs mt-1 text-gray-400">${isPrivSector ? (isHindi ? 'Upcoming Private Openings कार्ड पर लाल Reject आइकन पर क्लिक करें।' : 'Click the red Reject icon on any Upcoming Private Job card.') : (isHindi ? 'Upcoming Recruitment कार्ड पर लाल Reject आइकन पर क्लिक करें।' : 'Click the red Reject icon on any Upcoming Recruitment card.')}</p>
+                ${rejQuickJump}
             </div>`;
         } else {
             html += `<div class="grid grid-cols-1 md:grid-cols-2 gap-3">`;
@@ -11032,8 +11108,10 @@ let allCharts = {};
             window.autoMoveExpiredRecruitmentsClientV274(data);
         }
         window.__tabRenderCacheV280 = window.__tabRenderCacheV280 || {};
-        const currentStateSig = String(data.version || 0) + ':' +
-            String(pageId === 'exams' ? (currentExamFilter + ':' + (window.currentExamSortMode || '')) : (pageId === 'url' ? (currentUrlFolderId || 'root') : (pageId === 'subjects' ? (subjectPageViewMode + ':' + Array.from(openChapterSubjects || []).join(',')) : 'default')));
+        const examsSigAddon = pageId === 'exams'
+            ? (String(window.currentCareerSectorV244 || 'govt') + ':' + currentExamFilter + ':' + (window.currentExamSortMode || '') + ':' + (document.getElementById('exam-search-input')?.value || '') + ':' + (data.otherTasks || []).length + ':' + (data.exams || []).length + ':' + (data.selectedRecruitments || []).length + ':' + (data.rejectedRecruitments || []).length)
+            : (pageId === 'url' ? (currentUrlFolderId || 'root') : (pageId === 'subjects' ? (subjectPageViewMode + ':' + Array.from(openChapterSubjects || []).join(',')) : 'default'));
+        const currentStateSig = String(data.version || 0) + ':' + String(data.updatedAt || 0) + ':' + String(examsSigAddon);
         const cachedTabEntry = window.__tabRenderCacheV280[pageId];
         const activeContainerHasDom = Boolean(activePageEl && activePageEl.children && activePageEl.children.length > 0 &&
             (pageId !== 'exams' || (document.getElementById('exams-list-container')?.children?.length > 0)) &&
@@ -16821,6 +16899,7 @@ const getStatusClass = (status) => ({ 'Completed': 'bg-green-500/20 text-green-7
         const isHiExamPage = typeof window.isAppHindiModeV306 === 'function' ? window.isAppHindiModeV306() : false;
         const activeCareerSector = (window.currentCareerSectorV244 === 'private') ? 'private' : 'govt';
         const isPrivSectorView = (activeCareerSector === 'private');
+        window.currentExamFilter = currentExamFilter;
         // Sync Sort Select Value & Search Placeholder
         const sortSelect = document.getElementById('exam-sort-select');
         if (sortSelect) sortSelect.value = window.currentExamSortMode || 'nearest_date';
@@ -16929,6 +17008,31 @@ const getStatusClass = (status) => ({ 'Completed': 'bg-green-500/20 text-green-7
         window.syncExamFilterBadgesV218 = syncExamFilterBadgesV218;
 
         const canonicalExamState = syncExamFilterBadgesV218();
+        const searchValBeforeLanding = (document.getElementById('exam-search-input')?.value || '').trim();
+        const sortBeforeLanding = window.currentExamSortMode || 'nearest_date';
+        if (canonicalExamState && canonicalExamState.counts && !window.__userExplicitEmptyTabClickV219 && !searchValBeforeLanding && sortBeforeLanding !== 'online' && sortBeforeLanding !== 'offline') {
+            if (Number(canonicalExamState.counts[currentExamFilter] || 0) === 0) {
+                const autoTabOrder = ['upcoming_forms', 'selected_recruitments', 'all', 'applied', 'upcoming', 'in_process', 'rejected_recruitments', 'history'];
+                const firstNonEmptyTab = autoTabOrder.find(k => Number(canonicalExamState.counts[k] || 0) > 0);
+                if (firstNonEmptyTab && firstNonEmptyTab !== currentExamFilter) {
+                    currentExamFilter = firstNonEmptyTab;
+                    window.currentExamFilter = currentExamFilter;
+                    try { localStorage.setItem('study_tracker_exam_filter', currentExamFilter); } catch (_e) {}
+                    document.querySelectorAll('.exam-filter-btn').forEach(btn => {
+                        if (btn.dataset.filter === currentExamFilter) {
+                            btn?.classList?.add('active', 'bg-primary', 'text-white');
+                            btn?.classList?.remove('bg-gray-200', 'dark:bg-gray-700');
+                        } else {
+                            btn?.classList?.remove('active', 'bg-primary', 'text-white');
+                            btn?.classList?.add('bg-gray-200', 'dark:bg-gray-700');
+                        }
+                    });
+                    if (typeof window.updateExamPageLastAiStripV306 === 'function') {
+                        window.updateExamPageLastAiStripV306(currentExamFilter);
+                    }
+                }
+            }
+        }
         const expMoveState = (canonicalExamState && canonicalExamState.expMoveState)
             ? canonicalExamState.expMoveState
             : ((typeof window.autoMoveExpiredRecruitmentsClientV274 === 'function')
@@ -17214,6 +17318,9 @@ const getStatusClass = (status) => ({ 'Completed': 'bg-green-500/20 text-green-7
                 historyHTML += `</div>`;
             }
 
+            if (missedRecruitmentsList.length === 0 && historyExams.length === 0 && typeof window.buildCareerEmptyQuickJumpHtmlV219 === 'function') {
+                historyHTML += `<div class="pt-1 pb-4 text-center">${window.buildCareerEmptyQuickJumpHtmlV219(canonicalExamState, 'history', isPrivSectorPage, isHiExamPage)}</div>`;
+            }
             historyHTML += `</div></div>`;
             container.innerHTML = historyHTML;
             lucide.createIcons();
@@ -17303,7 +17410,8 @@ const getStatusClass = (status) => ({ 'Completed': 'bg-green-500/20 text-green-7
             } else if (activeSortMode === 'online') {
                 finalEmptyMsg = isHiExamPage ? 'कोई ऑनलाइन (Online) रिकॉर्ड नहीं मिला।' : 'No Online records found.';
             }
-            container.innerHTML = fsTopBarHTML + duplicateBannerHTML + '<div class="text-center p-8 bg-card-light dark:bg-card-dark rounded-xl"><i data-lucide="file-text" class="w-12 h-12 mx-auto text-text-muted-light mb-4"></i><h3 class="font-bold">' + finalEmptyMsg + '</h3></div>';
+            const tabQuickJump = window.buildCareerEmptyQuickJumpHtmlV219(canonicalExamState, currentExamFilter, isPrivSectorPage, isHiExamPage);
+            container.innerHTML = fsTopBarHTML + duplicateBannerHTML + '<div class="text-center p-8 bg-card-light dark:bg-card-dark rounded-xl"><i data-lucide="file-text" class="w-12 h-12 mx-auto text-text-muted-light mb-4"></i><h3 class="font-bold">' + finalEmptyMsg + '</h3>' + tabQuickJump + '</div>';
             lucide.createIcons();
             return;
         }
@@ -17492,6 +17600,7 @@ const getStatusClass = (status) => ({ 'Completed': 'bg-green-500/20 text-green-7
         // Round 9 / Task 3: icons for this page only (was a full-document scan).
         lucide.createIcons({ root: container });
     };
+    window.renderExamsPage = renderExamsPage;
 
     window.confirmMarkExamDone = (examId, examName) => {
         showConfirmationModal('Mark Exam Done?', `क्या आप "${examName}" की स्थिति को 'Exam Done' के रूप में अपडेट करना चाहते हैं?`, () => {
@@ -17510,8 +17619,9 @@ const getStatusClass = (status) => ({ 'Completed': 'bg-green-500/20 text-green-7
         showConfirmationModal('Merge Duplicates?', 'क्या आप सभी समान नाम वाली परीक्षाओं को एक मास्टर रिकॉर्ड में मर्ज करना चाहते हैं? सभी AI लॉग्स और नोट्स सुरक्षित रहेंगे।', () => {
             const examMap = new Map();
             (data.exams || []).forEach(e => {
-                const k = (e.name || '').toLowerCase().trim();
-                if (!k) return;
+                const rawNm = (e.name || '').toLowerCase().trim();
+                if (!rawNm) return;
+                const k = ((String(e.jobSector || e.sector || 'govt').toLowerCase() === 'private') ? 'private' : 'govt') + '|' + rawNm;
                 if (examMap.has(k)) {
                     const existing = examMap.get(k);
                     const allUpdates = [...(existing.aiUpdates || []), ...(e.aiUpdates || [])];
@@ -20953,15 +21063,7 @@ window.restorePreResetBackup = restorePreResetBackup;
                 }
             });
 
-            // --- 2. EXAM FILTER ---
-            document.getElementById('exam-filter-buttons')?.addEventListener('click', (e) => {
-                const btn = e.target.closest('.exam-filter-btn');
-                if (btn) {
-                    currentExamFilter = btn.dataset.filter;
-                    try { localStorage.setItem('study_tracker_exam_filter', currentExamFilter); } catch (_e) {}
-                    renderExamsPage();
-                }
-            });
+            // --- 2. EXAM FILTER (handled cleanly inside single sidebar click listener below) ---
 
             // --- 3. SETTINGS LISTENERS ---
             document.querySelectorAll('input[name="plan-mode"]').forEach(radio => {
@@ -21436,15 +21538,17 @@ window.restorePreResetBackup = restorePreResetBackup;
             // Filter logic inside the sidebar
             document.getElementById('exam-filter-buttons')?.addEventListener('click', (e) => {
                 const btn = e.target.closest('.exam-filter-btn');
-                if (btn) { 
-                    currentExamFilter = btn.dataset.filter; 
+                if (btn) {
+                    currentExamFilter = btn.dataset.filter;
+                    window.currentExamFilter = currentExamFilter;
+                    window.__userExplicitEmptyTabClickV219 = true;
                     try { localStorage.setItem('study_tracker_exam_filter', currentExamFilter); } catch (_e) {}
-                    renderExamsPage(); 
+                    renderExamsPage();
                     // Close sidebar
                     const sidebar = document.getElementById('exams-sidebar');
                     const overlay = document.getElementById('exams-sidebar-overlay');
-                    if(sidebar) sidebar?.classList?.add('-translate-x-full');
-                    if(overlay) overlay?.classList?.add('hidden');
+                    if (sidebar) sidebar?.classList?.add('-translate-x-full');
+                    if (overlay) overlay?.classList?.add('hidden');
                 }
             });
 
