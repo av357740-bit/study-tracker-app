@@ -615,6 +615,9 @@ function deduplicateRecruitmentTasksV219(studyData: any): { removedCount: number
       const idK = String(k.id || '').trim().toLowerCase();
       const idT = String(t.id || '').trim().toLowerCase();
       if (idK && idT && idK === idT) return true;
+      if (normalizeJobSectorServerV244(k.jobSector || k.sector) !== normalizeJobSectorServerV244(t.jobSector || t.sector)) {
+        return false;
+      }
       return areRecruitmentOrExamNamesSimilarV218(
         k.description || k.name || k.title || '',
         t.description || t.name || t.title || '',
@@ -640,19 +643,21 @@ function deduplicateRecruitmentTasksV219(studyData: any): { removedCount: number
 
 function findDuplicateRecruitmentOrExamV218(
   studyData: any,
-  candidate: { name: string; advtNo?: string; officialUrl?: string },
+  candidate: { name: string; advtNo?: string; officialUrl?: string; jobSector?: 'govt' | 'private' },
   opts: { checkUpcoming?: boolean; checkExams?: boolean; excludeId?: string } = {}
 ): { match: any; source: 'upcoming_recruitment' | 'applied_exams' } | null {
   const tMap = studyData?.tombstones || {};
   const checkUpcoming = opts.checkUpcoming !== false;
   const checkExams = opts.checkExams !== false;
   const excludeId = String(opts.excludeId || '').toLowerCase().trim();
+  const candSector = candidate.jobSector ? normalizeJobSectorServerV244(candidate.jobSector) : null;
 
   if (checkUpcoming && Array.isArray(studyData?.otherTasks)) {
     const upMatch = studyData.otherTasks.find((et: any) => {
       if (!et || !et.isExamForm || et.status === 'Deleted' || et.deleted || (et.id && tMap[et.id]?.deleted)) return false;
       if (et.status === 'Completed' || et.isFilled === true || et.applied === true) return false;
       if (excludeId && String(et.id || '').toLowerCase().trim() === excludeId) return false;
+      if (candSector && normalizeJobSectorServerV244(et.jobSector || et.sector) !== candSector) return false;
       return areRecruitmentOrExamNamesSimilarV218(
         candidate.name,
         et.description || et.name || et.title || '',
@@ -669,6 +674,7 @@ function findDuplicateRecruitmentOrExamV218(
     const exMatch = studyData.exams.find((ee: any) => {
       if (!ee || ee.status === 'Deleted' || ee.deleted || (ee.id && tMap[ee.id]?.deleted)) return false;
       if (excludeId && String(ee.id || '').toLowerCase().trim() === excludeId) return false;
+      if (candSector && normalizeJobSectorServerV244(ee.jobSector || ee.sector) !== candSector) return false;
       return areRecruitmentOrExamNamesSimilarV218(
         candidate.name,
         ee.name || ee.title || '',
@@ -917,11 +923,12 @@ function pruneAndNormalizeTriageListsV242(studyData: any, referenceDateStr?: str
 
 function findRecruitmentInTriageListsV242(
   studyData: any,
-  candidate: { name: string; advtNo?: string; officialUrl?: string; id?: string },
+  candidate: { name: string; advtNo?: string; officialUrl?: string; id?: string; jobSector?: 'govt' | 'private' },
   referenceDateStr?: string
 ): { list: 'rejected' | 'selected'; match: any } | null {
   if (!studyData || typeof studyData !== 'object') return null;
   const todayStr = referenceDateStr || getIstDateStr();
+  const candSector = candidate.jobSector ? normalizeJobSectorServerV244(candidate.jobSector) : null;
   const isMatch = (list: any[]) => (Array.isArray(list) ? list : []).find((tr: any) => {
     if (!tr || !tr.name) return false;
     const ld = String(tr.lastDate || '').trim().slice(0, 10);
@@ -929,6 +936,7 @@ function findRecruitmentInTriageListsV242(
     if (candidate.id && (String(tr.id) === String(candidate.id) || String(tr.sourceTaskId) === String(candidate.id))) {
       return true;
     }
+    if (candSector && normalizeJobSectorServerV244(tr.jobSector || tr.sector) !== candSector) return false;
     return areRecruitmentOrExamNamesSimilarV218(
       candidate.name,
       tr.name,
@@ -4764,7 +4772,7 @@ async function getUserStudyData(userId?: string, forceCloud = false): Promise<{ 
             }
           } catch (_) {}
         }
-        await hydrateSplitSubcollectionsV290(targetId, parsed);
+        await hydrateSplitSubcollectionsV290(targetId, parsed, forceCloud);
         if (!isIntentionallyResetV221(parsed) && targetId === KABIR_OWNER_USER_ID && !hasPersonalStudyItemsV303(parsed)) {
           try {
             const recSnap = await findBestRecoverySnapshotV291(targetId, 'nightly_20261021');
@@ -4797,7 +4805,7 @@ async function getUserStudyData(userId?: string, forceCloud = false): Promise<{ 
             const decodedSdkStr2 = typeof d.studyData === 'string' ? decodeStudyDataIfGzV215(d.studyData) : d.studyData;
             const parsed = typeof decodedSdkStr2 === 'string' ? JSON.parse(decodedSdkStr2) : decodedSdkStr2;
             if (parsed && typeof parsed === 'object') {
-              await hydrateSplitSubcollectionsV290(targetId, parsed);
+              await hydrateSplitSubcollectionsV290(targetId, parsed, forceCloud);
               applyDurableUserPrefsV211(targetId, parsed);
               const clean = sanitizeAndMigrateStudyData(parsed);
               if (targetId !== KABIR_OWNER_USER_ID || isIntentionallyResetV221(clean) || (isNonEmptyStudyData(clean) && hasPersonalStudyItemsV303(clean) && Array.isArray(clean?.subjects) && clean.subjects.length > 0)) {
@@ -4836,7 +4844,7 @@ async function getUserStudyData(userId?: string, forceCloud = false): Promise<{ 
         const baseRec = (recSnap && recSnap.data && hasPersonalStudyItemsV303(recSnap.data))
           ? JSON.parse(JSON.stringify(recSnap.data))
           : buildKabirCanonical21OctSeedV303();
-        await hydrateSplitSubcollectionsV290(targetId, baseRec);
+        await hydrateSplitSubcollectionsV290(targetId, baseRec, forceCloud);
         applyDurableUserPrefsV211(targetId, baseRec);
         const clean = sanitizeAndMigrateStudyData(baseRec);
         userMemoryCache.set(targetId, { data: clean, lastUpdated: Date.now() });
@@ -4917,8 +4925,9 @@ function sanitizeAndMigrateStudyData(data: any): any {
       if (!desc) return;
       const descLower = desc.toLowerCase();
 
-      // Bihar STET rule: make normal offline task
-      if (descLower.includes('bihar stet') || descLower.includes('stet')) {
+      // Bihar STET legacy rule: only normalize legacy plain study tasks without Career form metadata
+      const hasCareerFormMetadata = Boolean(t.advtNo || t.officialUrl || t.formEndDate || t.expectedExamDate || t.salary || t.totalPosts || t.companyName);
+      if ((descLower.includes('bihar stet') || descLower.includes('stet')) && (!t.isExamForm || !hasCareerFormMetadata)) {
         t.isExamForm = false;
         t.mode = 'Offline';
         t.status = (t.status === 'Completed') ? 'Completed' : 'Pending';
@@ -6147,6 +6156,7 @@ function autoArchiveMatchingUpcomingRecruitmentOnExamAddV213(studyData: any, tar
   const nowMs = Date.now();
   const todayStr = getIstDateStr();
 
+  const exSec = normalizeJobSectorServerV244(targetExam.jobSector || targetExam.sector);
   for (const t of studyData.otherTasks) {
     if (!t || !t.isExamForm || t.status === 'Deleted' || t.deleted) continue;
     const tId = String(t.id || '').trim();
@@ -6155,17 +6165,20 @@ function autoArchiveMatchingUpcomingRecruitmentOnExamAddV213(studyData: any, tar
     const tNorm = normalizeForDedup(tRawName);
     const tAgg = normalizeRecruitmentExamNameForDedupV307(tRawName);
     const tAdvt = normalizeForDedup(t.advtNo || '');
+    const tSec = normalizeJobSectorServerV244(t.jobSector || t.sector);
 
     let isMatch = false;
     if (srcId && tId && tId.toLowerCase() === srcId.toLowerCase()) isMatch = true;
     else if (t.linkedExamId && targetExam.id && String(t.linkedExamId) === String(targetExam.id)) isMatch = true;
-    else if (exLow && tLow && exLow === tLow) isMatch = true;
-    else if (exNorm && tNorm && exNorm === tNorm) isMatch = true;
-    else if (exAgg && tAgg && exAgg.length >= 4 && exAgg === tAgg) isMatch = true;
-    else if (exAdvt && tAdvt && exAdvt !== 'officialnotice' && exAdvt !== 'na' && exAdvt === tAdvt && exAgg && tAgg && (exAgg.includes(tAgg) || tAgg.includes(exAgg))) {
-      isMatch = true;
-    } else if (areRecruitmentOrExamNamesSimilarV218(exRawName, tRawName, targetExam.advtNo, t.advtNo, targetExam.officialUrl, t.officialUrl || t.url)) {
-      isMatch = true;
+    else if (tSec === exSec) {
+      if (exLow && tLow && exLow === tLow) isMatch = true;
+      else if (exNorm && tNorm && exNorm === tNorm) isMatch = true;
+      else if (exAgg && tAgg && exAgg.length >= 4 && exAgg === tAgg) isMatch = true;
+      else if (exAdvt && tAdvt && exAdvt !== 'officialnotice' && exAdvt !== 'na' && exAdvt === tAdvt && exAgg && tAgg && (exAgg.includes(tAgg) || tAgg.includes(exAgg))) {
+        isMatch = true;
+      } else if (areRecruitmentOrExamNamesSimilarV218(exRawName, tRawName, targetExam.advtNo, t.advtNo, targetExam.officialUrl, t.officialUrl || t.url)) {
+        isMatch = true;
+      }
     }
 
     if (isMatch) {
@@ -6218,7 +6231,8 @@ function autoArchiveMatchingUpcomingRecruitmentOnExamAddV213(studyData: any, tar
       const idHit = (srcId && (String(tr.sourceTaskId || '') === srcId || String(tr.id || '') === srcId)) ||
         (tr.id && archivedTaskIds.includes(String(tr.id))) ||
         (tr.sourceTaskId && archivedTaskIds.includes(String(tr.sourceTaskId)));
-      const nameHit = areRecruitmentOrExamNamesSimilarV218(
+      const sameSec = normalizeJobSectorServerV244(tr.jobSector || tr.sector) === exSec;
+      const nameHit = sameSec && areRecruitmentOrExamNamesSimilarV218(
         exRawName,
         tr.name || '',
         targetExam.advtNo,
@@ -6255,9 +6269,11 @@ function convertUpcomingRecruitmentToAppliedExamV213(studyData: any, task: any, 
   const normTitle = normalizeForDedup(examTitle);
   const tMap = studyData.tombstones || {};
 
+  const resolvedSector = normalizeJobSectorServerV244(args?.jobSector || task?.jobSector || task?.sector || 'govt');
   let existingExam = (studyData.exams || []).find((ee: any) => {
     if (!ee || ee.status === 'Deleted' || ee.deleted || (ee.id && tMap[ee.id]?.deleted)) return false;
     if (task?.id && ee.sourceTaskId && String(ee.sourceTaskId) === String(task.id)) return true;
+    if (normalizeJobSectorServerV244(ee.jobSector || ee.sector) !== resolvedSector) return false;
     const eeNorm = normalizeForDedup(ee.name || '');
     const eeAgg = normalizeRecruitmentExamNameForDedupV307(ee.name || '');
     if (eeNorm && normTitle && eeNorm === normTitle) return true;
@@ -6270,18 +6286,29 @@ function convertUpcomingRecruitmentToAppliedExamV213(studyData: any, task: any, 
   const parsedExDate = parseFlexibleDate(rawExDate) || String(rawExDate);
   const advtVal = String(firstNonEmpty(args?.advtNo, task?.advtNo) || 'Official Notice').trim();
   const feeVal = normalizeFee(firstNonEmpty(args?.fee, task?.fee)) || 'No Fee';
-  const urlVal = String(firstNonEmpty(args?.officialUrl, task?.officialUrl, task?.url, Array.isArray(task?.aiUpdates) ? task.aiUpdates[0]?.officialUrl : '') || 'https://india.gov.in').trim();
+  const urlVal = String(firstNonEmpty(args?.officialUrl, task?.officialUrl, task?.url, Array.isArray(task?.aiUpdates) ? task.aiUpdates[0]?.officialUrl : '') || (resolvedSector === 'private' ? '' : 'https://india.gov.in')).trim();
   const sylVal = sanitizeString(String(firstNonEmpty(args?.syllabus, task?.syllabus) || 'आधिकारिक अधिसूचना के अनुसार (Official Notification Syllabus)'));
   const notesVal = htmlToCleanPlainText(String(firstNonEmpty(args?.notes, task?.formNotes, task?.notes) || 'आवेदन सफलतापूर्वक भरा गया।'));
   const modeVal = normalizeMode(firstNonEmpty(args?.mode, task?.mode)) || 'Online';
   const statusVal = normalizeExamStatus(args?.status) || 'Applied';
   const postsVal = parseTotalPosts(args?.totalPosts !== undefined ? args.totalPosts : task?.totalPosts);
+  const compVal = sanitizeString(String(firstNonEmpty(args?.companyName, task?.companyName) || '')).slice(0, 200);
+  const salVal = sanitizeString(String(firstNonEmpty(args?.salary, task?.salary) || '')).slice(0, 300);
+  const locVal = sanitizeString(String(firstNonEmpty(args?.jobLocation, task?.jobLocation) || '')).slice(0, 200);
+  const wModeVal = sanitizeString(String(firstNonEmpty(args?.workMode, task?.workMode) || '')).slice(0, 60);
+  const expVal = sanitizeString(String(firstNonEmpty(args?.experienceRequired, task?.experienceRequired) || '')).slice(0, 160);
 
   let createdNew = false;
   if (existingExam) {
+    existingExam.jobSector = normalizeJobSectorServerV244(existingExam.jobSector || resolvedSector);
     existingExam.status = statusVal || existingExam.status || 'Applied';
     if (args?.applicationDate) existingExam.applicationDate = appDate;
     if (args?.examDate) existingExam.examDate = parsedExDate;
+    if (compVal && !existingExam.companyName) existingExam.companyName = compVal;
+    if (salVal && !existingExam.salary) existingExam.salary = salVal;
+    if (locVal && !existingExam.jobLocation) existingExam.jobLocation = locVal;
+    if (wModeVal && !existingExam.workMode) existingExam.workMode = wModeVal;
+    if (expVal && !existingExam.experienceRequired) existingExam.experienceRequired = expVal;
     if (args?.notes) existingExam.notes = mergePartialNotesOnUpdateV307(existingExam.notes || '', notesVal);
     existingExam.aiModel = callerModel;
     existingExam.updatedAt = Date.now();
@@ -6290,6 +6317,12 @@ function convertUpcomingRecruitmentToAppliedExamV213(studyData: any, task: any, 
     existingExam = {
       id: args?.examId || `exam-${Date.now()}`,
       sourceTaskId: task?.id || '',
+      jobSector: resolvedSector,
+      ...(compVal ? { companyName: compVal } : {}),
+      ...(salVal ? { salary: salVal } : {}),
+      ...(locVal ? { jobLocation: locVal } : {}),
+      ...(wModeVal ? { workMode: wModeVal } : {}),
+      ...(expVal ? { experienceRequired: expVal } : {}),
       name: examTitle,
       applicationDate: appDate,
       formFillDate: task?.formEndDate || appDate,
@@ -22291,7 +22324,7 @@ const MCP_TOOLS = [
   },
   {
     "name": "manage_tasks",
-    "description": "Add, update, complete, postpone, or delete personal study tasks and Upcoming Recruitment reminders (isExamForm: true). Marking an Upcoming Recruitment as Completed/Applied converts it into an Applied Exam entry while keeping dates, priority, and notes synchronized.",
+    "description": "Add, update, complete, postpone, or delete personal study tasks and Government/Entrance Upcoming Recruitment reminders (isExamForm: true — STRICTLY Government/Entrance track; NEVER Private company jobs, use add_private_job / manage_private_jobs for Private Jobs). Marking a Government Upcoming Recruitment as Completed/Applied converts it into an Applied Exam entry while keeping dates, priority, and notes synchronized.",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -22408,7 +22441,7 @@ const MCP_TOOLS = [
   },
   {
     "name": "manage_exams_and_ai_updates",
-    "description": "Use ONLY for Applied Forms, In Process exams, Admit Cards, Exam Dates, Answer Keys, Results, Selection stages, converting an Upcoming Recruitment to Applied (mark_applied), and AI Live Updates on an existing exam or recruitment. Automatically archives matching Upcoming Recruitment when adding/applying an exam.",
+    "description": "Use ONLY for Government Applied Forms, In Process exams, Admit Cards, Exam Dates, Answer Keys, Results, Selection stages, converting a Government Upcoming Recruitment to Applied (mark_applied), and AI Live Updates on an existing exam or recruitment. STRICTLY Government track — NEVER add Private company jobs here (use add_private_job / manage_private_jobs for Private Jobs).",
     "inputSchema": {
       "type": "object",
       "properties": {
@@ -22566,12 +22599,12 @@ const MCP_TOOLS = [
   },
   {
     "name": "manage_private_jobs",
-    "description": "Manage existing Private Jobs: update/enrich fields ('update_opening', 'update_applied'), mark an opening as Applied ('mark_applied'), or move between Upcoming/Selected/Rejected ONLY when explicitUserRequest: true ('move_to_selected', 'move_to_rejected', 'restore_to_upcoming', 'delete').",
+    "description": "Manage Private Jobs strictly inside Career -> Private Jobs: add an already-applied Private Job ('add_applied'), update/enrich fields ('update_opening', 'update_applied'), mark an opening as Applied ('mark_applied'), or move between Upcoming/Selected/Rejected ONLY when explicitUserRequest: true ('move_to_selected', 'move_to_rejected', 'restore_to_upcoming', 'delete').",
     "inputSchema": {
       "type": "object",
       "properties": {
         "userId": { "type": "string" },
-        "action": { "type": "string", "enum": ["update_opening", "mark_applied", "update_applied", "move_to_selected", "move_to_rejected", "restore_to_upcoming", "delete"] },
+        "action": { "type": "string", "enum": ["add_applied", "update_opening", "mark_applied", "update_applied", "move_to_selected", "move_to_rejected", "restore_to_upcoming", "delete"] },
         "explicitUserRequest": { "type": "boolean", "description": "Required true for move_to_selected, move_to_rejected, restore_to_upcoming, or delete." },
         "jobRecordId": { "type": "string", "description": "Task ID, Triage ID, or Applied Exam/Job ID" },
         "jobTitle": { "type": "string", "description": "Job title to match or update" },
@@ -25177,7 +25210,7 @@ async function handleMcpToolCall(rawName: string, args: any) {
         pruneAndNormalizeTriageListsV242(studyData, todayStr);
         const triageHit = findRecruitmentInTriageListsV242(
           studyData,
-          { name: desc, advtNo: norm.fields.advtNo || '', officialUrl: norm.fields.officialUrl || '' },
+          { name: desc, advtNo: norm.fields.advtNo || '', officialUrl: norm.fields.officialUrl || '', jobSector: 'govt' },
           todayStr
         );
         if (triageHit) {
@@ -25223,6 +25256,7 @@ async function handleMcpToolCall(rawName: string, args: any) {
         const existingDup = (studyData.otherTasks || []).find((et: any) => {
           if (!et || et.status === 'Deleted' || et.deleted || (et.id && tMapDup[et.id]?.deleted)) return false;
           if (Boolean(et.isExamForm) !== isForm) return false;
+          if (isForm && normalizeJobSectorServerV244(et.jobSector || et.sector) !== 'govt') return false;
           const etRawName = et.description || et.name || et.title || '';
           const etDesc = normalizeForDedup(etRawName);
           const etAdvt = normalizeForDedup(et.advtNo || '');
@@ -25361,6 +25395,28 @@ async function handleMcpToolCall(rawName: string, args: any) {
       } else if (action === 'add') {
         const isForm = Boolean(args.isExamForm || args.isRecruitment || args.endDate || args.lastDate || args.formEndDate || args.advtNo || args.expectedExamDate);
         if (isForm) {
+          const compKey = getMcpComplianceSessionKeyV241(effectiveUserId, authCtx);
+          const compState = mcpSessionComplianceV241.get(compKey);
+          const recentlyRead = Boolean(compState && (Date.now() - compState.instructionsReadAt) < 4 * 3600 * 1000);
+          if (!recentlyRead && !args.skipPrerequisiteCheck) {
+            ensureAiInstructionsSystemV217(studyData);
+            const aiPayloadCheck = getAiInstructionsPayloadV217(studyData);
+            const savedJobLinksCount = Array.isArray(aiPayloadCheck?.protectedUrlFolder?.links) ? aiPayloadCheck.protectedUrlFolder.links.length : 0;
+            return {
+              isError: true,
+              content: [{
+                type: 'text',
+                text: JSON.stringify({
+                  status: 'PREREQUISITE_REQUIRED',
+                  errorCode: 'MUST_READ_AI_INSTRUCTIONS_AND_ELIGIBILITY_FIRST',
+                  serverVersion: APP_VERSION,
+                  message: 'STOP — BYPASS BLOCKED: Before adding any Recruitment/Job, you MUST first call `get_ai_instructions` to read the user\'s default Personal Note ("🤖 AI Instructions") and Kabir\'s Eligibility LIVE (never from memory).',
+                  requiredNextToolCalls: savedJobLinksCount > 0 ? ['get_ai_instructions', 'check_job_aggregator_urls'] : ['get_ai_instructions'],
+                  savedJobAggregatorUrlsCount: savedJobLinksCount
+                })
+              }]
+            };
+          }
           const batchChk = checkMcpSessionBatchLimitV307(args, authCtx);
           if (!batchChk.allowed) {
             return toolError('BATCH_LIMIT_REACHED', 'अब ब्रेक लो, बाक़ी अगली run में', { maxWritesPerSession: MCP_SESSION_MAX_WRITES_V307, currentSessionWrites: batchChk.writeCount });
@@ -25373,6 +25429,16 @@ async function handleMcpToolCall(rawName: string, args: any) {
           return toolError('MISSING_MANDATORY_FIELD', `Mandatory field(s) missing: ${norm.emptyFields.join(', ')}.`);
         }
         const desc = norm.fields.name || sanitizeString(args.recruitmentName || args.description || args.name || 'New Task');
+        if (isForm) {
+          const reqSector = String(args.jobSector || args.sector || '').toLowerCase().trim();
+          const inferredSector = detectIntendedJobSectorV219({ name: desc, companyName: args.companyName, department: args.department, officialUrl: norm.fields.officialUrl || args.officialUrl || '', notes: norm.fields.formNotes || args.notes || '' });
+          if (reqSector === 'private' || inferredSector === 'private') {
+            return toolError(
+              'PRIVATE_JOB_IN_GOVT_TOOL_BLOCKED',
+              `STRICT SECTOR SEPARATION: "${desc}" is a Private sector job. NEVER add Private jobs via \`manage_tasks\`. Strictly use \`add_private_job\` (jobSector="private") with companyName, salary, and officialUrl!`
+            );
+          }
+        }
         const normDesc = normalizeForDedup(desc);
         const normAggressiveDesc = normalizeRecruitmentExamNameForDedupV307(desc);
         const normAdvt = normalizeForDedup(norm.fields.advtNo || '');
@@ -25383,7 +25449,7 @@ async function handleMcpToolCall(rawName: string, args: any) {
           pruneAndNormalizeTriageListsV242(studyData, todayStr);
           const triageHit = findRecruitmentInTriageListsV242(
             studyData,
-            { name: desc, advtNo: norm.fields.advtNo || '', officialUrl: norm.fields.officialUrl || '' },
+            { name: desc, advtNo: norm.fields.advtNo || '', officialUrl: norm.fields.officialUrl || '', jobSector: 'govt' },
             todayStr
           );
           if (triageHit) {
@@ -25420,7 +25486,7 @@ async function handleMcpToolCall(rawName: string, args: any) {
           }
           const crossDup = findDuplicateRecruitmentOrExamV218(
             studyData,
-            { name: desc, advtNo: norm.fields.advtNo || '', officialUrl: norm.fields.officialUrl || '' },
+            { name: desc, advtNo: norm.fields.advtNo || '', officialUrl: norm.fields.officialUrl || '', jobSector: 'govt' },
             { checkUpcoming: true, checkExams: true }
           );
           if (crossDup) {
@@ -25501,6 +25567,7 @@ async function handleMcpToolCall(rawName: string, args: any) {
 
         const newTask: any = {
           id: isForm ? `examform-${Date.now()}` : `task-${Date.now()}`,
+          ...(isForm ? { jobSector: 'govt' } : {}),
           description: desc,
           date: dueDate,
           dueDate,
@@ -25985,6 +26052,28 @@ async function handleMcpToolCall(rawName: string, args: any) {
     else if (normalizedName === 'manage_exams_and_ai_updates') {
       const action = (args.action || 'get').toLowerCase();
       if (action === 'add_exam') {
+        const compKey = getMcpComplianceSessionKeyV241(effectiveUserId, authCtx);
+        const compState = mcpSessionComplianceV241.get(compKey);
+        const recentlyRead = Boolean(compState && (Date.now() - compState.instructionsReadAt) < 4 * 3600 * 1000);
+        if (!recentlyRead && !args.skipPrerequisiteCheck) {
+          ensureAiInstructionsSystemV217(studyData);
+          const aiPayloadCheck = getAiInstructionsPayloadV217(studyData);
+          const savedJobLinksCount = Array.isArray(aiPayloadCheck?.protectedUrlFolder?.links) ? aiPayloadCheck.protectedUrlFolder.links.length : 0;
+          return {
+            isError: true,
+            content: [{
+              type: 'text',
+              text: JSON.stringify({
+                status: 'PREREQUISITE_REQUIRED',
+                errorCode: 'MUST_READ_AI_INSTRUCTIONS_AND_ELIGIBILITY_FIRST',
+                serverVersion: APP_VERSION,
+                message: 'STOP — BYPASS BLOCKED: Before adding any Applied Exam/Recruitment, you MUST first call `get_ai_instructions` to read the user\'s default Personal Note ("🤖 AI Instructions") and Kabir\'s Eligibility LIVE (never from memory).',
+                requiredNextToolCalls: savedJobLinksCount > 0 ? ['get_ai_instructions', 'check_job_aggregator_urls'] : ['get_ai_instructions'],
+                savedJobAggregatorUrlsCount: savedJobLinksCount
+              })
+            }]
+          };
+        }
         const batchChk = checkMcpSessionBatchLimitV307(args, authCtx);
         if (!batchChk.allowed) {
           return toolError('BATCH_LIMIT_REACHED', 'अब ब्रेक लो, बाक़ी अगली run में', { maxWritesPerSession: MCP_SESSION_MAX_WRITES_V307, currentSessionWrites: batchChk.writeCount });
@@ -26018,6 +26107,14 @@ async function handleMcpToolCall(rawName: string, args: any) {
           return toolError('MISSING_MANDATORY_FIELD', `Mandatory field(s) missing for Applied Form: ${norm.emptyFields.join(', ')}. (नियम: exam name, application date, exam date, advt no, fee, official URL, syllabus, status, mode, notes सभी mandatory हैं। शुल्क न होने पर "No Fee" लिखें।)`);
         }
         const examTitle = norm.fields.name || sanitizeString(args.examName || args.name || 'New Exam');
+        const reqExSector = String(args.jobSector || args.sector || '').toLowerCase().trim();
+        const inferredExSector = detectIntendedJobSectorV219({ name: examTitle, companyName: args.companyName, department: args.department, officialUrl: norm.fields.officialUrl || args.officialUrl || '', notes: norm.fields.notes || args.notes || '' });
+        if (reqExSector === 'private' || inferredExSector === 'private') {
+          return toolError(
+            'PRIVATE_JOB_IN_GOVT_TOOL_BLOCKED',
+            `STRICT SECTOR SEPARATION: "${examTitle}" is a Private sector job. NEVER add Private jobs via \`manage_exams_and_ai_updates\`. Strictly use \`manage_private_jobs\` (action="add_applied" or "mark_applied", jobSector="private")!`
+          );
+        }
         const normExamTitle = normalizeForDedup(examTitle);
         const normAggressiveExamTitle = normalizeRecruitmentExamNameForDedupV307(examTitle);
         const normExamAdvt = normalizeForDedup(norm.fields.advtNo || '');
@@ -26025,7 +26122,7 @@ async function handleMcpToolCall(rawName: string, args: any) {
         // Section 1.2: Strict Pre-insert duplicate detection for exams (never allow duplicate Applied Forms)
         const existingDupExamRes = findDuplicateRecruitmentOrExamV218(
           studyData,
-          { name: examTitle, advtNo: norm.fields.advtNo || '', officialUrl: norm.fields.officialUrl || '' },
+          { name: examTitle, advtNo: norm.fields.advtNo || '', officialUrl: norm.fields.officialUrl || '', jobSector: 'govt' },
           { checkUpcoming: false, checkExams: true }
         );
         if (existingDupExamRes?.match) {
@@ -26047,6 +26144,7 @@ async function handleMcpToolCall(rawName: string, args: any) {
 
         const newExam: any = {
           id: args.examId || `exam-${Date.now()}`,
+          jobSector: 'govt',
           name: examTitle,
           applicationDate: norm.fields.applicationDate || '',
           examDate: norm.fields.examDate || '',
@@ -29864,6 +29962,28 @@ async function handleMcpToolCall(rawName: string, args: any) {
       responseData.data = section === 'all' ? outMap : { [section]: outMap[section] || [] };
       responseData.message = `Private Jobs [${section}]: ${upcomingOpenings.length} upcoming, ${selectedPrivate.length} selected, ${rejectedPrivate.length} rejected, ${appliedPrivate.length} applied.`;
     } else if (normalizedName === 'add_private_job') {
+      const compKeyPriv = getMcpComplianceSessionKeyV241(effectiveUserId, authCtx);
+      const compStatePriv = mcpSessionComplianceV241.get(compKeyPriv);
+      const recentlyReadPriv = Boolean(compStatePriv && (Date.now() - compStatePriv.instructionsReadAt) < 4 * 3600 * 1000);
+      if (!recentlyReadPriv && !args.skipPrerequisiteCheck) {
+        ensureAiInstructionsSystemV217(studyData);
+        const aiPayloadCheckPriv = getAiInstructionsPayloadV217(studyData);
+        const savedJobLinksCountPriv = Array.isArray(aiPayloadCheckPriv?.protectedUrlFolder?.links) ? aiPayloadCheckPriv.protectedUrlFolder.links.length : 0;
+        return {
+          isError: true,
+          content: [{
+            type: 'text',
+            text: JSON.stringify({
+              status: 'PREREQUISITE_REQUIRED',
+              errorCode: 'MUST_READ_AI_INSTRUCTIONS_AND_ELIGIBILITY_FIRST',
+              serverVersion: APP_VERSION,
+              message: 'STOP — BYPASS BLOCKED: Before adding any Private Job, you MUST first call `get_ai_instructions` to read the user\'s default Personal Note ("🤖 AI Instructions") and Kabir\'s Eligibility LIVE (never from memory).',
+              requiredNextToolCalls: savedJobLinksCountPriv > 0 ? ['get_ai_instructions', 'check_job_aggregator_urls'] : ['get_ai_instructions'],
+              savedJobAggregatorUrlsCount: savedJobLinksCountPriv
+            })
+          }]
+        };
+      }
       pruneAndNormalizeTriageListsV242(studyData, todayStr);
       const jobTitle = sanitizeString(args.jobTitle || args.formName || args.name || '').trim();
       const companyName = sanitizeString(args.companyName || args.company || '').trim();
@@ -30036,6 +30156,76 @@ async function handleMcpToolCall(rawName: string, args: any) {
           section: args.section || 'all',
           search: args.search || titleKw || ''
         });
+      } else if (act === 'add_applied') {
+        const compKeyPrivApp = getMcpComplianceSessionKeyV241(effectiveUserId, authCtx);
+        const compStatePrivApp = mcpSessionComplianceV241.get(compKeyPrivApp);
+        const recentlyReadPrivApp = Boolean(compStatePrivApp && (Date.now() - compStatePrivApp.instructionsReadAt) < 4 * 3600 * 1000);
+        if (!recentlyReadPrivApp && !args.skipPrerequisiteCheck) {
+          ensureAiInstructionsSystemV217(studyData);
+          return toolError('MUST_READ_AI_INSTRUCTIONS_AND_ELIGIBILITY_FIRST', 'Call get_ai_instructions first before adding a Private Job.');
+        }
+        const jobTitleApp = sanitizeString(args.jobTitle || args.name || '').trim();
+        const companyApp = sanitizeString(args.companyName || '').trim();
+        const urlApp = sanitizeString(args.officialUrl || '').trim();
+        const salaryApp = sanitizeString(args.salary || '').trim();
+        if (!jobTitleApp || !companyApp || !salaryApp || !urlApp || !/^https?:\/\//i.test(urlApp)) {
+          return toolError('MISSING_MANDATORY_FIELD', 'jobTitle, companyName, salary, and valid officialUrl (https://...) are required for add_applied.');
+        }
+        const detectedAppSec = detectIntendedJobSectorV219({ name: jobTitleApp, companyName: companyApp, officialUrl: urlApp, notes: args.notes || '' });
+        if (detectedAppSec === 'govt') {
+          return toolError('GOVT_JOB_IN_PRIVATE_TOOL_BLOCKED', `Government/PSU/Entrance recruitment "${jobTitleApp}" MUST be added via Govt tools (jobSector="govt").`);
+        }
+        if (!Array.isArray(studyData.exams)) studyData.exams = [];
+        const callerModelApp = detectCanonicalAiModelV306(args, authCtx);
+        const normRoleApp = normalizeRecruitmentExamNameForDedupV307(jobTitleApp);
+        const dupApp = studyData.exams.find((e: any) =>
+          e && !e.deleted && e.status !== 'Deleted' &&
+          normalizeJobSectorServerV244(e.jobSector || e.sector) === 'private' &&
+          String(e.companyName || '').toLowerCase() === companyApp.toLowerCase() &&
+          normalizeRecruitmentExamNameForDedupV307(e.name || '') === normRoleApp
+        );
+        if (dupApp) {
+          responseData.status = 'DuplicateSkipped';
+          responseData.duplicate = true;
+          responseData.existingId = dupApp.id;
+          responseData.exam = dupApp;
+          responseData.message = `Applied Private Job "${jobTitleApp}" at ${companyApp} already exists.`;
+        } else {
+          const appDateIso = parseFlexibleDate(args.applicationDate) || todayStr;
+          const intDateIso = parseFlexibleDate(args.interviewDate || args.examDate) || todayStr;
+          const newPrivApplied: any = {
+            id: `privexam-${nowMs}`,
+            jobSector: 'private',
+            companyName: companyApp,
+            salary: salaryApp,
+            jobLocation: sanitizeString(args.jobLocation || 'India'),
+            workMode: sanitizeString(args.workMode || 'Onsite'),
+            experienceRequired: sanitizeString(args.experienceRequired || 'Fresher / Eligible'),
+            name: jobTitleApp,
+            applicationDate: appDateIso,
+            formFillDate: appDateIso,
+            examDate: intDateIso,
+            status: normalizeExamStatus(args.status) || 'Applied',
+            advtNo: sanitizeString(args.jobId || args.advtNo || 'Career Portal'),
+            fee: 'No Fee',
+            officialUrl: urlApp,
+            syllabus: sanitizeString(args.syllabus || args.qualification || 'कंपनी साक्षात्कार व स्किल असेसमेंट के अनुसार'),
+            notes: htmlToCleanPlainText(String(args.notes || `🏢 Company: ${companyApp} | 💰 Salary: ${salaryApp} | आवेदन सफलतापूर्वक किया गया।`)).slice(0, 5000),
+            mode: 'Online',
+            stages: Array.isArray(args.stages) ? args.stages : [],
+            aiModel: callerModelApp || 'AI Assistant',
+            addedByModel: callerModelApp || 'AI Assistant',
+            aiUpdates: [],
+            createdAt: nowMs,
+            updatedAt: nowMs
+          };
+          studyData.exams.unshift(newPrivApplied);
+          modified = true;
+          responseData.status = 'Success';
+          responseData.savedId = newPrivApplied.id;
+          responseData.exam = newPrivApplied;
+          responseData.message = `Added Applied Private Job "${jobTitleApp}" (${companyApp}) to Career → Private Jobs.`;
+        }
       } else if (act === 'update_opening') {
         const target = (studyData.otherTasks || []).find((t: any) => t && t.isExamForm && matchPrivRec(t));
         if (!target) return toolError('NOT_FOUND', 'Private job opening not found.');
@@ -31066,7 +31256,7 @@ app.post(['/api/mcp', '/api/mcp/sse', '/mcp', '/mcp/sse', '/sse', '/messages', '
 
     let negotiatedHttpProto = requestedProto;
     // v2.19.0: Mandatory FIRST-STEP Govt/Private separation + Full 5-Tab Official Clock + Study Alerts & Class Schedules (7-day & 14-day cycle) + Dual-Sector Career rules
-    const MCP_SERVER_INSTRUCTIONS_V229 = 'Study Tracker v2.19.0 MCP server for personal study routine (7-Day Weekly + 14-Day Routine Cycle), daily tasks, subjects, chapters, 5-Tab Official Clock (manage_clock_alarms, manage_clock_reminders, manage_clock_timers, manage_clock_stopwatch, manage_clock_settings — full view/add/edit/toggle/skip_next/delete), separate Study Alerts & Class Schedules (manage_classmate_reminders — with master_toggle & 14-day cycle), and strictly isolated Dual-Sector Career tracking. MANDATORY FIRST-STEP CAREER RULE: Whenever you inspect or update Career/Jobs/Recruitments, FIRST call separate_govt_private_recruitments(action="fix") to separate any previously mixed Government vs Private jobs into their exact sectors (Government Jobs + Entrance/Degree forms like D.El.Ed/B.Ed/CTET/ITI in jobSector="govt" via add_upcoming_exam_form; Private Company Jobs/Apprenticeships in jobSector="private" via add_private_job) and NEVER mix Govt and Private recruitments again! IMPORTANT CLOCK RULE: Never confuse Official Clock with Study Alerts & Class Schedules, and NEVER fall back to Android system clock — always use Study Tracker MCP Clock/Alert tools directly. On every session, first call get_ai_instructions to read Personal Notes & Eligibility LIVE (never save to AI memory). For any career/job/entrance search, call check_job_aggregator_urls across ALL subfolders of "🤖 AI Instructions" AND search broader authentic portals across the web. Always include Salary/Pay Scale/CTC, keep Govt & Private strictly isolated, never re-add Rejected entries, and never add fee-charging private scams.';
+    const MCP_SERVER_INSTRUCTIONS_V229 = 'Study Tracker v2.19.0 MCP server for personal study routine (7-Day Weekly + 14-Day Routine Cycle), daily tasks, subjects, chapters, 5-Tab Official Clock (manage_clock_alarms, manage_clock_reminders, manage_clock_timers, manage_clock_stopwatch, manage_clock_settings — full view/add/edit/toggle/skip_next/delete), separate Study Alerts & Class Schedules (manage_classmate_reminders — with master_toggle & 14-day cycle), and strictly isolated Dual-Sector Career tracking. MANDATORY FIRST-STEP CAREER RULE: Whenever you inspect or update Career/Jobs/Recruitments, ALWAYS follow the user\'s System Instructions ("🤖 AI Instructions" note via get_ai_instructions + live Kabir Eligibility without saving personal info to AI memory) AND call separate_govt_private_recruitments(action="fix") first if sectors were mixed. STRICT SECTOR ROUTING (ZERO MIXING): Put Government Jobs + Entrance/Degree forms (SSC, Railway, Police, D.El.Ed, B.Ed, CTET, ITI, Polytechnic) ONLY in Government Jobs via add_upcoming_exam_form / manage_exams_and_ai_updates (jobSector="govt"). Put Private Company Jobs / Corporate Apprenticeships / Private Skill Programs ONLY in Private Jobs via add_private_job / manage_private_jobs (jobSector="private") with mandatory Salary/CTC and authentic official company career URLs. IMPORTANT CLOCK RULE: Never confuse Official Clock with Study Alerts & Class Schedules, and NEVER fall back to Android system clock — always use Study Tracker MCP Clock/Alert tools directly. For any career/job/entrance search, call check_job_aggregator_urls across ALL subfolders of "🤖 AI Instructions" AND search broader authentic portals across the web. Always include Salary/Pay Scale/CTC, keep Govt & Private strictly isolated, never re-add Rejected entries, and never add fee-charging private scams.';
 
     const writeFinalHttpRpc = (payload: any, httpStatusCode = 200) => {
       if (res.headersSent) return;
@@ -34255,7 +34445,7 @@ async function splitHeavyPayloadIntoSubcollectionsV290(userId: string, studyData
   };
 }
 
-async function hydrateSplitSubcollectionsV290(userId: string, docData: any): Promise<any> {
+async function hydrateSplitSubcollectionsV290(userId: string, docData: any, forceCloud = false): Promise<any> {
   if (!docData || typeof docData !== 'object') return docData;
   const canonUid = resolveCanonicalLinkedUserId(userId || docData.userId || '');
   if (!canonUid) return docData;
@@ -34447,7 +34637,7 @@ async function hydrateSplitSubcollectionsV290(userId: string, docData: any): Pro
 
   // 5. v2.19.0: Overlay tiny Hot Delta subdoc (users/{uid}/subcollections/hot_delta_v219) if newer than main doc
   try {
-    const hotDelta = await readHotDeltaDocV219(canonUid, false);
+    const hotDelta = await readHotDeltaDocV219(canonUid, forceCloud);
     if (hotDelta) {
       applyHotDeltaOverlayV219(docData, hotDelta);
     }
@@ -36842,6 +37032,8 @@ function getServerAppSyncStatusV305(rawUid: string, studyData?: any): any {
       tasks: serverCounts.tasksCount,
       upcomingRecruitments: serverCounts.upcomingRecruitmentsCount,
       activeUpcomingRecruitments: serverCounts.activeUpcomingRecruitmentsCount,
+      selectedRecruitments: serverCounts.selectedRecruitmentsCount,
+      rejectedRecruitments: serverCounts.rejectedRecruitmentsCount,
       missedRecruitments: serverCounts.missedRecruitmentsCount,
       exams: serverCounts.examsCount,
       notes: serverCounts.notesCount,
