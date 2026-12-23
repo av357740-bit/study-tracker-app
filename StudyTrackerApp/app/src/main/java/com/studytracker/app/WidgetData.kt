@@ -1618,7 +1618,8 @@ object WidgetData {
             if (st == "Recruitment Completed" || st == "Not Qualified" || resSt == "Not Qualified") continue
             val parsed = parseExamDateRange(e) ?: continue
             val days = daysBetween(today, parsed.startYmd) ?: continue
-            if (days >= 0 && (best == null || days < best!!)) best = days
+            val cur = best
+            if (days >= 0 && (cur == null || days < cur)) best = days
         }
         return best
     }
@@ -1637,7 +1638,8 @@ object WidgetData {
             if (d.length < 10) d = r.optString("examDate", "")
             if (d.length < 10) continue
             val days = daysBetween(today, d.substring(0, 10)) ?: continue
-            if (days >= 0 && (best == null || days < best!!)) best = days
+            val cur = best
+            if (days >= 0 && (cur == null || days < cur)) best = days
         }
         return best
     }

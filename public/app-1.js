@@ -268,6 +268,32 @@ if (!window.lucide) {
         }
     } catch (_) { /* storage unavailable */ }
 })();
+
+// Non-blocking toast replacement for legacy browser alert() dialogs (smooth on Android WebView & PC!)
+window.__stNotifyAlert = function (message) {
+    try {
+        const text = String(message ?? '').trim();
+        if (!text) return;
+        const lower = text.toLowerCase();
+        const type = /(error|fail|invalid|cannot|blocked|unable|त्रुटि|गलत|अमान्य|बंद|खराब|❌|⚠️)/i.test(text + ' ' + lower)
+            ? 'error'
+            : (/(success|saved|restored|deleted|copied|sent|updated|सफलता|सेव|बदल|✅)/i.test(text + ' ' + lower) ? 'success' : 'info');
+        if (typeof window.showToast === 'function') {
+            window.showToast(text, type);
+            return;
+        }
+        if (typeof document !== 'undefined' && document.body) {
+            const box = document.createElement('div');
+            box.setAttribute('role', 'status');
+            box.textContent = text;
+            box.style.cssText = 'position:fixed;bottom:84px;left:50%;transform:translateX(-50%);z-index:2147483000;max-width:90vw;padding:10px 16px;border-radius:12px;font-size:13px;font-weight:600;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.35);background:' + (type === 'error' ? '#dc2626' : (type === 'success' ? '#059669' : '#334155')) + ';';
+            document.body.appendChild(box);
+            setTimeout(function () { try { box.remove(); } catch (_) { /* already detached */ } }, 3800);
+            return;
+        }
+    } catch (_) { /* fallback below */ }
+    try { console.info('[StudyTracker]', message); } catch (_) { /* ignore */ }
+};
 // --- B7: single source of truth for the sync key (no hard-coded user id) ---
 // --- B2: cryptographically-strong sync key (>= 24 chars) + key masking for logs ---
 window.__generateSyncKey = window.__generateSyncKey || function () {
@@ -654,7 +680,7 @@ window.prewarmOfflinePwaCacheV273 = async function () {
     try {
         if (typeof caches === 'undefined' || !caches.open) return false;
         if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
-        const cache = await caches.open('study-tracker-shell-v2.19.0-b2237');
+        const cache = await caches.open('study-tracker-shell-v2.19.0-b2238');
         const coreUrls = [
             '/',
             '/index.html',
@@ -662,12 +688,12 @@ window.prewarmOfflinePwaCacheV273 = async function () {
             '/icon-192.png',
             '/icon-512.png',
             '/apple-touch-icon.png',
-            '/app-1.js?v=2.19.0&b=2237',
-            '/app-2.js?v=2.19.0&b=2237',
-            '/app-3.js?v=2.19.0&b=2237',
-            '/app-4.js?v=2.19.0&b=2237',
-            '/clock-notify-engine.js?v=2.19.0&b=2237',
-            '/firebase-boot.js?v=2.19.0&b=2237'
+            '/app-1.js?v=2.19.0&b=2238',
+            '/app-2.js?v=2.19.0&b=2238',
+            '/app-3.js?v=2.19.0&b=2238',
+            '/app-4.js?v=2.19.0&b=2238',
+            '/clock-notify-engine.js?v=2.19.0&b=2238',
+            '/firebase-boot.js?v=2.19.0&b=2238'
         ];
         await Promise.allSettled(coreUrls.map(function (u) {
             return fetch(u, { cache: 'no-cache' }).then(function (resp) {

@@ -310,7 +310,11 @@ class WebAppActivity : AppCompatActivity() {
                 fileCallback?.onReceiveValue(null)
                 fileCallback = callback
                 return try {
-                    pickFile.launch(params!!.createIntent())
+                    val chooserIntent = params?.createIntent() ?: run {
+                        fileCallback = null
+                        return false
+                    }
+                    pickFile.launch(chooserIntent)
                     true
                 } catch (e: Exception) {
                     fileCallback = null

@@ -122,3 +122,12 @@
 
 
 
+
+## 📝 स्थायी नियम अतिरिक्त अपडेट (2026-12-23)
+- **अधिकतम ऑटो-एक्ज़िक्यूशन + कम से कम यूज़र काम:** यूज़र को कोडिंग नहीं आती; इसलिए एजेंट जितना अधिकतम सुरक्षित काम (क्लीनअप, सिक्योरिटी, स्पीड, टेस्ट, Git commit और push जब अनुमति हो) खुद कर सके वो खुद करेगा। यूज़र के लिए केवल न्यूनतम ज़रूरी स्टेप्स (सरल हिंदी में, सीधे क्लिकेबल लिंक के साथ) देगा।
+- **गलती-काउंटर नियम (Escalation):** हर गलती के सामने दोहराव संख्या (`Count`) रखें (`1 = 🟡 पीली`, `2 = 🟠 नारंगी`, `3+ = 🔴 रेड लिस्ट`)।
+
+## 🏆 Wave 1–3 महा-शुद्धिकरण सारांश (2026-12-23 — `v2.19.0 b=2238`)
+- **Wave 1 (`c4f991d`):** 15 मृत/डुप्लीकेट फ़ाइलें हटाई गईं (`nicon-512.png`, `package-1.json`, `github/`, `OneSignalSDKWorker.js`, `functions/src/index.ts`, 4 अप्रयुक्त Android drawables आदि); 6 भारी इमेज से **497 KB (76.7%)** बचत (`icon-512.png` अब सटीक `512×512`); **Tailwind Play CDN** हटाकर बिल्ड-टाइम Tailwind v4 CSS (`32.75 KB gzipped`) चालू; `Sortable`/`jsPDF`/`marked` लेज़ी-लोडेड; **7+ P0 सिक्योरिटी छेद बंद** (`POST /api/dev/keys/create` PIN फ़ॉलबैक व `devSessionVerified` बायपास खत्म, SMTP/Dev/Obs रूट्स `HttpOnly` Dev Session लॉक, पब्लिक Firestore में SMTP सीक्रेट लिखना बंद); `/api/check-exam-update` असली 6h-कैश्ड लाइव सर्च में बदला; Yenchat XSS सैनिटाइज़र + `AbortController` + असली `userId`; Android R8 `minifyEnabled/shrinkResources` चालू + `MIXED_CONTENT_NEVER_ALLOW` + `StudyTrackerApp` सिंगल-थ्रेड 30s थ्रॉटल + `LOCKED_BOOT_COMPLETED` हटाया।
+- **Wave 2 (`ee3e2f9`):** `app-2.js` से **72 वर्ज़न (~198 KB raw UTF-8)** Changelog को `public/data/changelog.json` में लेज़ी-लोड किया; SSE-हेल्दी होने पर ओवरलैपिंग पोलिंग **0** (`mcpAutoRefresh`: `3s → 10s`); `app-4.js` से प्लेनटेक्स्ट Dev PIN सेव हटाया; `server.ts` में `process.env.PORT` फ़िक्स; 5 डुप्लीकेट Android `ic_launcher_round.png` (`161 KB`) हटाई गईं।
+- **Wave 3 (`b=2238`):** 72 ब्लॉकिंग `alert()` पॉपअप्स को स्मूद नॉन-ब्लॉकिंग Toast (`window.__stNotifyAlert`) में बदला; Android Kotlin के सभी 3 `!!` नल-क्रैश फ़िक्स; `Content-Security-Policy-Report-Only` हेडर जोड़ा; कैश-बस्ट टैग `b=2238` पर अपडेट।

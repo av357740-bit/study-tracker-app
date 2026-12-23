@@ -8080,7 +8080,7 @@ window.triggerPwaInstall = () => {
             });
             const json = await res.json().catch(() => ({}));
             if (!res.ok || !json.success) {
-                alert(json.error || 'AI Key बनाने में त्रुटि हुई।');
+                window.__stNotifyAlert(json.error || 'AI Key बनाने में त्रुटि हुई।');
                 return;
             }
             const origin = getCleanPublishedOrigin();
@@ -8096,7 +8096,7 @@ window.triggerPwaInstall = () => {
             if (window.showToast) window.showToast(`✅ AI Key "${label}" (${json.keyMasked}) बन गई! यह पूरी Key केवल अभी एक बार दिखेगी — तुरंत Copy कर लें।`, 'success');
             window.loadSettingsAiKeysList();
         } catch (err) {
-            alert('नेटवर्क त्रुटि: ' + (err?.message || err));
+            window.__stNotifyAlert('नेटवर्क त्रुटि: ' + (err?.message || err));
         }
     };
 
@@ -8241,12 +8241,12 @@ window.triggerPwaInstall = () => {
             });
             const json = await res.json().catch(() => ({}));
             if (res.ok && json.success) {
-                alert(json.message || '✅ Gmail SMTP सफलतापूर्वक जुड़ गया! अब Resend दबाने या नया साइन-अप करने पर असली इनबॉक्स में ईमेल आएगा।');
+                window.__stNotifyAlert(json.message || '✅ Gmail SMTP सफलतापूर्वक जुड़ गया! अब Resend दबाने या नया साइन-अप करने पर असली इनबॉक्स में ईमेल आएगा।');
             } else {
-                alert(json.error || 'SMTP सेव करने में त्रुटि।');
+                window.__stNotifyAlert(json.error || 'SMTP सेव करने में त्रुटि।');
             }
         } catch (err) {
-            alert('नेटवर्क त्रुटि: ' + (err?.message || err));
+            window.__stNotifyAlert('नेटवर्क त्रुटि: ' + (err?.message || err));
         }
     };
 
@@ -8256,7 +8256,7 @@ window.triggerPwaInstall = () => {
         if (!email) return;
         const password = prompt('अपना सुरक्षित पासवर्ड दर्ज करें (कम से कम 8 अक्षर):');
         if (!password || password.length < 8) {
-            alert('पासवर्ड कम से कम 8 अक्षरों का होना चाहिए।');
+            window.__stNotifyAlert('पासवर्ड कम से कम 8 अक्षरों का होना चाहिए।');
             return;
         }
         try {
@@ -8268,7 +8268,7 @@ window.triggerPwaInstall = () => {
             });
             const json = await res.json();
             if (!res.ok || !json.success) {
-                alert(json.error || 'Owner क्लेम विफल रहा।');
+                window.__stNotifyAlert(json.error || 'Owner क्लेम विफल रहा।');
                 return;
             }
             if (json.sessionToken) {
@@ -8303,7 +8303,7 @@ window.triggerPwaInstall = () => {
                 window.showToast(`👑 आपका मौजूदा डेटा (${maskedId}) बिना किसी बदलाव के आपके ईमेल से जुड़ गया!`, 'success');
             }
         } catch (err) {
-            alert('त्रुटि: ' + (err?.message || err));
+            window.__stNotifyAlert('त्रुटि: ' + (err?.message || err));
         }
     };
 
@@ -8312,7 +8312,7 @@ window.triggerPwaInstall = () => {
         const token = window.__lastPasswordResetToken || (new URLSearchParams(window.location.search).get('token')) || '';
         const newPassword = document.getElementById('auth-reset-new-password-input')?.value || '';
         if (!email || newPassword.length < 8) {
-            alert('कृपया Email और कम से कम 8 अक्षरों का नया पासवर्ड दर्ज करें।');
+            window.__stNotifyAlert('कृपया Email और कम से कम 8 अक्षरों का नया पासवर्ड दर्ज करें।');
             return;
         }
         try {
@@ -8324,13 +8324,13 @@ window.triggerPwaInstall = () => {
             });
             const json = await res.json().catch(() => ({}));
             if (!res.ok || !json.success) {
-                alert(json.error || 'पासवर्ड रीसेट विफल रहा।');
+                window.__stNotifyAlert(json.error || 'पासवर्ड रीसेट विफल रहा।');
                 return;
             }
-            alert(json.message || 'पासवर्ड सफलतापूर्वक बदल दिया गया है और पुराने सेशन लॉगआउट कर दिए गए हैं।');
+            window.__stNotifyAlert(json.message || 'पासवर्ड सफलतापूर्वक बदल दिया गया है और पुराने सेशन लॉगआउट कर दिए गए हैं।');
             document.getElementById('auth-tab-btn-login')?.click();
         } catch (err) {
-            alert('त्रुटि: ' + (err?.message || err));
+            window.__stNotifyAlert('त्रुटि: ' + (err?.message || err));
         }
     };
 
@@ -8343,7 +8343,7 @@ window.triggerPwaInstall = () => {
         if (!oldPassword) return;
         const newPassword = prompt('नया पासवर्ड दर्ज करें (कम से कम 8 अक्षर):');
         if (!newPassword || newPassword.length < 8) {
-            alert('नया पासवर्ड कम से कम 8 अक्षरों का होना चाहिए।');
+            window.__stNotifyAlert('नया पासवर्ड कम से कम 8 अक्षरों का होना चाहिए।');
             return;
         }
         try {
@@ -8355,12 +8355,12 @@ window.triggerPwaInstall = () => {
             });
             const json = await res.json().catch(() => ({}));
             if (!res.ok || !json.success) {
-                alert(json.error || 'पासवर्ड बदलने में त्रुटि।');
+                window.__stNotifyAlert(json.error || 'पासवर्ड बदलने में त्रुटि।');
                 return;
             }
-            alert(json.message || 'पासवर्ड बदल दिया गया है।');
+            window.__stNotifyAlert(json.message || 'पासवर्ड बदल दिया गया है।');
         } catch (err) {
-            alert('त्रुटि: ' + (err?.message || err));
+            window.__stNotifyAlert('त्रुटि: ' + (err?.message || err));
         }
     };
 
@@ -8759,12 +8759,12 @@ window.triggerPwaInstall = () => {
             const json = await res.json().catch(() => ({}));
             if (res.ok && json.success) {
                 try { localStorage.removeItem('study_tracker_dev_custom_pin'); } catch (_) { /* ignore */ }
-                alert(json.message || 'Dev Mode PIN बदल दिया गया है।');
+                window.__stNotifyAlert(json.message || 'Dev Mode PIN बदल दिया गया है।');
             } else {
-                alert(json.error || 'PIN बदलने में त्रुटि।');
+                window.__stNotifyAlert(json.error || 'PIN बदलने में त्रुटि।');
             }
         } catch (err) {
-            alert('नेटवर्क त्रुटि — PIN बदलने के लिए ऑनलाइन रहें।');
+            window.__stNotifyAlert('नेटवर्क त्रुटि — PIN बदलने के लिए ऑनलाइन रहें।');
         }
     };
 

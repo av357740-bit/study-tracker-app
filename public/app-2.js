@@ -55,11 +55,11 @@ document.addEventListener('DOMContentLoaded', () => {
             if (typeof caches !== 'undefined' && caches.keys) {
                 caches.keys().then(keys => {
                     keys.forEach(k => {
-                        if (k !== 'study-tracker-shell-v2.19.0-b2237') caches.delete(k).catch(() => {});
+                        if (k !== 'study-tracker-shell-v2.19.0-b2238') caches.delete(k).catch(() => {});
                     });
                 }).catch(() => {});
             }
-            const swUrl = '/sw.js?v=2.19.0&b=2237';
+            const swUrl = '/sw.js?v=2.19.0&b=2238';
             const reloadOnceForFreshAppV242 = (targetVer) => {
                 try {
                     const key = 'st_auto_reloaded_ver_v242';
@@ -6644,7 +6644,7 @@ let allCharts = {};
                 removeModal();
                 renderNoticesPage();
             } else {
-                alert("Cannot save an empty note.");
+                window.__stNotifyAlert("Cannot save an empty note.");
             }
         };
         
@@ -7526,7 +7526,7 @@ let allCharts = {};
                         createErrorText.textContent = guestMsg;
                         createErrorBox?.classList?.remove('hidden');
                     } else {
-                        alert(guestMsg);
+                        window.__stNotifyAlert(guestMsg);
                     }
                     const warnBox = document.getElementById('mcp-guest-warning');
                     if (warnBox) warnBox?.classList?.remove('hidden');
@@ -7554,7 +7554,7 @@ let allCharts = {};
                             createErrorText.textContent = errMsg;
                             createErrorBox?.classList?.remove('hidden');
                         } else {
-                            alert(errMsg);
+                            window.__stNotifyAlert(errMsg);
                         }
                     } else {
                         const rawKey = json.rawKey || json.token || json.id;
@@ -7590,7 +7590,7 @@ let allCharts = {};
                         createErrorText.textContent = errMsg;
                         createErrorBox?.classList?.remove('hidden');
                     } else {
-                        alert(errMsg);
+                        window.__stNotifyAlert(errMsg);
                     }
                 } finally {
                     createConnBtn.disabled = false;
@@ -8714,7 +8714,7 @@ let allCharts = {};
                                 if (window.StudyTrackerSecureVaultV309) {
                                     window.StudyTrackerSecureVaultV309.purgeById(connId);
                                 }
-                                alert("✅ Terminate हो गया!");
+                                window.__stNotifyAlert("✅ Terminate हो गया!");
                                 loadConnectedDevicesRegistry();
                             } else {
                                 const errMsg = json.error || 'Terminate करने में समस्या आई।';
@@ -8722,7 +8722,7 @@ let allCharts = {};
                                     terminateErrorText.textContent = errMsg;
                                     terminateErrorBox?.classList?.remove('hidden');
                                 }
-                                alert("❌ एरर: " + errMsg);
+                                window.__stNotifyAlert("❌ एरर: " + errMsg);
                             }
                         } catch(e) {
                             const errMsg = e?.message || 'नेटवर्क समस्या: Terminate पूरा नहीं हो सका।';
@@ -8730,7 +8730,7 @@ let allCharts = {};
                                 terminateErrorText.textContent = errMsg;
                                 terminateErrorBox?.classList?.remove('hidden');
                             }
-                            alert("❌ एरर: " + errMsg);
+                            window.__stNotifyAlert("❌ एरर: " + errMsg);
                         } finally {
                             btn.disabled = false;
                             btn.innerHTML = orig;
@@ -8771,7 +8771,7 @@ let allCharts = {};
                         if (window.StudyTrackerSecureVaultV309) {
                             window.StudyTrackerSecureVaultV309.purgeAll();
                         }
-                        alert("✅ सभी Connections Terminate हो गए!");
+                        window.__stNotifyAlert("✅ सभी Connections Terminate हो गए!");
                         loadConnectedDevicesRegistry();
                     } else {
                         const errMsg = json.error || 'सभी Connections Terminate करने में समस्या आई।';
@@ -8779,7 +8779,7 @@ let allCharts = {};
                             terminateErrorText.textContent = errMsg;
                             terminateErrorBox?.classList?.remove('hidden');
                         }
-                        alert("❌ एरर: " + errMsg);
+                        window.__stNotifyAlert("❌ एरर: " + errMsg);
                     }
                 } catch(e) {
                     const errMsg = e?.message || 'नेटवर्क समस्या: Terminate नहीं हो सका।';
@@ -8787,7 +8787,7 @@ let allCharts = {};
                         terminateErrorText.textContent = errMsg;
                         terminateErrorBox?.classList?.remove('hidden');
                     }
-                    alert("❌ एरर: " + errMsg);
+                    window.__stNotifyAlert("❌ एरर: " + errMsg);
                 } finally {
                     terminateAllBtn.disabled = false;
                     terminateAllBtn.innerHTML = orig;
@@ -8837,7 +8837,7 @@ let allCharts = {};
                         console.warn("Could not load initial cloud data for key:", e);
                     }
 
-                    alert("✅ Device Linked Successfully! आपका डेटा अब सभी डिवाइसों पर सिंक होगा।");
+                    window.__stNotifyAlert("✅ Device Linked Successfully! आपका डेटा अब सभी डिवाइसों पर सिंक होगा।");
                     renderMcpPage();
                     if (typeof window.refreshCurrentView === 'function') {
                         window.refreshCurrentView();
@@ -15971,7 +15971,7 @@ const getStatusClass = (status) => ({ 'Completed': 'bg-green-500/20 text-green-7
         const sourcesRaw = document.getElementById('ai-update-edit-sources')?.value || '';
         const parsedSources = sourcesRaw.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
         if (!contentVal) {
-            alert('कृपया अपडेट का विवरण (content) लिखें।');
+            window.__stNotifyAlert('कृपया अपडेट का विवरण (content) लिखें।');
             return;
         }
 
@@ -16054,7 +16054,7 @@ const getStatusClass = (status) => ({ 'Completed': 'bg-green-500/20 text-green-7
         const ta = document.getElementById('ai-update-live-capture-textarea');
         const rawText = ta ? ta.value.trim() : '';
         if (!rawText) {
-            alert('कृपया पहले जवाब पेस्ट करें।');
+            window.__stNotifyAlert('कृपया पहले जवाब पेस्ट करें।');
             return;
         }
         await window.autoRecordLiveUpdateResponse(ctx.entryId, ctx.isForm, rawText, [], {
@@ -16918,7 +16918,7 @@ const getStatusClass = (status) => ({ 'Completed': 'bg-green-500/20 text-green-7
             saveData();
             renderExamsPage();
             renderHomePage();
-            alert('सफलतापूर्वक डुप्लीकेट परीक्षाएं मर्ज कर दी गई हैं!');
+            window.__stNotifyAlert('सफलतापूर्वक डुप्लीकेट परीक्षाएं मर्ज कर दी गई हैं!');
         });
     };
 
@@ -17019,7 +17019,7 @@ const getStatusClass = (status) => ({ 'Completed': 'bg-green-500/20 text-green-7
         };
         
         if (!examData.name) {
-            alert('कृपया परीक्षा का नाम (Exam Name) भरें।');
+            window.__stNotifyAlert('कृपया परीक्षा का नाम (Exam Name) भरें।');
             return;
         }
         examData.updatedAt = Date.now();
@@ -17268,7 +17268,7 @@ const getStatusClass = (status) => ({ 'Completed': 'bg-green-500/20 text-green-7
         const editId = document.getElementById('editing-exam-form-id').value;
 
         if (!name) {
-            alert('कृपया भर्ती / जॉब का नाम भरें।');
+            window.__stNotifyAlert('कृपया भर्ती / जॉब का नाम भरें।');
             return;
         }
 
@@ -17514,10 +17514,10 @@ ${examText}`;
                     document.execCommand('copy');
                     document.body.removeChild(textArea);
                 }
-                alert("Prompt copied to clipboard! Paste it to AI.\n\n" + title);
+                window.__stNotifyAlert("Prompt copied to clipboard! Paste it to AI.\n\n" + title);
             } catch (err) {
                 console.error("Clipboard error:", err);
-                alert("Could not copy to clipboard. Please copy manually:\n\n" + text);
+                window.__stNotifyAlert("Could not copy to clipboard. Please copy manually:\n\n" + text);
             }
         };
 
@@ -18503,7 +18503,7 @@ const restorePreResetBackup = async () => {
         if (typeof showConfirmationModal === 'function') {
             showConfirmationModal(title, message, () => {});
         } else if (typeof alert === 'function') {
-            alert(title + '\n\n' + message);
+            window.__stNotifyAlert(title + '\n\n' + message);
         }
     };
 
@@ -18716,7 +18716,7 @@ window.restorePreResetBackup = restorePreResetBackup;
              const file = event.target.files[0];
              
              if (!file) return;
-             if (!importType) { alert("System Error: Import type missing."); return; }
+             if (!importType) { window.__stNotifyAlert("System Error: Import type missing."); return; }
 
              const reader = new FileReader();
              reader.onload = (e) => {
@@ -18737,14 +18737,14 @@ window.restorePreResetBackup = restorePreResetBackup;
                          importUrls(importedData);
                      }
                  } catch (error) {
-                     alert("❌ Error: Invalid Backup File. Please check the file.");
+                     window.__stNotifyAlert("❌ Error: Invalid Backup File. Please check the file.");
                      console.error("Import Error:", error);
                  } finally {
                      // Always reset input so same file can be selected again
                      event.target.value = ''; 
                  }
              };
-             reader.onerror = () => alert("❌ Failed to read file.");
+             reader.onerror = () => window.__stNotifyAlert("❌ Failed to read file.");
              reader.readAsText(file);
         };
 
@@ -18874,7 +18874,7 @@ window.restorePreResetBackup = restorePreResetBackup;
         const importFullBackup = (importedData, rawString) => {
             // Strong Validation
             if (!importedData || typeof importedData !== 'object' || !Array.isArray(importedData.subjects)) {
-                alert("❌ Invalid Backup File: This does not look like a Study Tracker backup.");
+                window.__stNotifyAlert("❌ Invalid Backup File: This does not look like a Study Tracker backup.");
                 return;
             }
 
@@ -18902,16 +18902,16 @@ window.restorePreResetBackup = restorePreResetBackup;
                     // Push immediately with isBackupRestore: true to supersede any prior reset lock in Cloud & MCP!
                     const cloudOut = await pushBackupPayloadToCloudV247(importedData, 'full_backup_import');
                     if (cloudOut.notSignedIn) {
-                        alert('✅ Backup लोकल फोन में Restore हो गया!\n\n⚠️ अभी आप Email से Login नहीं हैं — Login करने के बाद Settings → Import/Export में "Push Local Data to Cloud & MCP" दबाएँ।');
+                        window.__stNotifyAlert('✅ Backup लोकल फोन में Restore हो गया!\n\n⚠️ अभी आप Email से Login नहीं हैं — Login करने के बाद Settings → Import/Export में "Push Local Data to Cloud & MCP" दबाएँ।');
                     } else if (!cloudOut.ok) {
-                        alert('⚠️ Backup लोकल फोन में Restore हो गया, लेकिन Cloud सिंक में त्रुटि आई: ' + (cloudOut.error || 'Network error') + '\n\nकृपया इंटरनेट ऑन करके "Push Local Data to Cloud & MCP" बटन दबाएँ।');
+                        window.__stNotifyAlert('⚠️ Backup लोकल फोन में Restore हो गया, लेकिन Cloud सिंक में त्रुटि आई: ' + (cloudOut.error || 'Network error') + '\n\nकृपया इंटरनेट ऑन करके "Push Local Data to Cloud & MCP" बटन दबाएँ।');
                     } else {
                         const c = cloudOut.json?.canonicalCounts || {};
-                        alert(`✅ Backup Restored & Synced to Cloud + MCP AI Models!\n\n(${c.subjects || 0} Subjects • ${c.exams || 0} Exams • ${c.upcomingRecruitments || 0} Jobs • ${c.notes || 0} Notes)`);
+                        window.__stNotifyAlert(`✅ Backup Restored & Synced to Cloud + MCP AI Models!\n\n(${c.subjects || 0} Subjects • ${c.exams || 0} Exams • ${c.upcomingRecruitments || 0} Jobs • ${c.notes || 0} Notes)`);
                     }
                     window.location.reload();
                 } catch (error) {
-                     alert('❌ Import Failed: Storage might be full.');
+                     window.__stNotifyAlert('❌ Import Failed: Storage might be full.');
                 }
             });
         };
@@ -19056,12 +19056,12 @@ window.restorePreResetBackup = restorePreResetBackup;
             const res = window.importCustomSubjectsJson(importedData);
             logActivity('upload', `Imported ${res.chaptersAdded} chapters and ${res.subjectsAdded} new subjects.`);
             void syncSelectiveImportToCloudV247('chapters');
-            alert(`Import successful!\n\nNew Subjects Added: ${res.subjectsAdded}\nNew Chapters Added: ${res.chaptersAdded}${res.chaptersUpdated ? '\nChapters Updated: ' + res.chaptersUpdated : ''}`);
+            window.__stNotifyAlert(`Import successful!\n\nNew Subjects Added: ${res.subjectsAdded}\nNew Chapters Added: ${res.chaptersAdded}${res.chaptersUpdated ? '\nChapters Updated: ' + res.chaptersUpdated : ''}`);
         };
 
         const importRoutine = (importedData) => {
             if (!Array.isArray(importedData) || importedData.length !== 14) {
-                alert('Invalid routine file. It must be an array with 14 days of data.');
+                window.__stNotifyAlert('Invalid routine file. It must be an array with 14 days of data.');
                 return;
             }
             const nowTs = Date.now();
@@ -19084,7 +19084,7 @@ window.restorePreResetBackup = restorePreResetBackup;
             if (typeof showUndoToast === 'function') {
                 showUndoToast('✅ 14-Day Routine Imported & Custom Cycle Activated!', () => {});
             } else {
-                alert('Study routine imported successfully! The plan mode has been set to "Custom Cycle".');
+                window.__stNotifyAlert('Study routine imported successfully! The plan mode has been set to "Custom Cycle".');
             }
             renderSettingsPage({ keepCurrentPanel: true });
             renderHomePage();
@@ -19092,12 +19092,12 @@ window.restorePreResetBackup = restorePreResetBackup;
 
         const importExams = (importedData) => {
             if (!Array.isArray(importedData)) {
-                alert('Invalid exams file. It must be an array of exam objects.');
+                window.__stNotifyAlert('Invalid exams file. It must be an array of exam objects.');
                 return;
             }
             const isValid = importedData.every(exam => exam.name && exam.id);
             if (!isValid) {
-                 alert('Exam data is malformed. Each exam must have at least a "name" and "id".');
+                 window.__stNotifyAlert('Exam data is malformed. Each exam must have at least a "name" and "id".');
                  return;
             }
             const nowTs = Date.now();
@@ -19108,14 +19108,14 @@ window.restorePreResetBackup = restorePreResetBackup;
             saveData(true);
             void syncSelectiveImportToCloudV247('exams');
             logActivity('upload', `Imported ${importedData.length} exams.`);
-            alert(`${importedData.length} exams imported successfully!`);
+            window.__stNotifyAlert(`${importedData.length} exams imported successfully!`);
             renderExamsPage();
             renderHomePage();
         };
 
         const importUrls = (importedData) => {
             if (!Array.isArray(importedData)) {
-                alert('Invalid URLs file. It must be an array of folder/link objects.');
+                window.__stNotifyAlert('Invalid URLs file. It must be an array of folder/link objects.');
                 return;
             }
             const nowTs = Date.now();
@@ -19126,7 +19126,7 @@ window.restorePreResetBackup = restorePreResetBackup;
             saveData(true);
             void syncSelectiveImportToCloudV247('urls');
             logActivity('upload', `Imported ${importedData.length} root folders/links.`);
-            alert(`URL data imported successfully!`);
+            window.__stNotifyAlert(`URL data imported successfully!`);
             renderUrlPage();
         };
         
@@ -19341,14 +19341,14 @@ window.restorePreResetBackup = restorePreResetBackup;
         function saveManualTask() {
             const type = document.getElementById('manual-add-modal').dataset.type;
             const subjectId = document.getElementById('manual-add-subject-select').value;
-            if (!subjectId) { alert('Please select a subject.'); return; }
+            if (!subjectId) { window.__stNotifyAlert('Please select a subject.'); return; }
 
             if (type === 'chapter') {
                 const selectedChapterId = document.getElementById('manual-add-chapter-select')?.value || '';
                 const customChapterName = document.getElementById('manual-add-chapter-name')?.value.trim() || '';
                 const selectedDate = document.getElementById('manual-add-date').value || getLocalDateString();
                 if (!selectedChapterId && !customChapterName) {
-                    alert('कृपया लिस्ट से कोई चैप्टर चुनें या नया चैप्टर नाम लिखें।');
+                    window.__stNotifyAlert('कृपया लिस्ट से कोई चैप्टर चुनें या नया चैप्टर नाम लिखें।');
                     return;
                 }
                 
@@ -19383,7 +19383,7 @@ window.restorePreResetBackup = restorePreResetBackup;
                 }
 
                 if (!targetChapter) {
-                    alert('Selected chapter not found.');
+                    window.__stNotifyAlert('Selected chapter not found.');
                     return;
                 }
                 targetChapter.selected = true;
@@ -20538,11 +20538,11 @@ window.restorePreResetBackup = restorePreResetBackup;
                 const mode = modal.dataset.mode;
                 const subjectId = document.getElementById('date-completion-subject-select').value;
 
-                if (!subjectId) { alert('Please select a subject.'); return; }
+                if (!subjectId) { window.__stNotifyAlert('Please select a subject.'); return; }
 
                 if (mode === 'chapter') {
                     const selectedCheckboxes = document.querySelectorAll('.date-comp-item-checkbox:checked');
-                    if (selectedCheckboxes.length === 0) { alert('Select at least one chapter.'); return; }
+                    if (selectedCheckboxes.length === 0) { window.__stNotifyAlert('Select at least one chapter.'); return; }
                     
                     selectedCheckboxes.forEach(cb => {
                         updateChapterStatus(subjectId, cb.value, 'Completed', false, completionDate);
@@ -20555,8 +20555,8 @@ window.restorePreResetBackup = restorePreResetBackup;
                     const selectedRadio = document.querySelector('input[name="date-comp-lecture-radio"]:checked');
                     const chapterName = document.getElementById('date-lecture-chapter-name').value.trim();
                     
-                    if (!selectedRadio) { alert('Please select a lecture.'); return; }
-                    if (!chapterName) { alert('Please enter the chapter name you studied.'); return; }
+                    if (!selectedRadio) { window.__stNotifyAlert('Please select a lecture.'); return; }
+                    if (!chapterName) { window.__stNotifyAlert('Please enter the chapter name you studied.'); return; }
                     
                     const subject = getSubjectById(subjectId);
                     const lecId = selectedRadio.value;
@@ -20726,7 +20726,7 @@ window.restorePreResetBackup = restorePreResetBackup;
                             showUndoToast(`✅ JSON Imported (${res.subjectsAdded} new subjects, ${res.chaptersAdded} new chapters, ${res.chaptersUpdated} updated)!`, () => {});
                         } catch (err) {
                             console.error("Custom JSON import error:", err);
-                            alert("Invalid JSON file. Please provide a valid Subject/Chapter JSON file.");
+                            window.__stNotifyAlert("Invalid JSON file. Please provide a valid Subject/Chapter JSON file.");
                         }
                     };
                     reader.readAsText(file);
@@ -21308,7 +21308,7 @@ window.restorePreResetBackup = restorePreResetBackup;
                         days.push(parseInt(btn.dataset.day));
                     }
                 });
-                if (days.length === 0) { alert('Please select at least one day (Mon-Sun).'); return; }
+                if (days.length === 0) { window.__stNotifyAlert('Please select at least one day (Mon-Sun).'); return; }
                 let subjectId, name;
                 if (!input?.classList?.contains('hidden') && input.value.trim()) {
                     name = input.value.trim();
@@ -21317,7 +21317,7 @@ window.restorePreResetBackup = restorePreResetBackup;
                     subjectId = select.value;
                     name = select.options[select.selectedIndex].text;
                 } else {
-                    alert('Please select a subject from the list or type a custom name.');
+                    window.__stNotifyAlert('Please select a subject from the list or type a custom name.');
                     return;
                 }
                 data.settings.customSubjectRoutine = data.settings.customSubjectRoutine || [];
@@ -21334,7 +21334,7 @@ window.restorePreResetBackup = restorePreResetBackup;
                 saveData();
                 renderAdvancedRoutineUI();
                 renderHomePage();
-                alert("Routine added successfully! Check Today's Plan.");
+                window.__stNotifyAlert("Routine added successfully! Check Today's Plan.");
             });
 
             document.getElementById('adv-routine-list')?.addEventListener('click', (e) => {
@@ -21664,7 +21664,7 @@ window.restorePreResetBackup = restorePreResetBackup;
             const subjectName = document.getElementById('new-subject-name').value.trim();
             if (subjectName) {
                 const subjectId = subjectName.toLowerCase().replace(/\s+/g, '-');
-                if ((data.subjects || []).some(s => s.id === subjectId)) { alert(_('subject_exists')); return; }
+                if ((data.subjects || []).some(s => s.id === subjectId)) { window.__stNotifyAlert(_('subject_exists')); return; }
                 const newSubject = { id: subjectId, name: subjectName, chapters: [], completionCount: 0 };
                 data.subjects.push(newSubject);
                 if (!translations.en[subjectId]) { translations.en[subjectId] = subjectName; translations.hi[subjectId] = subjectName; }
@@ -21680,7 +21680,7 @@ window.restorePreResetBackup = restorePreResetBackup;
             showConfirmationModal( _('delete_all') + '?', 'Are you sure you want to delete ALL chapters for ALL subjects? This cannot be undone.', () => {
                     (data.subjects || []).forEach(subject => { subject.chapters = []; });
                     logActivity('trash-2', `Deleted all chapters.`);
-                    saveData(); alert(`All chapters have been deleted.`);
+                    saveData(); window.__stNotifyAlert(`All chapters have been deleted.`);
                    if (document.getElementById('page-subjects')?.classList.contains('active')) { renderSubjectsPage(); }
                 }
             );
@@ -21715,7 +21715,7 @@ window.restorePreResetBackup = restorePreResetBackup;
         }
 
         function addManualRevision(subjectId, chapterId, sourceType, date) {
-            if (!date) { alert('Please select a date for the revision.'); return; }
+            if (!date) { window.__stNotifyAlert('Please select a date for the revision.'); return; }
             const chapter = getChapterByIds(subjectId, chapterId);
             if (chapter) {
                 chapter.revisions.push({ date, status: 'Pending', type: 'manual' });
@@ -22129,7 +22129,7 @@ window.restorePreResetBackup = restorePreResetBackup;
             const isHighPriority = document.getElementById('other-task-priority').checked;
             
             if (!description || !dateString) {
-                alert('कृपया टास्क का नाम और तारीख दर्ज करें।');
+                window.__stNotifyAlert('कृपया टास्क का नाम और तारीख दर्ज करें।');
                 return;
             }
 
@@ -22150,7 +22150,7 @@ window.restorePreResetBackup = restorePreResetBackup;
                 }
                 const pickedCount = selectedRepeatMode === 'cycle14' ? selectedCycleDays.length : selectedRepeatDays.length;
                 if (pickedCount === 0) {
-                    alert('कृपया दोहराने के लिए कम से कम एक दिन चुनें।');
+                    window.__stNotifyAlert('कृपया दोहराने के लिए कम से कम एक दिन चुनें।');
                     return;
                 }
                 if (selectedRepeatMode === 'cycle14') {
@@ -22202,7 +22202,7 @@ window.restorePreResetBackup = restorePreResetBackup;
                     return false;
                 });
                 if (existingDupTask) {
-                    alert(`⚠️ यह टास्क ("${existingDupTask.description}") पहले से मौजूद है!`);
+                    window.__stNotifyAlert(`⚠️ यह टास्क ("${existingDupTask.description}") पहले से मौजूद है!`);
                     return;
                 }
 
@@ -22592,7 +22592,7 @@ window.restorePreResetBackup = restorePreResetBackup;
                     window.forceCloudSync(true);
                 }
                 renderHomePage();
-                alert('Study start date has been reset to Day 1!');
+                window.__stNotifyAlert('Study start date has been reset to Day 1!');
             });
         }
 
