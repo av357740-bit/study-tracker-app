@@ -178,3 +178,12 @@
 - **हॉट-पाथ सिंक्रोनस डिस्क I/O घटा (`86 → 71`, `-15` ब्लॉकिंग कॉल खत्म!):** `/manifest.json`, `/sw.js`, सभी आइकन रूट्स, `html-proxy`/SPA फ़ॉलबैक और हर रिक्वेस्ट पर चलने वाला `appendFileSync` अब कैश्ड/async हैं।
 - **लाइव सर्वर स्मोक टेस्ट (`PORT=39888`):** `/api/version` (`200`), `/manifest.json` (`200`), `/sw.js` (`200`), `/icon-192.png` (`200`), `POST /api/dev/keys/create` बिना Auth (`401`)।
 - **सत्यापन:** `tsc --noEmit` (`0`), `npm run build` PASS, `lint-ui` (`0 failed, 1 warning`), `contract-test` (`68/68`), `unit.test` (`16/16`)।
+
+### Wave 9 (`v2.19.0 b=2243` — MCP 68-टूल पूर्ण ऑडिट + कैनोनिकल गाइड + Yenchat 1-क्लिक एक्शन बटन)
+- **MCP 68-टूल ऑडिट (`0` डुप्लीकेट, `0` छूटे read-only टूल):** `MCP_TOOLS` (`68` टूल्स), `READ_ONLY_MCP_TOOLS_V228` (`34` read-only / `34` write — शून्य मिसमैच!), और `USER_TIER_TOOLS` (`9` केवल `[DEV-ONLY]` डायग्नोस्टिक टूल्स बाहर — 100% सुरक्षित!)।
+- **नया `server/mcp-guide.ts`:** सभी 68 टूल्स को 6 साफ़ डोमेन समूहों में बाँटा (`canonicalToolGroups` को `get_ai_instructions` रिस्पॉन्स व `MCP_SERVER_INSTRUCTIONS_V229` दोनों में जोड़ा) — ताकि AI तुरंत सही मुख्य टूल चुने, बिना किसी पुराने AI क्लाइंट/टेस्ट को तोड़े!
+- **Yenchat AI v2 अपग्रेड (`public/app-3.js`):** अब हर AI जवाब के नीचे 3 मोबाइल+PC रिस्पॉन्सिव 1-क्लिक बटन हैं:
+  - `📝 Note` (इन-ऐप प्रॉम्प्ट से नाम पूछकर सीधे `data.personalNotes` में सुरक्षित HTML के साथ सेव + सिंक)
+  - `✅ Task` (सीधे `data.otherTasks` + `enqueueAndVerifyOtherTask` में आज के टास्क के रूप में जोड़ता है + होम रिफ़्रेश)
+  - `📋 Copy` (पहले से मौजूद, विश्वसनीय क्लिपबोर्ड कॉपी)
+- **कैश बस्ट:** `b=2242 → b=2243` (`0` पुराने टैग)।

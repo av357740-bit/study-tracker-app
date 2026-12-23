@@ -146,6 +146,114 @@
                             copyBtn.classList.remove('text-emerald-600', 'dark:text-emerald-400');
                         }, 1600);
                     }
+                    return;
+                }
+
+                const saveNoteBtn = e.target?.closest?.('.ask-ai-save-note-btn');
+                if (saveNoteBtn) {
+                    const rawReply = String(saveNoteBtn.getAttribute('data-raw-reply') || '').trim();
+                    if (!rawReply) return;
+                    const firstLine = rawReply.replace(/[#*`>_]/g, '').split(/\r?\n/).map(s => s.trim()).filter(Boolean)[0] || 'Yenchat AI Note';
+                    const defaultTitle = firstLine.slice(0, 56);
+                    const noteTitle = typeof window.__stPromptModal === 'function'
+                        ? await window.__stPromptModal('इस AI जवाब को किस नाम से Personal Note में सेव करें?', { title: '📝 नोट में सेव करें', defaultValue: defaultTitle, confirmText: 'सेव करें' })
+                        : defaultTitle;
+                    if (!noteTitle || !noteTitle.trim()) return;
+                    try {
+                        if (typeof data !== 'undefined') {
+                            if (!Array.isArray(data.personalNotes)) data.personalNotes = [];
+                            const now = Date.now();
+                            const esc = (s) => (typeof window.escapeHtml === 'function'
+                                ? window.escapeHtml(String(s))
+                                : String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;'));
+                            data.personalNotes.push({
+                                id: `note-${now}-${data.personalNotes.length}`,
+                                title: noteTitle.trim(),
+                                text: esc(rawReply).replace(/\n/g, '<br>'),
+                                theme: 'indigo',
+                                date: new Date(now).toISOString(),
+                                timestamp: now,
+                                createdAt: now,
+                                updatedAt: now
+                            });
+                            data.updatedAt = now;
+                            if (typeof window.saveData === 'function') window.saveData(true);
+                            else if (typeof saveData === 'function') saveData(true);
+                            if (typeof window.renderNoticesPage === 'function') window.renderNoticesPage();
+                            saveNoteBtn.innerHTML = '✓ Saved';
+                            saveNoteBtn.classList.add('text-indigo-600', 'dark:text-indigo-400');
+                            if (typeof window.__stNotifyAlert === 'function') window.__stNotifyAlert('✅ AI जवाब Personal Note में सेव हो गया!');
+                        }
+                    } catch (_e) {
+                        if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a3-note', _e);
+                        if (typeof window.__stNotifyAlert === 'function') window.__stNotifyAlert('❌ नोट सेव नहीं हो सका।');
+                    }
+                    return;
+                }
+
+                const addTaskBtn = e.target?.closest?.('.ask-ai-add-task-btn');
+                if (addTaskBtn) {
+                    const rawReply = String(addTaskBtn.getAttribute('data-raw-reply') || '').trim();
+                    if (!rawReply) return;
+                    const firstLine = rawReply.replace(/[#*`>_]/g, '').split(/\r?\n/).map(s => s.trim()).filter(Boolean)[0] || 'AI Study Task';
+                    const defaultTask = firstLine.slice(0, 64);
+                    const taskTitle = typeof window.__stPromptModal === 'function'
+                        ? await window.__stPromptModal('आज के टास्क (Other Tasks) का छोटा नाम लिखें:', { title: '✅ टास्क जोड़ें', defaultValue: defaultTask, confirmText: 'टास्क जोड़ें' })
+                        : defaultTask;
+                    if (!taskTitle || !taskTitle.trim()) return;
+                    try {
+                        if (typeof data !== 'undefined') {
+                            if (!Array.isArray(data.otherTasks)) data.otherTasks = [];
+                            const now = Date.now();
+                            const todayStr = typeof getLocalDateString === 'function' ? getLocalDateString() : new Date().toISOString().slice(0, 10);
+                            const cleanTitle = taskTitle.trim();
+                            const genId = `other-${now}-${Math.floor(Math.random() * 1000)}`;
+                            const newTaskObj = {
+                                id: genId,
+                                taskId: genId,
+                                description: cleanTitle,
+                                title: cleanTitle,
+                                name: cleanTitle,
+                                customName: cleanTitle,
+                                chapterName: cleanTitle,
+                                subjectName: 'Yenchat AI',
+                                subject: 'Yenchat AI',
+                                type: 'other',
+                                date: todayStr,
+                                dueDate: todayStr,
+                                notes: rawReply.slice(0, 2000),
+                                tag: 'Yenchat AI',
+                                status: 'Pending',
+                                completed: false,
+                                isCompleted: false,
+                                completedDate: null,
+                                isRepeating: false,
+                                repeatMode: 'none',
+                                repeatDays: [],
+                                cycleDays: [],
+                                frequency: 'once',
+                                lastCompletedDate: null,
+                                deletedInstances: [],
+                                aiUpdates: [],
+                                aiModel: 'Yenchat AI',
+                                priority: false,
+                                priorityLevel: 'normal',
+                                updatedAt: now
+                            };
+                            data.otherTasks.push(newTaskObj);
+                            data.updatedAt = now;
+                            if (typeof window.enqueueAndVerifyOtherTask === 'function') window.enqueueAndVerifyOtherTask(newTaskObj);
+                            if (typeof window.saveData === 'function') window.saveData(true);
+                            else if (typeof saveData === 'function') saveData(true);
+                            if (typeof window.renderHomePage === 'function') window.renderHomePage();
+                            addTaskBtn.innerHTML = '✓ Added';
+                            addTaskBtn.classList.add('text-emerald-600', 'dark:text-emerald-400');
+                            if (typeof window.__stNotifyAlert === 'function') window.__stNotifyAlert('✅ टास्क आज की सूची में जुड़ गया!');
+                        }
+                    } catch (_e) {
+                        if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a3-task', _e);
+                        if (typeof window.__stNotifyAlert === 'function') window.__stNotifyAlert('❌ टास्क नहीं जुड़ सका।');
+                    }
                 }
             });
 
@@ -288,21 +396,32 @@
             const appendBotFooterBar = (bubbleDiv, rawReplyText, modeUsed) => {
                 if (!bubbleDiv) return;
                 const modeBadge = (MODE_META[modeUsed] && MODE_META[modeUsed].label) || '⚡ Quick';
+                const rawStr = String(rawReplyText || '');
                 const footer = document.createElement('div');
-                footer.className = 'mt-2 pt-1.5 border-t border-slate-100 dark:border-slate-700/70 flex items-center justify-between gap-2 text-[10px] text-slate-400 dark:text-slate-500';
+                footer.className = 'mt-2 pt-1.5 border-t border-slate-100 dark:border-slate-700/70 flex flex-wrap items-center justify-between gap-1.5 text-[10px] text-slate-400 dark:text-slate-500';
                 const modeSpan = document.createElement('span');
-                modeSpan.className = 'font-semibold tracking-wide';
+                modeSpan.className = 'font-semibold tracking-wide shrink-0';
                 modeSpan.textContent = modeBadge;
 
-                const copyBtn = document.createElement('button');
-                copyBtn.type = 'button';
-                copyBtn.className = 'ask-ai-copy-reply-btn inline-flex items-center gap-1 px-1.5 py-0.5 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 font-semibold transition-colors cursor-pointer';
-                copyBtn.setAttribute('data-raw-reply', String(rawReplyText || ''));
-                copyBtn.setAttribute('title', 'Copy reply');
-                copyBtn.innerHTML = '📋 Copy';
+                const actionsWrap = document.createElement('div');
+                actionsWrap.className = 'flex flex-wrap items-center gap-1';
+
+                const mkActionBtn = (cls, label, title) => {
+                    const btn = document.createElement('button');
+                    btn.type = 'button';
+                    btn.className = `${cls} inline-flex items-center gap-0.5 px-1.5 py-0.5 rounded hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-500 dark:text-slate-400 font-semibold transition-colors cursor-pointer`;
+                    btn.setAttribute('data-raw-reply', rawStr);
+                    btn.setAttribute('title', title);
+                    btn.textContent = label;
+                    return btn;
+                };
+
+                actionsWrap.appendChild(mkActionBtn('ask-ai-save-note-btn', '📝 Note', 'Personal Note में सेव करें'));
+                actionsWrap.appendChild(mkActionBtn('ask-ai-add-task-btn', '✅ Task', 'आज के टास्क में जोड़ें'));
+                actionsWrap.appendChild(mkActionBtn('ask-ai-copy-reply-btn', '📋 Copy', 'Copy reply'));
 
                 footer.appendChild(modeSpan);
-                footer.appendChild(copyBtn);
+                footer.appendChild(actionsWrap);
                 bubbleDiv.appendChild(footer);
             };
 
