@@ -252,6 +252,22 @@ window.devModeHub = window.devModeHub || {
 if (!window.lucide) {
     window.lucide = { createIcons: function() {} };
 }
+
+// One-time safe cleanup of obsolete/insecure localStorage keys (never touches study data!)
+(function pruneObsoleteLocalStorageKeys() {
+    try {
+        if (typeof localStorage === 'undefined') return;
+        const staleKeys = [
+            'study_tracker_dev_custom_pin',
+            'study_tracker_seen_build_v2122',
+            'st_subject_toggles_healed_v2122',
+            'st_subject_toggles_healed_v215'
+        ];
+        for (let i = 0; i < staleKeys.length; i++) {
+            localStorage.removeItem(staleKeys[i]);
+        }
+    } catch (_) { /* storage unavailable */ }
+})();
 // --- B7: single source of truth for the sync key (no hard-coded user id) ---
 // --- B2: cryptographically-strong sync key (>= 24 chars) + key masking for logs ---
 window.__generateSyncKey = window.__generateSyncKey || function () {

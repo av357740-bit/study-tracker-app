@@ -3732,17 +3732,18 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                 // when visible & not scrolling. When SSE disconnects, falls back to 15s checkOnly + instant reconnect!
                 window.__stStartLiveDeltaProbeV248 = function() {
                     if (window.__stLiveDeltaTimerV248) return;
-                    let __unifiedTickV219 = 0;
-                    window.__stLiveDeltaTimerV248 = setInterval(() => {
+                    const runDeltaProbeTick = () => {
                         if (document.hidden) return;
                         if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
                         if (typeof window.isUserActivelyScrollingV309 === 'function' && window.isUserActivelyScrollingV309()) return;
-                        __unifiedTickV219++;
                         const sseHealthy = Boolean(window.__studyTrackerSyncEventSource && window.__studyTrackerSyncEventSource.readyState === 1);
-                        // SSE healthy -> 45s RAM-only heartbeat (every 3rd 15s tick); SSE down -> 15s fallback!
-                        if (sseHealthy && (__unifiedTickV219 % 3 !== 0)) return;
-                        window.__stCheckLiveDeltaOnceV248(sseHealthy ? 'sse_heartbeat_45s' : 'sse_fallback_15s');
-                    }, 15000);
+                        // SSE healthy -> 0 redundant polling; SSE down -> 15s fallback!
+                        if (sseHealthy) return;
+                        window.__stCheckLiveDeltaOnceV248('sse_fallback_15s');
+                    };
+                    window.__stLiveDeltaTimerV248 = (typeof window.registerInterval === 'function')
+                        ? window.registerInterval('st_unified_delta_probe', runDeltaProbeTick, 15000, { pauseWhenHidden: true })
+                        : setInterval(runDeltaProbeTick, 15000);
                 };
                 window.__stStartLiveDeltaProbeV248();
 
@@ -8751,17 +8752,20 @@ window.triggerPwaInstall = () => {
         try {
             const res = await fetch('/api/dev/change-pin', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                headers: window.__getDevAuthHeaders({ 'Content-Type': 'application/json' }),
                 body: JSON.stringify({ oldPin, newPin })
             });
             const json = await res.json().catch(() => ({}));
             if (res.ok && json.success) {
-                localStorage.setItem('study_tracker_dev_custom_pin', newPin);
+                try { localStorage.removeItem('study_tracker_dev_custom_pin'); } catch (_) { /* ignore */ }
                 alert(json.message || 'Dev Mode PIN बदल दिया गया है।');
             } else {
                 alert(json.error || 'PIN बदलने में त्रुटि।');
             }
-        } catch (_) { /* ignore */ }
+        } catch (err) {
+            alert('नेटवर्क त्रुटि — PIN बदलने के लिए ऑनलाइन रहें।');
+        }
     };
 
     // ============================================================================
@@ -11679,16 +11683,14 @@ window.triggerPwaInstall = () => {
         });
     }
     // v2.19.0: Redundant 10s __autoSyncPollTickV309 consolidated into Unified SSE-Primary engine above (saves CPU/battery/wakeups)!
-    let __pollTickCounterV213 = 0;
     const __autoSyncPollTickV309 = function() {
         if (window.__stResetInProgress) return;
         if (typeof document === 'undefined' || document.visibilityState !== 'visible') return;
         if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
         if (typeof window.isUserActivelyScrollingV309 === 'function' && window.isUserActivelyScrollingV309()) return;
-        __pollTickCounterV213++;
         const sseHealthy = Boolean(window.__studyTrackerSyncEventSource && window.__studyTrackerSyncEventSource.readyState === 1);
-        // Only run MCP flag check every 90s when SSE is healthy, or every 30s when SSE is down
-        if (sseHealthy && (__pollTickCounterV213 % 3 !== 0)) return;
+        // Zero redundant polling when live SSE stream is active; 30s fallback only when SSE drops
+        if (sseHealthy) return;
         window.checkServerMcpAutoSyncFlagV305('realtime_smart_poll');
     };
     if (typeof window.registerInterval === 'function') {

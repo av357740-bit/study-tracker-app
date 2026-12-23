@@ -9006,7 +9006,7 @@ function notifyClientSyncEvent(targetId: string, extraPayload?: Record<string, a
 // 12. EXPRESS APPLICATION SETUP & SECURITY HEADERS (Features 34, 35)
 // ==============================================================================
 const app = express();
-const PORT = 3000;
+const PORT = Number(process.env.PORT) || 3000;
 
 // ==============================================================================
 // 17. HARDENING LAYER (Features 51-97) — added for maximum stability
