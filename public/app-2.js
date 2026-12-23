@@ -55,11 +55,11 @@ document.addEventListener('DOMContentLoaded', () => {
             if (typeof caches !== 'undefined' && caches.keys) {
                 caches.keys().then(keys => {
                     keys.forEach(k => {
-                        if (k !== 'study-tracker-shell-v2.19.0-b2239') caches.delete(k).catch(() => {});
+                        if (k !== 'study-tracker-shell-v2.19.0-b2240') caches.delete(k).catch(() => {});
                     });
                 }).catch(() => {});
             }
-            const swUrl = '/sw.js?v=2.19.0&b=2239';
+            const swUrl = '/sw.js?v=2.19.0&b=2240';
             const reloadOnceForFreshAppV242 = (targetVer) => {
                 try {
                     const key = 'st_auto_reloaded_ver_v242';
@@ -4636,7 +4636,7 @@ let allCharts = {};
     window.isAppHindiModeV306 = () => {
         const lang = (typeof data !== 'undefined' && data?.settings?.language)
             ? data.settings.language
-            : (localStorage.getItem('study_tracker_lang') || 'en');
+            : (localStorage.getItem('studyTrackerLang') || 'en');
         return lang === 'hi';
     };
 
@@ -18756,7 +18756,7 @@ window.restorePreResetBackup = restorePreResetBackup;
                 }
             } catch (_) {}
             try {
-                const rawAuth = localStorage.getItem('study_tracker_user_auth');
+                const rawAuth = localStorage.getItem('study_tracker_auth_user');
                 if (rawAuth) {
                     const parsedAuth = JSON.parse(rawAuth);
                     const ak = String(parsedAuth?.syncKey || parsedAuth?.userId || parsedAuth?.uid || '').trim();

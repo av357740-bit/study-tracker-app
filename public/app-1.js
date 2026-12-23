@@ -253,10 +253,26 @@ if (!window.lucide) {
     window.lucide = { createIcons: function() {} };
 }
 
-// One-time safe cleanup of obsolete/insecure localStorage keys (never touches study data!)
+// Wave 5: Safe one-time migration + cleanup of duplicate/obsolete localStorage keys (zero data loss!)
 (function pruneObsoleteLocalStorageKeys() {
     try {
         if (typeof localStorage === 'undefined') return;
+        const migrateIfMissing = function (oldKey, newKey) {
+            try {
+                const oldVal = localStorage.getItem(oldKey);
+                if (oldVal !== null && oldVal !== '') {
+                    const curVal = localStorage.getItem(newKey);
+                    if (curVal === null || curVal === '') {
+                        localStorage.setItem(newKey, oldVal);
+                    }
+                    localStorage.removeItem(oldKey);
+                }
+            } catch (_) { /* ignore quota error on migration */ }
+        };
+        migrateIfMissing('studyTrackerData', 'pravejStudyTracker');
+        migrateIfMissing('study_tracker_data', 'pravejStudyTracker');
+        migrateIfMissing('study_tracker_lang', 'studyTrackerLang');
+        migrateIfMissing('study_tracker_user_auth', 'study_tracker_auth_user');
         const staleKeys = [
             'study_tracker_dev_custom_pin',
             'study_tracker_seen_build_v2122',
@@ -268,6 +284,86 @@ if (!window.lucide) {
         }
     } catch (_) { /* storage unavailable */ }
 })();
+
+// Wave 5: Lightweight async IndexedDB store for large offline backups/snapshots (zero 5MB localStorage stall!)
+window.stBackupIDB = (function () {
+    const DB_NAME = 'study_tracker_idb_v1';
+    const STORE = 'kv';
+    let dbPromise = null;
+    const open = function () {
+        if (dbPromise) return dbPromise;
+        dbPromise = new Promise(function (resolve) {
+            try {
+                if (typeof indexedDB === 'undefined') return resolve(null);
+                const req = indexedDB.open(DB_NAME, 1);
+                req.onupgradeneeded = function () {
+                    const db = req.result;
+                    if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE);
+                };
+                req.onsuccess = function () { resolve(req.result); };
+                req.onerror = function () { resolve(null); };
+            } catch (_) { resolve(null); }
+        });
+        return dbPromise;
+    };
+    return {
+        put: function (key, val) {
+            return open().then(function (db) {
+                if (!db) return false;
+                return new Promise(function (resolve) {
+                    try {
+                        const tx = db.transaction(STORE, 'readwrite');
+                        tx.objectStore(STORE).put(val, String(key));
+                        tx.oncomplete = function () { resolve(true); };
+                        tx.onerror = function () { resolve(false); };
+                    } catch (_) { resolve(false); }
+                });
+            });
+        },
+        get: function (key) {
+            return open().then(function (db) {
+                if (!db) return null;
+                return new Promise(function (resolve) {
+                    try {
+                        const tx = db.transaction(STORE, 'readonly');
+                        const req = tx.objectStore(STORE).get(String(key));
+                        req.onsuccess = function () { resolve(req.result === undefined ? null : req.result); };
+                        req.onerror = function () { resolve(null); };
+                    } catch (_) { resolve(null); }
+                });
+            });
+        },
+        del: function (key) {
+            return open().then(function (db) {
+                if (!db) return false;
+                return new Promise(function (resolve) {
+                    try {
+                        const tx = db.transaction(STORE, 'readwrite');
+                        tx.objectStore(STORE).delete(String(key));
+                        tx.oncomplete = function () { resolve(true); };
+                        tx.onerror = function () { resolve(false); };
+                    } catch (_) { resolve(false); }
+                });
+            });
+        }
+    };
+})();
+
+window.__stStorageReport = function () {
+    const items = [];
+    let totalBytes = 0;
+    try {
+        for (let i = 0; i < localStorage.length; i++) {
+            const k = localStorage.key(i);
+            const v = k ? (localStorage.getItem(k) || '') : '';
+            const bytes = (k ? k.length : 0) + v.length;
+            totalBytes += bytes;
+            items.push({ key: k, kb: Number((bytes / 1024).toFixed(2)) });
+        }
+    } catch (_) { /* storage unavailable */ }
+    items.sort(function (a, b) { return b.kb - a.kb; });
+    return { keyCount: items.length, totalKB: Number((totalBytes / 1024).toFixed(2)), topKeys: items.slice(0, 12) };
+};
 
 // Non-blocking toast replacement for legacy browser alert() dialogs (smooth on Android WebView & PC!)
 window.__stNotifyAlert = function (message) {
@@ -680,7 +776,7 @@ window.prewarmOfflinePwaCacheV273 = async function () {
     try {
         if (typeof caches === 'undefined' || !caches.open) return false;
         if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
-        const cache = await caches.open('study-tracker-shell-v2.19.0-b2239');
+        const cache = await caches.open('study-tracker-shell-v2.19.0-b2240');
         const coreUrls = [
             '/',
             '/index.html',
@@ -688,12 +784,12 @@ window.prewarmOfflinePwaCacheV273 = async function () {
             '/icon-192.png',
             '/icon-512.png',
             '/apple-touch-icon.png',
-            '/app-1.js?v=2.19.0&b=2239',
-            '/app-2.js?v=2.19.0&b=2239',
-            '/app-3.js?v=2.19.0&b=2239',
-            '/app-4.js?v=2.19.0&b=2239',
-            '/clock-notify-engine.js?v=2.19.0&b=2239',
-            '/firebase-boot.js?v=2.19.0&b=2239'
+            '/app-1.js?v=2.19.0&b=2240',
+            '/app-2.js?v=2.19.0&b=2240',
+            '/app-3.js?v=2.19.0&b=2240',
+            '/app-4.js?v=2.19.0&b=2240',
+            '/clock-notify-engine.js?v=2.19.0&b=2240',
+            '/firebase-boot.js?v=2.19.0&b=2240'
         ];
         await Promise.allSettled(coreUrls.map(function (u) {
             return fetch(u, { cache: 'no-cache' }).then(function (resp) {
