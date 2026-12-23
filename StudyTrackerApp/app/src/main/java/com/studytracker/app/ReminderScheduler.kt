@@ -131,7 +131,7 @@ object ReminderScheduler {
                 putExtra(EXTRA_TONE_SOURCE, r.toneSource)
             }
             val pi = pendingIntent(ctx, intent, requestCode(r.id), true) ?: return false
-            setAlarmRaw(ctx, at, pi, useAlarmClock = (r.level >= 3))
+            setAlarmRaw(ctx, at, pi, useAlarmClock = true)
         } catch (e: Exception) {
             false
         }
@@ -165,7 +165,7 @@ object ReminderScheduler {
                 putExtra(EXTRA_TONE_SOURCE, toneSource)
             }
             val pi = pendingIntent(app, intent, requestCode(id + "_snooze_" + mins), true) ?: return
-            setAlarmRaw(app, at, pi)
+            setAlarmRaw(app, at, pi, useAlarmClock = true)
         } catch (e: Exception) {
             // ignore
         }

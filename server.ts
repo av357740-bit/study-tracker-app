@@ -9522,14 +9522,20 @@ app.post('/api/auth/sync-key', async (req, res) => {
     }
 
     const snap = await firestoreRestGetDoc('users_auth', uid, 4000);
+    const resolvedEmail = String(verified.email || email || (snap.data && snap.data.email) || '').trim().toLowerCase();
     let syncKey = snap.exists && snap.data && snap.data.syncKey ? String(snap.data.syncKey) : '';
-    if (!syncKey) {
-      syncKey = validKey(localKey) ? localKey : ('user_' + crypto.randomBytes(18).toString('base64url'));
+    if (resolvedEmail) {
+      const detUid = resolveDeterministicUserIdForEmailV217(resolvedEmail, syncKey || localKey);
+      syncKey = resolveCanonicalLinkedUserId(detUid || syncKey || localKey);
+    } else if (!syncKey) {
+      syncKey = validKey(localKey) ? resolveCanonicalLinkedUserId(localKey) : ('user_' + crypto.randomBytes(18).toString('base64url'));
+    } else {
+      syncKey = resolveCanonicalLinkedUserId(syncKey);
     }
     await firestoreRestSetDoc('users_auth', uid, {
-      uid, email: email || (snap.data && snap.data.email) || '', syncKey, updatedAt: Date.now()
+      uid, email: resolvedEmail, syncKey, updatedAt: Date.now()
     }, 4000);
-    return res.json({ success: true, syncKey, uid });
+    return res.json({ success: true, syncKey, uid, email: resolvedEmail });
   } catch (err: any) {
     if (!res.headersSent) return res.status(500).json({ success: false, error: err?.message || String(err) });
   }
@@ -11670,7 +11676,7 @@ async function persistCompactRevocationIndexV223(): Promise<boolean> {
 async function hydrateCompactRevocationIndexV223(force = false): Promise<void> {
   if (typeof firestoreRestGetDoc !== 'function') return;
   const now = Date.now();
-  if (!force && (now - lastRevocationIndexSyncAtV223) < 45000) return;
+  if (!force && (now - lastRevocationIndexSyncAtV223) < 5000) return;
   lastRevocationIndexSyncAtV223 = now;
   try {
     const snap = await firestoreRestGetDoc('users', 'v308_mcp_revocation_index', 2500).catch(() => ({ exists: false, data: null }));
@@ -12602,8 +12608,8 @@ app.post(['/oauth/token', '/token', '/api/mcp/oauth/token', '/mcp/oauth/token'],
         return res.status(401).json({ error: 'invalid_grant', errorCode: 'INVALID_CREDENTIALS', error_description: '401 Unauthorized: Refresh token is missing.' });
       }
 
-      // Sync compact revocation index first so terminated connections are ALWAYS blocked with 401
-      await hydrateCompactRevocationIndexV223(false).catch(() => {});
+      // Sync compact revocation index freshly so terminated connections are ALWAYS blocked permanently with 401
+      await hydrateCompactRevocationIndexV223(true).catch(() => {});
 
       if (aiKeysStore.revokedKeyHashes?.[refHash]) {
         recordMcpHandshakeDiagV309({ stage: 'oauth_token', outcome: 'error', statusCode: 401, errorCode: 'KEY_REVOKED', reason: 'Refresh token permanently revoked by user', origin: diagOrigin, hostHeader: diagHost, clientId });
@@ -19796,6 +19802,11 @@ function sweepInactiveAiConnectionsV239(nowMs = Date.now(), targetUserId?: strin
       });
       terminatedIds.push(k.id);
     }
+  }
+  if (terminatedIds.length > 0) {
+    saveAiKeysStore(true);
+    void persistCompactRevocationIndexV223().catch(() => false);
+    void persistAiKeysStoreToCloudNowV301().catch(() => false);
   }
   return { terminatedCount: terminatedIds.length, terminatedIds };
 }
@@ -31386,7 +31397,7 @@ app.post(['/api/mcp', '/api/mcp/sse', '/mcp', '/mcp/sse', '/sse', '/messages', '
 
     let negotiatedHttpProto = requestedProto;
     // v2.19.0: Mandatory FIRST-STEP Govt/Private separation + Full 5-Tab Official Clock + Study Alerts & Class Schedules (7-day & 14-day cycle) + Dual-Sector Career rules
-    const MCP_SERVER_INSTRUCTIONS_V229 = 'Study Tracker v2.19.0 MCP server for personal study routine (7-Day Weekly + 14-Day Routine Cycle), daily tasks, subjects, chapters, 5-Tab Official Clock (manage_clock_alarms, manage_clock_reminders, manage_clock_timers, manage_clock_stopwatch, manage_clock_settings — full view/add/edit/toggle/skip_next/delete), separate Study Alerts & Class Schedules (manage_classmate_reminders — with master_toggle & 14-day cycle), and strictly isolated Dual-Sector Career tracking. MANDATORY FIRST-STEP CAREER RULE: Whenever you inspect or update Career/Jobs/Recruitments, ALWAYS follow the user\'s System Instructions ("🤖 AI Instructions" note via get_ai_instructions + live Kabir Eligibility without saving personal info to AI memory) AND call separate_govt_private_recruitments(action="fix") first if sectors were mixed. STRICT SECTOR ROUTING (ZERO MIXING): Put Government Jobs + Entrance/Degree forms (SSC, Railway, Police, D.El.Ed, B.Ed, CTET, ITI, Polytechnic) ONLY in Government Jobs via add_upcoming_exam_form / manage_exams_and_ai_updates (jobSector="govt"). Put Private Company Jobs / Corporate Apprenticeships / Private Skill Programs ONLY in Private Jobs via add_private_job / manage_private_jobs (jobSector="private") with mandatory Salary/CTC and authentic official company career URLs. IMPORTANT CLOCK RULE: Never confuse Official Clock with Study Alerts & Class Schedules, and NEVER fall back to Android system clock — always use Study Tracker MCP Clock/Alert tools directly. For any career/job/entrance search, call check_job_aggregator_urls across ALL subfolders of "🤖 AI Instructions" AND search broader authentic portals across the web. Always include Salary/Pay Scale/CTC, keep Govt & Private strictly isolated, never re-add Rejected entries, and never add fee-charging private scams.';
+    const MCP_SERVER_INSTRUCTIONS_V229 = 'RULE #0 (MANDATORY FIRST STEP ON EVERY SESSION): Before adding, editing, deleting, or recommending ANY task, exam, recruitment, job, clock item, alarm, or study alert, ALWAYS call get_ai_instructions FIRST and follow every user instruction returned verbatim (never guess, never skip instructions, always verify the result after editing, and log your work with log_ai_activity). REMINDER vs ALARM RULE: Reminders ring ONLY ONCE; Alarms loop normally like a phone alarm. Study Tracker v2.19.0 MCP server for personal study routine (7-Day Weekly + 14-Day Routine Cycle), daily tasks, subjects, chapters, 5-Tab Official Clock (manage_clock_alarms, manage_clock_reminders, manage_clock_timers, manage_clock_stopwatch, manage_clock_settings — full view/add/edit/toggle/skip_next/delete), separate Study Alerts & Class Schedules (manage_classmate_reminders — with master_toggle & 14-day cycle), and strictly isolated Dual-Sector Career tracking. MANDATORY FIRST-STEP CAREER RULE: Whenever you inspect or update Career/Jobs/Recruitments, ALWAYS follow the user\'s System Instructions ("🤖 AI Instructions" note via get_ai_instructions + live Kabir Eligibility without saving personal info to AI memory) AND call separate_govt_private_recruitments(action="fix") first if sectors were mixed. STRICT SECTOR ROUTING (ZERO MIXING): Put Government Jobs + Entrance/Degree forms (SSC, Railway, Police, D.El.Ed, B.Ed, CTET, ITI, Polytechnic) ONLY in Government Jobs via add_upcoming_exam_form / manage_exams_and_ai_updates (jobSector="govt"). Put Private Company Jobs / Corporate Apprenticeships / Private Skill Programs ONLY in Private Jobs via add_private_job / manage_private_jobs (jobSector="private") with mandatory Salary/CTC and authentic official company career URLs. IMPORTANT CLOCK RULE: Never confuse Official Clock with Study Alerts & Class Schedules, and NEVER fall back to Android system clock — always use Study Tracker MCP Clock/Alert tools directly. For any career/job/entrance search, call check_job_aggregator_urls across ALL subfolders of "🤖 AI Instructions" AND search broader authentic portals across the web. Always include Salary/Pay Scale/CTC, keep Govt & Private strictly isolated, never re-add Rejected entries, and never add fee-charging private scams.';
 
     const writeFinalHttpRpc = (payload: any, httpStatusCode = 200) => {
       if (res.headersSent) return;
@@ -32705,6 +32716,7 @@ app.post('/api/mcp-connection/terminate', async (req, res) => {
     });
     await Promise.all([
       persistRegistry(code).catch(() => {}),
+      persistCompactRevocationIndexV223().catch(() => false),
       persistAiKeysStoreToCloudNowV301().catch(() => {})
     ]);
     logActivity('App', 'terminate', { headers: {}, __code: code }, (v270Term.revokedCount + legacyRemoved) + ' connection(s)');

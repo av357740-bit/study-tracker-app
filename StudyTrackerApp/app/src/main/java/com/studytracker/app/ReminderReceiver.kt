@@ -5,12 +5,13 @@ import android.content.Context
 import android.content.Intent
 
 /**
- * Fires when a ClassMate alarm goes off (with the app closed, over the lock
- * screen where the platform allows it).
+ * Fires when a Study Tracker Reminder, Official Clock Alarm, or Study Timer goes off.
  *
- * It shows the alarm notification and then schedules the repeating reminder
- * again. Everything is wrapped in try/catch - a failure here must never crash
- * the app.
+ * Behavior:
+ *  - Official Clock Alarms, Study Timers, and Level-3 alarms -> ring like a real alarm
+ *    (looping sound, full-screen over lock screen, stopped by Dismiss / Snooze / side button).
+ *  - Reminders (Level 1-2, clock reminders, Study Alerts) -> single crisp ONE-TIME chime
+ *    with auto-dismiss notification (never loops forever, never plays double audio!).
  */
 class ReminderReceiver : BroadcastReceiver() {
 
@@ -23,56 +24,78 @@ class ReminderReceiver : BroadcastReceiver() {
             val id = intent?.getStringExtra(ReminderScheduler.EXTRA_ID).orEmpty()
                 .ifBlank { ReminderScheduler.TEST_ID }
             val title = intent?.getStringExtra(ReminderScheduler.EXTRA_TITLE).orEmpty()
-                .ifBlank { "ClassMate reminder" }
+                .ifBlank { "Study Tracker Reminder" }
             val time = intent?.getStringExtra(ReminderScheduler.EXTRA_TIME).orEmpty()
             val notes = intent?.getStringExtra(ReminderScheduler.EXTRA_NOTES).orEmpty()
             val level = try {
                 intent?.getIntExtra(ReminderScheduler.EXTRA_LEVEL, 2) ?: 2
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 2
             }
             val toneUri = intent?.getStringExtra(ReminderScheduler.EXTRA_TONE_URI).orEmpty()
             val toneSource = intent?.getStringExtra(ReminderScheduler.EXTRA_TONE_SOURCE).orEmpty()
             val cmSettings = try {
                 ClassMate.settings(WidgetData.study(app))
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 ClassMateSettings()
             }
             val snoozeDefault = cmSettings.defaultSnooze
             val isTest = id == ReminderScheduler.TEST_ID
-            val isOfficialClock = id.startsWith("clock_") || id.startsWith("clk_") || id == ReminderScheduler.TIMER_ID
+            val isTimer = id == ReminderScheduler.TIMER_ID || id.startsWith("tmr_")
+            val isOfficialClock = id.startsWith("clock_") || id.startsWith("clk_") || isTimer
 
-            // v2.19.0: Respect Study Alerts & Class Schedules Top Master Toggle strictly on Android!
-            // If Master Switch is OFF, suppress any queued Study Alert broadcast (Official Clock & Test alarms still ring).
+            // Respect Study Alerts & Class Schedules Master Toggle strictly —
+            // never silence Official Clock Alarms, Clock Reminders, Study Timers, or Test Alarms!
             if (!isTest && !isOfficialClock && !cmSettings.masterEnabled) {
                 try { ReminderScheduler.reschedule(app) } catch (_: Exception) {}
                 return
             }
 
-            // 1. ring: full-screen, high-priority notification with actions + custom per-item audio
+            // Strictly separate real Alarms (looping) from Reminders (one-shot chime only!)
+            val isAlarm = isTest || isTimer || id.startsWith("clock_alarm_") || id.startsWith("clk_alarm_") || level >= 3
+            val hasCustomTone = toneUri.isNotBlank() && (toneSource == "android_mp3" || toneSource == "android_ringtone" || toneUri != "default")
+
+            // 1. Show notification (mute channel sound when AlarmAudioPlayer handles audio to avoid double overlap!)
+            val useCustomPlayer = hasCustomTone || isAlarm
             try {
-                AlarmNotifier.show(app, id, title, time, notes, level, snoozeDefault, toneUri, toneSource)
-            } catch (e: Exception) {
-            }
-            try {
-                if (toneUri.isNotBlank() || level >= 3) {
-                    AlarmAudioPlayer.play(app, toneUri, toneSource, loop = level >= 3)
-                }
-            } catch (_: Exception) {
+                AlarmNotifier.show(
+                    ctx = app,
+                    id = id,
+                    title = title,
+                    time = time,
+                    notes = notes,
+                    level = level,
+                    snoozeDefault = snoozeDefault,
+                    toneUri = toneUri,
+                    toneSource = toneSource,
+                    isAlarm = isAlarm,
+                    muteChannelSound = useCustomPlayer
+                )
+            } catch (_: Exception) {}
+
+            // 2. Audio playback: Alarms loop until stopped; Reminders play ONLY ONCE (max 10s)!
+            if (useCustomPlayer) {
+                try {
+                    AlarmAudioPlayer.play(
+                        ctx = app,
+                        toneUri = toneUri,
+                        toneSource = toneSource,
+                        loop = isAlarm,
+                        maxDurationMs = if (isAlarm) 5 * 60 * 1000L else 10_000L
+                    )
+                } catch (_: Exception) {}
             }
 
-            // 2. repeating reminders & official clock alarms: put the next occurrence back on the queue.
+            // 3. Repeating reminders & official clock alarms: schedule the next occurrence right away!
             try {
-                val isTest = id == ReminderScheduler.TEST_ID
                 val isSnooze = intent?.hasExtra(ReminderScheduler.EXTRA_MINUTES) == true
                 if (!isTest && !isSnooze) {
                     ReminderScheduler.reschedule(app)
                     SmartNotificationEngine.scheduleClockItems(app)
                 }
-            } catch (e: Exception) {
-            }
-        } catch (e: Exception) {
-            // absolutely nothing here may crash the app
+            } catch (_: Exception) {}
+        } catch (_: Exception) {
+            // never crash on broadcast receive
         }
     }
 }

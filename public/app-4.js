@@ -1053,6 +1053,13 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                     user.syncKey = serverCanonUid;
                                     user.userId = serverCanonUid;
                                     localStorage.setItem('study_tracker_mcp_user_id', resolvedSyncKey);
+                                    try {
+                                        const storedAuth = JSON.parse(localStorage.getItem('study_tracker_auth_user') || 'null') || {};
+                                        storedAuth.syncKey = serverCanonUid;
+                                        storedAuth.userId = serverCanonUid;
+                                        storedAuth.uid = storedAuth.uid || serverCanonUid;
+                                        localStorage.setItem('study_tracker_auth_user', JSON.stringify(storedAuth));
+                                    } catch (_) { /* storage unavailable */ }
                                     mcpUserId = resolvedSyncKey;
                                 }
                                 serverQuotaFallback = Boolean(dataJson && (dataJson.quotaLimited || dataJson.source === 'quota-limited-fallback' || dataJson.source === 'auto-initialized'));

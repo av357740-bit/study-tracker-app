@@ -13,66 +13,122 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 
 /**
- * Builds and shows the ClassMate alarm notification.
- *
- * The notification is high priority and uses a full-screen intent, so on a phone
- * that allows it the alarm screen appears over the lock screen with the app
- * closed. Snooze (5 / 10 / 15 / 30 minutes) and Dismiss are always available as
- * notification actions, even when the full-screen screen is not allowed.
+ * Builds and posts Study Tracker notifications with strict separation between:
+ *  - ALARMS (channel: classmate_reminders): loops like a real phone alarm (FLAG_INSISTENT,
+ *    ongoing, full-screen over lock screen, stopped by Dismiss / Snooze / Volume / Power button).
+ *  - REMINDERS (channel: study_reminder_oneshot): rings/chimes ONLY ONCE (no FLAG_INSISTENT,
+ *    auto-cancel, single crisp message).
+ *  - CUSTOM TONE (channel: study_custom_tone_silent): silent notification channel so when
+ *    AlarmAudioPlayer plays a user MP3/ringtone, two sounds NEVER overlap!
  */
 object AlarmNotifier {
 
     const val CHANNEL_ID = "classmate_reminders"
-    const val CHANNEL_NAME = "ClassMate reminders"
-    const val CHANNEL_DESC = "Rings for your ClassMate reminders, even when the app is closed."
+    const val CHANNEL_NAME = "Alarms (Looping)"
+    const val CHANNEL_DESC = "Rings like a phone alarm until dismissed, snoozed, or side button is pressed."
 
-    /** Creates the notification channel. Safe to call any number of times. */
+    const val REMINDER_CHANNEL_ID = "study_reminder_oneshot"
+    const val REMINDER_CHANNEL_NAME = "Reminders (One-Time)"
+    const val REMINDER_CHANNEL_DESC = "Plays once as a crisp reminder notification without looping."
+
+    const val SILENT_CHANNEL_ID = "study_custom_tone_silent"
+    const val SILENT_CHANNEL_NAME = "Custom Tone Alerts"
+    const val SILENT_CHANNEL_DESC = "Visual alert used when a custom MP3 or ringtone plays directly."
+
+    /** Creates all notification channels safely. Safe to call any number of times. */
     fun ensureChannel(ctx: Context) {
         try {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
             val mgr = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-            if (mgr.getNotificationChannel(CHANNEL_ID) != null) return
-            val channel = NotificationChannel(
-                CHANNEL_ID,
-                CHANNEL_NAME,
-                NotificationManager.IMPORTANCE_HIGH
-            )
-            channel.description = CHANNEL_DESC
-            channel.enableVibration(true)
-            channel.vibrationPattern = longArrayOf(0, 600, 400, 600, 400, 600)
-            channel.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-            channel.setShowBadge(true)
-            try {
-                val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                    ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-                if (sound != null) {
-                    val attrs = AudioAttributes.Builder()
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .setUsage(AudioAttributes.USAGE_ALARM)
-                        .build()
-                    channel.setSound(sound, attrs)
+
+            // 1. Alarm channel (looping alarm stream)
+            if (mgr.getNotificationChannel(CHANNEL_ID) == null) {
+                val alarmCh = NotificationChannel(
+                    CHANNEL_ID,
+                    CHANNEL_NAME,
+                    NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = CHANNEL_DESC
+                    enableVibration(true)
+                    vibrationPattern = longArrayOf(0, 600, 400, 600, 400, 600)
+                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                    setShowBadge(true)
+                    try {
+                        val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                        if (sound != null) {
+                            val attrs = AudioAttributes.Builder()
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                .setUsage(AudioAttributes.USAGE_ALARM)
+                                .build()
+                            setSound(sound, attrs)
+                        }
+                    } catch (_: Exception) {}
                 }
-            } catch (e: Exception) {
-                // no ringtone available - the channel keeps the system default
+                mgr.createNotificationChannel(alarmCh)
             }
-            mgr.createNotificationChannel(channel)
-        } catch (e: Exception) {
+
+            // 2. One-shot Reminder channel (plays ONLY ONCE on notification stream)
+            if (mgr.getNotificationChannel(REMINDER_CHANNEL_ID) == null) {
+                val remCh = NotificationChannel(
+                    REMINDER_CHANNEL_ID,
+                    REMINDER_CHANNEL_NAME,
+                    NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = REMINDER_CHANNEL_DESC
+                    enableVibration(true)
+                    vibrationPattern = longArrayOf(0, 220, 140, 220)
+                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                    setShowBadge(true)
+                    try {
+                        val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                        if (sound != null) {
+                            val attrs = AudioAttributes.Builder()
+                                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
+                                .build()
+                            setSound(sound, attrs)
+                        }
+                    } catch (_: Exception) {}
+                }
+                mgr.createNotificationChannel(remCh)
+            }
+
+            // 3. Silent visual channel (used when AlarmAudioPlayer handles custom audio — zero double-sound!)
+            if (mgr.getNotificationChannel(SILENT_CHANNEL_ID) == null) {
+                val silentCh = NotificationChannel(
+                    SILENT_CHANNEL_ID,
+                    SILENT_CHANNEL_NAME,
+                    NotificationManager.IMPORTANCE_HIGH
+                ).apply {
+                    description = SILENT_CHANNEL_DESC
+                    enableVibration(true)
+                    vibrationPattern = longArrayOf(0, 400, 250, 400)
+                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                    setShowBadge(true)
+                    setSound(null, null)
+                }
+                mgr.createNotificationChannel(silentCh)
+            }
+        } catch (_: Exception) {
             // never crash because a channel could not be created
         }
     }
 
-    /** A stable notification id for one reminder. */
+    /** A stable notification id for one reminder/alarm. */
     fun notificationId(id: String): Int {
         return try {
             val h = id.hashCode() and 0x0FFFFFFF
             if (h == 0) 4201 else h
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             4201
         }
     }
 
     /**
-     * Shows the alarm. Returns true when the notification was posted.
+     * Posts either a looping Alarm (when [isAlarm] = true) or a one-shot Reminder
+     * (when [isAlarm] = false). When [muteChannelSound] = true, the silent channel is
+     * used so AlarmAudioPlayer can play a custom tone without double overlapping audio.
      */
     fun show(
         ctx: Context,
@@ -83,13 +139,21 @@ object AlarmNotifier {
         level: Int,
         snoozeDefault: Int,
         toneUri: String = "",
-        toneSource: String = "builtin"
+        toneSource: String = "builtin",
+        isAlarm: Boolean = (level >= 3 || id.startsWith("clock_alarm_") || id.startsWith("clk_alarm_") || id.startsWith("tmr_") || id == ReminderScheduler.TIMER_ID || id == ReminderScheduler.TEST_ID),
+        muteChannelSound: Boolean = false
     ): Boolean {
         return try {
             ensureChannel(ctx)
             val app = ctx.applicationContext
 
-            // Where a tap on the notification goes: the full alarm screen.
+            val channelId = when {
+                muteChannelSound -> SILENT_CHANNEL_ID
+                isAlarm -> CHANNEL_ID
+                else -> REMINDER_CHANNEL_ID
+            }
+
+            // Full-screen alarm screen intent (used for alarms; regular tap opens it or app for reminders)
             val fullIntent = Intent(app, AlarmActivity::class.java).apply {
                 addFlags(
                     Intent.FLAG_ACTIVITY_NEW_TASK or
@@ -109,60 +173,76 @@ object AlarmNotifier {
                 app, notificationId(id), fullIntent, piFlags()
             )
 
-            val builder = NotificationCompat.Builder(app, CHANNEL_ID)
+            val builder = NotificationCompat.Builder(app, channelId)
                 .setSmallIcon(R.drawable.ic_ring_on)
                 .setContentTitle(title)
-                .setContentText(bodyText(time, notes))
-                .setStyle(NotificationCompat.BigTextStyle().bigText(bodyText(time, notes)))
+                .setContentText(bodyText(time, notes, isAlarm))
+                .setStyle(NotificationCompat.BigTextStyle().bigText(bodyText(time, notes, isAlarm)))
                 .setPriority(NotificationCompat.PRIORITY_MAX)
-                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setCategory(if (isAlarm) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_REMINDER)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                .setAutoCancel(false)
-                .setOngoing(true)
+                .setAutoCancel(!isAlarm)
+                .setOngoing(isAlarm)
                 .setWhen(System.currentTimeMillis())
                 .setShowWhen(true)
-                .setOnlyAlertOnce(false)
+                .setOnlyAlertOnce(!isAlarm)
                 .setContentIntent(fullPi)
-                .setFullScreenIntent(fullPi, true)
 
-            // Snooze choices: 5 / 10 / 15 / 30 minutes, plus Dismiss.
-            for (minutes in intArrayOf(5, 10, 15, 30)) {
+            if (isAlarm) {
+                builder.setFullScreenIntent(fullPi, true)
+                for (minutes in intArrayOf(5, 10, 15, 30)) {
+                    builder.addAction(
+                        0,
+                        "Snooze $minutes min",
+                        actionPendingIntent(app, ReminderScheduler.ACTION_SNOOZE, id, title, time, notes, level, minutes, toneUri, toneSource)
+                    )
+                }
                 builder.addAction(
                     0,
-                    "Snooze $minutes min",
-                    actionPendingIntent(app, ReminderScheduler.ACTION_SNOOZE, id, title, time, notes, level, minutes, toneUri, toneSource)
+                    "Dismiss",
+                    actionPendingIntent(app, ReminderScheduler.ACTION_DISMISS, id, title, time, notes, level, 0, toneUri, toneSource)
+                )
+            } else {
+                // One-shot reminder: clean single Snooze + Done actions
+                builder.addAction(
+                    0,
+                    "Snooze ${snoozeDefault.coerceIn(5, 60)} min",
+                    actionPendingIntent(app, ReminderScheduler.ACTION_SNOOZE, id, title, time, notes, level, snoozeDefault.coerceIn(5, 60), toneUri, toneSource)
+                )
+                builder.addAction(
+                    0,
+                    "Done",
+                    actionPendingIntent(app, ReminderScheduler.ACTION_DISMISS, id, title, time, notes, level, 0, toneUri, toneSource)
                 )
             }
-            builder.addAction(
-                0,
-                "Dismiss",
-                actionPendingIntent(app, ReminderScheduler.ACTION_DISMISS, id, title, time, notes, level, 0, toneUri, toneSource)
-            )
 
             val notification = builder.build()
-            notification.flags = notification.flags or Notification.FLAG_INSISTENT
+            if (isAlarm && !muteChannelSound) {
+                // Only true alarms loop insistently until dismissed/snoozed/side-button pressed!
+                notification.flags = notification.flags or Notification.FLAG_INSISTENT
+            }
 
             val mgr = NotificationManagerCompat.from(app)
             if (!mgr.areNotificationsEnabled()) return false
             mgr.notify(notificationId(id), notification)
             true
-        } catch (e: Exception) {
-            // a notification problem must never crash the app
+        } catch (_: Exception) {
             false
         }
     }
 
-    /** Removes the alarm notification (used by Dismiss / Snooze). */
+    /** Removes the alarm/reminder notification (used by Dismiss / Snooze / side button). */
     fun cancel(ctx: Context, id: String) {
         try {
             val mgr = NotificationManagerCompat.from(ctx.applicationContext)
             mgr.cancel(notificationId(id))
-        } catch (e: Exception) {
+        } catch (_: Exception) {
         }
     }
 
-    private fun bodyText(time: String, notes: String): String {
-        val head = if (time.isBlank()) "Time to study" else "Reminder at $time"
+    private fun bodyText(time: String, notes: String, isAlarm: Boolean): String {
+        val kind = if (isAlarm) "Alarm" else "Reminder"
+        val head = if (time.isBlank()) "Time to study" else "$kind at $time"
         return if (notes.isBlank()) head else "$head\n$notes"
     }
 
