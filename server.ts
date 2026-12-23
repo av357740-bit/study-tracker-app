@@ -11,6 +11,10 @@ import https from 'https';
 import dns from 'dns';
 import net from 'net';
 import nodemailer from 'nodemailer';
+import { logSoftServerErr, maskSecret, sanitizeString } from './server/logger';
+import { TIMEZONE_IST, getIstDateStr, getIstTimeStr, getIstDateTimeStr } from './server/time';
+import { resolveStaticCandidate, readTextAssetCached } from './server/static-cache';
+import { createBufferedWalWriter } from './server/request-wal';
 
 // ==============================================================================
 // 1. GLOBAL PROCESS RESILIENCE & CRASH GUARDS (Feature 1 & 2)
@@ -26,37 +30,13 @@ process.on('uncaughtException', (err: any) => {
   try { void gracefulShutdown('uncaughtException'); } catch (e) { process.exit(1); }
 });
 
-// Wave 7: Lightweight, zero-spam tracker for formerly-empty server catch blocks (set ST_DEBUG_ERRORS=1 to log live)
-let __stServerSoftErrCount = 0;
-const __stServerSoftErrors: Array<{ t: number; s: string; m: string }> = [];
-function logSoftServerErr(scope: string, err: unknown): void {
-  __stServerSoftErrCount += 1;
-  const msg = err instanceof Error ? err.message.slice(0, 140) : String(err || '').slice(0, 140);
-  if (__stServerSoftErrors.length >= 25) __stServerSoftErrors.shift();
-  __stServerSoftErrors.push({ t: Date.now(), s: scope, m: msg });
-  if (process.env.ST_DEBUG_ERRORS === '1') {
-    console.debug(`[AI Study Tracker][${scope}]`, msg);
-  }
-}
+// logSoftServerErr imported from ./server/logger (Wave 8)
 
 // ==============================================================================
 // 2. TIMEZONE & DATE UTILITIES (Features 3, 4, 5)
 // All dates, daily tasks, countdowns and timestamps normalized to Asia/Kolkata (IST)
 // ==============================================================================
-const TIMEZONE_IST = 'Asia/Kolkata';
-
-function getIstDateStr(offsetDays = 0): string {
-  const d = new Date(Date.now() + offsetDays * 86400000 + 5.5 * 3600000);
-  return d.toISOString().slice(0, 10);
-}
-
-function getIstTimeStr(): string {
-  return new Date().toLocaleTimeString('en-IN', { timeZone: TIMEZONE_IST, hour12: false });
-}
-
-function getIstDateTimeStr(): string {
-  return new Date().toLocaleString('en-IN', { timeZone: TIMEZONE_IST, dateStyle: 'medium', timeStyle: 'short' });
-}
+// TIMEZONE_IST, getIstDateStr, getIstTimeStr, getIstDateTimeStr imported from ./server/time (Wave 8)
 
 // ==============================================================================
 // 2b. EXAM FIELD NORMALIZATION (shared by every exam/form tool)
@@ -1686,16 +1666,7 @@ function normalizeExamInput(input: any): { fields: any; warnings: string[]; empt
 // 3. SENSITIVE DATA MASKING & LOG SANITIZER (Feature 6 & 7)
 // Never leak full auth tokens, API keys, or private sync keys in logs
 // ==============================================================================
-function maskSecret(val: any, visibleChars = 4): string {
-  if (!val || typeof val !== 'string') return '';
-  if (val.length <= visibleChars * 2) return '****';
-  return val.slice(0, visibleChars) + '...' + val.slice(-visibleChars);
-}
-
-function sanitizeString(str: any): string {
-  if (typeof str !== 'string') return '';
-  return str.replace(/<script\b[^<]*(?:(?!<\/script>)<[^<]*)*<\/script>/gi, '').trim();
-}
+// maskSecret, sanitizeString imported from ./server/logger (Wave 8)
 
 // ==============================================================================
 // 4. FIREBASE CONFIGURATION & INITIALIZATION (Feature 8)
@@ -12816,30 +12787,25 @@ app.get('/api/version', (req, res) => {
 });
 
 app.get(['/manifest.json', '/manifest.webmanifest'], (req, res) => {
-  let filePath = path.join(process.cwd(), 'public', 'manifest.json');
-  if (!fs.existsSync(filePath)) filePath = path.join(process.cwd(), 'dist', 'manifest.json');
-  if (!fs.existsSync(filePath)) filePath = path.join(process.cwd(), 'manifest.json');
+  const filePath = resolveStaticCandidate(['manifest.json'], 'manifest.json');
   res.setHeader('Content-Type', 'application/manifest+json; charset=utf-8');
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
-  res.sendFile(filePath);
+  if (filePath) return res.sendFile(filePath);
+  return res.status(404).end();
 });
 
-app.get('/sw.js', (req, res) => {
+app.get('/sw.js', async (req, res) => {
   const filename = path.basename(req.path);
-  let filePath = path.join(process.cwd(), 'public', filename);
-  if (!fs.existsSync(filePath)) filePath = path.join(process.cwd(), 'dist', filename);
-  if (!fs.existsSync(filePath)) filePath = path.join(process.cwd(), filename);
+  const filePath = resolveStaticCandidate([filename], `sw:${filename}`);
   res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
   res.setHeader('Service-Worker-Allowed', '/');
   res.setHeader('Cache-Control', 'no-cache, no-store, must-revalidate');
   res.setHeader('X-Content-Type-Options', 'nosniff');
-  try {
-    if (fs.existsSync(filePath)) {
-      const jsSource = fs.readFileSync(filePath, 'utf8');
-      return res.status(200).send(jsSource);
-    }
-  } catch (_e) { logSoftServerErr('srv', _e); }
+  if (filePath) {
+    const jsSource = await readTextAssetCached(filePath);
+    if (jsSource !== null) return res.status(200).send(jsSource);
+  }
   return res.status(200).send("// service worker placeholder\n");
 });
 
@@ -12861,19 +12827,11 @@ app.get([
   const candidateNames = (reqBase === 'favicon.ico' || reqBase === 'icon.png')
     ? ['favicon.png', 'icon-192.png', 'icon-128.png']
     : [reqBase, 'icon-192.png', 'favicon.png'];
-  let filePath = '';
-  for (const name of candidateNames) {
-    const pDist = path.join(process.cwd(), 'dist', name);
-    const pPub = path.join(process.cwd(), 'public', name);
-    const pRoot = path.join(process.cwd(), name);
-    if (fs.existsSync(pPub)) { filePath = pPub; break; }
-    if (fs.existsSync(pDist)) { filePath = pDist; break; }
-    if (fs.existsSync(pRoot)) { filePath = pRoot; break; }
-  }
+  const filePath = resolveStaticCandidate(candidateNames, `icon:${reqBase}`);
   res.setHeader('Access-Control-Allow-Origin', '*');
   res.setHeader('Content-Type', 'image/png');
   res.setHeader('Cache-Control', 'public, max-age=86400');
-  if (filePath && fs.existsSync(filePath)) {
+  if (filePath) {
     return res.sendFile(filePath);
   }
   if (icon128Base64) {
@@ -34958,6 +34916,7 @@ async function runPhase2OrderedMigrationV290(userId: string, inputStudyData?: an
 //    PERMANENT BOOKMARK SHIELD & RESTART-PERSISTENT REQUEST LOGS ENGINE
 // ==============================================================================
 const REQUEST_LOGS_WAL_FILE = path.join(DATA_DIR, 'request_logs_wal.jsonl');
+const requestLogWalWriter = createBufferedWalWriter(DATA_DIR, REQUEST_LOGS_WAL_FILE);
 const NIGHTLY_COUNTS_LOG_FILE = path.join(DATA_DIR, 'nightly_snapshot_counts_log.json');
 const DEPLOY_SAFETY_STATE_FILE = path.join(DATA_DIR, 'deploy_safety_state.json');
 const BOOKMARK_SHIELD_BASELINE_FILE = path.join(DATA_DIR, 'bookmark_shield_baselines.json');
@@ -35192,9 +35151,8 @@ function recordNightlySnapshotCountsLogV291(userId: string, backupId: string, co
 function appendRequestLogWalAndCloudV291(logEntry: any): void {
   if (!logEntry) return;
   try {
-    if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
-    fs.appendFileSync(REQUEST_LOGS_WAL_FILE, JSON.stringify(logEntry) + '\n', 'utf8');
-  } catch (_e) { logSoftServerErr('srv', _e); }
+    requestLogWalWriter.enqueue(JSON.stringify(logEntry));
+  } catch (_e) { logSoftServerErr('wal-enqueue', _e); }
   // Section A3 & B8 Quota Fix: Do NOT write 3 Firestore documents on every single MCP tool request!
   // Request logs are durably persisted in local WAL (.data/v291_request_logs.wal.jsonl).
 }
@@ -37676,6 +37634,7 @@ async function gracefulShutdown(signal: string) {
   console.log(`[Shutdown] ${signal} received. Exporting WAL snapshot and waiting for ${inFlight} in-flight request(s)...`);
   const deadline = Date.now() + 8000;
   try { exportWalAndLiveSnapshotToDiskV305(KABIR_OWNER_USER_ID); } catch (_e) { logSoftServerErr('srv', _e); }
+  try { await requestLogWalWriter.flush(); } catch (_e) { logSoftServerErr('wal-shutdown', _e); }
   try { await flushDurablePendingWrites('shutdown'); } catch (_e) { logSoftServerErr('srv', _e); }
   while (inFlight > 0 && Date.now() < deadline) { await sleepMs(200); }
   for (const [sid, sres] of Array.from(sseSessions.entries())) { try { sres.end(); } catch (e) {} sseSessions.delete(sid); }
@@ -37965,10 +37924,10 @@ async function startApp() {
       }
       // Guard against stale browser/SW requests to legacy ?html-proxy&index=N.js virtual modules after server restarts
       if (reqUrl.includes('html-proxy')) {
-        const bootPath = path.join(process.cwd(), 'public', 'firebase-boot.js');
+        const bootPath = resolveStaticCandidate(['firebase-boot.js'], 'boot:firebase-boot.js');
         res.setHeader('Content-Type', 'application/javascript; charset=utf-8');
         res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
-        if ((reqUrl.includes('index=0') || !/index=[1-9]/.test(reqUrl)) && fs.existsSync(bootPath)) {
+        if ((reqUrl.includes('index=0') || !/index=[1-9]/.test(reqUrl)) && bootPath) {
           return res.status(200).sendFile(bootPath);
         }
         return res.status(200).send('/* stale html-proxy skipped */');
@@ -37981,8 +37940,8 @@ async function startApp() {
       }
       // Serve public assets & index.html instantaneously while Vite finishes cold-booting in background
       return staticPublicFallback(req, res, () => {
-        const indexPath = path.join(process.cwd(), 'index.html');
-        if (fs.existsSync(indexPath)) {
+        const indexPath = resolveStaticCandidate(['index.html'], 'spa:index.html');
+        if (indexPath) {
           res.setHeader('Cache-Control', 'no-store, no-cache, must-revalidate, max-age=0');
           return res.sendFile(indexPath);
         }

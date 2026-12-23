@@ -168,3 +168,13 @@
   - **Server (`227`):** `server.ts` में `logSoftServerErr` (`ST_DEBUG_ERRORS=1` पर कंसोल लॉग)।
   - **Android Kotlin (`154` / 18 फ़ाइलें):** नया `SafeLog.kt` (30-सेकंड थ्रॉटल वाला सुरक्षित `Log.w` लॉगर)।
 - **कैश बस्ट:** `b=2241 → b=2242` (`0` पुराने टैग)।
+
+### Wave 8 (`v2.19.0` — `server.ts` का पहला मॉड्यूलर विभाजन `server/*.ts` + हॉट-पाथ सिंक्रोनस डिस्क I/O समाप्ति)
+- **4 नए साफ़ `server/` मॉड्यूल बनाए गए (`esbuild` से ऑटो-बंडल्ड, शून्य अतिरिक्त निर्भरता):**
+  - `server/logger.ts`: `logSoftServerErr`, `getServerSoftErrStats`, `maskSecret`, `sanitizeString`।
+  - `server/time.ts`: `TIMEZONE_IST`, `getIstDateStr`, `getIstTimeStr`, `getIstDateTimeStr`।
+  - `server/static-cache.ts`: `resolveStaticCandidate` + `readTextAssetCached` (10s `mtime` TTL इन-मेमोरी कैश)।
+  - `server/request-wal.ts`: `createBufferedWalWriter` (async बैच WAL राइटर — हर 1.5s या 20 लाइन पर नॉन-ब्लॉकिंग `fs.promises.appendFile`, शटडाउन पर `flush()`!)।
+- **हॉट-पाथ सिंक्रोनस डिस्क I/O घटा (`86 → 71`, `-15` ब्लॉकिंग कॉल खत्म!):** `/manifest.json`, `/sw.js`, सभी आइकन रूट्स, `html-proxy`/SPA फ़ॉलबैक और हर रिक्वेस्ट पर चलने वाला `appendFileSync` अब कैश्ड/async हैं।
+- **लाइव सर्वर स्मोक टेस्ट (`PORT=39888`):** `/api/version` (`200`), `/manifest.json` (`200`), `/sw.js` (`200`), `/icon-192.png` (`200`), `POST /api/dev/keys/create` बिना Auth (`401`)।
+- **सत्यापन:** `tsc --noEmit` (`0`), `npm run build` PASS, `lint-ui` (`0 failed, 1 warning`), `contract-test` (`68/68`), `unit.test` (`16/16`)।
