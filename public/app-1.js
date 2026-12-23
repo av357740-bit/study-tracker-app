@@ -661,11 +661,9 @@ window.prewarmOfflinePwaCacheV273 = async function () {
             }).catch(function () { /* ignore offline fetch */ });
         }));
         const cdnUrls = [
-            'https://cdn.tailwindcss.com',
             'https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js',
             'https://cdn.jsdelivr.net/npm/lucide@1.50.0/dist/umd/lucide.min.js',
             'https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js',
-            'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',
             'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
             'https://cdn.jsdelivr.net/npm/marked@15.0.7/marked.min.js'
         ];
@@ -680,6 +678,31 @@ window.prewarmOfflinePwaCacheV273 = async function () {
     } catch (_) {
         return false;
     }
+};
+
+// Deduplicated on-demand lazy loader for heavy optional libraries (Sortable, jsPDF, html2canvas, marked)
+window.__stLazyScriptCache = window.__stLazyScriptCache || {};
+window.__stLoadScriptOnce = function (src) {
+    if (!src || typeof document === 'undefined') return Promise.resolve(false);
+    if (window.__stLazyScriptCache[src]) return window.__stLazyScriptCache[src];
+    const p = new Promise(function (resolve) {
+        const existing = document.querySelector('script[src="' + src + '"]');
+        if (existing) {
+            resolve(true);
+            return;
+        }
+        const s = document.createElement('script');
+        s.src = src;
+        s.async = true;
+        s.onload = function () { resolve(true); };
+        s.onerror = function () {
+            delete window.__stLazyScriptCache[src];
+            resolve(false);
+        };
+        (document.head || document.body || document.documentElement).appendChild(s);
+    });
+    window.__stLazyScriptCache[src] = p;
+    return p;
 };
 
 // Section 4: Offline Data Mirror, Instant Boot (<2s), Durable Queue & Auto-Sync on Reconnect

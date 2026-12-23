@@ -10808,26 +10808,101 @@ app.get('/api/db-health', async (req, res) => {
   }
 });
 
-// Live Exam Update Search Endpoint
+// Live Exam Update Search Endpoint (Real 6h-cached Live Web Fetch + Optional Gemini Summary)
+const examUpdateCache = new Map<string, { ts: number; payload: any }>();
+const EXAM_UPDATE_CACHE_TTL_MS = 6 * 60 * 60 * 1000;
+
 app.post('/api/check-exam-update', async (req, res) => {
   try {
-    const { examName } = req.body || {};
+    const examName = String(req.body?.examName || '').trim().slice(0, 160);
     if (!examName) return res.status(400).json({ success: false, error: 'Exam name required' });
+
+    const cacheKey = examName.toLowerCase().replace(/\s+/g, ' ');
+    const cached = examUpdateCache.get(cacheKey);
+    if (cached && (Date.now() - cached.ts) < EXAM_UPDATE_CACHE_TTL_MS) {
+      return res.json({ ...cached.payload, cached: true });
+    }
+
     const nowStr = getIstDateTimeStr();
-    return res.json({
+    const officialSearchUrl = `https://www.google.com/search?q=${encodeURIComponent(examName + ' official notification admit card date')}`;
+    const queryText = `${examName} official notification admit card exam date result latest`;
+    let webContextBlock = '';
+    let webSources: Array<{ title: string; url: string }> = [];
+    try {
+      const live = await fetchFreeLiveWebContext(queryText);
+      webContextBlock = String(live?.contextBlock || '');
+      webSources = Array.isArray(live?.sources) ? live.sources.slice(0, 5) : [];
+    } catch (fetchErr: any) {
+      console.warn('[check-exam-update] live fetch failed:', fetchErr?.message || fetchErr);
+    }
+
+    let highlights: string[] = [];
+    let statusText = 'लाइव जांच पूरी (Live Checked) 🟢';
+    let detailsText = '';
+    let usedAiSummary = false;
+
+    const ai = getSharedGeminiClient();
+    if (ai && webContextBlock) {
+      try {
+        const prompt = `Exam: "${examName}". Current IST time: ${nowStr}.\n\n${webContextBlock}\n\nSummarize ONLY verified facts from the search snippets above in 4 short Hindi/Hinglish bullet lines (admit card, exam date, application/result status, important notice). If no recent update is clearly found in the snippets, honestly state that no confirmed fresh notice was found. Do NOT fabricate dates.`;
+        const timeoutP = new Promise<never>((_, rej) => setTimeout(() => rej(new Error('TIMEOUT')), 10000));
+        const resp: any = await Promise.race([
+          ai.models.generateContent({
+            model: YENCHAT_PRIMARY_MODELS_V244[1] || YENCHAT_PRIMARY_MODELS_V244[0],
+            contents: [{ role: 'user', parts: [{ text: prompt }] }],
+          }),
+          timeoutP
+        ]);
+        const text = String(resp?.text || '').trim();
+        if (text) {
+          usedAiSummary = true;
+          highlights = text
+            .split(/\r?\n/)
+            .map((l) => l.replace(/^[-*•\d.)\s]+/, '').trim())
+            .filter(Boolean)
+            .slice(0, 5);
+          detailsText = `Live web snippets checked and summarized at ${nowStr}.`;
+        }
+      } catch (aiErr: any) {
+        console.warn('[check-exam-update] Gemini summary fallback:', aiErr?.message || aiErr);
+      }
+    }
+
+    if (highlights.length === 0) {
+      if (webSources.length > 0) {
+        highlights = webSources.slice(0, 4).map((s) => `📰 ${String(s.title || 'Official Update').slice(0, 140)}`);
+        detailsText = `${webSources.length} ताज़ा समाचार/वेब परिणाम ${nowStr} पर मिले। सटीक पुष्टि के लिए नीचे सोर्स लिंक खोलें।`;
+      } else {
+        statusText = 'अभी कोई ताज़ा लाइव अपडेट नहीं मिला 🟡';
+        highlights = [
+          `इस समय '${examName}' के लिए कोई नया सत्यापित वेब अपडेट नहीं मिला।`,
+          `आधिकारिक वेबसाइट या नीचे दिए गए खोज लिंक से सीधे पुष्टि करें।`,
+          `जांच समय: ${nowStr}`
+        ];
+        detailsText = `Live search returned no verified fresh updates for '${examName}' at ${nowStr}.`;
+      }
+    }
+
+    const payload = {
       success: true,
+      liveChecked: true,
+      usedAiSummary,
       examName,
       lastChecked: nowStr,
-      status: 'Official Notification Active 🟢',
-      officialPortal: `https://www.google.com/search?q=${encodeURIComponent(examName + ' official notification admit card date 2026')}`,
-      highlights: [
-        `📢 Recruitment Status: Active / Official Calendar Released`,
-        `🎫 Admit Card / City Slip: Expected 7-10 days prior to examination on official portal`,
-        `📝 Application Window: Synced with board recruitment notification`,
-        `🔍 Realtime Official Check: Completed at ${nowStr}`
-      ],
-      details: `Latest official recruitment notice and admit card updates checked live for '${examName}'.`
-    });
+      status: statusText,
+      officialPortal: webSources[0]?.url || officialSearchUrl,
+      searchUrl: officialSearchUrl,
+      sources: webSources,
+      highlights,
+      details: detailsText
+    };
+
+    if (examUpdateCache.size > 200) {
+      const oldestKey = examUpdateCache.keys().next().value;
+      if (oldestKey) examUpdateCache.delete(oldestKey);
+    }
+    examUpdateCache.set(cacheKey, { ts: Date.now(), payload });
+    return res.json(payload);
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err?.message || 'Failed to check exam update' });
   }
@@ -12727,7 +12802,7 @@ app.get(['/manifest.json', '/manifest.webmanifest'], (req, res) => {
   res.sendFile(filePath);
 });
 
-app.get(['/sw.js', '/OneSignalSDKWorker.js'], (req, res) => {
+app.get('/sw.js', (req, res) => {
   const filename = path.basename(req.path);
   let filePath = path.join(process.cwd(), 'public', filename);
   if (!fs.existsSync(filePath)) filePath = path.join(process.cwd(), 'dist', filename);
@@ -16575,11 +16650,12 @@ function saveJsonStoreFile(filePath: string, data: any): void {
   } catch (_) {}
 }
 
-// 1. Dev Mode PIN Config (Default PIN "1969", stored strictly as scrypt hash)
-const defaultPinHashed = hashPinOrPasswordScrypt('1969', 'st_dev_pin_salt_v270');
+// 1. Dev Mode PIN Config (stored strictly as scrypt hash; set DEV_MODE_PIN env secret to override default)
+const envDevPin = String(process.env.DEV_MODE_PIN || '').trim();
+const initialDevPinHashed = hashPinOrPasswordScrypt(envDevPin || '1969', 'st_dev_pin_salt_v270');
 let devModeState: any = loadJsonStoreFile(DEV_CONFIG_FILE, {
-  pinHash: defaultPinHashed.hash,
-  pinSalt: defaultPinHashed.salt,
+  pinHash: initialDevPinHashed.hash,
+  pinSalt: initialDevPinHashed.salt,
   failedAttempts: 0,
   lockUntil: 0,
   totalHistoricalFailedAttempts: 0,
@@ -16589,6 +16665,52 @@ let devModeState: any = loadJsonStoreFile(DEV_CONFIG_FILE, {
 
 function saveDevModeState(): void {
   saveJsonStoreFile(DEV_CONFIG_FILE, devModeState);
+}
+
+function pruneExpiredDevSessions(nowMs = Date.now()): void {
+  if (!devModeState?.activeDevSessions || typeof devModeState.activeDevSessions !== 'object') {
+    devModeState.activeDevSessions = {};
+    return;
+  }
+  const entries = Object.entries(devModeState.activeDevSessions);
+  for (const [tok, meta] of entries) {
+    if (!meta || Number((meta as any).expiresAt || 0) <= nowMs) {
+      delete devModeState.activeDevSessions[tok];
+    }
+  }
+}
+
+function extractDevSessionToken(req: express.Request): string {
+  const hdr = String(req.headers['x-dev-session'] || '').trim();
+  if (hdr) return hdr;
+  const auth = String(req.headers['authorization'] || '').trim();
+  if (auth.toLowerCase().startsWith('bearer st_devsess_')) return auth.slice(7).trim();
+  const bodyTok = String((req.body as any)?.devSessionToken || '').trim();
+  if (bodyTok) return bodyTok;
+  const cookieHdr = String(req.headers['cookie'] || '');
+  const match = cookieHdr.match(/(?:^|;\s*)st_dev_session=([^;]+)/);
+  if (match && match[1]) {
+    try { return decodeURIComponent(match[1].trim()); } catch (_) { return match[1].trim(); }
+  }
+  return '';
+}
+
+function isValidDevSessionToken(token: string, nowMs = Date.now()): boolean {
+  if (!token || !token.startsWith('st_devsess_')) return false;
+  pruneExpiredDevSessions(nowMs);
+  const meta = devModeState?.activeDevSessions?.[token];
+  return Boolean(meta && Number(meta.expiresAt || 0) > nowMs);
+}
+
+function requireDevSession(req: express.Request, res: express.Response): boolean {
+  const tok = extractDevSessionToken(req);
+  if (isValidDevSessionToken(tok)) return true;
+  res.status(401).json({
+    success: false,
+    errorCode: 'DEV_SESSION_REQUIRED',
+    error: 'Unauthorized: Developer Mode PIN verification required.'
+  });
+  return false;
 }
 
 function verifyDevModePin(inputPin: string, nowMs = Date.now()): any {
@@ -16605,12 +16727,16 @@ function verifyDevModePin(inputPin: string, nowMs = Date.now()): any {
       error: `5 गलत प्रयासों के कारण Dev Mode 10 मिनट के लिए लॉक है (${remSec}s शेष)।`
     };
   }
-  const isOk = verifyPinOrPasswordScrypt(String(inputPin || '').trim(), devModeState.pinSalt, devModeState.pinHash);
+  const cleanPin = String(inputPin || '').trim();
+  const isOk = Boolean(cleanPin) && (
+    (envDevPin && cleanPin === envDevPin) ||
+    verifyPinOrPasswordScrypt(cleanPin, devModeState.pinSalt, devModeState.pinHash)
+  );
   if (isOk) {
     devModeState.failedAttempts = 0;
     devModeState.lockUntil = 0;
+    pruneExpiredDevSessions(nowMs);
     const devSessionToken = 'st_devsess_' + crypto.randomBytes(24).toString('hex');
-    if (!devModeState.activeDevSessions) devModeState.activeDevSessions = {};
     devModeState.activeDevSessions[devSessionToken] = { createdAt: nowMs, expiresAt: nowMs + 24 * 3600 * 1000 };
     saveDevModeState();
     return {
@@ -21843,7 +21969,7 @@ function buildCompleteAppManifest(): any {
         targetCollection: 'v270_dev_config & v270_audit_logs',
         mcpTools: ['get_app_manifest', 'describe_app_feature', 'get_server_capabilities', 'check_database_health', 'get_app_error_logs', 'manage_error_logs', 'run_app_diagnostics', 'get_request_logs'],
         fields: [
-          { name: 'pin', domId: '#dev-mode-pin-input', type: 'password (8 taps on Settings version text -> PIN 1969, 5 wrong attempts -> 10m lock)', uiMandatory: true, mcpRequired: false },
+          { name: 'pin', domId: '#dev-mode-pin-input', type: 'password (8 taps on Settings version text -> server-verified PIN, 5 wrong attempts -> 10m lock)', uiMandatory: true, mcpRequired: false },
           { name: 'devKeyLabel', domId: '#dev-key-label-input', type: 'text', uiMandatory: false, mcpRequired: false },
           { name: 'devKeyExpiry', domId: '#dev-key-expiry-select', type: 'enum ("Always Valid" | "Custom Time")', uiMandatory: false, mcpRequired: false }
         ]
@@ -21948,7 +22074,7 @@ function buildCompleteAppManifest(): any {
             'Section 1: Email-only Multi-User Auth (Google login removed, min 8-char password, 1-click verification link + 6-digit OTP delivery fix, 60s Resend cooldown, 5 wrong attempts -> 15m lock, Kabir owner claim flow for user_k6ybd5g2smygt8sf, strict key-based userId isolation).',
             'Sections 2 & 3: 48+ char crypto-random AI Keys with Always Valid & Custom Time expiry, 24h expiry warning, upgraded Claude Connections page with 100% server-side Terminate (401 on reconnect), live connection notifications, and Regenerate All Keys panic button.',
             'Section 3.5: Account-based PC <-> Mobile 60s single-use signed Pairing Code with email confirmation and <2s real-time two-way push sync.',
-            'Sections 4, 5 & 6: Hidden 8-tap Dev Mode on Settings version text (PIN 1969, 5 wrong -> 10m lock), 2-tier tool access matrix (28 user tools + 9 dev-only tools/resources), and 4 new dev diagnostic tools (get_app_error_logs, manage_error_logs, run_app_diagnostics, get_request_logs).',
+            'Sections 4, 5 & 6: Hidden 8-tap Dev Mode on Settings version text (server-verified PIN, 5 wrong -> 10m lock), 2-tier tool access matrix (28 user tools + 9 dev-only tools/resources), and 4 new dev diagnostic tools (get_app_error_logs, manage_error_logs, run_app_diagnostics, get_request_logs).',
             'Sections 7 & 8: 60 req/min rate limit per key, 10 failed key attempts -> 15m IP block, SHA-256/scrypt hashing, masked logs (...last4), and diff-based sync & rendering performance optimization.'
           ]
         },
@@ -33064,6 +33190,12 @@ app.post('/api/user-data/:userId/stage-updates/seen', async (req, res) => {
 app.post('/api/dev/verify-pin', (req, res) => {
   const pin = String(req.body?.pin || '');
   const result = verifyDevModePin(pin);
+  if (result.success && result.devSessionToken) {
+    res.setHeader(
+      'Set-Cookie',
+      `st_dev_session=${encodeURIComponent(result.devSessionToken)}; HttpOnly; SameSite=Lax; Path=/; Max-Age=86400`
+    );
+  }
   return res.status(result.success ? 200 : (result.status || 401)).json(result);
 });
 
@@ -33077,9 +33209,20 @@ app.post('/api/dev/change-pin', (req, res) => {
 app.post('/api/dev/keys/create', async (req, res) => {
   try {
     const body = req.body || {};
-    const pinCheck = verifyDevModePin(String(body.pin || '1969'));
-    if (!pinCheck.success && !body.devSessionVerified) {
-      return res.status(pinCheck.status || 401).json(pinCheck);
+    const hasValidSession = isValidDevSessionToken(extractDevSessionToken(req));
+    if (!hasValidSession) {
+      const suppliedPin = String(body.pin || '').trim();
+      if (!suppliedPin) {
+        return res.status(401).json({
+          success: false,
+          errorCode: 'DEV_AUTH_REQUIRED',
+          error: 'Unauthorized: Valid Dev Session token or Developer PIN is required.'
+        });
+      }
+      const pinCheck = verifyDevModePin(suppliedPin);
+      if (!pinCheck.success) {
+        return res.status(pinCheck.status || 401).json(pinCheck);
+      }
     }
     const origin = getOAuthOriginV217(req) || CANONICAL_CLOUD_RUN_ORIGIN;
     const canonUid = resolveCanonicalLinkedUserId(String(body.userId || KABIR_OWNER_USER_ID));
@@ -33162,6 +33305,7 @@ app.post('/api/dev/keys/create', async (req, res) => {
 });
 
 app.get('/api/dev/audit-logs', async (req, res) => {
+  if (!requireDevSession(req, res)) return;
   try {
     await ensureAiKeysStoreSyncedFromCloudV302().catch(() => {});
     const store = loadDiagnosticsStore();
@@ -35713,6 +35857,7 @@ app.post('/api/sync-delta/:userId', async (req, res) => {
 });
 
 app.post('/api/dev/diagnostics', async (req, res) => {
+  if (!requireDevSession(req, res)) return;
   try {
     const rawUserId = String(req.body?.userId || KABIR_OWNER_USER_ID);
     const userId = resolveCanonicalLinkedUserId(rawUserId);
@@ -35740,8 +35885,9 @@ app.post('/api/verify-sync/:userId', async (req, res) => {
   }
 });
 
-// v2.7.1 Section 3: In-App SMTP / Gmail App Password Configuration & Real Email Probe Endpoints
+// v2.7.1 Section 3: In-App SMTP / Gmail App Password Configuration & Real Email Probe Endpoints (Dev-auth protected)
 app.get('/api/auth/smtp-config', (req, res) => {
+  if (!requireDevSession(req, res)) return;
   const cfg = getActiveSmtpSettings();
   return res.json({
     success: true,
@@ -35758,6 +35904,7 @@ app.get('/api/auth/smtp-config', (req, res) => {
 });
 
 app.post('/api/auth/smtp-config', async (req, res) => {
+  if (!requireDevSession(req, res)) return;
   try {
     const body = req.body || {};
     runtimeSmtpConfig = {
@@ -35774,20 +35921,8 @@ app.post('/api/auth/smtp-config', async (req, res) => {
       updatedAt: Date.now()
     };
     saveJsonStoreFile(SMTP_CONFIG_FILE, runtimeSmtpConfig);
-    try {
-      const smtpJsonStr = JSON.stringify(runtimeSmtpConfig);
-      void firestoreRestSetDoc('users', 'v270_smtp_config', {
-        userId: 'v270_smtp_config',
-        studyData: smtpJsonStr,
-        smtpConfigJson: smtpJsonStr,
-        updatedAt: Date.now()
-      }, 2500, true).catch(() => {});
-      void firestoreRestSetDoc('device_registry', 'v270_smtp_config', {
-        userId: 'v270_smtp_config',
-        smtpConfigJson: smtpJsonStr,
-        updatedAt: Date.now()
-      }, 2500, true).catch(() => {});
-    } catch (_) {}
+    // Security: Do NOT write plaintext SMTP passwords or API keys into publicly-readable Firestore documents.
+    // Persist SMTP secrets only via server environment variables or local disk store (SMTP_CONFIG_FILE).
     const cfg = getActiveSmtpSettings();
     return res.json({
       success: true,
@@ -36237,8 +36372,8 @@ app.delete(['/api/mcp', '/mcp'], (req, res) => res.status(200).end());
 // 18. OBSERVABILITY ENDPOINTS & GLOBAL ERROR INTAKE (Section 5-A)
 // ==============================================================================
 app.get('/api/diag', (req, res) => {
+  if (!requireDevSession(req, res)) return;
   res.setHeader('Content-Type', 'application/json');
-  res.setHeader('Access-Control-Allow-Origin', '*');
   const mem = process.memoryUsage();
   res.json({
     status: 'ok',
@@ -36257,8 +36392,8 @@ app.get('/api/diag', (req, res) => {
 });
 
 app.get('/api/errors', (req, res) => {
+  if (!requireDevSession(req, res)) return;
   res.setHeader('Content-Type', 'application/json');
-  res.setHeader('Access-Control-Allow-Origin', '*');
   const store = loadDiagnosticsStore();
   res.json({ total: (store.errorLogs || []).length, errors: store.errorLogs || [], list: store.errorLogs || [], legacyErrors: errorLog });
 });
@@ -36292,14 +36427,14 @@ app.post('/api/client-error', (req, res) => {
 });
 
 app.get('/api/access-log', (req, res) => {
+  if (!requireDevSession(req, res)) return;
   res.setHeader('Content-Type', 'application/json');
-  res.setHeader('Access-Control-Allow-Origin', '*');
   res.json({ total: accessLog.length, entries: accessLog.slice(0, 100) });
 });
 
 app.get('/api/self-test', async (req, res) => {
+  if (!requireDevSession(req, res)) return;
   res.setHeader('Content-Type', 'application/json');
-  res.setHeader('Access-Control-Allow-Origin', '*');
   const t0 = Date.now();
   const checks: any = { express: 'ok' };
   try {
@@ -36616,7 +36751,7 @@ function getAiActivityLogSummaryV306(rawUid: string, studyData?: any): {
       level: 3,
       level1Auth: 'Active (Token & Sync-ID Verified)',
       level2Integrity: 'Active (Shrink-Guard & Schema Shield)',
-      level3DeleteLock: 'Active (MCP Bulk-Delete Lock + Mother Password 1969)'
+      level3DeleteLock: 'Active (MCP Bulk-Delete Lock + Server-Verified PIN)'
     },
     mandatoryFormat: 'log_ai_activity({ aiModel, modelTag, workSummary, shortName, section, status })'
   };

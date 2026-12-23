@@ -243,13 +243,12 @@ var escapeHtml = window.escapeHtml;
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" id="apple-status-bar-meta" content="default">
 <meta name="apple-mobile-web-app-title" content="Study Tracker">
-<link rel="apple-touch-icon" href="/apple-touch-icon.png">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="apple-touch-icon" sizes="192x192" href="/icon-192.png">
 <link rel="apple-touch-icon" sizes="512x512" href="/icon-512.png">
 
-<!-- Tailwind CSS -->
-<script src="https://cdn.tailwindcss.com"></script>
+<!-- Build-time compiled Tailwind CSS (zero runtime JIT lag / zero mobile heating) -->
+<link rel="stylesheet" href="/src/index.css">
 
 <!-- Chart.js (Non-blocking async so DOMContentLoaded fires instantly with zero skeleton stall) -->
 <script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js" async onload="try{if(typeof window.renderOverallProgress==='function')window.renderOverallProgress();else if(typeof window.renderAll==='function')window.renderAll();}catch(_){}"></script>
@@ -257,15 +256,7 @@ var escapeHtml = window.escapeHtml;
 <!-- Lucide Icons (Fast jsDelivr CDN + Non-blocking async + Instant Icon Hydrate) -->
 <script src="https://cdn.jsdelivr.net/npm/lucide@1.50.0/dist/umd/lucide.min.js" async onload="try{window.lucide&&window.lucide.createIcons();}catch(_){}"></script>
 
-<!-- SortableJS (Non-blocking async) -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js" async></script>
-
-<!-- jsPDF and html2canvas (Non-blocking async) -->
-<script src="https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js" async></script>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js" async></script>
-
-<!-- Marked.js for Markdown Parsing (Non-blocking async) -->
-<script src="https://cdn.jsdelivr.net/npm/marked@15.0.7/marked.min.js" async></script>
+<!-- SortableJS, html2canvas, jsPDF, and Marked.js are lazy-loaded on demand via window.__stLoadScriptOnce() -->
 
 <!-- Global Polyfills & Safety Guards (Ensures zero ReferenceErrors across all browsers, test runners & contexts) -->
 <script src="/app-1.js?v=2.19.0&b=2237"></script>
@@ -5574,21 +5565,6 @@ html.dark #classmate-settings-drawer.cm7-drawer{
     </div>
 </div>
 <script src="/app-2.js?v=2.19.0&b=2237"></script>
-
-    <!-- OneSignal SDK (Non-blocking async so it never delays DOMContentLoaded) -->
-    <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" async></script>
-    <script>
-      window.OneSignalDeferred = window.OneSignalDeferred || [];
-      OneSignalDeferred.push(async function(OneSignal) {
-        try {
-          await OneSignal.init({
-            appId: "b31efdde-afd1-4c60-9ff6-a23eb4a91fc3",
-          });
-        } catch (e) {
-          console.log("OneSignal Web Push not configured, skipping.");
-        }
-      });
-    </script>
 
     <!-- Global Fixed Floating Overlap MCP Working Banner Stack (Shows across ALL pages on Mobile & PC with 0px layout shift) -->
     <div id="mcp-live-coach-banner-stack" aria-live="polite" aria-atomic="false"></div>

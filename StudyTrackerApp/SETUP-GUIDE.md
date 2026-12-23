@@ -1,6 +1,6 @@
 # Study Tracker Android App — Step by Step
 
-Is project me do cheezein hain: **TWA** (aapki website full-screen) aur **6 home-screen widgets**.
+Is project me do cheezein hain: **Native Android WebView Shell** (aapki website full-screen + offline cache + alarms) aur **8 home-screen widgets** (Clock widget sahit).
 Build aapko karna hai (mere paas Android SDK nahi hai). Sab code taiyar hai — bas build karna hai.
 
 ---

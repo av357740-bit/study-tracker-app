@@ -111,7 +111,6 @@
                 <action android:name="android.intent.action.BOOT_COMPLETED" />
                 <action android:name="android.intent.action.QUICKBOOT_POWERON" />
                 <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-                <action android:name="android.intent.action.LOCKED_BOOT_COMPLETED" />
             </intent-filter>
         </receiver>
 
@@ -143,7 +142,7 @@
             </intent-filter>
         </receiver>
 
-        <!-- ===== Six home-screen widgets ===== -->
+        <!-- ===== Eight home-screen widgets ===== -->
         <receiver android:name=".DayWidgetProvider" android:exported="true" android:label="@string/w_day">
             <intent-filter><action android:name="android.appwidget.action.APPWIDGET_UPDATE" /></intent-filter>
             <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_day_info" />

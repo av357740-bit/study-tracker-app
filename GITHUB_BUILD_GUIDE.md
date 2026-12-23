@@ -1,37 +1,33 @@
-# Study Tracker — बिना Android Studio के GitHub से Android APK और Windows PC EXE बनाने की आसान हिंदी गाइड (100% Free)
+# Study Tracker — बिना Android Studio के GitHub से Android APK बनाने की आसान हिंदी गाइड (100% Free)
 
-इस गाइड को फॉलो करके आप **अपने PC में Android Studio डाले बिना**, सीधे **GitHub Actions (₹0 Free)** से **Android APK** (सभी 7 नेटिव विजेट्स + Text Size + Free Resize + Back Button Fix + ClassMate Timer अलार्म सहित) और **Windows PC EXE** (Installer + Portable) बना और डाउनलोड कर सकते हैं।
+इस गाइड को फॉलो करके आप **अपने PC में Android Studio डाले बिना**, सीधे **GitHub Actions (₹0 Free)** से **Study Tracker Android APK (v2.19.0 — 8 नेटिव विजेट्स + Clock + Smart Notifications + R8 ऑप्टिमाइज़्ड + Play Protect Hardened)** बना और डाउनलोड कर सकते हैं।
 
 ---
 
 ## चरण 1: GitHub पर कोड अपलोड करें (100% Free)
-1. [github.com](https://github.com) पर लॉगिन करें और **New Repository** बनाएँ (नाम जैसे `study-tracker-app`, Public या Private दोनों चलेंगे)।
-2. इस पूरे प्रोजेक्ट का कोड (जिसमें `StudyTrackerApp/`, `desktop-windows/`, `public/`, और `.github/workflows/build-apps.yml` शामिल हैं) उस GitHub Repository में अपलोड / Push करें।
+1. [github.com](https://github.com) पर लॉगिन करें और **Repository** खोलें (`study-tracker-app`)।
+2. इस प्रोजेक्ट का कोड (`StudyTrackerApp/`, `public/`, `src/`, `server.ts`, और `.github/workflows/build-apps.yml`) GitHub पर Push करें।
 
 ---
 
-## चरण 2: 1 क्लिक में Android APK और Windows EXE बनाएँ
+## चरण 2: 1 क्लिक में Android APK बनाएँ
 1. अपनी GitHub Repository में ऊपर **Actions** टैब पर क्लिक करें।
-2. बाईं तरफ **Build Android APK & Windows EXE** वर्कफ़्लो चुनें।
-3. दाईं तरफ **Run workflow** बटन पर क्लिक करें (आप चाहें तो Android APK और Windows EXE दोनों को टिक रहने दें) और हरे रंग का **Run workflow** दबाएँ।
-4. लगभग **5 से 8 मिनट** में दोनों बिल्ड हरे टिक (✅) के साथ पूरे हो जाएँगे।
+2. बाईं तरफ **Build Android APK (Study Tracker)** वर्कफ़्लो चुनें।
+3. दाईं तरफ **Run workflow** बटन दबाएँ और हरे रंग का **Run workflow** क्लिक करें।
+4. लगभग **4 से 7 मिनट** में बिल्ड हरे टिक (✅) के साथ पूरा हो जाएगा।
 
 ---
 
 ## चरण 3: डाउनलोड और इंस्टॉल करें
 1. पूरे हो चुके वर्कफ़्लो रन पर क्लिक करें और नीचे **Artifacts** सेक्शन में जाएँ:
-   - **StudyTracker-Android-APK** → इसके अंदर `StudyTracker-Android-v2.18.45.apk` मिलेगा।
-   - **StudyTracker-Windows-EXE** → इसके अंदर 2 फ़ाइलें मिलेंगी:
-     - `StudyTracker-Windows-2.18.45-nsis.exe` (Windows इंस्टॉलर — Desktop व Start Menu शॉर्टकट सहित)
-     - `StudyTracker-Windows-2.18.45-portable.exe` (बिना इंस्टॉल किए सीधे चलने वाला Portable ऐप)
+   - **StudyTracker-Android-APK** → इसके अंदर `StudyTracker-Android-v2.19.0.apk` मिलेगा।
 2. **Android फोन पर इंस्टॉल**: `.apk` फ़ाइल खोलें → पहली बार *"Install unknown apps"* की अनुमति दें → **Install** दबाएँ।
-3. **Windows PC पर इंस्टॉल**: `.exe` फ़ाइल खोलें → यदि Windows SmartScreen दिखे तो **More info → Run anyway** पर क्लिक करें (100% फ्री सेल्फ-बिल्ड ऐप के लिए यह सामान्य है)।
 
 ---
 
-## चरण 4: सभी 7 Android विजेट्स + Text Size और Free Resize कैसे इस्तेमाल करें
+## चरण 4: सभी 8 Android विजेट्स + Text Size और Free Resize कैसे इस्तेमाल करें
 ऐप खोलकर **Settings → Widget Settings** में जाएँ:
-1. **सभी 7 विजेट्स जोड़ें**: *Day, Upcoming Exam, Upcoming Recruitment, Other Tasks, Progress, Today's Plan, Today's Task* — किसी के भी सामने **Add** दबाएँ।
+1. **सभी 8 विजेट्स जोड़ें**: *Day, Upcoming Exam, Upcoming Recruitment, Other Tasks, Progress, Today's Plan, Today's Task, Clock* — किसी के भी सामने **Add** दबाएँ।
 2. **Text Size बड़ा-छोटा करें**:
    - ऊपर **Global widget text size (60% – 180%)** स्लाइडर खिसकाएँ — ठीक नीचे **Live Preview** में तुरंत फ़ॉन्ट साइज़ दिखेगा।
    - **हर विजेट का अलग टेक्स्ट साइज़**: नीचे हर विजेट के सामने `−` और `+` बटन से उस अकेले विजेट का टेक्स्ट अलग से बड़ा या छोटा कर सकते हैं (बीच के बटन पर टैप करने से वापस `Auto` ग्लोबल साइज़ हो जाएगा)।

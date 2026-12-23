@@ -10058,14 +10058,6 @@ let allCharts = {};
         }
     };
 
-    window.openCreatorModal = () => {
-        if (typeof navigateTo === 'function') {
-            navigateTo('developer');
-        } else if (typeof window.navigateTo === 'function') {
-            window.navigateTo('developer');
-        }
-    };
-
     // --- LIVE EXAM UPDATES & NOTIFICATIONS MODAL ---
     const showLiveExamUpdatesModal = (examName) => {
         let modal = document.getElementById('live-exam-updates-modal');
@@ -16036,26 +16028,6 @@ const getStatusClass = (status) => ({ 'Completed': 'bg-green-500/20 text-green-7
     window.showModal = showModal;
     window.hideModal = hideModal;
 
-    // OPTIMIZED ANIMATION (Fixes Heating)
-    function initConstellationEffect() {
-        initCanvas();
-        // Super Light Logic: Only 6-10 nodes to prevent heating
-        const width = window.innerWidth;
-        let numberOfNodes = width < 768 ? 6 : 10; 
-
-        for (let i = 0; i < numberOfNodes; i++) {
-            backgroundElements.push({
-                x: Math.random() * particleCanvas.width,
-                y: Math.random() * particleCanvas.height,
-                vx: (Math.random() - 0.5) * 0.1, // Slow movement
-                vy: (Math.random() - 0.5) * 0.1, 
-                radius: Math.random() * 1.5 + 0.5
-            });
-        }
-        if (animationFrameId) cancelAnimationFrame(animationFrameId);
-        animateConstellation();
-    }
-
     // =========================================================================
     // 🚀 UNIFIED AI UPDATES POPUP + LIVE UPDATES AUTO-PROMPT + AUTO-RECORD ENGINE (v2.5.0)
     // Covers Sections 2, 3, 4, 5, 6, 7, 8 of Study Tracker Feature Prompt v6
@@ -19993,10 +19965,11 @@ window.restorePreResetBackup = restorePreResetBackup;
         const stopAllBackgroundAnimations = () => { if (animationFrameId) { cancelAnimationFrame(animationFrameId); animationFrameId = null; } };
         // --- ULTIMATE HEATING FIX ---
         // Canvas को बार-बार क्लियर नहीं करेंगे, और Nodes बहुत कम रखेंगे।
-        function initCanvas() { 
-            particleCanvas.width = window.innerWidth; 
-            particleCanvas.height = window.innerHeight; 
-            backgroundElements = []; 
+        function initCanvas() {
+            if (!particleCanvas) return;
+            particleCanvas.width = window.innerWidth;
+            particleCanvas.height = window.innerHeight;
+            backgroundElements = [];
         }
         
         // Animation functions removed for performance
@@ -20481,24 +20454,34 @@ window.restorePreResetBackup = restorePreResetBackup;
             if (typeof window.measureVirtualizedListScrollV280 === 'function') {
                 window.measureVirtualizedListScrollV280('url', currentItems.length);
             }
-            if (currentItems.length > 0 && typeof Sortable !== 'undefined') {
-                new Sortable(listData, {
-                    animation: 150,
-                    delay: 220, 
-                    delayOnTouchOnly: true,
-                    filter: 'a, button, .url-instant-link, .enter-subfolder-pill',
-                    preventOnFilter: false,
-                    ghostClass: 'bg-blue-50/50',
-                    onEnd: function (evt) {
-                        const oldIndex = evt.oldIndex;
-                        const newIndex = evt.newIndex;
-                        if (oldIndex !== newIndex) {
-                            const movedItem = currentItems.splice(oldIndex, 1)[0];
-                            currentItems.splice(newIndex, 0, movedItem);
-                            saveData(); 
-                        }
-                    },
-                });
+            if (currentItems.length > 0) {
+                const mountSortable = () => {
+                    if (typeof Sortable === 'undefined' || !listData.isConnected) return;
+                    new Sortable(listData, {
+                        animation: 150,
+                        delay: 220,
+                        delayOnTouchOnly: true,
+                        filter: 'a, button, .url-instant-link, .enter-subfolder-pill',
+                        preventOnFilter: false,
+                        ghostClass: 'bg-blue-50/50',
+                        onEnd: function (evt) {
+                            const oldIndex = evt.oldIndex;
+                            const newIndex = evt.newIndex;
+                            if (oldIndex !== newIndex) {
+                                const movedItem = currentItems.splice(oldIndex, 1)[0];
+                                currentItems.splice(newIndex, 0, movedItem);
+                                saveData();
+                            }
+                        },
+                    });
+                };
+                if (typeof Sortable !== 'undefined') {
+                    mountSortable();
+                } else if (typeof window.__stLoadScriptOnce === 'function') {
+                    window.__stLoadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js').then((ok) => {
+                        if (ok) mountSortable();
+                    });
+                }
             }
 
             // Round 9 / Task 3: only build icons inside this page's own container instead
@@ -22486,33 +22469,47 @@ window.restorePreResetBackup = restorePreResetBackup;
                     URL.revokeObjectURL(url);
                 }, 100);
             } else if (format === 'pdf') {
-                const { jsPDF } = window.jspdf;
-                const pdf = new jsPDF();
-                pdf.setFont('helvetica', 'bold');
-                pdf.text("14-Day Study Routine", 105, 15, null, null, 'center');
-                pdf.setFont('helvetica', 'normal');
-                let y = 30;
-                Object.entries(routineData).forEach(([day, subjects]) => {
-                    if (y > 280) {
-                        pdf.addPage();
-                        y = 15;
+                const runPdfExport = () => {
+                    if (!window.jspdf || !window.jspdf.jsPDF) {
+                        if (window.showToast) window.showToast('⚠️ PDF लाइब्रेरी लोड नहीं हो सकी (इंटरनेट जांचें)।', 'error');
+                        return;
                     }
+                    const { jsPDF } = window.jspdf;
+                    const pdf = new jsPDF();
                     pdf.setFont('helvetica', 'bold');
-                    pdf.text(day, 14, y);
-                    y += 7;
+                    pdf.text("14-Day Study Routine", 105, 15, null, null, 'center');
                     pdf.setFont('helvetica', 'normal');
-                    if(subjects.length > 0) {
-                        subjects.forEach(subject => {
-                            pdf.text(`- ${subject}`, 20, y);
+                    let y = 30;
+                    Object.entries(routineData).forEach(([day, subjects]) => {
+                        if (y > 280) {
+                            pdf.addPage();
+                            y = 15;
+                        }
+                        pdf.setFont('helvetica', 'bold');
+                        pdf.text(day, 14, y);
+                        y += 7;
+                        pdf.setFont('helvetica', 'normal');
+                        if (subjects.length > 0) {
+                            subjects.forEach(subject => {
+                                pdf.text(`- ${subject}`, 20, y);
+                                y += 6;
+                            });
+                        } else {
+                            pdf.text("- Rest Day -", 20, y);
                             y += 6;
-                        });
-                    } else {
-                        pdf.text("- Rest Day -", 20, y);
-                        y+=6;
-                    }
-                    y += 4;
-                });
-                pdf.save(`study_routine_${getLocalDateString()}.pdf`);
+                        }
+                        y += 4;
+                    });
+                    pdf.save(`study_routine_${getLocalDateString()}.pdf`);
+                };
+                if (window.jspdf && window.jspdf.jsPDF) {
+                    runPdfExport();
+                } else if (typeof window.__stLoadScriptOnce === 'function') {
+                    window.__stLoadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js').then((ok) => {
+                        if (ok) runPdfExport();
+                        else if (window.showToast) window.showToast('⚠️ PDF लाइब्रेरी लोड नहीं हो सकी (इंटरनेट जांचें)।', 'error');
+                    });
+                }
             }
         }
 

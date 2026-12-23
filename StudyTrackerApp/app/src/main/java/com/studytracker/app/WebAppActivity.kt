@@ -183,14 +183,14 @@ class WebAppActivity : AppCompatActivity() {
             builtInZoomControls = false
             displayZoomControls = false
             mediaPlaybackRequiresUserGesture = false
-            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
+            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
             // offline: with no connection, serve the last cached copy instead of an error
             cacheMode =
                 if (isOnline()) WebSettings.LOAD_DEFAULT else WebSettings.LOAD_CACHE_ELSE_NETWORK
         }
 
-        // Smooth hardware-accelerated WebView layer for fast launch & zero scroll jank
-        web.setLayerType(View.LAYER_TYPE_HARDWARE, null)
+        // Use default window-level hardware acceleration (avoids excessive offscreen GPU texture memory on WebView)
+        web.setLayerType(View.LAYER_TYPE_NONE, null)
 
         // v2.18.30: Permanently persist HttpOnly login session cookies across app restarts
         try {

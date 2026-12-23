@@ -1730,10 +1730,14 @@
 
         updateLiveHeroClock();
         if (!clockLiveInterval) {
-            clockLiveInterval = setInterval(updateLiveHeroClock, 1000);
+            clockLiveInterval = setInterval(() => {
+                if (typeof document !== 'undefined' && document.hidden) return;
+                if (!document.getElementById('st-clock-hero-time') && !document.getElementById('clock-live-time')) return;
+                updateLiveHeroClock();
+            }, 1000);
         }
         if (typeof lucide !== 'undefined' && lucide.createIcons) {
-            try { lucide.createIcons(); } catch (_) {}
+            try { lucide.createIcons(); } catch (_) { /* icon hydrate optional */ }
         }
     };
 
@@ -2853,14 +2857,25 @@
         if (timerState.running) ensureTimerTicker();
         syncFloatingTimerPill();
 
-        // Start foreground minute watcher + smart notification evaluation
+        // Start foreground minute watcher + smart notification evaluation (visibility-aware to save battery)
         if (!clockTickInterval) {
-            clockTickInterval = setInterval(() => {
-                try { checkWebClockDue(); } catch (_) {}
-            }, 15000);
+            const runClockTick = () => {
+                try { checkWebClockDue(); } catch (err) { console.warn('[clock] tick error:', err); }
+            };
+            clockTickInterval = (typeof window.registerInterval === 'function')
+                ? window.registerInterval('clock_web_due_tick', runClockTick, 15000, { pauseWhenHidden: true })
+                : setInterval(runClockTick, 15000);
         }
-        setTimeout(() => { try { evaluateSmartNotifications(); } catch (_) {} }, 3500);
-        setInterval(() => { try { evaluateSmartNotifications(); } catch (_) {} }, 15 * 60 * 1000);
+        setTimeout(() => { try { evaluateSmartNotifications(); } catch (err) { console.warn('[clock] smartNotif init:', err); } }, 3500);
+        const runSmartEval = () => {
+            if (typeof document !== 'undefined' && document.hidden) return;
+            try { evaluateSmartNotifications(); } catch (err) { console.warn('[clock] smartNotif eval:', err); }
+        };
+        if (typeof window.registerInterval === 'function') {
+            window.registerInterval('smart_notif_eval_15m', runSmartEval, 15 * 60 * 1000, { pauseWhenHidden: true });
+        } else {
+            setInterval(runSmartEval, 15 * 60 * 1000);
+        }
 
         // v2.18.48: Consume URL deepLink query params (e.g. from PC PWA Desktop Notification click)
         try {

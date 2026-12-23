@@ -27,41 +27,42 @@ import androidx.core.content.ContextCompat
  */
 class StudyTrackerApp : Application() {
 
-    // Throttle: many triggers in a row (foreground + network + ...) must not
-    // hammer the server.
-    @Volatile private var lastAutoRefresh = 0L
-    private val minGapMs = 15_000L
+    private val refreshExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
 
-    private fun autoRefresh(ctx: Context) {
+    // Throttle: many triggers in a row (screen-on + foreground + network) must not
+    // hammer the server or drain battery.
+    @Volatile private var lastAutoRefresh = 0L
+    private val minGapMs = 30_000L
+
+    private fun autoRefresh(ctx: Context, pending: BroadcastReceiver.PendingResult? = null) {
+        val now = System.currentTimeMillis()
+        if (now - lastAutoRefresh < minGapMs) {
+            try { pending?.finish() } catch (_: Exception) {}
+            return
+        }
+        lastAutoRefresh = now
+        val appCtx = ctx.applicationContext
         try {
-            val now = System.currentTimeMillis()
-            if (now - lastAutoRefresh < minGapMs) return
-            lastAutoRefresh = now
-            Thread {
+            refreshExecutor.execute {
                 try {
-                    WidgetData.refreshAndUpdate(ctx.applicationContext)
+                    WidgetData.refreshAndUpdate(appCtx)
                 } catch (e: Exception) {
-                    // ignore - widgets keep their last good state
+                    android.util.Log.w("StudyTrackerApp", "Widget refresh failed", e)
+                } finally {
+                    try { pending?.finish() } catch (_: Exception) {}
                 }
-            }.start()
+            }
         } catch (e: Exception) {
+            android.util.Log.w("StudyTrackerApp", "Executor submit failed", e)
+            try { pending?.finish() } catch (_: Exception) {}
         }
     }
 
-    /** Trigger 1 (kept from before): the phone screen turns on. */
+    /** Trigger 1: the phone screen turns on (throttled through shared executor). */
     private val screenOnReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent?) {
             if (i?.action != Intent.ACTION_SCREEN_ON) return
-            val pending = goAsync()
-            Thread {
-                try {
-                    WidgetData.refreshAndUpdate(c.applicationContext)
-                } catch (e: Exception) {
-                    // ignore - widgets keep their last good state
-                } finally {
-                    pending.finish()
-                }
-            }.start()
+            autoRefresh(c, goAsync())
         }
     }
 

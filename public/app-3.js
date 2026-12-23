@@ -187,6 +187,26 @@
                 }).join('');
             };
 
+            const sanitizeAskAiHtml = (unsafeHtml) => {
+                if (typeof document === 'undefined' || !unsafeHtml) return '';
+                const tpl = document.createElement('template');
+                tpl.innerHTML = String(unsafeHtml);
+                const blockedTags = tpl.content.querySelectorAll('script, iframe, object, embed, style, link, meta, base, form, svg, math');
+                blockedTags.forEach((el) => el.remove());
+                tpl.content.querySelectorAll('*').forEach((el) => {
+                    Array.from(el.attributes).forEach((attr) => {
+                        const nm = attr.name.toLowerCase();
+                        const val = String(attr.value || '').trim().toLowerCase();
+                        if (nm.startsWith('on') || nm === 'srcdoc' || nm === 'formaction') {
+                            el.removeAttribute(attr.name);
+                        } else if ((nm === 'href' || nm === 'src' || nm === 'xlink:href') && val && !/^https?:\/\/|^mailto:|^#|^\/(?!\/)/.test(val)) {
+                            el.removeAttribute(attr.name);
+                        }
+                    });
+                });
+                return tpl.innerHTML;
+            };
+
             const renderAskAiMarkdownSafe = (rawText, isStreaming = false) => {
                 let txt = String(rawText ?? '');
                 if (isStreaming) {
@@ -195,12 +215,17 @@
                         txt += '**';
                     }
                 }
-                txt = txt.replace(/\*\*([^\n*](?:[^*\n]*?[^\n*])?)\*\*/g, (_, inner) => `<strong>${inner}</strong>`);
+                const escFallback = (s) => (typeof window.escapeHtml === 'function'
+                    ? window.escapeHtml(String(s ?? ''))
+                    : String(s ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'));
                 let html = '';
                 if (typeof marked !== 'undefined') {
-                    html = marked.parse(txt);
+                    txt = txt.replace(/\*\*([^\n*](?:[^*\n]*?[^\n*])?)\*\*/g, (_, inner) => `<strong>${inner}</strong>`);
+                    html = sanitizeAskAiHtml(marked.parse(txt));
                 } else {
-                    html = txt.replace(/\n/g, '<br>');
+                    html = escFallback(txt)
+                        .replace(/\*\*([^<\n*]+?)\*\*/g, '<strong>$1</strong>')
+                        .replace(/\n/g, '<br>');
                 }
                 html = html.replace(/\*\*([^<\n*]+?)\*\*/g, '<strong>$1</strong>');
                 html = html.replace(/<a\s+href="([^"]+)"([^>]*)>/gi, '<a href="$1" target="_blank" rel="noopener noreferrer" class="ask-ai-source-link"$2>');
@@ -516,9 +541,22 @@
             };
             window.generateClientSideFallbackReply = generateClientSideFallbackReply;
 
-            const tryLiveStreamChat = async (payload, detectedMode) => {
+            let activeChatAbort = null;
+            const resolveActiveChatUserId = () => {
+                try {
+                    const direct = (window.currentUser && (window.currentUser.uid || window.currentUser.userId)) || '';
+                    const storedMcp = localStorage.getItem('study_tracker_mcp_user_id') || '';
+                    const storedAuth = localStorage.getItem('study_tracker_logged_in_uid_v213') || '';
+                    return String(direct || storedMcp || storedAuth || 'default_user').trim();
+                } catch (_) {
+                    return 'default_user';
+                }
+            };
+
+            const tryLiveStreamChat = async (payload, detectedMode, abortSignal) => {
                 const resp = await fetch('/api/chat/stream', {
                     method: 'POST',
+                    signal: abortSignal,
                     headers: {
                         'Content-Type': 'application/json',
                         'Accept': 'text/event-stream'
@@ -623,6 +661,15 @@
                 const text = input.value.trim();
                 if (!text) return;
 
+                if (activeChatAbort) {
+                    try { activeChatAbort.abort(); } catch (_) { /* previous stream already ended */ }
+                }
+                activeChatAbort = (typeof AbortController !== 'undefined') ? new AbortController() : null;
+
+                if (typeof marked === 'undefined' && typeof window.__stLoadScriptOnce === 'function') {
+                    window.__stLoadScriptOnce('https://cdn.jsdelivr.net/npm/marked@15.0.7/marked.min.js');
+                }
+
                 input.value = '';
                 input.style.height = 'auto';
                 input.disabled = true;
@@ -633,7 +680,7 @@
                 const detectedMode = showTypingIndicator(text);
 
                 try {
-                    const mcpUserId = localStorage.getItem('study_tracker_mcp_user_id') || 'default_user';
+                    const mcpUserId = resolveActiveChatUserId();
                     const requestPayload = {
                         message: text,
                         history: chatHistory.slice(-8),
@@ -644,8 +691,12 @@
                     // Primary: Real SSE Token-by-Token Streaming (/api/chat/stream)
                     let streamResult = { handled: false };
                     try {
-                        streamResult = await tryLiveStreamChat(requestPayload, detectedMode);
-                    } catch (_) {
+                        streamResult = await tryLiveStreamChat(requestPayload, detectedMode, activeChatAbort ? activeChatAbort.signal : undefined);
+                    } catch (streamErr) {
+                        if (streamErr && streamErr.name === 'AbortError') {
+                            removeTypingIndicator();
+                            return;
+                        }
                         streamResult = { handled: false };
                     }
 
@@ -656,6 +707,7 @@
                     // Fallback: JSON endpoint (/api/chat)
                     const response = await fetch('/api/chat', {
                         method: 'POST',
+                        signal: activeChatAbort ? activeChatAbort.signal : undefined,
                         headers: {
                             'Content-Type': 'application/json',
                             'Accept': 'application/json'

@@ -15,7 +15,6 @@ const SHELL_ASSETS = [
 ];
 
 const TRUSTED_CDN_HOSTS = new Set([
-  'cdn.tailwindcss.com',
   'cdn.jsdelivr.net',
   'cdnjs.cloudflare.com',
   'fonts.googleapis.com',

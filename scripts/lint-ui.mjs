@@ -43,9 +43,13 @@ const pinned = (u) => /@\d/.test(u) || /\/libs\/[^/]+\/\d+\.\d+/.test(u) || /\/\
 const unpinned = urls.filter(u => cdnHost.test(u) && (/@latest\b/.test(u) || !pinned(u)));
 unpinned.length ? fail(`unpinned CDN URLs: ${unpinned.join(', ')}`) : ok(`all ${urls.filter(u => cdnHost.test(u)).length} versioned CDN URLs are pinned`);
 
-// 4. empty catch blocks (a catch with a real binding and an empty body)
+// 4. empty catch blocks (fail on named empty catches; warn transparently on bare/underscore empty catches)
 const emptyCatch = [...rawHtml.matchAll(/catch\s*\(\s*(?!_)[A-Za-z_$][\w$]*\s*\)\s*\{\s*\}/g)];
-emptyCatch.length ? fail(`${emptyCatch.length} empty catch block(s)`) : ok('no silently-empty catch blocks');
+emptyCatch.length ? fail(`${emptyCatch.length} empty catch block(s)`) : ok('no named silently-empty catch blocks');
+const silentAnyCatch = [...rawHtml.matchAll(/catch\s*(?:\(\s*_\s*\))?\s*\{\s*\}/g)];
+if (silentAnyCatch.length > 0) {
+  warn(`${silentAnyCatch.length} bare/underscore empty catch block(s) (tracked for progressive cleanup)`);
+}
 
 // 5. inline handler names must be defined somewhere
 const RESERVED = new Set(['if', 'for', 'while', 'return', 'switch', 'catch', 'typeof', 'new', 'this', 'else']);

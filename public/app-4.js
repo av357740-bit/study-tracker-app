@@ -7216,6 +7216,9 @@ window.triggerPwaInstall = () => {
                 localStorage.setItem('study_tracker_dev_pin_failed_attempts', '0');
                 localStorage.setItem('study_tracker_dev_pin_lock_until', '0');
                 localStorage.setItem('study_tracker_dev_pin_total_failed', String(json.totalHistoricalFailedAttempts || lockState.totalHistoricalFailed));
+                if (json.devSessionToken) {
+                    try { sessionStorage.setItem('st_dev_session_token', String(json.devSessionToken)); } catch (_) { /* sessionStorage unavailable */ }
+                }
                 return { success: true, totalHistoricalFailedAttempts: json.totalHistoricalFailedAttempts || 0 };
             }
             if (json.lockedUntil) {
@@ -7230,35 +7233,22 @@ window.triggerPwaInstall = () => {
                 failedAttempts: json.failedAttempts,
                 error: json.error || 'गलत डेवलपर पिन!'
             };
-        } catch (_) {
-            // Offline fallback check with persistent 5-attempt 10-min lock
-            const savedPin = localStorage.getItem('study_tracker_dev_custom_pin') || '1969';
-            if (pin === savedPin) {
-                localStorage.setItem('study_tracker_dev_pin_failed_attempts', '0');
-                localStorage.setItem('study_tracker_dev_pin_lock_until', '0');
-                return { success: true };
-            }
-            const nextFailed = lockState.failedAttempts + 1;
-            const nextTotal = lockState.totalHistoricalFailed + 1;
-            localStorage.setItem('study_tracker_dev_pin_failed_attempts', String(nextFailed));
-            localStorage.setItem('study_tracker_dev_pin_total_failed', String(nextTotal));
-            if (nextFailed >= 5) {
-                const lockUntil = Date.now() + 10 * 60 * 1000;
-                localStorage.setItem('study_tracker_dev_pin_lock_until', String(lockUntil));
-                return {
-                    success: false,
-                    locked: true,
-                    failedAttempts: nextFailed,
-                    error: '5 गलत PIN प्रयास! Dev Mode 10 मिनट के लिए लॉक कर दिया गया है।'
-                };
-            }
+        } catch (err) {
             return {
                 success: false,
                 locked: false,
-                failedAttempts: nextFailed,
-                error: `गलत PIN! (${5 - nextFailed} प्रयास शेष, फिर 10 मिनट लॉक)`
+                error: '⚠️ सर्वर से कनेक्शन नहीं हो सका। सुरक्षा के लिए Dev Mode PIN केवल ऑनलाइन होने पर ही सत्यापित होता है।'
             };
         }
+    };
+
+    window.__getDevAuthHeaders = function (extraHeaders) {
+        const hdrs = Object.assign({}, extraHeaders || {});
+        try {
+            const tok = sessionStorage.getItem('st_dev_session_token') || '';
+            if (tok) hdrs['X-Dev-Session'] = tok;
+        } catch (_) { /* sessionStorage unavailable */ }
+        return hdrs;
     };
 
     const setupPinForm = () => {
@@ -7687,7 +7677,8 @@ window.triggerPwaInstall = () => {
             appendDiagLog('Probing Dev Key Auth (URL + Bearer + Both) & live MCP tools/list...');
             const diagRes = await fetch('/api/dev/diagnostics', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                headers: window.__getDevAuthHeaders({ 'Content-Type': 'application/json' }),
                 body: JSON.stringify({ userId: syncKey, simulateFault: opts.simulateFault || '' })
             });
             if (!diagRes.ok) throw new Error(`Diagnostics endpoint HTTP ${diagRes.status}`);
@@ -7732,7 +7723,8 @@ window.triggerPwaInstall = () => {
             if (!diagJson) {
                 const fallbackDiagRes = await fetch('/api/dev/diagnostics', {
                     method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
+                    credentials: 'same-origin',
+                    headers: window.__getDevAuthHeaders({ 'Content-Type': 'application/json' }),
                     body: JSON.stringify({ userId: syncKey, simulateFault: opts.simulateFault || '' })
                 });
                 if (fallbackDiagRes.ok) diagJson = await fallbackDiagRes.json();
@@ -8242,7 +8234,8 @@ window.triggerPwaInstall = () => {
         try {
             const res = await fetch('/api/auth/smtp-config', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
+                credentials: 'same-origin',
+                headers: window.__getDevAuthHeaders({ 'Content-Type': 'application/json' }),
                 body: JSON.stringify({ host: 'smtp.gmail.com', port: 465, user: gmailUser.trim(), pass: appPassword.trim() })
             });
             const json = await res.json().catch(() => ({}));
@@ -8581,8 +8574,9 @@ window.triggerPwaInstall = () => {
         try {
             const res = await fetch('/api/dev/keys/create', {
                 method: 'POST',
-                headers: { 'Content-Type': 'application/json' },
-                body: JSON.stringify({ userId, label, expiryType, customDays: 7, devSessionVerified: true })
+                credentials: 'same-origin',
+                headers: window.__getDevAuthHeaders({ 'Content-Type': 'application/json' }),
+                body: JSON.stringify({ userId, label, expiryType, customDays: 7 })
             });
             const json = await res.json().catch(() => ({}));
             const out = document.getElementById('dev-key-once-output');
@@ -8644,7 +8638,8 @@ window.triggerPwaInstall = () => {
         const fetchLogsOnce = async () => {
             const res = await fetch(`/api/dev/audit-logs?_ts=${Date.now()}`, {
                 cache: 'no-store',
-                headers: { 'Accept': 'application/json', 'Cache-Control': 'no-cache' }
+                credentials: 'same-origin',
+                headers: window.__getDevAuthHeaders({ 'Accept': 'application/json', 'Cache-Control': 'no-cache' })
             });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             return await res.json();
