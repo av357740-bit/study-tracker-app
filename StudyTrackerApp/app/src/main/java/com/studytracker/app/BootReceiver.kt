@@ -21,14 +21,12 @@ class BootReceiver : BroadcastReceiver() {
                     try {
                         AlarmNotifier.ensureChannel(ctx.applicationContext)
                         SmartNotificationEngine.ensureChannels(ctx.applicationContext)
-                    } catch (e: Exception) {
-                    }
+                    } catch (_e: Exception) { SafeLog.w("BootReceiver", _e) }
                     try {
                         ReminderScheduler.reschedule(ctx.applicationContext)
                         SmartNotificationEngine.scheduleClockItems(ctx.applicationContext)
                         SmartNotificationEngine.schedulePeriodicWatcher(ctx.applicationContext)
-                    } catch (e: Exception) {
-                    }
+                    } catch (_e: Exception) { SafeLog.w("BootReceiver", _e) }
                 }
                 else -> {
                 }

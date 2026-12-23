@@ -311,8 +311,7 @@ object WidgetData {
             try {
                 SmartNotificationEngine.scheduleClockItems(ctx)
                 ReminderScheduler.reschedule(ctx)
-            } catch (_: Exception) {
-            }
+            } catch (_e: Exception) { SafeLog.w("WidgetData", _e) }
             true
         } catch (_: Exception) {
             false
@@ -791,8 +790,7 @@ object WidgetData {
                 if (!seen.add(id)) continue
                 out.add(RowItem(t.optString("description", "Task"), st == "Completed", "other", id))
             }
-        } catch (e: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("WidgetData", _e) }
         return out
     }
 
@@ -832,8 +830,7 @@ object WidgetData {
         try {
             out.addAll(todayStudyRows(ctx))
             out.addAll(otherTasksTodayRows(ctx))
-        } catch (e: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("WidgetData", _e) }
         return out
     }
 
@@ -1025,8 +1022,7 @@ object WidgetData {
                 val sYmd = validYmd(yr, mon, d1) ?: return@let
                 return ParsedExamDate(sYmd, sYmd, prettyDate(sYmd), false)
             }
-        } catch (_: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("WidgetData", _e) }
         return null
     }
 
@@ -1235,8 +1231,7 @@ object WidgetData {
                 .remove(KEY_TS)
                 .putBoolean(KEY_BUSY, false)
                 .apply()
-        } catch (e: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("WidgetData", _e) }
     }
 
     /**
@@ -1254,10 +1249,8 @@ object WidgetData {
             updateAllWidgets(ctx)
             try {
                 ReminderScheduler.clearForReset(ctx)
-            } catch (_: Exception) {
-            }
-        } catch (_: Exception) {
-        }
+            } catch (_e: Exception) { SafeLog.w("WidgetData", _e) }
+        } catch (_e: Exception) { SafeLog.w("WidgetData", _e) }
     }
 
     /** Tick a task from the widget: GET the data, flip it, POST it back. */
@@ -1369,8 +1362,7 @@ object WidgetData {
                 try {
                     val wrapped = JSONObject().put("success", true).put("data", root)
                     prefs(ctx).edit().putString(KEY_JSON, wrapped.toString()).putLong(KEY_TS, System.currentTimeMillis()).commit()
-                } catch (e: Exception) {
-                }
+                } catch (_e: Exception) { SafeLog.w("WidgetData", _e) }
             }
             ok
         } catch (e: Exception) {
@@ -1422,8 +1414,7 @@ object WidgetData {
                     if (d != null) return (d + 1).coerceAtLeast(1)
                 }
             }
-        } catch (e: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("WidgetData", _e) }
         return 1
     }
 
@@ -1553,8 +1544,7 @@ object WidgetData {
                     }
                     try {
                         mgr.notifyAppWidgetViewDataChanged(ids, R.id.w_list)
-                    } catch (e: Exception) {
-                    }
+                    } catch (_e: Exception) { SafeLog.w("WidgetData", _e) }
                 }
             } catch (e: Exception) {
                 // ignore - keep updating the remaining widgets
@@ -1581,8 +1571,7 @@ object WidgetData {
             ReminderScheduler.reschedule(ctx)
             SmartNotificationEngine.scheduleClockItems(ctx)
             SmartNotificationEngine.evaluateBackgroundAlerts(ctx)
-        } catch (e: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("WidgetData", _e) }
     }
 
     /** "2 min ago" style text shown next to the refresh icon on every widget. */

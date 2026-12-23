@@ -31,8 +31,7 @@ class SmartNotifReceiver : BroadcastReceiver() {
                     ReminderScheduler.reschedule(app)
                     WidgetData.updateAllWidgets(app)
                 }
-            } catch (_: Exception) {
-            } finally {
+            } catch (_e: Exception) { SafeLog.w("SmartNotifReceiver", _e) } finally {
                 pending.finish()
             }
         }.start()

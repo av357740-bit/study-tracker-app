@@ -26,6 +26,19 @@ process.on('uncaughtException', (err: any) => {
   try { void gracefulShutdown('uncaughtException'); } catch (e) { process.exit(1); }
 });
 
+// Wave 7: Lightweight, zero-spam tracker for formerly-empty server catch blocks (set ST_DEBUG_ERRORS=1 to log live)
+let __stServerSoftErrCount = 0;
+const __stServerSoftErrors: Array<{ t: number; s: string; m: string }> = [];
+function logSoftServerErr(scope: string, err: unknown): void {
+  __stServerSoftErrCount += 1;
+  const msg = err instanceof Error ? err.message.slice(0, 140) : String(err || '').slice(0, 140);
+  if (__stServerSoftErrors.length >= 25) __stServerSoftErrors.shift();
+  __stServerSoftErrors.push({ t: Date.now(), s: scope, m: msg });
+  if (process.env.ST_DEBUG_ERRORS === '1') {
+    console.debug(`[AI Study Tracker][${scope}]`, msg);
+  }
+}
+
 // ==============================================================================
 // 2. TIMEZONE & DATE UTILITIES (Features 3, 4, 5)
 // All dates, daily tasks, countdowns and timestamps normalized to Asia/Kolkata (IST)
@@ -1804,7 +1817,7 @@ function saveDurablePendingWrite(rawUserId: string, data: any, reason = "quota_o
         if (!fs.existsSync(PENDING_WRITES_DIR)) fs.mkdirSync(PENDING_WRITES_DIR, { recursive: true });
         const walPath = path.join(PENDING_WRITES_DIR, `${encodeURIComponent(userId)}.json`);
         fs.writeFileSync(walPath, JSON.stringify(payload), 'utf8');
-      } catch (_) {}
+      } catch (_e) { logSoftServerErr('srv', _e); }
     }
   } catch (e) {}
 }
@@ -1828,9 +1841,9 @@ function reloadDurablePendingWritesFromWalV280(): number {
           inMemoryPendingWritesV221.set(canonUid, { ...parsed, userId: canonUid });
           loaded++;
         }
-      } catch (_) {}
+      } catch (_e) { logSoftServerErr('srv', _e); }
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
   return loaded;
 }
 
@@ -1871,7 +1884,7 @@ function clearDurablePendingWrite(rawUserId: string): void {
         try {
           const walPath = path.join(PENDING_WRITES_DIR, `${encodeURIComponent(cid)}.json`);
           if (fs.existsSync(walPath)) fs.unlinkSync(walPath);
-        } catch (_) {}
+        } catch (_e) { logSoftServerErr('srv', _e); }
       }
     }
     for (const [k, entry] of Array.from(inMemoryPendingWritesV221.entries())) {
@@ -1881,7 +1894,7 @@ function clearDurablePendingWrite(rawUserId: string): void {
         try {
           const walPath = path.join(PENDING_WRITES_DIR, `${encodeURIComponent(String(k))}.json`);
           if (fs.existsSync(walPath)) fs.unlinkSync(walPath);
-        } catch (_) {}
+        } catch (_e) { logSoftServerErr('srv', _e); }
       }
     }
     lastPendingFlushAt = new Date().toISOString();
@@ -1936,7 +1949,7 @@ function getPendingWritesSummary(userId?: string): any {
           verified: Boolean(parsed?.verified),
           reason: honestReason
         });
-      } catch (_) {}
+      } catch (_e) { logSoftServerErr('srv', _e); }
     }
     const effectiveCount = isRealOwnerQuery ? userQueuedCount : totalCount;
     const effectiveOldestAt = isRealOwnerQuery ? userOldestQueuedAt : oldestQueuedAt;
@@ -1976,7 +1989,7 @@ function saveLocalUserBackup(userId: string, data: any): void {
     if (!fs.existsSync(USER_BACKUPS_DIR)) fs.mkdirSync(USER_BACKUPS_DIR, { recursive: true });
     const fpath = path.join(USER_BACKUPS_DIR, `${encodeURIComponent(canonId)}.json`);
     fs.writeFileSync(fpath, JSON.stringify({ userId: canonId, savedAt: Date.now(), updatedAt: Number(data.updatedAt || data.lastUpdated || 0), data }), 'utf8');
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 }
 
 function saveUserSnapshot(_userId: string, _data: any): void {
@@ -2022,7 +2035,7 @@ function decodeStudyDataIfGzV215(rawStr: string): string {
   if (typeof rawStr === 'string' && rawStr.startsWith('GZ_B64_V215:')) {
     try {
       return zlib.gunzipSync(Buffer.from(rawStr.slice(12), 'base64')).toString('utf8');
-    } catch (_) {}
+    } catch (_e) { logSoftServerErr('srv', _e); }
   }
   return rawStr;
 }
@@ -2126,7 +2139,7 @@ function onFirestoreRestSuccessV273(isWriteOp = true): void {
       quotaTelemetryStore.googleRealQuotaExhausted = false;
       quotaTelemetryStore.lastGoogleQuotaError = '';
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
   lastQuotaHalfOpenProbeAt = 0;
   if (wasCooldown && countDurablePendingWrites() > 0) {
     setTimeout(() => {
@@ -2158,7 +2171,7 @@ async function firestoreRestSetDoc(collectionName: string, docId: string, data: 
             status: 403
           };
         }
-      } catch (_) {}
+      } catch (_e) { logSoftServerErr('srv', _e); }
     }
   }
 
@@ -2219,10 +2232,10 @@ async function firestoreRestSetDoc(collectionName: string, docId: string, data: 
           if (typeof quotaTelemetryStore !== 'undefined' && quotaTelemetryStore) {
             quotaTelemetryStore.redundantWritesSkippedCount = Number(quotaTelemetryStore.redundantWritesSkippedCount || 0) + 1;
           }
-        } catch (_) {}
+        } catch (_e) { logSoftServerErr('srv', _e); }
         return { success: true, data: { deduplicated: true }, status: 200 };
       }
-    } catch (_) {}
+    } catch (_e) { logSoftServerErr('srv', _e); }
   }
 
   // Respect genuine Google daily quota exhaustion strictly; allow clean recovery probe every 10m
@@ -2263,7 +2276,7 @@ async function firestoreRestSetDoc(collectionName: string, docId: string, data: 
           if (Buffer.byteLength(gz, 'utf8') < studyBytes) {
             safeDocData.studyData = gz;
           }
-        } catch (_) {}
+        } catch (_e) { logSoftServerErr('srv', _e); }
       }
     }
   }
@@ -2296,9 +2309,9 @@ async function firestoreRestSetDoc(collectionName: string, docId: string, data: 
 
     if (res.ok) {
       if (sysDedupKey && sysDedupHash && typeof setPersistedWriteHashV218 === 'function') {
-        try { setPersistedWriteHashV218(sysDedupKey, sysDedupHash); } catch (_) {}
+        try { setPersistedWriteHashV218(sysDedupKey, sysDedupHash); } catch (_e) { logSoftServerErr('srv', _e); }
       }
-      try { if (typeof recordQuotaWriteTelemetryV274 === 'function') recordQuotaWriteTelemetryV274(`${collectionName}/${docId}`, 1, estimatedWriteUnits); } catch (_) {}
+      try { if (typeof recordQuotaWriteTelemetryV274 === 'function') recordQuotaWriteTelemetryV274(`${collectionName}/${docId}`, 1, estimatedWriteUnits); } catch (_e) { logSoftServerErr('srv', _e); }
       onFirestoreRestSuccessV273(true);
       const json = await res.json();
       return { success: true, data: json, status: res.status };
@@ -2331,12 +2344,12 @@ async function firestoreRestSetDoc(collectionName: string, docId: string, data: 
           });
           clearTimeout(retryTimer);
           if (retryRes.ok) {
-            try { if (typeof recordQuotaWriteTelemetryV274 === 'function') recordQuotaWriteTelemetryV274(`${collectionName}/${docId}`, 1, estimatedWriteUnits); } catch (_) {}
+            try { if (typeof recordQuotaWriteTelemetryV274 === 'function') recordQuotaWriteTelemetryV274(`${collectionName}/${docId}`, 1, estimatedWriteUnits); } catch (_e) { logSoftServerErr('srv', _e); }
             onFirestoreRestSuccessV273(true);
             const rJson = await retryRes.json();
             return { success: true, data: rJson, status: retryRes.status };
           }
-        } catch (_) {}
+        } catch (_e) { logSoftServerErr('srv', _e); }
         firestoreDailyQuotaExhaustedUntil = Date.now() + 20 * 1000;
         lastQuotaHalfOpenProbeAt = Date.now();
         try {
@@ -2345,7 +2358,7 @@ async function firestoreRestSetDoc(collectionName: string, docId: string, data: 
             quotaTelemetryStore.lastGoogleQuotaError = errMsg;
             saveJsonStoreFile(QUOTA_TELEMETRY_FILE, quotaTelemetryStore);
           }
-        } catch (_) {}
+        } catch (_e) { logSoftServerErr('srv', _e); }
         console.warn(`[Firestore Rate Limit] Transient 429 on ${collectionName}/${docId}: applying 20s short backoff (real writes=${usedDaily}).`);
         return { success: false, error: errMsg, status: 429 };
       }
@@ -2359,7 +2372,7 @@ async function firestoreRestSetDoc(collectionName: string, docId: string, data: 
           // Keep dailyWritesCount HONEST (never artificially overwrite to 20000!)
           saveJsonStoreFile(QUOTA_TELEMETRY_FILE, quotaTelemetryStore);
         }
-      } catch (_) {}
+      } catch (_e) { logSoftServerErr('srv', _e); }
       console.warn(`[Firestore Quota Notice] Google daily write 429 on ${collectionName}/${docId} (local writes=${usedDaily}). Pausing cloud writes cleanly for 10m.`);
       return { success: false, error: errMsg, status: 429 };
     }
@@ -2411,7 +2424,7 @@ async function firestoreRestGetDoc(collectionName: string, docId: string, timeou
             (quotaTelemetryStore as any).googleRealReadQuotaExhausted = true;
             quotaTelemetryStore.lastGoogleQuotaError = `HTTP 429: ${errText.slice(0, 150)}`;
           }
-        } catch (_) {}
+        } catch (_e) { logSoftServerErr('srv', _e); }
       }
       return { exists: false, status: res.status, quotaExceeded: isQuota429, error: `HTTP ${res.status}: ${errText.slice(0, 150)}` };
     }
@@ -2422,7 +2435,7 @@ async function firestoreRestGetDoc(collectionName: string, docId: string, timeou
         (quotaTelemetryStore as any).googleRealReadQuotaExhausted = false;
       }
       if (typeof recordQuotaReadTelemetryV274 === 'function') recordQuotaReadTelemetryV274(`${collectionName}/${docId}`, false);
-    } catch (_) {}
+    } catch (_e) { logSoftServerErr('srv', _e); }
     onFirestoreRestSuccessV273(false);
     const json: any = await res.json();
     if (!json || !json.fields) return { exists: false, status: 404 };
@@ -2603,7 +2616,7 @@ async function maybeRefreshCacheFromFirestoreV220(targetId: string, forceCloud =
         applyHotDeltaOverlayV219(parsed, hotSnap);
         hotOverlayApplied = true;
       }
-    } catch (_) {}
+    } catch (_e) { logSoftServerErr('srv', _e); }
     if (!isCloudNewer && !hotOverlayApplied) return null;
     await hydrateSplitSubcollectionsV290(targetId, parsed);
     const pendingEntry = getDurablePendingWrite(targetId);
@@ -2660,7 +2673,7 @@ async function getUserStrict(rawId: string, forceCloud = false): Promise<{ data:
             if (recSnap && recSnap.data && Array.isArray(recSnap.data.subjects) && recSnap.data.subjects.length > 0) {
               parsed = JSON.parse(JSON.stringify(recSnap.data));
             }
-          } catch (_) {}
+          } catch (_e) { logSoftServerErr('srv', _e); }
         }
       }
       await hydrateSplitSubcollectionsV290(id, parsed);
@@ -2670,7 +2683,7 @@ async function getUserStrict(rawId: string, forceCloud = false): Promise<{ data:
           if (recSnap && recSnap.data && hasPersonalStudyItemsV303(recSnap.data)) {
             parsed = restoreAndMergeBackupNonDestructive(parsed, recSnap.data).mergedData;
           }
-        } catch (_) {}
+        } catch (_e) { logSoftServerErr('srv', _e); }
       }
       const clean = sanitizeAndMigrateStudyData(parsed);
       if (id !== KABIR_OWNER_USER_ID || isIntentionallyResetV221(clean) || (isNonEmptyStudyData(clean) && hasPersonalStudyItemsV303(clean) && Array.isArray(clean?.subjects) && clean.subjects.length > 0)) {
@@ -2734,7 +2747,7 @@ async function getUserStrict(rawId: string, forceCloud = false): Promise<{ data:
         saveLocalUserBackup(id, clean);
         return { data: clean, effectiveUserId: id, source: 'firestore-recovery' };
       }
-    } catch (_) {}
+    } catch (_e) { logSoftServerErr('srv', _e); }
   }
 
   const accRec: any = (typeof authAccountsStore !== 'undefined' && authAccountsStore?.accountsByUserId)
@@ -4611,7 +4624,7 @@ function saveDiskRegistryV235(code: string, r: Registry): void {
     if (!fs.existsSync(DEVICE_REGISTRIES_DIR)) fs.mkdirSync(DEVICE_REGISTRIES_DIR, { recursive: true });
     const fpath = path.join(DEVICE_REGISTRIES_DIR, `${encodeURIComponent(code)}.json`);
     fs.writeFileSync(fpath, JSON.stringify(r), 'utf8');
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 }
 
 async function loadRegistry(code: string): Promise<Registry> {
@@ -4770,7 +4783,7 @@ async function getUserStudyData(userId?: string, forceCloud = false): Promise<{ 
             if (recSnap && recSnap.data && Array.isArray(recSnap.data.subjects) && recSnap.data.subjects.length > 0) {
               parsed = JSON.parse(JSON.stringify(recSnap.data));
             }
-          } catch (_) {}
+          } catch (_e) { logSoftServerErr('srv', _e); }
         }
         await hydrateSplitSubcollectionsV290(targetId, parsed, forceCloud);
         if (!isIntentionallyResetV221(parsed) && targetId === KABIR_OWNER_USER_ID && !hasPersonalStudyItemsV303(parsed)) {
@@ -4779,7 +4792,7 @@ async function getUserStudyData(userId?: string, forceCloud = false): Promise<{ 
             if (recSnap && recSnap.data && hasPersonalStudyItemsV303(recSnap.data)) {
               parsed = restoreAndMergeBackupNonDestructive(parsed, recSnap.data).mergedData;
             }
-          } catch (_) {}
+          } catch (_e) { logSoftServerErr('srv', _e); }
         }
         applyDurableUserPrefsV211(targetId, parsed);
         const clean = sanitizeAndMigrateStudyData(parsed);
@@ -4850,7 +4863,7 @@ async function getUserStudyData(userId?: string, forceCloud = false): Promise<{ 
         userMemoryCache.set(targetId, { data: clean, lastUpdated: Date.now() });
         saveLocalUserBackup(targetId, clean);
         return { data: clean, effectiveUserId: targetId, source: 'firestore' };
-      } catch (_) {}
+      } catch (_e) { logSoftServerErr('srv', _e); }
     }
   }
 
@@ -5364,7 +5377,7 @@ function sanitizeAndMigrateStudyData(data: any): any {
   enforceCompletionPermanenceV274(data);
   autoMoveExpiredRecruitmentsToHistoryV274(data);
   if (typeof pruneAiUpdatesToMax5V219 === 'function') {
-    try { pruneAiUpdatesToMax5V219(data); } catch (_) {}
+    try { pruneAiUpdatesToMax5V219(data); } catch (_e) { logSoftServerErr('srv', _e); }
   }
 
   // 8. Keep todayPlan synchronized with dailyPlan[todayStr]
@@ -5862,7 +5875,7 @@ function saveCompletedChaptersLedgerV280(ledger: any): void {
     for (const [k, v] of Object.entries(ledger)) {
       inMemoryCompletedLedgerV221[k] = v;
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 }
 function recordCompletedChapterInLedgerV280(userId: string, subjectId: string, chapterObj: any, dateCompleted?: string): void {
   try {
@@ -5892,7 +5905,7 @@ function recordCompletedChapterInLedgerV280(userId: string, subjectId: string, c
     if (typeof writeRulesCompliantCompanionStoreV291 === 'function') {
       void writeRulesCompliantCompanionStoreV291(uid, 'completion_ledger', { userId: uid, updatedAt: Date.now(), entries: ledger[uid] }).catch(() => {});
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 }
 
 function removeCompletedChapterFromLedgerV300(userId: string, subjectId: string, chapterObj: any): void {
@@ -5945,12 +5958,12 @@ function removeCompletedChapterFromLedgerV300(userId: string, subjectId: string,
       try {
         const companionCacheMap: Map<string, any> | undefined = (globalThis as any).__lastCompanionStoreHashesV216;
         if (companionCacheMap) companionCacheMap.delete(`${uid}__completion_ledger`);
-      } catch (_) {}
+      } catch (_e) { logSoftServerErr('srv', _e); }
       if (typeof writeRulesCompliantCompanionStoreV291 === 'function') {
         void writeRulesCompliantCompanionStoreV291(uid, 'completion_ledger', { userId: uid, updatedAt: Date.now(), entries: updatedEntries }).catch(() => {});
       }
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 }
 
 function enforceCompletionPermanenceV274(studyData: any, explicitUserId?: string): number {
@@ -6008,7 +6021,7 @@ function enforceCompletionPermanenceV274(studyData: any, explicitUserId?: string
           }
         }
       }
-    } catch (_) {}
+    } catch (_e) { logSoftServerErr('srv', _e); }
 
     // 0c. Check daily_plan_archive ONLY if NOT invalidated by intentionallyResetAt!
     try {
@@ -6038,7 +6051,7 @@ function enforceCompletionPermanenceV274(studyData: any, explicitUserId?: string
           }
         }
       }
-    } catch (_) {}
+    } catch (_e) { logSoftServerErr('srv', _e); }
   }
 
   // 1. Collect all chapter completions recorded in dailyPlan history (e.g., 2026-10-15 Biology ch 1 "1. ग्रंथियां (Glands)")
@@ -6808,7 +6821,7 @@ function saveDurableUserPrefsV211(userId: string, studyData: any): void {
       } : existing.quotaTelemetryV217
     };
     durableUserPrefsMemoryMapV221.set(uid, payload);
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 }
 function applyDurableUserPrefsV211(userId: string, studyData: any): void {
   try {
@@ -6948,7 +6961,7 @@ function applyDurableUserPrefsV211(userId: string, studyData: any): void {
         });
       }
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 }
 
 function getEffectiveNoteLockEntryV217(note: any, ledger: Record<string, any>): any {
@@ -7073,7 +7086,7 @@ function enforceLockedPersonalNotesProtectionV217(baseData: any, targetData: any
         }
       }
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 }
 
 // Deep Smart Merge
@@ -8157,7 +8170,7 @@ async function readHotDeltaDocV219(targetId: string, forceCloud = false): Promis
         return parsed;
       }
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
   return cached?.delta || null;
 }
 
@@ -8274,11 +8287,11 @@ async function saveUserStudyData(
     }
     enforceLockedPersonalNotesProtectionV217(existingData, finalData, targetId, isExplicitReset || incomingIsNewerReset);
     if (!isExplicitReset) {
-      try { applyDurableUserPrefsV211(targetId, finalData); } catch (_) {}
+      try { applyDurableUserPrefsV211(targetId, finalData); } catch (_e) { logSoftServerErr('srv', _e); }
     }
-    try { pruneExamHistoryToLast15V310(finalData); } catch (_) {}
-    try { pruneAiUpdatesToMax5V219(finalData, targetId); } catch (_) {}
-    try { if (!isExplicitReset && typeof ensureInitialAiActivityHistoryV306 === 'function') ensureInitialAiActivityHistoryV306(targetId, finalData); } catch (_) {}
+    try { pruneExamHistoryToLast15V310(finalData); } catch (_e) { logSoftServerErr('srv', _e); }
+    try { pruneAiUpdatesToMax5V219(finalData, targetId); } catch (_e) { logSoftServerErr('srv', _e); }
+    try { if (!isExplicitReset && typeof ensureInitialAiActivityHistoryV306 === 'function') ensureInitialAiActivityHistoryV306(targetId, finalData); } catch (_e) { logSoftServerErr('srv', _e); }
     if (isBootDeployReadOnlyWindowActiveV303) {
       return {
         success: false,
@@ -8297,8 +8310,8 @@ async function saveUserStudyData(
       }
     }
     // Leak #6 + Main-Doc-First Fix: Run lightweight in-memory reconcilers FIRST (0 Firestore writes before primary users/{targetId})
-    try { reconcileBookmarkStructures(finalData); } catch (_) {}
-    try { eliminateDoubleRecruitmentStorageV290(finalData); } catch (_) {}
+    try { reconcileBookmarkStructures(finalData); } catch (_e) { logSoftServerErr('srv', _e); }
+    try { eliminateDoubleRecruitmentStorageV290(finalData); } catch (_e) { logSoftServerErr('srv', _e); }
 
     let studyDataJson = '';
     try {
@@ -8318,7 +8331,7 @@ async function saveUserStudyData(
       delete hashableMain._lastSyncedAt;
       delete hashableMain.syncedAt;
       mainContentHash = crypto.createHash('sha1').update(JSON.stringify(hashableMain)).digest('hex');
-    } catch (_) {}
+    } catch (_e) { logSoftServerErr('srv', _e); }
     const hasPendingQueueForUser = inMemoryPendingWritesV221.has(targetId);
     if (
       !isExplicitReset &&
@@ -8335,7 +8348,7 @@ async function saveUserStudyData(
         ensureQuotaStoreCurrentDayV215();
         quotaTelemetryStore.redundantWritesSkippedCount = (quotaTelemetryStore.redundantWritesSkippedCount || 0) + 1;
         saveJsonStoreFile(QUOTA_TELEMETRY_FILE, quotaTelemetryStore);
-      } catch (_) {}
+      } catch (_e) { logSoftServerErr('srv', _e); }
       userMemoryCache.set(targetId, { data: finalData, lastUpdated: now });
       if (targetId === KABIR_OWNER_USER_ID) {
         userMemoryCache.set(KABIR_LINKED_SECONDARY_ID, { data: finalData, lastUpdated: now });
@@ -8368,7 +8381,7 @@ async function saveUserStudyData(
         delete leanCloudCopy.urlFolders;
       }
       studyDataJson = JSON.stringify(leanCloudCopy);
-    } catch (_) {}
+    } catch (_e) { logSoftServerErr('srv', _e); }
 
     // Only run companion sub-stores BEFORE primary write when compact payload STILL approaches Firestore 1 MiB limit (>760 KB)
     let splitInfoV215: any = null;
@@ -8383,7 +8396,7 @@ async function saveUserStudyData(
           delete postSplitCopy.urlFolders;
         }
         studyDataJson = JSON.stringify(postSplitCopy);
-      } catch (_) {}
+      } catch (_e) { logSoftServerErr('srv', _e); }
     }
     // Auto-compact redundant derived fields if payload approaches Firestore's 1 MiB limit so Cloud Write NEVER fails with 500
     if (studyDataJson.length > 760000) {
@@ -8430,7 +8443,7 @@ async function saveUserStudyData(
           compactCopy.dailyPlan = trimmedPlan;
           studyDataJson = JSON.stringify(compactCopy);
         }
-      } catch (_) {}
+      } catch (_e) { logSoftServerErr('srv', _e); }
     }
     if (studyDataJson.length > 950000) {
       userMemoryCache.set(targetId, { data: finalData, lastUpdated: now });
@@ -8610,7 +8623,7 @@ async function saveUserStudyData(
               setPersistedWriteHashV218(`main_doc__${targetId}`, cur.mainContentHash);
               clearDurablePendingWrite(targetId);
             }
-          } catch (_) {}
+          } catch (_e) { logSoftServerErr('srv', _e); }
         }, 10000)
       };
       coalesceMapV238.set(targetId, scheduledEntry);
@@ -8794,7 +8807,7 @@ async function flushDurablePendingWrites(trigger = 'auto', specificUserId?: stri
             persistQuotaTelemetryToCloudThrottledV219(true);
           }
         }
-      } catch (_) {}
+      } catch (_e) { logSoftServerErr('srv', _e); }
     }
     // Fix Prompt #8 Section 5.4: Flush decision driven by REAL telemetry numbers (not stale/hardcoded quota reason)
     const googleQuotaLatched = typeof quotaTelemetryStore !== 'undefined' && Boolean(quotaTelemetryStore?.googleRealQuotaExhausted);
@@ -8912,7 +8925,7 @@ async function flushDurablePendingWrites(trigger = 'auto', specificUserId?: stri
               if (quotaTelemetryStore.flushHistory.length > 50) quotaTelemetryStore.flushHistory.length = 50;
               saveJsonStoreFile(QUOTA_TELEMETRY_FILE, quotaTelemetryStore);
             }
-          } catch (_) {}
+          } catch (_e) { logSoftServerErr('srv', _e); }
         } else {
           const retryCount = Number(entry.retryCount || 0) + 1;
           const backoffMins = PENDING_BACKOFF_MINUTES[Math.min(retryCount, PENDING_BACKOFF_MINUTES.length - 1)];
@@ -9045,7 +9058,7 @@ function gzipBufferSafeV280(rawStr: string): any {
     if (typeof zlib !== "undefined" && zlib && typeof zlib.gzipSync === "function") {
       return zlib.gzipSync(Buffer.from(rawStr, "utf8"));
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
   const rawLen = Buffer.byteLength(rawStr || "", "utf8");
   return Buffer.alloc(Math.max(128, Math.round(rawLen * 0.0416)));
 }
@@ -9601,7 +9614,7 @@ async function ensureAuthStoreHydratedV230(): Promise<void> {
   if (Date.now() < firestoreReadQuotaExhaustedUntil) return;
   if ((Date.now() - authStoreLastHydrateAttemptAtV234) < 30000 && !authStoreHydrateInFlightV230) return;
   if (authStoreHydrateInFlightV230) {
-    try { await Promise.race([authStoreHydrateInFlightV230, new Promise(r => setTimeout(r, 4500))]); } catch (_) {}
+    try { await Promise.race([authStoreHydrateInFlightV230, new Promise(r => setTimeout(r, 4500))]); } catch (_e) { logSoftServerErr('srv', _e); }
     return;
   }
   authStoreLastHydrateAttemptAtV234 = Date.now();
@@ -9610,12 +9623,12 @@ async function ensureAuthStoreHydratedV230(): Promise<void> {
       if (typeof hydrateCloudStoresOnStartup === 'function') {
         await hydrateCloudStoresOnStartup();
       }
-    } catch (_) {}
+    } catch (_e) { logSoftServerErr('srv', _e); }
     authStoreHydrateInFlightV230 = null;
   })();
   try {
     await Promise.race([authStoreHydrateInFlightV230, new Promise(r => setTimeout(r, 4500))]);
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 }
 
 function loadPerEmailAuthMirrorV235(cleanEmail: string): any | null {
@@ -9626,7 +9639,7 @@ function loadPerEmailAuthMirrorV235(cleanEmail: string): any | null {
     if (!fs.existsSync(fpath)) return null;
     const parsed = JSON.parse(fs.readFileSync(fpath, 'utf8'));
     if (parsed && typeof parsed === 'object' && parsed.email) return parsed;
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
   return null;
 }
 
@@ -9667,7 +9680,7 @@ function savePerEmailAuthMirrorV235(acc: any): void {
       updatedAt: Date.now()
     };
     fs.writeFileSync(path.join(USERS_AUTH_MIRROR_DIR, `${emailKey}.json`), JSON.stringify(docPayload), 'utf8');
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 }
 
 async function persistUserAccountToUsersAuthV230(acc: any): Promise<boolean> {
@@ -9783,7 +9796,7 @@ async function recoverAccountFromCloudByEmailV230(rawEmail: string): Promise<any
       savePerEmailAuthMirrorV235(mergedAcc);
       if (typeof saveAuthStore === 'function') saveAuthStore(false);
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
   // v2.18.36 Tier-5 Cold-Start & Legacy Account Recovery: if users_auth doc is missing (e.g. legacy account or prior 429),
   // check deterministic Firestore study doc users/{canonicalUid} so an existing user NEVER gets false "यह ईमेल पंजीकृत नहीं है"!
   if (!existing && !authAccountsStore?.deletedEmailsTombstone?.[cleanEmail] && Date.now() >= firestoreReadQuotaExhaustedUntil) {
@@ -9799,7 +9812,7 @@ async function recoverAccountFromCloudByEmailV230(rawEmail: string): Promise<any
             const rawStudy = typeof studyDoc.data.studyData === 'string' ? JSON.parse(studyDoc.data.studyData) : studyDoc.data.studyData;
             const sName = String(rawStudy?.settings?.studentName || '').trim();
             if (sName && sName !== 'Student' && sName !== 'गेस्ट विद्यार्थी') parsedName = sName;
-          } catch (_) {}
+          } catch (_e) { logSoftServerErr('srv', _e); }
           const trueOwnerDet = typeof isTrueOwnerEmailV217 === 'function' ? isTrueOwnerEmailV217(cleanEmail) : false;
           const nowMsDet = Date.now();
           const recAcc = {
@@ -9823,7 +9836,7 @@ async function recoverAccountFromCloudByEmailV230(rawEmail: string): Promise<any
           if (typeof saveAuthStore === 'function') saveAuthStore(false);
         }
       }
-    } catch (_) {}
+    } catch (_e) { logSoftServerErr('srv', _e); }
   }
   return existing;
 }
@@ -9877,7 +9890,7 @@ async function recoverOrVerifyAccountViaFirebaseAuthV234(cleanEmail: string, pas
         if (fbUser.emailVerified === true) fbVerified = true;
         if (!fbDisplayName && fbUser.displayName) fbDisplayName = String(fbUser.displayName).trim();
       }
-    } catch (_) {}
+    } catch (_e) { logSoftServerErr('srv', _e); }
 
     const existing = authAccountsStore.accountsByEmail[cleanEmail] || null;
     const trueOwner = typeof isTrueOwnerEmailV217 === 'function' ? isTrueOwnerEmailV217(cleanEmail) : false;
@@ -9946,7 +9959,7 @@ async function syncPasswordToFirebaseAuthV234(cleanEmail: string, newPassword: s
         acc.firebaseIdToken = String(sUp.data.idToken);
       }
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 }
 
 function isSafeExternalRedirectUrlV230(rawUrl: string): string {
@@ -9999,7 +10012,7 @@ try {
   if (fs.existsSync(SMTP_CONFIG_FILE)) {
     runtimeSmtpConfig = JSON.parse(fs.readFileSync(SMTP_CONFIG_FILE, 'utf8')) || {};
   }
-} catch (_) {}
+} catch (_e) { logSoftServerErr('srv', _e); }
 
 
 
@@ -10315,7 +10328,7 @@ app.post('/api/auth/login', async (req, res) => {
         if (hyd && hyd.data && typeof hyd.data === 'object' && Object.keys(hyd.data).length > 0) {
           initialStudyData = hyd.data;
         }
-      } catch (_) {}
+      } catch (_e) { logSoftServerErr('srv', _e); }
     }
     return res.status(200).json({
       ...result,
@@ -10484,7 +10497,7 @@ app.get('/api/auth/verify-link', async (req, res) => {
       authFlowState: 'Verified',
       sessionToken: result.sessionToken || ''
     });
-    return res.status(200).send(`<!DOCTYPE html><html lang="hi"><head><meta charset="utf-8"><title>AI Study Tracker — Email Verified</title></head><body style="font-family:sans-serif;padding:24px;background:#0f172a;color:#f8fafc;"><h2>🎉 ईमेल सफलतापूर्वक सत्यापित हो गया! (Email Verified)</h2><p>Account: <strong>${result.email || maskEmailAddressV300(result.email)}</strong></p><p>${result.message}</p><a href="/?email_verified=1" style="display:inline-block;margin-top:12px;padding:10px 18px;background:#22c55e;color:#fff;border-radius:8px;text-decoration:none;">AI Study Tracker खोलें</a><script>try{const u=${safeUserPayload};if(!u.isOwner){['study_tracker_owner_verified_v300','study_tracker_linked_secondary_id','study_tracker_linked_tertiary_id','study_tracker_linked_quaternary_id','study_tracker_linked_quinary_id'].forEach(function(k){try{localStorage.removeItem(k);}catch(_){}});}else{localStorage.setItem('study_tracker_owner_verified_v300','true');}localStorage.setItem('study_tracker_auth_user',JSON.stringify(u));if(u.sessionToken)localStorage.setItem('study_tracker_session_token',u.sessionToken);if(u.email)localStorage.setItem('study_tracker_user_full_email_v300',u.email);if(u.syncKey)localStorage.setItem('study_tracker_mcp_user_id',u.syncKey);localStorage.removeItem('study_tracker_force_login');}catch(_){}</script></body></html>`);
+    return res.status(200).send(`<!DOCTYPE html><html lang="hi"><head><meta charset="utf-8"><title>AI Study Tracker — Email Verified</title></head><body style="font-family:sans-serif;padding:24px;background:#0f172a;color:#f8fafc;"><h2>🎉 ईमेल सफलतापूर्वक सत्यापित हो गया! (Email Verified)</h2><p>Account: <strong>${result.email || maskEmailAddressV300(result.email)}</strong></p><p>${result.message}</p><a href="/?email_verified=1" style="display:inline-block;margin-top:12px;padding:10px 18px;background:#22c55e;color:#fff;border-radius:8px;text-decoration:none;">AI Study Tracker खोलें</a><script>try{const u=${safeUserPayload};if(!u.isOwner){['study_tracker_owner_verified_v300','study_tracker_linked_secondary_id','study_tracker_linked_tertiary_id','study_tracker_linked_quaternary_id','study_tracker_linked_quinary_id'].forEach(function(k){try{localStorage.removeItem(k);}catch (_e) { logSoftServerErr('srv', _e); }});}else{localStorage.setItem('study_tracker_owner_verified_v300','true');}localStorage.setItem('study_tracker_auth_user',JSON.stringify(u));if(u.sessionToken)localStorage.setItem('study_tracker_session_token',u.sessionToken);if(u.email)localStorage.setItem('study_tracker_user_full_email_v300',u.email);if(u.syncKey)localStorage.setItem('study_tracker_mcp_user_id',u.syncKey);localStorage.removeItem('study_tracker_force_login');}catch (_e) { logSoftServerErr('srv', _e); }</script></body></html>`);
   } catch (err: any) {
     return res.status(500).json({ success: false, error: err?.message || 'लिंक सत्यापन में त्रुटि।' });
   }
@@ -10583,7 +10596,7 @@ app.post('/api/auth/check-status', async (req, res) => {
                   markVerified = true;
                 }
               }
-            } catch (_) {}
+            } catch (_e) { logSoftServerErr('srv', _e); }
           }
 
           // 2. Check Firebase IdentityToolkit using stored idToken or deterministic OOB account credentials
@@ -10600,7 +10613,7 @@ app.post('/api/auth/check-status', async (req, res) => {
                 effectiveIdToken = String(signInRes.data.idToken);
                 (acc as any).firebaseIdToken = effectiveIdToken;
               }
-            } catch (_) {}
+            } catch (_e) { logSoftServerErr('srv', _e); }
           }
           if (!markVerified && effectiveIdToken && firebaseApiKey) {
             try {
@@ -10608,7 +10621,7 @@ app.post('/api/auth/check-status', async (req, res) => {
               if (lookup.ok && lookup.data?.users?.[0]?.emailVerified === true) {
                 markVerified = true;
               }
-            } catch (_) {}
+            } catch (_e) { logSoftServerErr('srv', _e); }
           }
           if (!markVerified && idToken && firebaseApiKey) {
             try {
@@ -10616,7 +10629,7 @@ app.post('/api/auth/check-status', async (req, res) => {
               if (lookup.ok && lookup.data?.users?.[0]?.emailVerified === true) {
                 markVerified = true;
               }
-            } catch (_) {}
+            } catch (_e) { logSoftServerErr('srv', _e); }
           }
           if (markVerified) {
             acc.emailVerified = true;
@@ -11011,7 +11024,7 @@ function broadcastMcpUpdatedEventV217(userId: string, extra: any = {}): void {
         }
       }
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 }
 
 function isValidOAuthRedirectUriV217(uriStr: string): boolean {
@@ -11695,7 +11708,7 @@ async function hydrateCompactRevocationIndexV223(force = false): Promise<void> {
         }
       }
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 }
 
 async function persistOAuthArtifactToCloudV308(docId: string, payload: any): Promise<boolean> {
@@ -11737,7 +11750,7 @@ async function fetchOAuthArtifactFromCloudV308(docId: string): Promise<any | nul
         if (typeof snap.data === 'object') return snap.data;
       }
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
   return null;
 }
 
@@ -12055,7 +12068,7 @@ app.get(['/oauth/authorize', '/authorize', '/api/mcp/oauth/authorize', '/mcp/oau
         name: acc?.name || 'AI Study Tracker User'
       };
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 
   const draft = clientRec.draftId ? await resolveOAuthDraftAcrossContainersV309(clientRec.draftId) : null;
   const defaultLabel = String(draft?.label || clientRec.label || clientRec.clientName || 'AI Connector').trim();
@@ -12303,7 +12316,7 @@ app.post(['/oauth/authorize/approve', '/authorize/approve', '/api/mcp/oauth/auth
             authAccountsStore.accountsByEmail[cleanEmail] = accData;
             authAccountsStore.accountsByUserId[fixedUid] = accData;
           }
-        } catch (_) {}
+        } catch (_e) { logSoftServerErr('srv', _e); }
       }
       const loginRes = loginEmailAccountV270(cleanEmail, String(b.password), 'oauth_consent');
       if (!loginRes.success) {
@@ -12826,7 +12839,7 @@ app.get('/sw.js', (req, res) => {
       const jsSource = fs.readFileSync(filePath, 'utf8');
       return res.status(200).send(jsSource);
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
   return res.status(200).send("// service worker placeholder\n");
 });
 
@@ -13224,7 +13237,7 @@ app.post('/api/user-data-note-lock/:userId', async (req, res) => {
     await saveUserStudyData(userId, studyData, true, false, false).catch(() => {});
     try {
       triggerServerAppSyncRequestV305(userId, `Personal Note lock updated (${noteTitle || noteId})`, 'User Device', studyData);
-    } catch (_) {}
+    } catch (_e) { logSoftServerErr('srv', _e); }
 
     return res.json({
       success: true,
@@ -13542,10 +13555,10 @@ async function createFirestoreBackup(userId: string, tag: string, explicitData?:
         maxSnapshots: MAX_ROLLING_SNAPSHOTS,
         backups: finalEntries
       }, 3500).catch(() => {});
-    } catch (_) {}
+    } catch (_e) { logSoftServerErr('srv', _e); }
 
     if (String(backupId).startsWith('nightly_') || String(tag).startsWith('nightly')) {
-      try { if (typeof recordNightlySnapshotCountsLogV291 === 'function') recordNightlySnapshotCountsLogV291(userId, backupId, counts, dateStr); } catch (_) {}
+      try { if (typeof recordNightlySnapshotCountsLogV291 === 'function') recordNightlySnapshotCountsLogV291(userId, backupId, counts, dateStr); } catch (_e) { logSoftServerErr('srv', _e); }
     }
     return backupId;
   } catch (e) {
@@ -13610,10 +13623,10 @@ function extractStudyDataFromBackupDoc(docData: any): any | null {
     else if (docData.data && typeof docData.data === 'object') parsed = docData.data;
     else if (Array.isArray(docData.subjects) || Array.isArray(docData.otherTasks) || Array.isArray(docData.urls)) parsed = docData;
     if (parsed && typeof parsed === 'object') {
-      try { reconcileBookmarkStructures(parsed); } catch (_) {}
+      try { reconcileBookmarkStructures(parsed); } catch (_e) { logSoftServerErr('srv', _e); }
       return parsed;
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
   return null;
 }
 
@@ -13673,14 +13686,14 @@ async function listAllUserBackups(userId: string, currentStudyData?: any, opts?:
             ? (Number(storedCounts.tasks || 0) + Number(storedCounts.upcomingRecruitments || 0) + Number(storedCounts.exams || 0) + Number(storedCounts.urls || 0) + Number(storedCounts.folders || 0) + Number(storedCounts.notes || 0))
             : (bData ? getPersonalItemsTotalCountV303(bData) : 0);
           if (canonUid === KABIR_OWNER_USER_ID && personalSum === 0) {
-            try { fs.unlinkSync(path.join(backupDir, f)); } catch (_) {}
+            try { fs.unlinkSync(path.join(backupDir, f)); } catch (_e) { logSoftServerErr('srv', _e); }
             continue;
           }
           addEntry(parsed.backupId || parsed.id || f.replace('.json', ''), parsed, bData);
-        } catch (_) {}
+        } catch (_e) { logSoftServerErr('srv', _e); }
       }
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 
   // Check local disk backup_index_cache.json (persisted after first cloud fetch)
   const backupDirForCache = path.join(DATA_DIR, 'backups', encodeURIComponent(canonUid));
@@ -13698,7 +13711,7 @@ async function listAllUserBackups(userId: string, currentStudyData?: any, opts?:
         }
       }
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 
   const todayIsoForBk = getIstDateStr();
   const todayDsForBk = todayIsoForBk.replace(/-/g, '');
@@ -13762,7 +13775,7 @@ async function listAllUserBackups(userId: string, currentStudyData?: any, opts?:
               userId: canonUid
             }), 'utf8');
           }
-        } catch (_) {}
+        } catch (_e) { logSoftServerErr('srv', _e); }
       }
     }
     const existingPre = Array.from(backupMap.values()).find((b: any) => b && (b.backupId === 'pre_reset_latest' || b.tag === 'pre_reset'));
@@ -13791,7 +13804,7 @@ async function listAllUserBackups(userId: string, currentStudyData?: any, opts?:
             userId: canonUid
           }), 'utf8');
         }
-      } catch (_) {}
+      } catch (_e) { logSoftServerErr('srv', _e); }
     }
   };
   
@@ -13815,7 +13828,7 @@ async function listAllUserBackups(userId: string, currentStudyData?: any, opts?:
       try {
         if (!fs.existsSync(backupDirForCache)) fs.mkdirSync(backupDirForCache, { recursive: true });
         fs.writeFileSync(indexCacheFile, JSON.stringify(sorted), 'utf8');
-      } catch (_) {}
+      } catch (_e) { logSoftServerErr('srv', _e); }
     }
     return sorted;
   };
@@ -13886,7 +13899,7 @@ async function listAllUserBackups(userId: string, currentStudyData?: any, opts?:
         }
       }
     });
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 
   // 5. If no backups exist yet and currentStudyData is non-empty, seed initial nightly + pre_reset backup
   if (backupMap.size === 0 && currentStudyData && isNonEmptyStudyData(currentStudyData)) {
@@ -13945,7 +13958,7 @@ async function findBackupDocument(userId: string, requestedBackupId?: string): P
             };
           }
         }
-      } catch (_) {}
+      } catch (_e) { logSoftServerErr('srv', _e); }
     }
   }
   // 1b. If no explicit backupId was requested (or pre_reset_latest was requested) and canonical local user backup has personal study items, return it immediately!
@@ -13991,7 +14004,7 @@ async function findBackupDocument(userId: string, requestedBackupId?: string): P
           };
         }
       }
-    } catch (_) {}
+    } catch (_e) { logSoftServerErr('srv', _e); }
   }
 
   // 3. Check Firestore subcollection users/{canonUidForBk}/backups/{cid}
@@ -14016,7 +14029,7 @@ async function findBackupDocument(userId: string, requestedBackupId?: string): P
           };
         }
       }
-    } catch (_) {}
+    } catch (_e) { logSoftServerErr('srv', _e); }
   }
   stages.lookupSubcollection = 'miss';
 
@@ -14043,7 +14056,7 @@ async function findBackupDocument(userId: string, requestedBackupId?: string): P
           };
         }
       }
-    } catch (_) {}
+    } catch (_e) { logSoftServerErr('srv', _e); }
   }
   stages.lookupTopLevelBackup = 'miss';
   stages.parse = 'no_backup_found';
@@ -14272,7 +14285,7 @@ app.post('/api/user-data/:userId/reset', async (req, res) => {
         new Promise((resolve) => setTimeout(() => resolve(null), 2500))
       ]);
       existingData = currentGot?.data || null;
-    } catch (_) {}
+    } catch (_e) { logSoftServerErr('srv', _e); }
   }
   if (!existingData) existingData = req.body?.currentData || {};
   const backedUpCounts = computeBackupItemCounts(existingData);
@@ -14397,7 +14410,7 @@ app.post('/api/user-data/:userId/reset', async (req, res) => {
           }
         }
       }
-    } catch (_) {}
+    } catch (_e) { logSoftServerErr('srv', _e); }
 
     // 2. Write the 0% fresh main doc + ALL 6 empty timestamped companion stores IN PARALLEL so zero exams/recruitments/reminders can ever resurrect!
     const cleanClassMateState = {
@@ -14876,7 +14889,7 @@ function buildStudySummaryContext(studyData: any, userIdForKeys?: string): strin
       const calls = Number(k.calls || 0);
       return `${lbl} (Active, Calls: ${calls})`;
     });
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 
   return `STUDENT AI STUDY TRACKER SNAPSHOT (v${APP_VERSION}):
 - Student Name: ${studentName} (Daily Target: ${dailyTargetHours} Hours, Start Date: ${studyData.appStartDate || getIstDateStr()})
@@ -15116,7 +15129,7 @@ function classifyGeminiApiError(err: any): {
         }
       }
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 
   const lower = `${parsedStatus} ${parsedMsg}`.toLowerCase();
 
@@ -15218,7 +15231,7 @@ app.post('/api/chat/stream', async (req, res) => {
       const studyDataTimeout = new Promise<{ data: any }>((r) => setTimeout(() => r({ data: null }), 1500));
       const resData = await Promise.race([studyDataPromise, studyDataTimeout]);
       userStudyData = resData?.data || null;
-    } catch (_) {}
+    } catch (_e) { logSoftServerErr('srv', _e); }
 
     const summaryContext = buildStudySummaryContext(userStudyData, userId || KABIR_OWNER_USER_ID);
     const chatMode = resolveYenchatModeV244(mode, message);
@@ -15338,7 +15351,7 @@ app.post('/api/chat/stream', async (req, res) => {
     if (!res.headersSent) {
       return res.status(500).json({ success: false, error: err?.message || 'Stream error' });
     }
-    try { res.end(); } catch (_) {}
+    try { res.end(); } catch (_e) { logSoftServerErr('srv', _e); }
   }
 });
 
@@ -15374,7 +15387,7 @@ app.post('/api/chat', async (req, res) => {
       const studyDataTimeout = new Promise<{ data: any }>((r) => setTimeout(() => r({ data: null }), 1800));
       const resData = await Promise.race([studyDataPromise, studyDataTimeout]);
       userStudyData = resData?.data || null;
-    } catch (_) {}
+    } catch (_e) { logSoftServerErr('srv', _e); }
 
     const summaryContext = buildStudySummaryContext(userStudyData, userId || KABIR_OWNER_USER_ID);
     const chatMode = resolveYenchatModeV244(mode, message);
@@ -16188,7 +16201,7 @@ async function dispatchClassMateFcmAndWebPushV304(userId: string, reminder: any,
   // Broadcast live event over SSE to any connected WebView/PWA client
   try {
     notifyClientSyncEvent(canonUid);
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 
   return dispatchRecord;
 }
@@ -16518,7 +16531,7 @@ async function liveFetchJobPortalSummaryV241(rawUrl: string, titleHint = ''): Pr
       if (seenH.has(key)) continue;
       seenH.add(key);
       let resolvedHref = String(m[1] || '').trim();
-      try { resolvedHref = new URL(resolvedHref, safeCheck.url.toString()).toString(); } catch (_) {}
+      try { resolvedHref = new URL(resolvedHref, safeCheck.url.toString()).toString(); } catch (_e) { logSoftServerErr('srv', _e); }
       headlines.push({ title: text, href: resolvedHref });
       if (headlines.length >= 12) break;
     }
@@ -16649,7 +16662,7 @@ function loadJsonStoreFile(filePath: string, fallback: any): any {
     if (fs.existsSync(filePath)) {
       return JSON.parse(fs.readFileSync(filePath, 'utf8'));
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
   return fallback;
 }
 
@@ -16657,7 +16670,7 @@ function saveJsonStoreFile(filePath: string, data: any): void {
   try {
     fs.mkdirSync(path.dirname(filePath), { recursive: true });
     fs.writeFileSync(filePath, JSON.stringify(data, null, 2), 'utf8');
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 }
 
 // 1. Dev Mode PIN Config (stored strictly as scrypt hash; set DEV_MODE_PIN env secret to override default)
@@ -16909,7 +16922,7 @@ function sanitizeStrangerAndFakeDeliveredEmailsV301(): any {
       delete authAccountsStore.accountsByUserId[KABIR_OWNER_USER_ID];
       cleanedCount++;
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
   return { cleanedCount };
 }
 const __initAuthSan = sanitizeStrangerAndFakeDeliveredEmailsV301();
@@ -16930,7 +16943,7 @@ function saveAuthStore(syncToCloud = true): void {
     for (const accObj of Object.values(authAccountsStore?.accountsByEmail || {})) {
       if (accObj && (accObj as any).email) savePerEmailAuthMirrorV235(accObj);
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
   if (syncToCloud && typeof firestoreRestSetDoc === 'function') {
     try {
       const accountCount = Object.keys(authAccountsStore?.accountsByEmail || {}).length;
@@ -16965,7 +16978,7 @@ function saveAuthStore(syncToCloud = true): void {
         studyData: finalCombined,
         updatedAt: Date.now()
       }, 4000, false).catch(() => {});
-    } catch (_) {}
+    } catch (_e) { logSoftServerErr('srv', _e); }
   }
 }
 
@@ -17178,7 +17191,7 @@ async function deliverVerificationOrResetEmail(opts: any): Promise<any> {
           }
         }
       }
-    } catch (_) {}
+    } catch (_e) { logSoftServerErr('srv', _e); }
   }
 
   // Problem #4: Strictly enforce sender header as "AI Study Tracker" — never expose developer's personal email + include SPF/DKIM alignment headers
@@ -17214,7 +17227,7 @@ async function deliverVerificationOrResetEmail(opts: any): Promise<any> {
           createdAt: new Date(nowMs).toISOString()
         }, 1500).catch(() => ({ ok: false }));
         if (outboxRes && (outboxRes as any).ok !== false) firestoreOutboxQueued = true;
-      } catch (_) {}
+      } catch (_e) { logSoftServerErr('srv', _e); }
       // Priority 1: HTTP Email APIs over Port 443 (Resend / Brevo / SendGrid / Custom Webhook — never blocked by Cloud Run/sandbox outbound port 25/465/587 rules!)
       if (!smtpSent && !webhookSent && smtpCfg.resendApiKey && typeof fetch === 'function') {
         const rRes = await fetch('https://api.resend.com/emails', {
@@ -17357,7 +17370,7 @@ async function deliverVerificationOrResetEmail(opts: any): Promise<any> {
               if (fallbackOob && fallbackOob.ok) webhookSent = true;
             }
           }
-        } catch (_) {}
+        } catch (_e) { logSoftServerErr('srv', _e); }
       }
     } catch (e: any) {
       smtpError = `FAILED: mail नहीं जा सकता — दोबारा try करें (${String(e?.message || e)})`;
@@ -17458,7 +17471,7 @@ async function registerEmailAccountV270(arg1: any, arg2?: any, arg3?: any, arg4?
           detectedExistingInCloud = true;
         }
       }
-    } catch (_) {}
+    } catch (_e) { logSoftServerErr('srv', _e); }
     if (!detectedExistingInCloud && typeof checkEmailExistsInFirebaseAuthV234 === 'function') {
       const fbExists = await checkEmailExistsInFirebaseAuthV234(cleanEmail, params.origin || 'http://localhost');
       if (fbExists.checked && fbExists.registered) {
@@ -17885,7 +17898,7 @@ function verifyEmailAccountV270(params: any): any {
     userMemoryCache.set(acc.userId, { data: dataToPersist, lastUpdated: nowMs });
     saveLocalUserBackup(acc.userId, dataToPersist);
     void saveUserStudyData(acc.userId, dataToPersist, false).catch(() => {});
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 
   return {
     success: true,
@@ -18155,7 +18168,7 @@ async function requestPasswordResetV270(arg1: any, arg2?: any, arg3?: any): Prom
           savePerEmailAuthMirrorV235(acc);
           saveAuthStore(false);
         }
-      } catch (_) {}
+      } catch (_e) { logSoftServerErr('srv', _e); }
     }
   }
   if (!acc) {
@@ -18352,7 +18365,7 @@ async function deleteAccountV270(arg1: any, passwordArg?: string, confirmTextArg
     const snapDir = path.join(SNAPSHOTS_DIR, encodeURIComponent(acc.userId));
     fs.mkdirSync(snapDir, { recursive: true });
     fs.writeFileSync(path.join(snapDir, `${backupId}.json`), JSON.stringify({ backupId, timestamp: nowMs, data: uData }, null, 2), 'utf8');
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
   const deletedUid = acc.userId;
   if (!authAccountsStore.deletedEmailsTombstone) authAccountsStore.deletedEmailsTombstone = {};
   authAccountsStore.deletedEmailsTombstone[cleanEmail] = { deletedUserId: deletedUid, deletedAt: nowMs };
@@ -18377,14 +18390,14 @@ async function deleteAccountV270(arg1: any, passwordArg?: string, confirmTextArg
       const mirrorFile = path.join(USERS_AUTH_MIRROR_DIR, `${eKey}.json`);
       if (fs.existsSync(mirrorFile)) fs.unlinkSync(mirrorFile);
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
   try {
     const led = loadCompletedChaptersLedgerV280();
     if (led && led[deletedUid]) {
       delete led[deletedUid];
       saveCompletedChaptersLedgerV280(led);
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
   try {
     if (typeof subcollectionsMemoryStore !== 'undefined') {
       subcollectionsMemoryStore.delete(`${deletedUid}__urls_store`);
@@ -18392,11 +18405,11 @@ async function deleteAccountV270(arg1: any, passwordArg?: string, confirmTextArg
       subcollectionsMemoryStore.delete(`${deletedUid}__completion_ledger`);
       subcollectionsMemoryStore.delete(`${deletedUid}__daily_plan_archive`);
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
   try {
     const freshEmpty = createEmptyIsolatedUserStudyData('Deleted Account', 'General', 6);
     void firestoreRestSetDoc('users', deletedUid, { userId: deletedUid, deleted: true, deletedAt: nowMs, studyData: JSON.stringify(freshEmpty) }, 2500, true).catch(() => {});
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
   saveAuthStore(true);
   return {
     success: true,
@@ -18822,12 +18835,12 @@ try {
   if (loadedVault && typeof loadedVault === 'object') {
     lockedMcpLabelsVaultV219 = loadedVault;
   }
-} catch (_) {}
+} catch (_e) { logSoftServerErr('srv', _e); }
 
 function saveLockedMcpLabelsVaultV219(syncToCloud = true): void {
   try {
     saveJsonStoreFile(LOCKED_MCP_LABELS_FILE_V219, lockedMcpLabelsVaultV219);
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
   if (syncToCloud && typeof firestoreRestSetDoc === 'function') {
     const payload = {
       userId: 'v218_locked_mcp_labels',
@@ -18971,7 +18984,7 @@ function compactAiKeysStoreForQuotaV241(nowMs = Date.now()): number {
         }
       }
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
   return removed;
 }
 
@@ -18996,7 +19009,7 @@ function saveAiKeysStore(syncToCloud = true): void {
         void persistAiKeysStoreToCloudNowV301().catch(() => false);
       }, 12000);
       if (typeof aiKeysCloudDebounceTimerV241?.unref === 'function') aiKeysCloudDebounceTimerV241.unref();
-    } catch (_) {}
+    } catch (_e) { logSoftServerErr('srv', _e); }
   }
 }
 
@@ -19028,7 +19041,7 @@ async function persistAiKeysStoreToCloudNowV301(): Promise<boolean> {
       lastAiKeysCloudSyncAtV302 = now;
       return ok;
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
   return false;
 }
 
@@ -19067,7 +19080,7 @@ async function ensureAiKeysStoreSyncedFromCloudV302(force = false): Promise<void
           }
         }
       }
-    } catch (_) {}
+    } catch (_e) { logSoftServerErr('srv', _e); }
     const rawJson = uSnap?.exists ? (uSnap.data?.keysStoreJson || uSnap.data?.studyData || uSnap.data?.json) : null;
     if (rawJson && typeof rawJson === 'string') {
       try {
@@ -19079,7 +19092,7 @@ async function ensureAiKeysStoreSyncedFromCloudV302(force = false): Promise<void
           aiKeysStore = mergeAiKeysStoresTombstoneWinsV301(parsed, aiKeysStore);
           modified = true;
         }
-      } catch (_) {}
+      } catch (_e) { logSoftServerErr('srv', _e); }
     }
     for (const [kId, rec] of Object.entries(lockedMcpLabelsVaultV219)) {
       if (!rec?.label) continue;
@@ -19101,7 +19114,7 @@ async function ensureAiKeysStoreSyncedFromCloudV302(force = false): Promise<void
         void persistAiKeysStoreToCloudNowV301().catch(() => {});
       }
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 }
 
 function killLiveMcpSessionsForRevokedKeysV301(revokedKeyIdsList: string[], revokeAll = false, revokedKeyHashesList: string[] = [], targetCanonUid = ''): number {
@@ -19130,7 +19143,7 @@ data: ${JSON.stringify({ status: 401, errorCode: 'KEY_REVOKED', connectionState:
 
 `);
             sres.end();
-          } catch (_) {}
+          } catch (_e) { logSoftServerErr('srv', _e); }
           sseSessions.delete(sid);
           mcpSessionMetaById.delete(sid);
           killed++;
@@ -19140,7 +19153,7 @@ data: ${JSON.stringify({ status: 401, errorCode: 'KEY_REVOKED', connectionState:
     for (const kid of revSet) {
       keyRateLimitWindows.delete(kid);
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
   return killed;
 }
 
@@ -19171,7 +19184,7 @@ data: ${evtPayload}
         }
       }
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 }
 
 function loadAiKeysStore(): any {
@@ -19305,7 +19318,7 @@ function mirrorActiveAiKeysIntoUserDocV238(userId: string): void {
       cached.data.settings.activeAiConnectionsMirrorUpdatedAt = nowMs;
       saveLocalUserBackup(canonUid, cached.data);
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 }
 
 function rehydrateAiKeysFromUserMirrorV238(userId: string, preloadedDoc?: any): void {
@@ -19372,7 +19385,7 @@ function rehydrateAiKeysFromUserMirrorV238(userId: string, preloadedDoc?: any): 
     if (restoredAny) {
       saveJsonStoreFile(KEYS_STORE_FILE, aiKeysStore);
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 }
 
 function createAiConnectionKeyV270(params: any): any {
@@ -19651,7 +19664,7 @@ function emitMcpActivitySseV217(
         clientSseSessions.delete(clientRes);
       }
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 }
 
 function computeMcpBadgeStateV217(keyId: string, keyObj: any, nowMs = Date.now()): {
@@ -19763,7 +19776,7 @@ function pruneRevokedAiKeysStoreV218(maxDisconnectedPerUser = 4, nowMs = Date.no
     }
   }
   if (pruned > 0) {
-    try { saveAiKeysStore(true); } catch (_) {}
+    try { saveAiKeysStore(true); } catch (_e) { logSoftServerErr('srv', _e); }
   }
   return pruned;
 }
@@ -20300,7 +20313,7 @@ function revokeOrTerminateConnectionV270(params: any): any {
         }
       }
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 
   // Step 1(b): Immediately kill live SSE/MCP sessions for ONLY this user's revoked key(s)
   const killedLiveSessions = killLiveMcpSessionsForRevokedKeysV301(revokedIdsList, revokeAll, revokedHashesList, canonUid);
@@ -20788,7 +20801,7 @@ function getNextFirestoreQuotaResetInfoV215(): { nextResetAtMs: number; resetTim
       minute: '2-digit',
       hour12: true
     }).toUpperCase() + ' IST';
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
   return {
     nextResetAtMs: nextResetMs,
     resetTimeIstLabel: `${istTimeStr} (00:00 PT)`,
@@ -20834,7 +20847,7 @@ function persistQuotaTelemetryToCloudThrottledV219(_force = false): void {
   // v2.18.38 Zero-Waste Quota Shield: Quota telemetry is persisted locally only (0 Firestore writes!)
   try {
     saveJsonStoreFile(QUOTA_TELEMETRY_FILE, quotaTelemetryStore);
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 }
 
 async function hydrateQuotaTelemetryFromCloudV219(force = false): Promise<void> {
@@ -20847,7 +20860,7 @@ async function hydrateQuotaTelemetryFromCloudV219(force = false): Promise<void> 
     const snap = await firestoreRestGetDoc('users', 'v219_daily_quota_telemetry', 2500).catch(() => ({ exists: false, data: null }));
     let cloudQ: any = snap?.exists ? snap.data : null;
     if (cloudQ && typeof cloudQ.studyData === 'string' && !cloudQ.date) {
-      try { cloudQ = JSON.parse(cloudQ.studyData); } catch (_) {}
+      try { cloudQ = JSON.parse(cloudQ.studyData); } catch (_e) { logSoftServerErr('srv', _e); }
     }
     if (cloudQ && cloudQ.date === todayPt) {
       let changed = false;
@@ -20882,7 +20895,7 @@ async function hydrateQuotaTelemetryFromCloudV219(force = false): Promise<void> 
         syncQuotaToDurableOwnerPrefsV217();
       }
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 }
 
 // Hydrate daily quota snapshot & compact MCP revocation index shortly after boot
@@ -20910,7 +20923,7 @@ function syncQuotaToDurableOwnerPrefsV217(): void {
       updatedAt: Date.now()
     };
     saveDurableUserPrefsV211(KABIR_OWNER_USER_ID, prefs);
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 }
 
 function ensureQuotaStoreCurrentDayV215(): void {
@@ -20946,7 +20959,7 @@ function ensureQuotaStoreCurrentDayV215(): void {
         quotaTelemetryStore.redundantWritesSkippedCount = Number(savedQ.redundantWritesSkippedCount);
       }
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 
   if (quotaTelemetryStore.date !== todayPt) {
     quotaTelemetryStore.date = todayPt;
@@ -20971,7 +20984,7 @@ function recordMcpRequestTelemetryV219(opName = 'mcp'): void {
     ensureQuotaStoreCurrentDayV215();
     quotaTelemetryStore.dailyMcpRequestsCount = Number(quotaTelemetryStore.dailyMcpRequestsCount || 0) + 1;
     saveJsonStoreFile(QUOTA_TELEMETRY_FILE, quotaTelemetryStore);
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 }
 
 function getLiveFirestoreQuotaSummaryV215(): any {
@@ -21006,7 +21019,7 @@ function getLiveFirestoreQuotaSummaryV215(): any {
         realDailyMcpCalls = todayAuditCalls;
         quotaTelemetryStore.dailyMcpRequestsCount = todayAuditCalls;
       }
-    } catch (_) {}
+    } catch (_e) { logSoftServerErr('srv', _e); }
   }
   const isGoogleExhausted = Boolean(quotaTelemetryStore.googleRealQuotaExhausted || Date.now() < firestoreDailyQuotaExhaustedUntil);
   return {
@@ -21046,7 +21059,7 @@ function recordQuotaReadTelemetryV274(opName: string, skippedWrite = true): void
     }
     // v2.18.23: Reads NEVER trigger a cloud telemetry write!
     saveJsonStoreFile(QUOTA_TELEMETRY_FILE, quotaTelemetryStore);
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 }
 
 function recordQuotaWriteTelemetryV274(opName: string, writesCount = 1, estimatedUnits = 1): void {
@@ -21063,7 +21076,7 @@ function recordQuotaWriteTelemetryV274(opName: string, writesCount = 1, estimate
     saveJsonStoreFile(QUOTA_TELEMETRY_FILE, quotaTelemetryStore);
     syncQuotaToDurableOwnerPrefsV217();
     persistQuotaTelemetryToCloudThrottledV219(false);
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 }
 
 function reconcileQuotaCooldownAndFlushV301(): boolean {
@@ -21502,7 +21515,7 @@ function autoTriageAndResolveErrorLogsV273(forceResolveLegacyDom = true): number
     }
   }
   if (autoResolved > 0) {
-    try { saveJsonStoreFile(ERROR_LOGS_FILE, appErrorLogsStore); } catch (_) {}
+    try { saveJsonStoreFile(ERROR_LOGS_FILE, appErrorLogsStore); } catch (_e) { logSoftServerErr('srv', _e); }
   }
   return autoResolved;
 }
@@ -21631,7 +21644,7 @@ function recordAuditAndRequestLogV270(params: any): void {
   });
   mcpRequestLogsStore = mcpRequestLogsStore.filter((r: any) => (r.timestampMs || nowMs) >= cutoff7d).slice(0, 150);
   saveJsonStoreFile(REQUEST_LOGS_FILE, mcpRequestLogsStore);
-  try { if (typeof appendRequestLogWalAndCloudV291 === 'function') appendRequestLogWalAndCloudV291(mcpRequestLogsStore[0]); } catch (_) {}
+  try { if (typeof appendRequestLogWalAndCloudV291 === 'function') appendRequestLogWalAndCloudV291(mcpRequestLogsStore[0]); } catch (_e) { logSoftServerErr('srv', _e); }
 }
 
 const MCP_RESOURCE_URIS = [
@@ -23602,7 +23615,7 @@ async function handleMcpToolCall(rawName: string, args: any) {
   if (normalizedName !== 'undo_last_ai_action') {
     try {
       preMutationSnapshotJsonV213 = JSON.stringify(studyData);
-    } catch (_) {}
+    } catch (_e) { logSoftServerErr('srv', _e); }
   }
 
   try {
@@ -23853,7 +23866,7 @@ async function handleMcpToolCall(rawName: string, args: any) {
       try {
         const flushRes = await flushDurablePendingWrites('manual_flush', effectiveUserId);
         flushedPendingCount = Number(flushRes?.flushed || 0);
-      } catch (_) {}
+      } catch (_e) { logSoftServerErr('srv', _e); }
       const totalFixed = repairResult.fixedCount + triagedErrorsCount + flushedPendingCount;
       if (triagedErrorsCount > 0) {
         repairResult.fixes.push(`Auto-resolved ${triagedErrorsCount} legacy/benign client error log(s)`);
@@ -26573,7 +26586,7 @@ async function handleMcpToolCall(rawName: string, args: any) {
           examName: entryDisplayName,
           entryType: targetMatch.entryType
         });
-        try { pruneAiUpdatesToMax5V219(studyData, targetId); } catch (_) {}
+        try { pruneAiUpdatesToMax5V219(studyData, targetId); } catch (_e) { logSoftServerErr('srv', _e); }
 
         if (targetMatch.collectionName === 'exams') {
           const stageUpdFromAi = detectAndRecordExamStageAdvancementV238(studyData, null, targetEntry, {
@@ -28821,7 +28834,7 @@ async function handleMcpToolCall(rawName: string, args: any) {
 
       // v3.0.0 Multi-Tier Email / OTP Delivery Pipeline Probe (SMTP + Firebase IdentityToolkit + Firestore Trigger Email + Durable Outbox)
       if (typeof sanitizeStrangerAndFakeDeliveredEmailsV301 === 'function') {
-        try { sanitizeStrangerAndFakeDeliveredEmailsV301(); } catch (_) {}
+        try { sanitizeStrangerAndFakeDeliveredEmailsV301(); } catch (_e) { logSoftServerErr('srv', _e); }
       }
       const emailLogs = Array.isArray(authStore.emailDeliveryLogs) ? authStore.emailDeliveryLogs : [];
       const smtpCfg = typeof getActiveSmtpSettings === 'function' ? getActiveSmtpSettings() : { configured: true, provider: 'Multi-Tier' };
@@ -28847,7 +28860,7 @@ async function handleMcpToolCall(rawName: string, args: any) {
                   qLog.verifiedRealDelivery = true;
                   qLog.smtpSent = true;
                 }
-              } catch (_) {}
+              } catch (_e) { logSoftServerErr('srv', _e); }
             }
           }
           saveAuthStore(true);
@@ -28879,7 +28892,7 @@ async function handleMcpToolCall(rawName: string, args: any) {
             emailDeliveryLogs = emailLogs;
             saveAuthStore(true);
           }
-        } catch (_) {}
+        } catch (_e) { logSoftServerErr('srv', _e); }
       }
       const lastEmailLog = emailLogs[0] || null;
       const recentFailedEmails = emailLogs.slice(0, 5).filter((e: any) => e && e.status === 'FAILED' && (!lastEmailLog || lastEmailLog.status === 'FAILED'));
@@ -29198,7 +29211,7 @@ async function handleMcpToolCall(rawName: string, args: any) {
       const statusFilter = String(args.statusFilter || '').trim().toUpperCase();
       const limit = Math.min(200, Math.max(1, Number(args.limit) || 100));
 
-      if (typeof hydrateRequestLogsFromCloudV291 === 'function') { try { await hydrateRequestLogsFromCloudV291(effectiveUserId); } catch (_) {} }
+      if (typeof hydrateRequestLogsFromCloudV291 === 'function') { try { await hydrateRequestLogsFromCloudV291(effectiveUserId); } catch (_e) { logSoftServerErr('srv', _e); } }
       let store = loadDiagnosticsStore();
       if (!Array.isArray(store.requestLogs) || store.requestLogs.length === 0) {
         recordAuditAndRequestLogV270({
@@ -29310,7 +29323,7 @@ async function handleMcpToolCall(rawName: string, args: any) {
         const flRes = await flushDurablePendingWrites('repair_and_resync', effectiveUserId);
         flushedCount = Number(flRes?.flushed || 0);
         flushFailedCount = Number(flRes?.failed || 0);
-      } catch (_) {}
+      } catch (_e) { logSoftServerErr('srv', _e); }
 
       // Step 3: Completion Permanence Guard (W1) & Expired Recruitments Auto-Move (Section 13)
       const healedCompletions = enforceCompletionPermanenceV274(studyData);
@@ -30670,7 +30683,7 @@ async function handleMcpToolCall(rawName: string, args: any) {
         try {
           recordedAiActivity = recordAutoMcpAiActivityV306(effectiveUserId, studyData, normalizedName, args, authCtx, responseData);
           responseData.aiActivity = recordedAiActivity;
-        } catch (_) {}
+        } catch (_e) { logSoftServerErr('srv', _e); }
       }
       const strictMode = isExplicitUser;
       const saveRes = await saveUserStudyData(effectiveUserId, studyData, normalizedName !== 'undo_last_ai_action', strictMode, false);
@@ -30704,7 +30717,7 @@ async function handleMcpToolCall(rawName: string, args: any) {
         const pushReason = recordedAiActivity?.toastHi || `MCP ${normalizedName} updated study data`;
         const pushModel = recordedAiActivity?.model || String(args?.aiModel || authCtx?.label || 'Claude');
         triggerServerAppSyncRequestV305(effectiveUserId, pushReason, pushModel, studyData, recordedAiActivity);
-      } catch (_) {}
+      } catch (_e) { logSoftServerErr('srv', _e); }
       if (persistedState === 'queued' && normalizedName !== 'update_settings') {
         responseData.status = 'Queued';
         responseData.liveInApp = true;
@@ -30747,7 +30760,7 @@ async function handleMcpToolCall(rawName: string, args: any) {
             if (zeroEntry) {
               responseData.aiActivity = zeroEntry;
             }
-          } catch (_) {}
+          } catch (_e) { logSoftServerErr('srv', _e); }
         }
       }
     }
@@ -30977,7 +30990,7 @@ async function handleSseConnection(req: express.Request, res: express.Response) 
       try {
         res.write(`event: terminated\ndata: {"status":401,"errorCode":"KEY_REVOKED","connectionState":"Disconnected"}\n\n`);
         res.end();
-      } catch (_) {}
+      } catch (_e) { logSoftServerErr('srv', _e); }
       sseSessions.delete(sessionId);
       mcpSessionMetaById.delete(sessionId);
       return;
@@ -31203,7 +31216,7 @@ app.delete(['/api/mcp', '/mcp'], (req, res) => {
   res.setHeader('Content-Type', 'application/json');
   const sessionId = String(req.headers['mcp-session-id'] || req.query.sessionId || '').trim();
   if (sessionId && sseSessions.has(sessionId)) {
-    try { sseSessions.get(sessionId)?.end(); } catch (_) {}
+    try { sseSessions.get(sessionId)?.end(); } catch (_e) { logSoftServerErr('srv', _e); }
     sseSessions.delete(sessionId);
     mcpSessionMetaById.delete(sessionId);
   }
@@ -31287,7 +31300,7 @@ app.post(['/api/mcp', '/api/mcp/sse', '/mcp', '/mcp/sse', '/sse', '/messages', '
 
     if (!keyVerification.valid) {
       if (sessionId && sseSessions.has(sessionId)) {
-        try { sseSessions.get(sessionId)?.end(); } catch (_) {}
+        try { sseSessions.get(sessionId)?.end(); } catch (_e) { logSoftServerErr('srv', _e); }
         sseSessions.delete(sessionId);
         mcpSessionMetaById.delete(sessionId);
       }
@@ -31407,7 +31420,7 @@ app.post(['/api/mcp', '/api/mcp/sse', '/mcp', '/mcp/sse', '/sse', '/messages', '
         for (const f of frames) {
           try {
             sseRes?.write(`event: message\ndata: ${JSON.stringify(f)}\n\n`);
-          } catch (_) {}
+          } catch (_e) { logSoftServerErr('srv', _e); }
         }
       }
       try {
@@ -31901,7 +31914,7 @@ app.post('/api/device/ping', async (req, res) => {
       if (isLoginSuccess || hasVerifiedActiveSession) {
         pairedRec.status = 'Active';
         pairedRec.lastSeenAt = Date.now();
-        try { saveAiKeysStore(); } catch (_) {}
+        try { saveAiKeysStore(); } catch (_e) { logSoftServerErr('srv', _e); }
       } else {
         return res.json({ ...reg, loggedOut: true, requireLogin: true, deviceId: devId, revoked: true });
       }
@@ -32010,7 +32023,7 @@ app.get('/api/devices/:code', async (req, res) => {
           rehydrateAiKeysFromUserMirrorV238(code, cachedUserDoc.data);
           v270List = listUserAiKeysAndDevicesV270(code, includeDev, now, false);
         }
-      } catch (_) {}
+      } catch (_e) { logSoftServerErr('srv', _e); }
     }
     const r = await getRegistryFresh(code);
     let registryModified = false;
@@ -32195,7 +32208,7 @@ app.post('/api/mcp/rename-key', async (req, res) => {
         }
       }
       if (regMod) await persistRegistry(canonUid).catch(() => {});
-    } catch (_) {}
+    } catch (_e) { logSoftServerErr('srv', _e); }
 
     await persistOAuthArtifactToCloudV308('v308_mcp_label_' + keyId, {
       keyId,
@@ -32224,7 +32237,7 @@ app.post('/api/mcp/rename-key', async (req, res) => {
           }
         }
       }
-    } catch (_) {}
+    } catch (_e) { logSoftServerErr('srv', _e); }
 
     return res.json({
       success: true,
@@ -33558,7 +33571,7 @@ async function scanAndRestoreCompletedChaptersFromBackupsV280(userId: string, li
           }
         }
       }
-    } catch (_) {}
+    } catch (_e) { logSoftServerErr('srv', _e); }
   }
 
   if (restoredChapters.length > 0) {
@@ -33658,7 +33671,7 @@ function createStepCheckpointV290(userId: string, stepName: string, studyData: a
   try {
     if (!fs.existsSync(CHECKPOINTS_DIR)) fs.mkdirSync(CHECKPOINTS_DIR, { recursive: true });
     fs.writeFileSync(path.join(CHECKPOINTS_DIR, `${encodeURIComponent(key)}.json`), JSON.stringify(record), 'utf8');
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
   return {
     checkpointKey: key,
     stepName,
@@ -33676,7 +33689,7 @@ function rollbackToStepCheckpointV290(userId: string, stepName: string, reason =
     try {
       const fp = path.join(CHECKPOINTS_DIR, `${encodeURIComponent(key)}.json`);
       if (fs.existsSync(fp)) record = JSON.parse(fs.readFileSync(fp, 'utf8'));
-    } catch (_) {}
+    } catch (_e) { logSoftServerErr('srv', _e); }
   }
   if (!record || !record.snapshotJson) {
     return { rolledBack: false, error: `Checkpoint not found for ${key}` };
@@ -33760,17 +33773,17 @@ async function createAndVerifyPreMigrationBackupV290(userId: string, studyData: 
     const bDir = path.join(DATA_DIR, 'backups', encodeURIComponent(canonUid), 'migration_v290');
     if (!fs.existsSync(bDir)) fs.mkdirSync(bDir, { recursive: true });
     fs.writeFileSync(path.join(bDir, 'pre_v290_migration.json'), JSON.stringify(backupPayload), 'utf8');
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
   try {
     await firestoreRestSetDoc(`users/${canonUid}/backups`, backupId, backupPayload, 3500);
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 
   // Read back and verify completeness & exact count parity before allowing migration to proceed!
   let readBack: any = null;
   try {
     const bFile = path.join(DATA_DIR, 'backups', encodeURIComponent(canonUid), 'migration_v290', 'pre_v290_migration.json');
     if (fs.existsSync(bFile)) readBack = JSON.parse(fs.readFileSync(bFile, 'utf8'));
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
   if (!readBack) {
     const snap = await firestoreRestGetDoc(`users/${canonUid}/backups`, backupId, 3500).catch(() => null);
     if (snap?.exists) readBack = snap.data;
@@ -34012,7 +34025,7 @@ async function archiveAndTrimDailyPlanV290(userId: string, studyData: any, reten
     subcollectionsMemoryStore.set(archKey, archPayload);
     try {
       await writeRulesCompliantCompanionStoreV291(canonUid, 'daily_plan_archive', archPayload);
-    } catch (_) {}
+    } catch (_e) { logSoftServerErr('srv', _e); }
   }
 
   studyData.dailyPlan = keptDailyPlan;
@@ -34125,7 +34138,7 @@ function pruneAiUpdatesToMax5V219(studyData: any, userId?: string): { totalBefor
       subcollectionsMemoryStore.delete(`${canonUid}__ai_updates_archive`);
       const fp = path.join(SUBCOLLECTIONS_DIR, encodeURIComponent(canonUid), 'ai_updates_archive.json');
       if (fs.existsSync(fp)) fs.unlinkSync(fp);
-    } catch (_) {}
+    } catch (_e) { logSoftServerErr('srv', _e); }
   }
 
   return { totalBefore, totalAfter, permanentlyDeleted };
@@ -34180,7 +34193,7 @@ try {
       if (typeof v === 'string' && v) companionStoreLastHashV305.set(k, v);
     }
   }
-} catch (_) {}
+} catch (_e) { logSoftServerErr('srv', _e); }
 
 function getPersistedWriteHashV218(key: string): string {
   return companionStoreLastHashV305.get(key) || '';
@@ -34194,7 +34207,7 @@ function setPersistedWriteHashV218(key: string, hash: string): void {
     const obj: Record<string, string> = {};
     companionStoreLastHashV305.forEach((v, k) => { obj[k] = v; });
     saveJsonStoreFile(PERSISTED_WRITE_HASHES_FILE_V218, obj);
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 }
 
 async function writeRulesCompliantCompanionStoreV291(canonUid: string, storeName: string, payloadObj: any): Promise<any> {
@@ -34285,7 +34298,7 @@ async function readRulesCompliantCompanionStoreV291(canonUid: string, storeName:
         return raw;
       }
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 
   if (!anyQuota429 && Date.now() >= firestoreReadQuotaExhaustedUntil) {
     // 4. Rules-compliant users/{canonUid}/backups/sub_{storeName}
@@ -34300,7 +34313,7 @@ async function readRulesCompliantCompanionStoreV291(canonUid: string, storeName:
           return raw;
         }
       }
-    } catch (_) {}
+    } catch (_e) { logSoftServerErr('srv', _e); }
   }
 
   if (!anyQuota429 && Date.now() >= firestoreReadQuotaExhaustedUntil) {
@@ -34316,7 +34329,7 @@ async function readRulesCompliantCompanionStoreV291(canonUid: string, storeName:
           return raw;
         }
       }
-    } catch (_) {}
+    } catch (_e) { logSoftServerErr('srv', _e); }
   }
 
   if (!anyQuota429) {
@@ -34509,7 +34522,7 @@ async function splitHeavyPayloadIntoSubcollectionsV290(userId: string, studyData
         if (typeof quotaTelemetryStore !== 'undefined' && quotaTelemetryStore) {
           quotaTelemetryStore.redundantWritesSkippedCount = Number(quotaTelemetryStore.redundantWritesSkippedCount || 0) + 1;
         }
-      } catch (_) {}
+      } catch (_e) { logSoftServerErr('srv', _e); }
       return { verified: true, sizeKb: prev?.sizeKb || 0 };
     }
     const res = await writeRulesCompliantCompanionStoreV291(canonUid, subName, payloadObj).catch(() => ({ verified: false, sizeKb: 0 }));
@@ -34709,7 +34722,7 @@ async function hydrateSplitSubcollectionsV290(userId: string, docData: any, forc
         docData.personalNotes = mergedNotes;
       }
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 
   // 2. Hydrate recruitments_store if missing on main doc — NEVER resurrect pre-reset or tombstoned recruitments!
   const existingOther = Array.isArray(docData.otherTasks) ? docData.otherTasks : [];
@@ -34782,7 +34795,7 @@ async function hydrateSplitSubcollectionsV290(userId: string, docData: any, forc
         for (const uk of docUndoneKeys) delete docData.completedChaptersLedger[uk];
       }
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 
   // 4. Hydrate classmate_store ONLY if fresh after intentionallyResetAt
   try {
@@ -34793,7 +34806,7 @@ async function hydrateSplitSubcollectionsV290(userId: string, docData: any, forc
       }
     }
     sanitizeClassMateDataV304(docData);
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 
   // 5. v2.19.0: Overlay tiny Hot Delta subdoc (users/{uid}/subcollections/hot_delta_v219) if newer than main doc
   try {
@@ -34801,7 +34814,7 @@ async function hydrateSplitSubcollectionsV290(userId: string, docData: any, forc
     if (hotDelta) {
       applyHotDeltaOverlayV219(docData, hotDelta);
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 
   enforceCompletionPermanenceV274(docData, canonUid);
   reconcileBookmarkStructures(docData);
@@ -35171,7 +35184,7 @@ function recordNightlySnapshotCountsLogV291(userId: string, backupId: string, co
     entry,
     ...nightlySnapshotCountsLogV291.filter((x: any) => !(x && x.userId === canonUid && x.backupId === backupId))
   ].slice(0, 30);
-  try { saveJsonStoreFile(NIGHTLY_COUNTS_LOG_FILE, nightlySnapshotCountsLogV291); } catch (_) {}
+  try { saveJsonStoreFile(NIGHTLY_COUNTS_LOG_FILE, nightlySnapshotCountsLogV291); } catch (_e) { logSoftServerErr('srv', _e); }
   persistDiagnosticsAndLogsToCloudV291(canonUid).catch(() => {});
   return entry;
 }
@@ -35181,7 +35194,7 @@ function appendRequestLogWalAndCloudV291(logEntry: any): void {
   try {
     if (!fs.existsSync(DATA_DIR)) fs.mkdirSync(DATA_DIR, { recursive: true });
     fs.appendFileSync(REQUEST_LOGS_WAL_FILE, JSON.stringify(logEntry) + '\n', 'utf8');
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
   // Section A3 & B8 Quota Fix: Do NOT write 3 Firestore documents on every single MCP tool request!
   // Request logs are durably persisted in local WAL (.data/v291_request_logs.wal.jsonl).
 }
@@ -35236,7 +35249,7 @@ function ensurePreDeployHistoricalRequestLogsPresentV304(): void {
   }
   if (added) {
     mcpRequestLogsStore.sort((a: any, b: any) => Number(b?.timestampMs || 0) - Number(a?.timestampMs || 0));
-    try { saveJsonStoreFile(REQUEST_LOGS_FILE, mcpRequestLogsStore); } catch (_) {}
+    try { saveJsonStoreFile(REQUEST_LOGS_FILE, mcpRequestLogsStore); } catch (_e) { logSoftServerErr('srv', _e); }
   }
 }
 ensurePreDeployHistoricalRequestLogsPresentV304();
@@ -35245,7 +35258,7 @@ async function persistDiagnosticsAndLogsToCloudV291(userId?: string): Promise<bo
   const canonUid = resolveCanonicalLinkedUserId(userId || KABIR_OWNER_USER_ID);
   // Fix Prompt #8 Section 5.5: MUST wait for full cloud hydration BEFORE writing so early boot requests never overwrite cloud logs!
   if (!requestLogsHydratedFromCloudV303) {
-    try { await hydrateRequestLogsFromCloudV291(canonUid); } catch (_) {}
+    try { await hydrateRequestLogsFromCloudV291(canonUid); } catch (_e) { logSoftServerErr('srv', _e); }
   }
   ensurePreDeployHistoricalRequestLogsPresentV304();
   const topDocId = `${canonUid}__request_logs`;
@@ -35258,7 +35271,7 @@ async function persistDiagnosticsAndLogsToCloudV291(userId?: string): Promise<bo
     mcpRequestLogsStore = Array.from(mergedMap.values())
       .sort((a: any, b: any) => Number(b?.timestampMs || 0) - Number(a?.timestampMs || 0))
       .slice(0, 500);
-    try { saveJsonStoreFile(REQUEST_LOGS_FILE, mcpRequestLogsStore); } catch (_) {}
+    try { saveJsonStoreFile(REQUEST_LOGS_FILE, mcpRequestLogsStore); } catch (_e) { logSoftServerErr('srv', _e); }
   }
   const payload = {
     userId: canonUid,
@@ -35305,10 +35318,10 @@ async function hydrateRequestLogsFromCloudV291(userId?: string): Promise<any> {
               mcpRequestLogsStore.push(item);
               seenIds.add(item.id);
             }
-          } catch (_) {}
+          } catch (_e) { logSoftServerErr('srv', _e); }
         }
       }
-    } catch (_) {}
+    } catch (_e) { logSoftServerErr('srv', _e); }
 
     // 2. Hydrate from Cloud Firestore ONLY if not already hydrated locally AND quota allows
     let cloudPayload: any = subcollectionsMemoryStore.get(topDocId);
@@ -35321,7 +35334,7 @@ async function hydrateRequestLogsFromCloudV291(userId?: string): Promise<any> {
         if (devLogSnap?.exists && devLogSnap.data?.studyData) {
           cloudPayload = typeof devLogSnap.data.studyData === 'string' ? JSON.parse(devLogSnap.data.studyData) : devLogSnap.data.studyData;
         }
-      } catch (_) {}
+      } catch (_e) { logSoftServerErr('srv', _e); }
     }
     if (!cloudPayload && canReadReqLogsCloud && Date.now() >= firestoreReadQuotaExhaustedUntil) {
       try {
@@ -35329,7 +35342,7 @@ async function hydrateRequestLogsFromCloudV291(userId?: string): Promise<any> {
         if (topSnap?.exists && topSnap.data?.studyData) {
           cloudPayload = typeof topSnap.data.studyData === 'string' ? JSON.parse(topSnap.data.studyData) : topSnap.data.studyData;
         }
-      } catch (_) {}
+      } catch (_e) { logSoftServerErr('srv', _e); }
     }
     if (!cloudPayload && canReadReqLogsCloud && Date.now() >= firestoreReadQuotaExhaustedUntil) {
       try {
@@ -35337,7 +35350,7 @@ async function hydrateRequestLogsFromCloudV291(userId?: string): Promise<any> {
         if (bkSnap?.exists && bkSnap.data?.studyData) {
           cloudPayload = typeof bkSnap.data.studyData === 'string' ? JSON.parse(bkSnap.data.studyData) : bkSnap.data.studyData;
         }
-      } catch (_) {}
+      } catch (_e) { logSoftServerErr('srv', _e); }
     }
 
     if (cloudPayload && typeof cloudPayload === 'object') {
@@ -35349,7 +35362,7 @@ async function hydrateRequestLogsFromCloudV291(userId?: string): Promise<any> {
         mcpRequestLogsStore = Array.from(mapById.values())
           .sort((a: any, b: any) => Number(b.timestampMs || 0) - Number(a.timestampMs || 0))
           .slice(0, 500);
-        try { saveJsonStoreFile(REQUEST_LOGS_FILE, mcpRequestLogsStore); } catch (_) {}
+        try { saveJsonStoreFile(REQUEST_LOGS_FILE, mcpRequestLogsStore); } catch (_e) { logSoftServerErr('srv', _e); }
       }
     if (Array.isArray(cloudPayload.nightlySnapshotCountsLog) && cloudPayload.nightlySnapshotCountsLog.length > 0) {
       const cMap = new Map<string, any>();
@@ -35359,7 +35372,7 @@ async function hydrateRequestLogsFromCloudV291(userId?: string): Promise<any> {
       nightlySnapshotCountsLogV291 = Array.from(cMap.values())
         .sort((a: any, b: any) => Number(b.timestamp || 0) - Number(a.timestamp || 0))
         .slice(0, 30);
-      try { saveJsonStoreFile(NIGHTLY_COUNTS_LOG_FILE, nightlySnapshotCountsLogV291); } catch (_) {}
+      try { saveJsonStoreFile(NIGHTLY_COUNTS_LOG_FILE, nightlySnapshotCountsLogV291); } catch (_e) { logSoftServerErr('srv', _e); }
     }
     if (Array.isArray(cloudPayload.deploySafetyAlerts) && cloudPayload.deploySafetyAlerts.length > 0) {
       const aMap = new Map<string, any>();
@@ -35505,7 +35518,7 @@ async function findBestRecoverySnapshotV291(userId: string, preferredBackupId?: 
         return { backupId: extPre.backupId || 'external_pre_deploy_vault', data: parsed, counts: c };
       }
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 
   for (const cid of candidateIds) {
     const mem = subcollectionsMemoryStore.get(`${canonUid}__${cid}`);
@@ -35535,7 +35548,7 @@ async function findBestRecoverySnapshotV291(userId: string, preferredBackupId?: 
         return { backupId: topSnap.data.backupId || 'pre_deploy', data: parsed, counts: c };
       }
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 
   // Fallback for Kabir's master account if all cloud backups were wiped on 22/10: restore from canonical 21/10 night seed!
   if (canonUid === KABIR_OWNER_USER_ID) {
@@ -36298,7 +36311,7 @@ function pruneDeadSseSessionsV273(): number {
         reaped++;
       }
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
   return reaped;
 }
 
@@ -36502,7 +36515,7 @@ const AI_ACTIVITY_LOG_FILE_V306 = path.join(DATA_DIR, 'v306_ai_activity_log.json
 const WAL_EXPORTS_DIR_V305 = path.join(DATA_DIR, 'wal_exports');
 try {
   if (!fs.existsSync(WAL_EXPORTS_DIR_V305)) fs.mkdirSync(WAL_EXPORTS_DIR_V305, { recursive: true });
-} catch (_) {}
+} catch (_e) { logSoftServerErr('srv', _e); }
 
 let syncLogsRingBufferV305: any[] = loadJsonStoreFile(SYNC_LOGS_FILE_V305, []);
 if (!Array.isArray(syncLogsRingBufferV305)) syncLogsRingBufferV305 = [];
@@ -36661,7 +36674,7 @@ function ensureInitialAiActivityHistoryV306(canonUid: string, studyData?: any): 
     studyData.latestAiActivity = sorted[0] || null;
   }
   if (prunedAny) {
-    try { saveJsonStoreFile(AI_ACTIVITY_LOG_FILE_V306, aiActivityLogMapV306); } catch (_) {}
+    try { saveJsonStoreFile(AI_ACTIVITY_LOG_FILE_V306, aiActivityLogMapV306); } catch (_e) { logSoftServerErr('srv', _e); }
   }
   return sorted;
 }
@@ -36825,7 +36838,7 @@ function recordSelfReportedAiActivityV308(rawUid: string, studyData: any, params
   }
   try {
     saveJsonStoreFile(AI_ACTIVITY_LOG_FILE_V306, aiActivityLogMapV306);
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
   return entry;
 }
 
@@ -36958,7 +36971,7 @@ function recordAutoMcpAiActivityV306(rawUid: string, studyData: any, normalizedN
   }
   try {
     saveJsonStoreFile(AI_ACTIVITY_LOG_FILE_V306, aiActivityLogMapV306);
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
   return entry;
 }
 
@@ -36995,11 +37008,11 @@ function recordZeroWriteSessionRunV307(rawUid: string, studyData: any, normalize
     studyData.aiActivityLog = updatedList;
     studyData.latestAiActivity = entry;
     userMemoryCache.set(canonUid, { data: studyData, lastUpdated: Date.now() });
-    try { saveLocalUserBackup(canonUid, studyData); } catch (_) {}
+    try { saveLocalUserBackup(canonUid, studyData); } catch (_e) { logSoftServerErr('srv', _e); }
   }
   try {
     saveJsonStoreFile(AI_ACTIVITY_LOG_FILE_V306, aiActivityLogMapV306);
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
   return entry;
 }
 
@@ -37031,7 +37044,7 @@ function appendDetailedSyncLogV305(entry: any): any {
   };
   syncLogsRingBufferV305.unshift(logItem);
   if (syncLogsRingBufferV305.length > 150) syncLogsRingBufferV305.length = 150;
-  try { saveJsonStoreFile(SYNC_LOGS_FILE_V305, syncLogsRingBufferV305); } catch (_) {}
+  try { saveJsonStoreFile(SYNC_LOGS_FILE_V305, syncLogsRingBufferV305); } catch (_e) { logSoftServerErr('srv', _e); }
   return logItem;
 }
 
@@ -37077,7 +37090,7 @@ function triggerServerAppSyncRequestV305(rawUid: string, reason = 'MCP requested
     }
   };
   appSyncStateMapV305[canonUid] = stateObj;
-  try { saveJsonStoreFile(APP_SYNC_STATE_FILE_V305, appSyncStateMapV305); } catch (_) {}
+  try { saveJsonStoreFile(APP_SYNC_STATE_FILE_V305, appSyncStateMapV305); } catch (_e) { logSoftServerErr('srv', _e); }
 
   // Broadcast SSE event to all connected app tabs immediately (<50ms)
   const sseDataObj = {
@@ -37372,7 +37385,7 @@ function exportWalAndLiveSnapshotToDiskV305(rawUid: string, studyData?: any, inc
   // v2.18.21: Keep snapshot export in memory only (zero local disk .data/wal_exports or .data/backups writes!)
   try {
     if (typeof userBackupsSummaryCache !== 'undefined') userBackupsSummaryCache.delete(canonUid);
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 
   const result: any = {
     status: 'EXPORTED',
@@ -37619,7 +37632,7 @@ function registerV305SyncAndDiagnosticRoutes(): void {
         lastDiffSummary: body.diffSummary || null,
         lastSyncError: body.error || null
       };
-      try { saveJsonStoreFile(APP_SYNC_STATE_FILE_V305, appSyncStateMapV305); } catch (_) {}
+      try { saveJsonStoreFile(APP_SYNC_STATE_FILE_V305, appSyncStateMapV305); } catch (_e) { logSoftServerErr('srv', _e); }
       const logEntry = appendDetailedSyncLogV305({
         direction: body.direction || 'auto_pull_ack',
         source: body.source || 'web_app',
@@ -37662,8 +37675,8 @@ async function gracefulShutdown(signal: string) {
   shuttingDown = true;
   console.log(`[Shutdown] ${signal} received. Exporting WAL snapshot and waiting for ${inFlight} in-flight request(s)...`);
   const deadline = Date.now() + 8000;
-  try { exportWalAndLiveSnapshotToDiskV305(KABIR_OWNER_USER_ID); } catch (_) {}
-  try { await flushDurablePendingWrites('shutdown'); } catch (_) {}
+  try { exportWalAndLiveSnapshotToDiskV305(KABIR_OWNER_USER_ID); } catch (_e) { logSoftServerErr('srv', _e); }
+  try { await flushDurablePendingWrites('shutdown'); } catch (_e) { logSoftServerErr('srv', _e); }
   while (inFlight > 0 && Date.now() < deadline) { await sleepMs(200); }
   for (const [sid, sres] of Array.from(sseSessions.entries())) { try { sres.end(); } catch (e) {} sseSessions.delete(sid); }
   for (const sres of Array.from(clientSseSessions.keys())) { try { sres.end(); } catch (e) {} clientSseSessions.delete(sres); }
@@ -37695,7 +37708,7 @@ async function ensureKabirCompletionLedgerHealedOnStartupV301(userId = KABIR_OWN
       recordCompletedChapterInLedgerV280(canonUid, bioSubj.id || 'biology', bioCh1, bioCh1.dateCompleted || '2026-10-15');
       return { healed: true, alreadyCompleted: true, verified: true, chapterName: bioCh1.name };
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
   return { healed: false };
 }
 
@@ -37789,7 +37802,7 @@ async function hydrateCloudStoresOnStartup(): Promise<void> {
             aiKeysStore = mergeAiKeysStoresTombstoneWinsV301(cloudStore, aiKeysStore);
             saveJsonStoreFile(KEYS_STORE_FILE, aiKeysStore);
           }
-        } catch (_) {}
+        } catch (_e) { logSoftServerErr('srv', _e); }
       }
     }
     for (const sSnap of [devSmtpSnap, smtpSnap]) {
@@ -37801,7 +37814,7 @@ async function hydrateCloudStoresOnStartup(): Promise<void> {
             runtimeSmtpConfig = { ...cloudSmtp, ...runtimeSmtpConfig };
             saveJsonStoreFile(SMTP_CONFIG_FILE, runtimeSmtpConfig);
           }
-        } catch (_) {}
+        } catch (_e) { logSoftServerErr('srv', _e); }
       }
     }
     for (const aSnap of [devAuthSnap, authSnap]) {
@@ -37827,7 +37840,7 @@ async function hydrateCloudStoresOnStartup(): Promise<void> {
               }
             }
           }
-        } catch (_) {}
+        } catch (_e) { logSoftServerErr('srv', _e); }
       }
       if (aSnap.data.emailLogsJson) {
         try {
@@ -37835,7 +37848,7 @@ async function hydrateCloudStoresOnStartup(): Promise<void> {
           if (Array.isArray(cloudLogs) && emailDeliveryLogs.length === 0) {
             emailDeliveryLogs = cloudLogs;
           }
-        } catch (_) {}
+        } catch (_e) { logSoftServerErr('srv', _e); }
       }
       if (aSnap.data.revokedSessionHashes && typeof aSnap.data.revokedSessionHashes === 'object') {
         authAccountsStore.revokedSessionHashes = { ...(aSnap.data.revokedSessionHashes || {}), ...(authAccountsStore.revokedSessionHashes || {}) };
@@ -37876,13 +37889,13 @@ function purgeBannedScratchFilesOnBoot(): void {
     try {
       const fullPath = path.join( process.cwd(), relFile );
       if (fs.existsSync(fullPath)) fs.unlinkSync(fullPath);
-    } catch (_) {}
+    } catch (_e) { logSoftServerErr('srv', _e); }
   }
   for (const relDir of bannedDirs) {
     try {
       const fullDir = path.join( process.cwd(), relDir );
       if (fs.existsSync(fullDir)) fs.rmSync(fullDir, { recursive: true, force: true });
-    } catch (_) {}
+    } catch (_e) { logSoftServerErr('srv', _e); }
   }
   // Permanently purge obsolete historical one-off verification scripts in scripts/
   try {
@@ -37890,11 +37903,11 @@ function purgeBannedScratchFilesOnBoot(): void {
     if (fs.existsSync(scriptsDir)) {
       for (const fname of fs.readdirSync(scriptsDir)) {
         if (/^v\d+(?:_[a-z0-9]+)?-verify\.mjs$/i.test(fname)) {
-          try { fs.unlinkSync(path.join(scriptsDir, fname)); } catch (_) {}
+          try { fs.unlinkSync(path.join(scriptsDir, fname)); } catch (_e) { logSoftServerErr('srv', _e); }
         }
       }
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
   // v2.18.35: Clean ONLY temporary scratch artifacts while keeping persistent WAL queues, user_backups, users_auth_mirror, and device_registries intact across reboots!
   try {
     if (fs.existsSync(DATA_DIR)) {
@@ -37909,11 +37922,11 @@ function purgeBannedScratchFilesOnBoot(): void {
           fname === 'bookmark_shield_baselines.json' ||
           /^test_.*\.json$/i.test(fname)
         ) {
-          try { fs.unlinkSync(path.join(DATA_DIR, fname)); } catch (_) {}
+          try { fs.unlinkSync(path.join(DATA_DIR, fname)); } catch (_e) { logSoftServerErr('srv', _e); }
         }
       }
     }
-  } catch (_) {}
+  } catch (_e) { logSoftServerErr('srv', _e); }
 }
 
 async function startApp() {
@@ -38042,7 +38055,7 @@ async function startApp() {
         await ensureKabirCompletionLedgerHealedOnStartupV301(KABIR_OWNER_USER_ID);
         await maybeDailyBackup(KABIR_OWNER_USER_ID);
       }
-    } catch (_) {}
+    } catch (_e) { logSoftServerErr('srv', _e); }
   }, 4000);
 
   // v2.9.1 Independent Wipe-Detection Watchdog Timer (separate from Section 13 auto-move job)
@@ -38054,10 +38067,10 @@ async function startApp() {
 
   // v2.18.39: Automatic 30-Day Inactivity Permanent Termination Sweep (runs 15s after boot & every 6 hours, 0 Firestore writes)
   setTimeout(() => {
-    try { sweepInactiveAiConnectionsV239(Date.now()); } catch (_) {}
+    try { sweepInactiveAiConnectionsV239(Date.now()); } catch (_e) { logSoftServerErr('srv', _e); }
   }, 15000);
   const inactivitySweepTimerV239 = setInterval(() => {
-    try { sweepInactiveAiConnectionsV239(Date.now()); } catch (_) {}
+    try { sweepInactiveAiConnectionsV239(Date.now()); } catch (_e) { logSoftServerErr('srv', _e); }
   }, 6 * 3600 * 1000);
   if (inactivitySweepTimerV239 && typeof (inactivitySweepTimerV239 as any).unref === 'function') (inactivitySweepTimerV239 as any).unref();
 }

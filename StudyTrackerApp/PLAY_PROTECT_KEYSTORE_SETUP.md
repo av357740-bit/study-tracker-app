@@ -2,7 +2,7 @@
 
 Why Play Protect warned previously (Play Protect चेतावनी क्यों आती थी):
 1. Without a persistent Release Keystore, GitHub Actions created a brand-new random `debug.keystore` on every build. Play Protect flags constantly changing unknown keys.
-2. In **v2.19.0**, unused TWA (`androidbrowserhelper` / exported `DelegationService`) bloat and restricted permissions (`USE_EXACT_ALARM`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`) have been completely removed from `AndroidManifest.xml` and `build.gradle`, `allowBackup="false"` is enabled, and APK Signature Schemes V1 + V2 + V3 are active.
+2. In **v2.19.0**, unused TWA (`androidbrowserhelper` / exported `DelegationService`) bloat and restricted permissions (`USE_EXACT_ALARM`, `REQUEST_IGNORE_BATTERY_OPTIMIZATIONS`) have been completely removed from `AndroidManifest.xml` and `build.gradle`, `allowBackup="false"` and `usesCleartextTraffic="false"` (`network_security_config.xml`) are enabled, WebView `allowFileAccess`/`geolocation` are disabled, and APK Signature Schemes **V2 + V3** (`minSdk 24+`) are strictly verified.
 
 ## 100% Free One-Time 3-Step Setup (सिर्फ़ 2 मिनट, बिल्कुल मुफ़्त)
 
@@ -30,5 +30,5 @@ Go to your GitHub Repo → **Settings → Secrets and variables → Actions → 
 3. `ANDROID_KEY_ALIAS` → `studytracker`
 4. `ANDROID_KEY_PASSWORD` → आपका key password
 
-इसके बाद हर बार GitHub Actions से बनने वाला `StudyTracker-Android-v2.19.0.apk` आपकी **स्थायी V1+V2+V3 Release Key** से साइन होगा, जिससे फ़ोन पर Play Protect वेरिफ़िकेशन स्मूथ और सुरक्षित रहेगा।
+इसके बाद हर बार GitHub Actions से बनने वाला `AIStudyTracker-Android-v2.19.0.apk` आपकी **स्थायी V2+V3 Release Key** से साइन होगा, जिससे अपडेट पर सिग्नेचर नहीं बदलेगा और Play Protect चेक सुरक्षित रहेगा। (नोट: Google Play Store से बाहर से इंस्टॉल होने वाली किसी भी APK पर Play Protect एक बार *"More details → Install anyway"* दिखा सकता है — यह Android की सामान्य सुरक्षा नीति है।)
 

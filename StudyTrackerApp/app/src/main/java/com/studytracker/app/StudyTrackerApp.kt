@@ -37,7 +37,7 @@ class StudyTrackerApp : Application() {
     private fun autoRefresh(ctx: Context, pending: BroadcastReceiver.PendingResult? = null) {
         val now = System.currentTimeMillis()
         if (now - lastAutoRefresh < minGapMs) {
-            try { pending?.finish() } catch (_: Exception) {}
+            try { pending?.finish() } catch (_e: Exception) { SafeLog.w("StudyTrackerApp", _e) }
             return
         }
         lastAutoRefresh = now
@@ -49,12 +49,12 @@ class StudyTrackerApp : Application() {
                 } catch (e: Exception) {
                     android.util.Log.w("StudyTrackerApp", "Widget refresh failed", e)
                 } finally {
-                    try { pending?.finish() } catch (_: Exception) {}
+                    try { pending?.finish() } catch (_e: Exception) { SafeLog.w("StudyTrackerApp", _e) }
                 }
             }
         } catch (e: Exception) {
             android.util.Log.w("StudyTrackerApp", "Executor submit failed", e)
-            try { pending?.finish() } catch (_: Exception) {}
+            try { pending?.finish() } catch (_e: Exception) { SafeLog.w("StudyTrackerApp", _e) }
         }
     }
 
@@ -100,24 +100,20 @@ class StudyTrackerApp : Application() {
             } catch (e: Exception) {
                 try {
                     registerReceiver(screenOnReceiver, filter)
-                } catch (e2: Exception) {
-                }
+                } catch (_e: Exception) { SafeLog.w("StudyTrackerApp", _e) }
             }
-        } catch (e: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("StudyTrackerApp", _e) }
 
         // Trigger 2: foreground.
         try {
             registerActivityLifecycleCallbacks(activityCallbacks)
-        } catch (e: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("StudyTrackerApp", _e) }
 
         // Trigger 3: network available again.
         try {
             val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
             cm?.registerDefaultNetworkCallback(networkCallback)
-        } catch (e: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("StudyTrackerApp", _e) }
 
         // Initialize Smart Notification Channels, periodic watcher & Clock alarms
         try {
@@ -125,7 +121,6 @@ class StudyTrackerApp : Application() {
             SmartNotificationEngine.ensureChannels(this)
             SmartNotificationEngine.schedulePeriodicWatcher(this)
             SmartNotificationEngine.scheduleClockItems(this)
-        } catch (_: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("StudyTrackerApp", _e) }
     }
 }

@@ -1,9 +1,9 @@
-name: Build Android APK (Study Tracker)
+name: Build Android APK (AI Study Tracker)
 on:
   workflow_dispatch:
     inputs:
       build_android:
-        description: 'Build Study Tracker Android APK v2.19.0 (8 Widgets + 14-Day Cycle + Delta Sync + Play Protect Hardened)'
+        description: 'Build AI Study Tracker Android APK v2.19.0 (8 Widgets + 14-Day Cycle + Delta Sync + Play Protect Hardened)'
         required: false
         default: true
         type: boolean
@@ -74,15 +74,15 @@ jobs:
           fi
           APKSIGNER=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name "apksigner" 2>/dev/null | sort -V | tail -n 1)
           if [ -n "$APKSIGNER" ] && [ -x "$APKSIGNER" ]; then
-            "$APKSIGNER" verify --verbose "$APK_FILE" || true
+            "$APKSIGNER" verify --verbose "$APK_FILE"
           fi
-          cp "$APK_FILE" "release-artifacts/StudyTracker-Android-v2.19.0.apk"
+          cp "$APK_FILE" "release-artifacts/AIStudyTracker-Android-v2.19.0.apk"
           ls -lh release-artifacts/
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: StudyTracker-Android-APK
-          path: release-artifacts/StudyTracker-Android-v2.19.0.apk
+          name: AIStudyTracker-Android-APK
+          path: release-artifacts/AIStudyTracker-Android-v2.19.0.apk
           retention-days: 30
   publish-github-release:
     name: Publish GitHub Release (on v* tags)

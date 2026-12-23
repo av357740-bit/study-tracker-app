@@ -189,8 +189,7 @@ object ClassMate {
                     val inner = v.optJSONArray("items") ?: v.optJSONArray("reminders")
                     if (inner != null) return inner
                 }
-            } catch (e: Exception) {
-            }
+            } catch (_e: Exception) { SafeLog.w("ClassMateReminder", _e) }
         }
         return null
     }
@@ -206,8 +205,7 @@ object ClassMate {
                     is Boolean -> return v.toString()
                     else -> continue
                 }
-            } catch (e: Exception) {
-            }
+            } catch (_e: Exception) { SafeLog.w("ClassMateReminder", _e) }
         }
         return ""
     }
@@ -231,8 +229,7 @@ object ClassMate {
                     }
                     else -> continue
                 }
-            } catch (e: Exception) {
-            }
+            } catch (_e: Exception) { SafeLog.w("ClassMateReminder", _e) }
         }
         return fallback
     }
@@ -247,8 +244,7 @@ object ClassMate {
                     is Boolean -> return if (v) 1 else 0
                     else -> continue
                 }
-            } catch (e: Exception) {
-            }
+            } catch (_e: Exception) { SafeLog.w("ClassMateReminder", _e) }
         }
         return fallback
     }
@@ -276,8 +272,7 @@ object ClassMate {
                     if (d in 1..7) out.add(d)
                     if (out.isNotEmpty()) return out
                 }
-            } catch (e: Exception) {
-            }
+            } catch (_e: Exception) { SafeLog.w("ClassMateReminder", _e) }
         }
         return out
     }

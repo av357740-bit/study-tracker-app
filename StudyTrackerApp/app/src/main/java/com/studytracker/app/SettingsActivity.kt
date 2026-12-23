@@ -96,8 +96,7 @@ class SettingsActivity : AppCompatActivity() {
         // types anything.
         try {
             WidgetData.save(this, getString(R.string.launch_url), WidgetData.syncKey(this))
-        } catch (e: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("SettingsActivity", _e) }
         refreshReadOnlyValues()
 
         fun updateTextPreview(scalePct: Int) {
@@ -257,8 +256,7 @@ class SettingsActivity : AppCompatActivity() {
                 WidgetData.updateAllWidgets(this)
                 try {
                     ReminderScheduler.reschedule(this)   // TASK 3: new data -> new alarms
-                } catch (e: Exception) {
-                }
+                } catch (_e: Exception) { SafeLog.w("SettingsActivity", _e) }
                 val n = WidgetData.todayTaskCount(this)
                 runOnUiThread {
                     status.text = WidgetData.statusLine(this)
@@ -280,8 +278,7 @@ class SettingsActivity : AppCompatActivity() {
                 WidgetData.updateAllWidgets(this)         // redraw every widget
                 try {
                     ReminderScheduler.reschedule(this)   // TASK 3: new data -> new alarms
-                } catch (e: Exception) {
-                }
+                } catch (_e: Exception) { SafeLog.w("SettingsActivity", _e) }
                 val n = WidgetData.todayTaskCount(this)
                 runOnUiThread {
                     status.text = WidgetData.statusLine(this)
@@ -313,33 +310,26 @@ class SettingsActivity : AppCompatActivity() {
             findViewById<Button>(R.id.btn_alarm_notif).setOnClickListener {
                 try {
                     AlarmGuidance.requestNotifications(this)
-                } catch (e: Exception) {
-                }
+                } catch (_e: Exception) { SafeLog.w("SettingsActivity", _e) }
                 try {
                     AlarmGuidance.openNotificationSettings(this)
-                } catch (e: Exception) {
-                }
+                } catch (_e: Exception) { SafeLog.w("SettingsActivity", _e) }
             }
-        } catch (e: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("SettingsActivity", _e) }
         try {
             findViewById<Button>(R.id.btn_alarm_exact).setOnClickListener {
                 try {
                     AlarmGuidance.openExactAlarmSettings(this)
-                } catch (e: Exception) {
-                }
+                } catch (_e: Exception) { SafeLog.w("SettingsActivity", _e) }
             }
-        } catch (e: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("SettingsActivity", _e) }
         try {
             findViewById<Button>(R.id.btn_alarm_battery).setOnClickListener {
                 try {
                     AlarmGuidance.openBatterySettings(this)
-                } catch (e: Exception) {
-                }
+                } catch (_e: Exception) { SafeLog.w("SettingsActivity", _e) }
             }
-        } catch (e: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("SettingsActivity", _e) }
         try {
             findViewById<Button>(R.id.btn_alarm_test).setOnClickListener {
                 try {
@@ -351,11 +341,9 @@ class SettingsActivity : AppCompatActivity() {
                         else getString(R.string.toast_test_alarm_failed),
                         Toast.LENGTH_LONG
                     ).show()
-                } catch (e: Exception) {
-                }
+                } catch (_e: Exception) { SafeLog.w("SettingsActivity", _e) }
             }
-        } catch (e: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("SettingsActivity", _e) }
         try {
             findViewById<Button>(R.id.btn_alarm_refresh).setOnClickListener {
                 try {
@@ -363,8 +351,7 @@ class SettingsActivity : AppCompatActivity() {
                     Thread {
                         try {
                             ReminderScheduler.reschedule(applicationContext)
-                        } catch (e: Exception) {
-                        }
+                        } catch (_e: Exception) { SafeLog.w("SettingsActivity", _e) }
                         runOnUiThread {
                             try {
                                 updateAlarmStatus()
@@ -373,15 +360,12 @@ class SettingsActivity : AppCompatActivity() {
                                     getString(R.string.toast_alarm_status_updated),
                                     Toast.LENGTH_SHORT
                                 ).show()
-                            } catch (e: Exception) {
-                            }
+                            } catch (_e: Exception) { SafeLog.w("SettingsActivity", _e) }
                         }
                     }.start()
-                } catch (e: Exception) {
-                }
+                } catch (_e: Exception) { SafeLog.w("SettingsActivity", _e) }
             }
-        } catch (e: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("SettingsActivity", _e) }
         updateAlarmStatus()
     }
 
@@ -390,8 +374,7 @@ class SettingsActivity : AppCompatActivity() {
         try {
             val v = findViewById<TextView>(R.id.lbl_alarm_status)
             v.text = AlarmGuidance.statusSummary(this)
-        } catch (e: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("SettingsActivity", _e) }
     }
 
     /** Saves the automatic URL/key plus the opacity, text size & bullet size slider values. */
@@ -404,8 +387,7 @@ class SettingsActivity : AppCompatActivity() {
             if (bSizeBar != null) {
                 WidgetData.saveBulletSize(this, bSizeBar.progress + 60)
             }
-        } catch (e: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("SettingsActivity", _e) }
     }
 
     /** Shows the read-only URL and sync key (or a clear "sign in once" message). */
@@ -609,8 +591,7 @@ class SettingsActivity : AppCompatActivity() {
                     if (mgr.requestPinAppWidget(cn, null, null)) return
                 }
             }
-        } catch (e: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("SettingsActivity", _e) }
         Toast.makeText(this, getString(R.string.pin_unsupported), Toast.LENGTH_LONG).show()
     }
 
@@ -632,12 +613,12 @@ class SettingsActivity : AppCompatActivity() {
     private fun repair() {
         if (repairing) return
         repairing = true
-        try { status.text = getString(R.string.repair_running) } catch (e: Exception) {}
+        try { status.text = getString(R.string.repair_running) } catch (_e: Exception) { SafeLog.w("SettingsActivity", _e) }
 
         // 1. clear bad cached data (the saved URL and sync key are kept)
-        try { WidgetData.clearCache(this) } catch (e: Exception) {}
+        try { WidgetData.clearCache(this) } catch (_e: Exception) { SafeLog.w("SettingsActivity", _e) }
         // 2. redraw every widget with what we have
-        try { WidgetData.updateAllWidgets(this) } catch (e: Exception) {}
+        try { WidgetData.updateAllWidgets(this) } catch (_e: Exception) { SafeLog.w("SettingsActivity", _e) }
 
         // 3. re-read the sync key from the app page
         val wv = try { buildKeyReader() } catch (e: Exception) { null }
@@ -663,49 +644,43 @@ class SettingsActivity : AppCompatActivity() {
                         val k = key?.trim().orEmpty()
                         if (k.isEmpty()) return
                         WidgetData.saveSyncKey(this@SettingsActivity, k)
-                    } catch (e: Exception) {
-                    }
+                    } catch (_e: Exception) { SafeLog.w("SettingsActivity", _e) }
                 }
             }, "AndroidSync")
             wv.webViewClient = object : WebViewClient() {
                 override fun onPageFinished(view: WebView?, url: String?) {
-                    try { view?.evaluateJavascript(KEY_READER_JS, null) } catch (e: Exception) {}
+                    try { view?.evaluateJavascript(KEY_READER_JS, null) } catch (_e: Exception) { SafeLog.w("SettingsActivity", _e) }
                     ui.postDelayed({
-                        try { view?.evaluateJavascript(KEY_READER_JS, null) } catch (e: Exception) {}
+                        try { view?.evaluateJavascript(KEY_READER_JS, null) } catch (_e: Exception) { SafeLog.w("SettingsActivity", _e) }
                     }, 2500)
                 }
             }
-        } catch (e: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("SettingsActivity", _e) }
         // attach it (1x1) so it actually loads, without disturbing the layout
         try {
             val content = findViewById<ViewGroup>(android.R.id.content)
             content?.addView(wv, ViewGroup.LayoutParams(dp(1), dp(1)))
-        } catch (e: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("SettingsActivity", _e) }
         try {
             wv.loadUrl(WidgetData.baseUrl(this).ifBlank { getString(R.string.launch_url) })
-        } catch (e: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("SettingsActivity", _e) }
         return wv
     }
 
     /** Ends the repair: tear down the reader, re-fetch, redraw, report. */
     private fun finishRepair() {
-        try { repairWeb?.stopLoading() } catch (e: Exception) {}
-        try { repairWeb?.destroy() } catch (e: Exception) {}
+        try { repairWeb?.stopLoading() } catch (_e: Exception) { SafeLog.w("SettingsActivity", _e) }
+        try { repairWeb?.destroy() } catch (_e: Exception) { SafeLog.w("SettingsActivity", _e) }
         repairWeb = null
         Thread {
             try {
                 WidgetData.refresh(this)              // repopulate the cache
                 WidgetData.updateAllWidgets(this)
-            } catch (e: Exception) {
-            }
+            } catch (_e: Exception) { SafeLog.w("SettingsActivity", _e) }
             // TASK 3: fresh reminder data means fresh native alarms
             try {
                 ReminderScheduler.reschedule(this)
-            } catch (e: Exception) {
-            }
+            } catch (_e: Exception) { SafeLog.w("SettingsActivity", _e) }
             runOnUiThread {
                 try {
                     refreshReadOnlyValues()
@@ -713,8 +688,7 @@ class SettingsActivity : AppCompatActivity() {
                     val msg = if (WidgetData.syncKey(this).isBlank())
                         getString(R.string.repair_no_key) else getString(R.string.repair_done)
                     Toast.makeText(this, msg, Toast.LENGTH_LONG).show()
-                } catch (e: Exception) {
-                }
+                } catch (_e: Exception) { SafeLog.w("SettingsActivity", _e) }
                 repairing = false
             }
         }.start()
@@ -726,8 +700,7 @@ class SettingsActivity : AppCompatActivity() {
         try {
             refreshReadOnlyValues()
             status.text = WidgetData.statusLine(this)
-        } catch (e: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("SettingsActivity", _e) }
         // the user may just have changed one of the three Android settings
         updateAlarmStatus()
         // TASK 3: re-schedule the native alarms whenever this screen is opened
@@ -735,17 +708,14 @@ class SettingsActivity : AppCompatActivity() {
             Thread {
                 try {
                     ReminderScheduler.reschedule(applicationContext)
-                } catch (e: Exception) {
-                }
+                } catch (_e: Exception) { SafeLog.w("SettingsActivity", _e) }
                 runOnUiThread {
                     try {
                         updateAlarmStatus()
-                    } catch (e: Exception) {
-                    }
+                    } catch (_e: Exception) { SafeLog.w("SettingsActivity", _e) }
                 }
             }.start()
-        } catch (e: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("SettingsActivity", _e) }
         keyPollTries = 0
         ui.removeCallbacks(keyPoll)
         ui.postDelayed(keyPoll, 1500)

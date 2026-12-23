@@ -55,7 +55,7 @@ window.firebaseSignOut = signOut;
 onAuthStateChanged(fbAuth, (user) => {
     if (localStorage.getItem('study_tracker_force_login') === 'true') {
         if (user) {
-            try { signOut(fbAuth).catch(() => {}); } catch (_) {}
+            try { signOut(fbAuth).catch(() => {}); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('fb', _e); }
         }
         window.currentUser = null;
         window._pendingAuthUser = null;
@@ -94,7 +94,7 @@ onAuthStateChanged(fbAuth, (user) => {
                     }
                 }
             }
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('fb', _e); }
         if (!hasVerifiedServerSession) {
             window.currentUser = null;
             if (typeof window.updateAuthUI === 'function') {

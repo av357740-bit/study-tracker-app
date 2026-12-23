@@ -29,10 +29,8 @@ abstract class BaseWidgetProvider : AppWidgetProvider() {
             onUpdate(ctx, mgr, intArrayOf(appWidgetId))
             try {
                 mgr.notifyAppWidgetViewDataChanged(intArrayOf(appWidgetId), R.id.w_list)
-            } catch (_: Exception) {
-            }
-        } catch (_: Exception) {
-        }
+            } catch (_e: Exception) { SafeLog.w("BaseWidgetProvider", _e) }
+        } catch (_e: Exception) { SafeLog.w("BaseWidgetProvider", _e) }
     }
 
     override fun onDeleted(ctx: Context, appWidgetIds: IntArray) {
@@ -40,8 +38,7 @@ abstract class BaseWidgetProvider : AppWidgetProvider() {
         for (id in appWidgetIds) {
             try {
                 WidgetData.removeWidgetSize(ctx, id)
-            } catch (_: Exception) {
-            }
+            } catch (_e: Exception) { SafeLog.w("BaseWidgetProvider", _e) }
         }
     }
 

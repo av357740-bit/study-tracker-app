@@ -26,7 +26,7 @@ var escapeHtml = window.escapeHtml;
                         const el = document.getElementById(id);
                         if (el && 'value' in el) el.value = '';
                     });
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
             };
             if (typeof document !== 'undefined') {
                 if (document.readyState === 'loading') {
@@ -36,7 +36,7 @@ var escapeHtml = window.escapeHtml;
                 }
             }
         }
-    } catch (_) {}
+    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
 })();
 
 window.maskEmailAddressV300 = function(rawEmail) {
@@ -87,7 +87,7 @@ window.isUserLoggedInAndVerifiedV300 = function() {
             var parsed = JSON.parse(savedStr);
             if (parsed && (parsed.uid || parsed.userId) && parsed.emailVerified === true) return true;
         }
-    } catch (_) {}
+    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
     return false;
 };
 
@@ -153,7 +153,7 @@ window.stStartupPopupPacerV241 = (function () {
     function getTodayIso() {
         try {
             if (typeof window.getLocalDateString === 'function') return window.getLocalDateString();
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
         return new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
     }
     function daysBetween(isoA, isoB) {
@@ -175,13 +175,13 @@ window.stStartupPopupPacerV241 = (function () {
                     return parsed;
                 }
             }
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
         var init = { firstOpenDate: today, shownTodayDate: '', shownTodayCount: 0, byId: {} };
-        try { if (typeof localStorage !== 'undefined') localStorage.setItem(STORAGE_KEY, JSON.stringify(init)); } catch (_) {}
+        try { if (typeof localStorage !== 'undefined') localStorage.setItem(STORAGE_KEY, JSON.stringify(init)); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
         return init;
     }
     function writeState(st) {
-        try { if (typeof localStorage !== 'undefined') localStorage.setItem(STORAGE_KEY, JSON.stringify(st)); } catch (_) {}
+        try { if (typeof localStorage !== 'undefined') localStorage.setItem(STORAGE_KEY, JSON.stringify(st)); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
     }
     return {
         canShow: function (popupId, opts) {
@@ -233,7 +233,7 @@ window.stStartupPopupPacerV241 = (function () {
                 var prevMonthCount = prev.monthKey === monthKey ? Number(prev.monthCount || 0) : 0;
                 st.byId[popupId] = { lastDate: today, lastTs: Date.now(), monthKey: monthKey, monthCount: prevMonthCount + 1 };
                 writeState(st);
-            } catch (_) {}
+            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
         },
         getState: readState
     };
@@ -550,7 +550,19 @@ window.__reportError = window.__reportError || function (scope, err) {
         console.warn('[' + scope + ']', err);
         window.__errors.push({ t: Date.now(), scope: scope, message: msg });
         if (window.__errors.length > 100) window.__errors.shift();
-    } catch (e) { /* ignore */ }
+    } catch (_err) { /* nested logger guard */ }
+};
+// Wave 7: Lightweight, zero-spam tracker for formerly-empty catch blocks (inspect via window.__stSoftErrors or enable window.__ST_DEBUG_ERRORS__ = true)
+window.__stSilencedErrCount = window.__stSilencedErrCount || 0;
+window.__stSoftErrors = window.__stSoftErrors || [];
+window.__stLogSoftErr = window.__stLogSoftErr || function (scope, err) {
+    window.__stSilencedErrCount = (window.__stSilencedErrCount || 0) + 1;
+    const msg = (err && err.message) ? String(err.message).slice(0, 120) : String(err || '').slice(0, 120);
+    if (window.__stSoftErrors.length >= 25) window.__stSoftErrors.shift();
+    window.__stSoftErrors.push({ t: Date.now(), s: scope, m: msg });
+    if (window.__ST_DEBUG_ERRORS__) {
+        try { console.debug('[AI Study Tracker][' + scope + ']', msg); } catch (_dbg) { /* console blocked */ }
+    }
 };
 // --- C2: one place for chapter status values (server writes 'Postpone') ---
 window.STATUS = window.STATUS || { PENDING: 'Pending', COMPLETED: 'Completed', POSTPONED: 'Postpone' };
@@ -901,7 +913,7 @@ window.prewarmOfflinePwaCacheV273 = async function () {
     try {
         if (typeof caches === 'undefined' || !caches.open) return false;
         if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
-        const cache = await caches.open('study-tracker-shell-v2.19.0-b2241');
+        const cache = await caches.open('study-tracker-shell-v2.19.0-b2242');
         const coreUrls = [
             '/',
             '/index.html',
@@ -909,12 +921,12 @@ window.prewarmOfflinePwaCacheV273 = async function () {
             '/icon-192.png',
             '/icon-512.png',
             '/apple-touch-icon.png',
-            '/app-1.js?v=2.19.0&b=2241',
-            '/app-2.js?v=2.19.0&b=2241',
-            '/app-3.js?v=2.19.0&b=2241',
-            '/app-4.js?v=2.19.0&b=2241',
-            '/clock-notify-engine.js?v=2.19.0&b=2241',
-            '/firebase-boot.js?v=2.19.0&b=2241'
+            '/app-1.js?v=2.19.0&b=2242',
+            '/app-2.js?v=2.19.0&b=2242',
+            '/app-3.js?v=2.19.0&b=2242',
+            '/app-4.js?v=2.19.0&b=2242',
+            '/clock-notify-engine.js?v=2.19.0&b=2242',
+            '/firebase-boot.js?v=2.19.0&b=2242'
         ];
         await Promise.allSettled(coreUrls.map(function (u) {
             return fetch(u, { cache: 'no-cache' }).then(function (resp) {
@@ -1253,14 +1265,14 @@ window.enforceCompletionPermanenceClientV274 = function (targetData) {
                                 }
                             });
                         }
-                    } catch (_) {}
+                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
                 };
                 if (typeof requestAnimationFrame === 'function') {
                     rafHandle = requestAnimationFrame(flush);
                 } else {
                     rafHandle = setTimeout(flush, 16);
                 }
-            } catch (_) {}
+            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
         };
         fastCreateIcons.__stFastBatchedV231 = true;
         fastCreateIcons.__orig = origCreateIcons;
@@ -2120,7 +2132,7 @@ window.pruneExamHistoryToLast15ClientV310 = function (srcData) {
             if (item && item.ref && item.ref.id) {
                 try {
                     window.recordTombstone(item.kind === 'exam' ? 'exams' : 'otherTasks', String(item.ref.id));
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
             }
         });
     }
@@ -2554,7 +2566,7 @@ window.runSelfHealCheckV274 = function (cloudData, localBeforeCounts, sourceLabe
             if (typeof localStorage !== 'undefined') {
                 localStorage.setItem('study_tracker_active_tab', pageId);
             }
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
     };
 
     window.restoreStateAfterExternalBrowserBackV303 = function () {
@@ -2617,7 +2629,7 @@ window.runSelfHealCheckV274 = function (cloudData, localBeforeCounts, sourceLabe
         // Suppress accidental link open right after a long-press copy gesture
         if (window.__stLongPressSuppressClickUntilV230 && Date.now() < window.__stLongPressSuppressClickUntilV230) {
             if (evt) {
-                try { evt.preventDefault(); evt.stopPropagation(); } catch (_) {}
+                try { evt.preventDefault(); evt.stopPropagation(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
             }
             return false;
         }
@@ -2631,10 +2643,10 @@ window.runSelfHealCheckV274 = function (cloudData, localBeforeCounts, sourceLabe
 
         if (evt) {
             if (typeof evt.preventDefault === 'function') {
-                try { evt.preventDefault(); } catch (_) {}
+                try { evt.preventDefault(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
             }
             if (typeof evt.stopPropagation === 'function') {
-                try { evt.stopPropagation(); } catch (_) {}
+                try { evt.stopPropagation(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
             }
         }
 
@@ -2687,7 +2699,7 @@ window.runSelfHealCheckV274 = function (cloudData, localBeforeCounts, sourceLabe
                     const fallbackTimer = setTimeout(() => {
                         if (!navigated) {
                             navigated = true;
-                            try { window.location.href = targetUrl; } catch (_) {}
+                            try { window.location.href = targetUrl; } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
                         }
                     }, 750);
                     fetch('/api/portal/sign', {
@@ -2707,7 +2719,7 @@ window.runSelfHealCheckV274 = function (cloudData, localBeforeCounts, sourceLabe
                         if (navigated) return;
                         clearTimeout(fallbackTimer);
                         navigated = true;
-                        try { window.location.href = targetUrl; } catch (_) {}
+                        try { window.location.href = targetUrl; } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
                     });
                 } else {
                     window.location.href = targetUrl;
@@ -2797,7 +2809,7 @@ window.runSelfHealCheckV274 = function (cloudData, localBeforeCounts, sourceLabe
                     window.openExternalLinkInstantV280(null, s, { screen: window.activePageId || 'url' });
                     return null;
                 }
-            } catch (_) {}
+            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
             return __nativeWindowOpenV230(url, target, features);
         };
     }
@@ -3251,7 +3263,7 @@ window.renderDevPerfReportPanelV280 = async function() {
                 const res = await fetch("/api/perf-telemetry");
                 if (res && res.ok) serverPerf = await res.json();
             }
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
         const pw = (serverPerf && serverPerf.pendingWrites) || { count: 0, oldestPendingAgeSeconds: 0, lastFlushAt: new Date().toISOString() };
         const rowsHtml = ((rep && rep.rows) || []).map(function(r) {
             return "<tr class=\"border-t border-slate-800\">" +
@@ -3776,11 +3788,11 @@ window.stMcpToolCountLabel = function() {
                     // Never trigger a loop if URL already loaded with this version token
                     try {
                         if (window.location.search && window.location.search.indexOf('v=' + encodeURIComponent(reloadToken)) !== -1) return;
-                    } catch (_) {}
+                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
                     try {
                         if (sessionStorage.getItem('study_tracker_stale_reload_v2100') === reloadToken) return;
                         sessionStorage.setItem('study_tracker_stale_reload_v2100', reloadToken);
-                    } catch (_) {}
+                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
                     var performSafeUpgradeReload = function() {
                         try {
                             if (typeof caches !== 'undefined' && caches.keys) {
@@ -3792,7 +3804,7 @@ window.stMcpToolCountLabel = function() {
                                 });
                                 return;
                             }
-                        } catch (_) {}
+                        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
                         var url = window.location.pathname + '?v=' + encodeURIComponent(reloadToken) + (window.location.hash || '');
                         window.location.replace(url);
                     };
@@ -3808,7 +3820,7 @@ window.stMcpToolCountLabel = function() {
                 }
             })
             .catch(function() { /* offline: keep the local build, never block the UI */ });
-    } catch (_) {}
+    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
 })();
 
 // ==============================================================================
@@ -3825,7 +3837,7 @@ window.stMcpToolCountLabel = function() {
             const syncText = document.getElementById('sync-status-text');
             if (syncDot) syncDot.className = 'w-2 h-2 rounded-full bg-amber-500';
             if (syncText) syncText.textContent = 'Offline (Local Saved)';
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
     });
 
     window.addEventListener('online', function () {
@@ -3838,7 +3850,7 @@ window.stMcpToolCountLabel = function() {
             if (typeof window.checkServerMcpAutoSyncFlagV305 === 'function') {
                 setTimeout(function () { window.checkServerMcpAutoSyncFlagV305('network_online'); }, 350);
             }
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
     });
 })();
 
@@ -3936,7 +3948,7 @@ window.pruneAiUpdatesToMax5ClientV219 = function (srcData) {
                     return;
                 }
                 origCreateIcons();
-            } catch (_) {}
+            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
         };
 
         const smartCreateIcons = function (options) {
@@ -3951,7 +3963,7 @@ window.pruneAiUpdatesToMax5ClientV219 = function (srcData) {
             if (typeof requestAnimationFrame === 'function') {
                 pendingRaf = requestAnimationFrame(flushUnscoped);
             } else {
-                try { origCreateIcons(); } catch (_) {}
+                try { origCreateIcons(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
             }
         };
         smartCreateIcons.__stCoalescedV219 = true;
@@ -3996,7 +4008,7 @@ window.ensureNoStuckOverlaysV220 = function () {
                 if (panelHidden) ov.classList.add('hidden');
             }
         });
-    } catch (_) {}
+    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
 };
 if (typeof document !== 'undefined' && document.addEventListener && !window.__stOverlayEscapeGuardV220) {
     window.__stOverlayEscapeGuardV220 = true;

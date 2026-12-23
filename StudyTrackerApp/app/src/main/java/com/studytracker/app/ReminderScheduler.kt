@@ -345,12 +345,10 @@ object ReminderScheduler {
                         am?.cancel(pi)
                         pi.cancel()
                     }
-                } catch (e: Exception) {
-                }
+                } catch (_e: Exception) { SafeLog.w("ReminderScheduler", _e) }
             }
             prefs(ctx).edit().putStringSet(KEY_IDS, emptySet<String>()).apply()
-        } catch (e: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("ReminderScheduler", _e) }
     }
 
     /**
@@ -371,8 +369,7 @@ object ReminderScheduler {
                     am?.cancel(testPi)
                     testPi.cancel()
                 }
-            } catch (_: Exception) {
-            }
+            } catch (_e: Exception) { SafeLog.w("ReminderScheduler", _e) }
             prefs(app).edit()
                 .putStringSet(KEY_IDS, emptySet<String>())
                 .putInt(KEY_LAST_COUNT, 0)
@@ -382,10 +379,8 @@ object ReminderScheduler {
             try {
                 val nm = app.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
                 nm?.cancelAll()
-            } catch (_: Exception) {
-            }
-        } catch (_: Exception) {
-        }
+            } catch (_e: Exception) { SafeLog.w("ReminderScheduler", _e) }
+        } catch (_e: Exception) { SafeLog.w("ReminderScheduler", _e) }
     }
 
     // ---------------------------------------------------------------- next time

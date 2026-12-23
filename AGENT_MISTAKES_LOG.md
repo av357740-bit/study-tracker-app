@@ -155,3 +155,16 @@
 - **सभी 17 पुराने ब्लॉकिंग ब्राउज़र डायलॉग (`7 confirm()` + `10 prompt()`) → स्मूद In-App Modals:** `public/app-1.js` में `window.__stConfirmModal` और `window.__stPromptModal` जोड़े गए — Android WebView/PC पर डार्क/लाइट सपोर्ट, ESC/बाहर क्लिक पर रद्द, और **Gmail App Password / Account Password / Dev Mode PIN के लिए असली `type="password"` मास्किंग!** अब फ़्रंटएंड में **0** कच्चे `confirm()`/`prompt()` बचे हैं।
 - **मृत HTML ID लुकअप सफ़ाई (`lint-ui`: `69 → 61`):** `particle-canvas` (+ मृत CSS व `initCanvas` कोड), `theme-toggle-btn`, `theme-toggle-btn-mobile`, `view-updates-btn-sidebar`, और पुराने मूव किए जा चुके `page-install` / `page-analytics` / `page-report` / `page-notes` फ़ॉलबैक हटाए गए।
 - **कैश बस्ट:** `b=2240 → b=2241` (`public/sw.js`, `index.html`, `public/app-1.js`, `public/app-2.js`) — `0` पुराने टैग।
+
+### Wave 7 (`v2.19.0 b=2242` — Google Play Protect हार्डनिंग + 824 खाली `catch` ब्लॉक्स की सुरक्षित लॉगर सफ़ाई)
+- **Google Play Protect root-cause जांच व हार्डनिंग:**
+  - `network_security_config.xml` (सख़्त HTTPS-only, `cleartextTrafficPermitted="false"`) + `AndroidManifest.xml` में `android:usesCleartextTraffic="false"` और `android:networkSecurityConfig` जोड़ा गया।
+  - `app/build.gradle`: `versionCode 6 → 7`, `debuggable false` स्पष्ट रूप से लागू (`enableV1Signing = false`, `enableV2Signing = true`, `enableV3Signing = true`, `minifyEnabled true`, `shrinkResources true`)।
+  - `WebAppActivity.kt`: `allowFileAccess = false`, `allowFileAccessFromFileURLs = false`, `allowUniversalAccessFromFileURLs = false`, `setGeolocationEnabled(false)` (फाइल अपलोड `onShowFileChooser` व ऑफ़लाइन कैश 100% सुरक्षित!)।
+  - `.github/workflows/build-apps.yml`: नाम `AI Study Tracker`, `apksigner verify --verbose` को सख़्त (बिना `|| true`), आउटपुट `AIStudyTracker-Android-v2.19.0.apk`।
+  - **असली root cause:** GitHub Secrets में `ANDROID_KEYSTORE_BASE64` अभी सेट नहीं (`0` secrets) — इसलिए हर बार अस्थायी debug key से APK साइन हो रही थी! (`PLAY_PROTECT_KEYSTORE_SETUP.md` को V2+V3 व सटीक नाम के साथ अपडेट किया गया।)
+- **824 खाली `catch` ब्लॉक्स → सुरक्षित, शून्य-स्पैम लॉगिंग ट्रैकर:**
+  - **Web JS + HTML `<script>` (`443`):** `public/app-1.js` में `window.__stLogSoftErr` (`window.__stSilencedErrCount`, अधिकतम 25 हालिया सॉफ्ट एरर रिंग बफ़र, `window.__ST_DEBUG_ERRORS__ = true` पर कंसोल लॉग)। `lint-ui` की खाली-catch चेतावनी **`382 → 0`**!
+  - **Server (`227`):** `server.ts` में `logSoftServerErr` (`ST_DEBUG_ERRORS=1` पर कंसोल लॉग)।
+  - **Android Kotlin (`154` / 18 फ़ाइलें):** नया `SafeLog.kt` (30-सेकंड थ्रॉटल वाला सुरक्षित `Log.w` लॉगर)।
+- **कैश बस्ट:** `b=2241 → b=2242` (`0` पुराने टैग)।

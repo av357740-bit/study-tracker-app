@@ -126,12 +126,10 @@ object AlarmAudioPlayer {
         if (p != null) {
             try {
                 if (p.isPlaying) p.stop()
-            } catch (_: Exception) {
-            }
+            } catch (_e: Exception) { SafeLog.w("AlarmAudioPlayer", _e) }
             try {
                 p.release()
-            } catch (_: Exception) {
-            }
+            } catch (_e: Exception) { SafeLog.w("AlarmAudioPlayer", _e) }
         }
     }
 }

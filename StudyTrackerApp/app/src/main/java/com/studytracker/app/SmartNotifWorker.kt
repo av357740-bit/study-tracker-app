@@ -19,29 +19,23 @@ class SmartNotifWorker(
         try {
             SmartNotificationEngine.ensureChannels(app)
             AlarmNotifier.ensureChannel(app)
-        } catch (_: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("SmartNotifWorker", _e) }
         try {
             WidgetData.refresh(app)
-        } catch (_: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("SmartNotifWorker", _e) }
         try {
             SmartNotificationEngine.evaluateBackgroundAlerts(app)
-        } catch (_: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("SmartNotifWorker", _e) }
         try {
             SmartNotificationEngine.scheduleClockItems(app)
             SmartNotificationEngine.scheduleSmartAlarmWindows(app)
-        } catch (_: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("SmartNotifWorker", _e) }
         try {
             ReminderScheduler.reschedule(app)
-        } catch (_: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("SmartNotifWorker", _e) }
         try {
             WidgetData.updateAllWidgets(app)
-        } catch (_: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("SmartNotifWorker", _e) }
         return Result.success()
     }
 }

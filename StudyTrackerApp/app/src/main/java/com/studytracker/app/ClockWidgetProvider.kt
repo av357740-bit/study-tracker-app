@@ -9,8 +9,7 @@ class ClockWidgetProvider : BaseWidgetProvider() {
         for (id in ids) {
             try {
                 mgr.updateAppWidget(id, WidgetRenderer.clock(ctx, id))
-            } catch (_: Exception) {
-            }
+            } catch (_e: Exception) { SafeLog.w("ClockWidgetProvider", _e) }
         }
     }
 }

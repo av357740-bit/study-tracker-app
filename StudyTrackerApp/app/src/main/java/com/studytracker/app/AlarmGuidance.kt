@@ -89,8 +89,7 @@ object AlarmGuidance {
                 a.startActivity(i)
                 return
             }
-        } catch (e: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("AlarmGuidance", _e) }
         openAppDetails(a)
     }
 
@@ -103,8 +102,7 @@ object AlarmGuidance {
                 a.startActivity(i)
                 return
             }
-        } catch (e: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("AlarmGuidance", _e) }
         // older phones have no such switch - nothing to allow
         openAppDetails(a)
     }
@@ -117,8 +115,7 @@ object AlarmGuidance {
                 a.startActivity(i)
                 return
             }
-        } catch (e: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("AlarmGuidance", _e) }
         openAppDetails(a)
     }
 

@@ -75,7 +75,7 @@ class AlarmActivity : AppCompatActivity() {
             try {
                 registerReceiver(powerButtonReceiver, IntentFilter(Intent.ACTION_SCREEN_OFF))
                 screenOffRegistered = true
-            } catch (_: Exception) {}
+            } catch (_e: Exception) { SafeLog.w("AlarmActivity", _e) }
         }
     }
 
@@ -133,7 +133,7 @@ class AlarmActivity : AppCompatActivity() {
                         WindowManager.LayoutParams.FLAG_TURN_SCREEN_ON
                 )
             }
-        } catch (_: Exception) {}
+        } catch (_e: Exception) { SafeLog.w("AlarmActivity", _e) }
     }
 
     private fun bindViews() {
@@ -145,7 +145,7 @@ class AlarmActivity : AppCompatActivity() {
             time.text = if (reminderTime.isBlank()) "Alarm" else reminderTime
             notes.text = reminderNotes
             notes.visibility = if (reminderNotes.isBlank()) View.GONE else View.VISIBLE
-        } catch (_: Exception) {}
+        } catch (_e: Exception) { SafeLog.w("AlarmActivity", _e) }
 
         try {
             findViewById<Button>(R.id.btn_snooze5).setOnClickListener { snooze(5) }
@@ -153,37 +153,37 @@ class AlarmActivity : AppCompatActivity() {
             findViewById<Button>(R.id.btn_snooze15).setOnClickListener { snooze(15) }
             findViewById<Button>(R.id.btn_snooze30).setOnClickListener { snooze(30) }
             findViewById<Button>(R.id.btn_alarm_dismiss).setOnClickListener { dismiss() }
-        } catch (_: Exception) {}
+        } catch (_e: Exception) { SafeLog.w("AlarmActivity", _e) }
     }
 
     private fun snooze(minutes: Int) {
-        try { AlarmAudioPlayer.stop() } catch (_: Exception) {}
+        try { AlarmAudioPlayer.stop() } catch (_e: Exception) { SafeLog.w("AlarmActivity", _e) }
         try {
             ReminderScheduler.snooze(
                 this, reminderId, reminderTitle, reminderTime, reminderNotes, reminderLevel, minutes,
                 reminderToneUri, reminderToneSource
             )
-        } catch (_: Exception) {}
+        } catch (_e: Exception) { SafeLog.w("AlarmActivity", _e) }
         try {
             AlarmNotifier.cancel(this, reminderId)
-        } catch (_: Exception) {}
+        } catch (_e: Exception) { SafeLog.w("AlarmActivity", _e) }
         finish()
     }
 
     private fun dismiss() {
-        try { AlarmAudioPlayer.stop() } catch (_: Exception) {}
+        try { AlarmAudioPlayer.stop() } catch (_e: Exception) { SafeLog.w("AlarmActivity", _e) }
         try {
             AlarmNotifier.cancel(this, reminderId)
-        } catch (_: Exception) {}
+        } catch (_e: Exception) { SafeLog.w("AlarmActivity", _e) }
         finish()
     }
 
     override fun onDestroy() {
         if (screenOffRegistered) {
-            try { unregisterReceiver(powerButtonReceiver) } catch (_: Exception) {}
+            try { unregisterReceiver(powerButtonReceiver) } catch (_e: Exception) { SafeLog.w("AlarmActivity", _e) }
             screenOffRegistered = false
         }
-        try { AlarmAudioPlayer.stop() } catch (_: Exception) {}
+        try { AlarmAudioPlayer.stop() } catch (_e: Exception) { SafeLog.w("AlarmActivity", _e) }
         super.onDestroy()
     }
 }

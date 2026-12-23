@@ -92,8 +92,7 @@ class WebAppActivity : AppCompatActivity() {
         }
         try {
             contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        } catch (_: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
         val name = queryDisplayName(uri).ifBlank { "Custom Audio.mp3" }
         deliverTonePickToWeb(cbId, "android_mp3", uri.toString(), name)
     }
@@ -140,8 +139,7 @@ class WebAppActivity : AppCompatActivity() {
                     org.json.JSONObject.quote(uri) + "," +
                     org.json.JSONObject.quote(name) + ");"
                 web.evaluateJavascript(js, null)
-            } catch (_: Exception) {
-            }
+            } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
         }
     }
 
@@ -184,6 +182,12 @@ class WebAppActivity : AppCompatActivity() {
             displayZoomControls = false
             mediaPlaybackRequiresUserGesture = false
             mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
+            allowFileAccess = false
+            @Suppress("DEPRECATION")
+            allowFileAccessFromFileURLs = false
+            @Suppress("DEPRECATION")
+            allowUniversalAccessFromFileURLs = false
+            setGeolocationEnabled(false)
             // offline: with no connection, serve the last cached copy instead of an error
             cacheMode =
                 if (isOnline()) WebSettings.LOAD_DEFAULT else WebSettings.LOAD_CACHE_ELSE_NETWORK
@@ -197,8 +201,7 @@ class WebAppActivity : AppCompatActivity() {
             val cm = CookieManager.getInstance()
             cm.setAcceptCookie(true)
             cm.setAcceptThirdPartyCookies(web, true)
-        } catch (_: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
 
         // lets the page hand a backup file to Android to save in Downloads
         web.addJavascriptInterface(Saver(), "AndroidSaver")
@@ -231,8 +234,7 @@ class WebAppActivity : AppCompatActivity() {
                     view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                     return@setOnLongClickListener true
                 }
-            } catch (_: Exception) {
-            }
+            } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
             false
         }
 
@@ -327,8 +329,7 @@ class WebAppActivity : AppCompatActivity() {
             if (url != null && !url.startsWith("blob:")) {
                 try {
                     startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                } catch (_: Exception) {
-                }
+                } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
             }
         }
 
@@ -362,24 +363,20 @@ class WebAppActivity : AppCompatActivity() {
         // therefore obeys the same routing rules (no invisible popup windows).
         try {
             web.settings.setSupportMultipleWindows(false)
-        } catch (e: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
 
         // TASK 3: create the alarm channel and mirror the reminders into native
         // alarms. Both are fully guarded.
         try {
             AlarmNotifier.ensureChannel(this)
-        } catch (e: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
         try {
             Thread {
                 try {
                     ReminderScheduler.reschedule(applicationContext)
-                } catch (e: Exception) {
-                }
+                } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
             }.start()
-        } catch (e: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
 
         // TASK 3: ask once for POST_NOTIFICATIONS (Android 13+). If it is denied
         // the app keeps working and the settings screen explains what to allow.
@@ -388,8 +385,7 @@ class WebAppActivity : AppCompatActivity() {
                 markNotificationsAsked()
                 AlarmGuidance.requestNotifications(this)
             }
-        } catch (e: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
 
         // v2.18.47: Clean Back Button handler:
         // 1) Close open popup/modal/drawer or navigate straight from any non-Home page to Home.
@@ -416,8 +412,7 @@ class WebAppActivity : AppCompatActivity() {
                             handleNativeDoubleBackExit()
                         }
                         return
-                    } catch (_: Exception) {
-                    }
+                    } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
                 }
                 handleNativeDoubleBackExit()
             }
@@ -524,16 +519,14 @@ class WebAppActivity : AppCompatActivity() {
         super.onPause()
         try {
             CookieManager.getInstance().flush()
-        } catch (_: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
     }
 
     override fun onStop() {
         super.onStop()
         try {
             CookieManager.getInstance().flush()
-        } catch (_: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
         // A change made inside the app must reach the widgets straight away, so the
         // widgets are re-fetched when the user leaves the app. Throttled, and fully
         // guarded, so it can never crash the app.
@@ -544,11 +537,9 @@ class WebAppActivity : AppCompatActivity() {
             Thread {
                 try {
                     WidgetData.refreshAndUpdate(applicationContext)
-                } catch (e: Exception) {
-                }
+                } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
             }.start()
-        } catch (e: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
     }
 
     /** True once we have already shown the Android 13 notification question. */
@@ -563,8 +554,7 @@ class WebAppActivity : AppCompatActivity() {
     private fun markNotificationsAsked() {
         try {
             WidgetData.prefs(this).edit().putBoolean(KEY_NOTIF_ASKED, true).apply()
-        } catch (e: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
     }
 
     private fun isOnline(): Boolean {
@@ -636,13 +626,11 @@ class WebAppActivity : AppCompatActivity() {
                 Thread {
                     try {
                         WidgetData.refreshAndUpdate(this@WebAppActivity.applicationContext)
-                    } catch (e: Exception) {
-                    }
+                    } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
                     // TASK 3: a saved reminder must be mirrored into a native alarm
                     try {
                         ReminderScheduler.reschedule(this@WebAppActivity.applicationContext)
-                    } catch (e: Exception) {
-                    }
+                    } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
                 }.start()
             } catch (e: Exception) {
                 // a value from the page must never crash the app
@@ -665,11 +653,9 @@ class WebAppActivity : AppCompatActivity() {
                 Thread {
                     try {
                         WidgetData.saveLocalSnapshotJson(this@WebAppActivity.applicationContext, payload)
-                    } catch (_: Exception) {
-                    }
+                    } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
                 }.start()
-            } catch (_: Exception) {
-            }
+            } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
         }
 
         @JavascriptInterface
@@ -681,8 +667,7 @@ class WebAppActivity : AppCompatActivity() {
                 }
                 lastWidgetPush = 0L
                 dataSaved()
-            } catch (_: Exception) {
-            }
+            } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
         }
 
         @JavascriptInterface
@@ -696,8 +681,7 @@ class WebAppActivity : AppCompatActivity() {
                 Thread {
                     try {
                         WidgetData.refreshAndUpdate(this@WebAppActivity.applicationContext)
-                    } catch (e: Exception) {
-                    }
+                    } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
                 }.start()
             } catch (e: Exception) {
                 // never let a value from the page crash the app
@@ -715,25 +699,21 @@ class WebAppActivity : AppCompatActivity() {
                 Thread {
                     try {
                         WidgetData.clearForReset(this@WebAppActivity.applicationContext)
-                    } catch (_: Exception) {
-                    }
+                    } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
                 }.start()
                 runOnUiThread {
                     try {
                         if (this@WebAppActivity::web.isInitialized) {
                             web.clearCache(true)
                         }
-                    } catch (_: Exception) {
-                    }
+                    } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
                     try {
                         val cm = CookieManager.getInstance()
                         cm.removeAllCookies(null)
                         cm.flush()
-                    } catch (_: Exception) {
-                    }
+                    } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
                 }
-            } catch (_: Exception) {
-            }
+            } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
         }
     }
 
@@ -746,11 +726,9 @@ class WebAppActivity : AppCompatActivity() {
             runOnUiThread {
                 try {
                     Toast.makeText(this@WebAppActivity, "लिंक कॉपी हो गया", Toast.LENGTH_SHORT).show()
-                } catch (_: Exception) {
-                }
+                } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
             }
-        } catch (_: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
     }
 
     /** v2.18.23: Direct clipboard bridge so long-pressing any link in JS copies cleanly on Android. */
@@ -789,11 +767,9 @@ class WebAppActivity : AppCompatActivity() {
                             else getString(R.string.toast_test_alarm_failed),
                             Toast.LENGTH_LONG
                         ).show()
-                    } catch (e: Exception) {
-                    }
+                    } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
                 }
-            } catch (e: Exception) {
-            }
+            } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
         }
 
         @JavascriptInterface
@@ -802,11 +778,9 @@ class WebAppActivity : AppCompatActivity() {
                 Thread {
                     try {
                         ReminderScheduler.reschedule(this@WebAppActivity.applicationContext)
-                    } catch (e: Exception) {
-                    }
+                    } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
                 }.start()
-            } catch (e: Exception) {
-            }
+            } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
         }
 
         @JavascriptInterface
@@ -872,8 +846,7 @@ class WebAppActivity : AppCompatActivity() {
                 try {
                     SmartNotificationEngine.ensureChannels(this@WebAppActivity.applicationContext)
                     SmartNotificationEngine.saveSyncedPayload(this@WebAppActivity.applicationContext, payload)
-                } catch (_: Exception) {
-                }
+                } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
             }.start()
         }
 
@@ -883,8 +856,7 @@ class WebAppActivity : AppCompatActivity() {
             if (raw.isEmpty()) return
             try {
                 SmartNotificationEngine.saveTimerTone(this@WebAppActivity.applicationContext, raw)
-            } catch (_: Exception) {
-            }
+            } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
         }
 
         @JavascriptInterface
@@ -916,8 +888,7 @@ class WebAppActivity : AppCompatActivity() {
                             else "Notification permission पहले allow करें।",
                             Toast.LENGTH_LONG
                         ).show()
-                    } catch (_: Exception) {
-                    }
+                    } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
                 }
                 ok
             } catch (_: Exception) {
@@ -968,16 +939,14 @@ class WebAppActivity : AppCompatActivity() {
         fun previewRingtone(uri: String?, source: String?, loop: Boolean) {
             try {
                 AlarmAudioPlayer.play(this@WebAppActivity.applicationContext, uri, source, loop)
-            } catch (_: Exception) {
-            }
+            } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
         }
 
         @JavascriptInterface
         fun stopPreview() {
             try {
                 AlarmAudioPlayer.stop()
-            } catch (_: Exception) {
-            }
+            } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
         }
 
         @JavascriptInterface
@@ -998,8 +967,7 @@ class WebAppActivity : AppCompatActivity() {
                             Toast.LENGTH_SHORT
                         ).show()
                     }
-                } catch (_: Exception) {
-                }
+                } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
             }
         }
     }
@@ -1031,8 +999,7 @@ class WebAppActivity : AppCompatActivity() {
                         "ऐप बंद करने के लिए 1 बार और Back दबाएँ",
                         Toast.LENGTH_SHORT
                     ).show()
-                } catch (_: Exception) {
-                }
+                } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
             }
         }
     }

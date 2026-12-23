@@ -15,7 +15,7 @@
                     const parsed = JSON.parse(raw);
                     if (parsed?.settings?.theme) t = parsed.settings.theme;
                 }
-            } catch (_) {}
+            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('html', _e); }
         }
         if (!t || t === 'system') {
             t = (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) ? 'dark' : 'light';
@@ -33,7 +33,7 @@
         window.__initialThemeColor = themeColor;
         window.__initialColorScheme = colorScheme;
         window.__initialIsDark = isDark;
-    } catch (_) {}
+    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('html', _e); }
 })();
 </script>
 <script>
@@ -53,20 +53,20 @@
             'developer', 'analytics'];
         var hashPage = (window.location.hash || '').replace('#', '');
         var savedTab = '';
-        try { savedTab = sessionStorage.getItem('study_tracker_active_tab') || ''; } catch (_) {}
-        if (!savedTab) { try { savedTab = localStorage.getItem('study_tracker_active_tab') || ''; } catch (_) {} }
+        try { savedTab = sessionStorage.getItem('study_tracker_active_tab') || ''; } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('html', _e); }
+        if (!savedTab) { try { savedTab = localStorage.getItem('study_tracker_active_tab') || ''; } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('html', _e); } }
 
         var isReload = false;
-        try { isReload = sessionStorage.getItem('study_tracker_is_reloading') === 'true'; } catch (_) {}
+        try { isReload = sessionStorage.getItem('study_tracker_is_reloading') === 'true'; } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('html', _e); }
         if (!isReload) {
             try {
                 var navEntries = (typeof performance !== 'undefined' && performance.getEntriesByType)
                     ? performance.getEntriesByType('navigation') : [];
                 if (navEntries && navEntries.length && navEntries[0] && navEntries[0].type === 'reload') isReload = true;
-            } catch (_) {}
+            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('html', _e); }
             try {
                 if (!isReload && typeof performance !== 'undefined' && performance.navigation && performance.navigation.type === 1) isReload = true;
-            } catch (_) {}
+            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('html', _e); }
         }
 
         var hasExternalLinkResume = false;
@@ -81,7 +81,7 @@
                     sessionStorage.removeItem('study_tracker_external_link_resume_v303');
                 }
             }
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('html', _e); }
 
         var page = 'home';
         if (isReload || hasExternalLinkResume) {
@@ -95,7 +95,7 @@
         window.__stBootIsReload = isReload;
         document.documentElement.classList.add('st-booting');
         setTimeout(function () {
-            try { document.documentElement.classList.remove('st-booting'); } catch (_) {}
+            try { document.documentElement.classList.remove('st-booting'); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('html', _e); }
         }, 60);
     } catch (_) {
         window.__stBootPage = 'home';
@@ -131,7 +131,7 @@ var escapeHtml = window.escapeHtml;
         }).then(function(r) {
             return (r && r.ok) ? r.json() : null;
         }).catch(function() { return null; });
-    } catch (_) {}
+    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('html', _e); }
 })();
 </script>
 <title>AI Study Tracker</title>
@@ -152,7 +152,7 @@ var escapeHtml = window.escapeHtml;
         if (csMeta) csMeta.setAttribute('content', colorScheme);
         const appleMeta = document.getElementById('apple-status-bar-meta');
         if (appleMeta) appleMeta.setAttribute('content', isDark ? 'black-translucent' : 'default');
-    } catch (_) {}
+    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('html', _e); }
 })();
 </script>
 <meta name="mobile-web-app-capable" content="yes">
@@ -251,18 +251,18 @@ var escapeHtml = window.escapeHtml;
 <link rel="stylesheet" href="/src/index.css">
 
 <!-- Chart.js (Non-blocking async so DOMContentLoaded fires instantly with zero skeleton stall) -->
-<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js" async onload="try{if(typeof window.renderOverallProgress==='function')window.renderOverallProgress();else if(typeof window.renderAll==='function')window.renderAll();}catch(_){}"></script>
+<script src="https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js" async onload="try{if(typeof window.renderOverallProgress==='function')window.renderOverallProgress();else if(typeof window.renderAll==='function')window.renderAll();}catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('html', _e); }"></script>
 
 <!-- Lucide Icons (Fast jsDelivr CDN + Non-blocking async + Instant Icon Hydrate) -->
-<script src="https://cdn.jsdelivr.net/npm/lucide@1.50.0/dist/umd/lucide.min.js" async onload="try{window.lucide&&window.lucide.createIcons();}catch(_){}"></script>
+<script src="https://cdn.jsdelivr.net/npm/lucide@1.50.0/dist/umd/lucide.min.js" async onload="try{window.lucide&&window.lucide.createIcons();}catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('html', _e); }"></script>
 
 <!-- SortableJS, html2canvas, jsPDF, and Marked.js are lazy-loaded on demand via window.__stLoadScriptOnce() -->
 
 <!-- Global Polyfills & Safety Guards (Ensures zero ReferenceErrors across all browsers, test runners & contexts) -->
-<script src="/app-1.js?v=2.19.0&b=2241"></script>
+<script src="/app-1.js?v=2.19.0&b=2242"></script>
 
 <!-- Firebase Modular SDK for Persistent Cloud Firestore & Auth (Async module so gstatic network never delays first paint!) -->
-<script type="module" async src="/firebase-boot.js?v=2.19.0&b=2241"></script>
+<script type="module" async src="/firebase-boot.js?v=2.19.0&b=2242"></script>
 
 <!-- Google Fonts (Non-blocking async load with instant fallback) -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1839,7 +1839,7 @@ var escapeHtml = window.escapeHtml;
             document.body?.classList?.toggle('light', !isDark);
             document.body.style.backgroundColor = themeColor;
         }
-    } catch (_) {}
+    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('html', _e); }
 })();
 </script>
     
@@ -1864,7 +1864,7 @@ var escapeHtml = window.escapeHtml;
                 sessionStorage.setItem('study_tracker_splash_shown_v303', 'true');
             }
         }
-    } catch (_) {}
+    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('html', _e); }
 })();
 </script>
     <div class="splash-content flex flex-col items-center justify-center p-6 text-center">
@@ -5563,7 +5563,7 @@ html.dark #classmate-settings-drawer.cm7-drawer{
         </div>
     </div>
 </div>
-<script src="/app-2.js?v=2.19.0&b=2241"></script>
+<script src="/app-2.js?v=2.19.0&b=2242"></script>
 
     <!-- Global Fixed Floating Overlap MCP Working Banner Stack (Shows across ALL pages on Mobile & PC with 0px layout shift) -->
     <div id="mcp-live-coach-banner-stack" aria-live="polite" aria-atomic="false"></div>
@@ -5716,11 +5716,11 @@ html.dark #classmate-settings-drawer.cm7-drawer{
         });
     </script>
 
-    <script src="/app-3.js?v=2.19.0&b=2241"></script>
+    <script src="/app-3.js?v=2.19.0&b=2242"></script>
 
-    <script src="/app-4.js?v=2.19.0&b=2241"></script>
+    <script src="/app-4.js?v=2.19.0&b=2242"></script>
 
-    <script src="/clock-notify-engine.js?v=2.19.0&b=2241"></script>
+    <script src="/clock-notify-engine.js?v=2.19.0&b=2242"></script>
 
 
 <!-- FLOATING BOTTOM/TOP PWA INSTALL BANNER -->

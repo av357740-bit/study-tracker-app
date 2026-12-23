@@ -71,7 +71,7 @@
                         await navigator.clipboard.writeText(str);
                         return true;
                     }
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a3', _e); }
                 try {
                     const ta = document.createElement('textarea');
                     ta.value = str;

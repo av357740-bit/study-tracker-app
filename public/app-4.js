@@ -8,7 +8,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
             try {
                 const rawAuthStr = localStorage.getItem('study_tracker_auth_user');
                 if (rawAuthStr) loggedInAuthUser = JSON.parse(rawAuthStr);
-            } catch (_) {}
+            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
             const authUserEmail = String(loggedInAuthUser?.email || '').trim().toLowerCase();
             const isExplicitNonOwnerLoggedIn = Boolean(
                 loggedInAuthUser &&
@@ -280,7 +280,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                 if (typeof window.retryLastVerificationMailV300 === 'function') window.retryLastVerificationMailV300();
                             };
                             authErrorBanner.appendChild(retryBtn);
-                        } catch (_) {}
+                        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                     }
                 }
                 if (authErrorBanner) authErrorBanner?.classList?.remove('hidden');
@@ -377,7 +377,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                     if (typeof window.syncSettingsAccountLoginPanelV223 === 'function') {
                         window.syncSettingsAccountLoginPanelV223();
                     }
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
 
                 setAuthTab(targetTab);
                 try {
@@ -385,7 +385,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                     if (panelEl && typeof panelEl.scrollIntoView === 'function') {
                         panelEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
                     }
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                 if (window.lucide) window.lucide.createIcons();
             };
             window.openAuthModal = (preferredTab = 'login', notice = null) => window.showLoginModal(notice, preferredTab);
@@ -403,7 +403,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                     if (typeof window.syncSettingsProfileCardV219 === 'function') {
                         window.syncSettingsProfileCardV219();
                     }
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
             };
 
             window.closeAuthModalAndGoHome = function() {
@@ -544,7 +544,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                             clearInterval(window.__verifyPollTimerV300);
                             window.__verifyPollTimerV300 = null;
                             if (j.sessionToken) {
-                                try { localStorage.setItem('study_tracker_session_token', String(j.sessionToken)); } catch (_) {}
+                                try { localStorage.setItem('study_tracker_session_token', String(j.sessionToken)); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                             }
                             const verifiedUser = {
                                 uid: j.uid || j.userId,
@@ -558,7 +558,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                             showAuthSuccess("🎉 बधाई हो! आपका ईमेल लिंक से सत्यापित (Verified) हो चुका है।");
                             await window.handleAuthSuccess(verifiedUser);
                         }
-                    } catch (_) {}
+                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                 }, 3500);
             };
 
@@ -918,7 +918,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                     localStorage.removeItem('study_tracker_force_login');
                     localStorage.removeItem('study_tracker_guest_mode');
                     localStorage.setItem('student_onboarding_done', 'true');
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
 
                 if (user.email && !String(user.email).includes('*')) {
                     try { localStorage.setItem('study_tracker_user_full_email_v300', String(user.email).trim()); } catch (_) { /* ignore */ }
@@ -965,7 +965,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                         sessionToken: earlySessionTok || undefined
                     };
                     localStorage.setItem('study_tracker_auth_user', JSON.stringify(earlyAuthPayload));
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
 
                 let localLangNeedsCloudPush = false;
                 const prevLangBeforeAuth = (typeof data !== 'undefined' && data && data.settings && data.settings.language) ? data.settings.language : (localStorage.getItem('studyTrackerLang') || 'hi');
@@ -988,7 +988,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                     try {
                         localStorage.removeItem('study_tracker_durable_pending_write');
                         localStorage.removeItem('study_tracker_pending_tasks_queue');
-                    } catch (_) {}
+                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
 
                     // v2.18.36: NEVER wipe target account data BEFORE cloud fetch completes!
                     // Preserve any existing fast-boot snapshot for resolvedSyncKey as offline/network fallback.
@@ -1001,7 +1001,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                 savedTargetFastBoot = parsedFb;
                             }
                         }
-                    } catch (_) {}
+                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
 
                     // v2.19.0 RED LIST #1 FIX: If /api/auth/login already returned pre-hydrated initialStudyData,
                     // apply it IMMEDIATELY so both PC PWA and Android APK recover all cloud data in 0ms without manual backup!
@@ -1021,7 +1021,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                     Object.keys(data).forEach(k => delete data[k]);
                                     Object.assign(data, user.initialStudyData);
                                     if (typeof window.sanitizeAndMigrateClientData === 'function') {
-                                        try { window.sanitizeAndMigrateClientData(data, { isRemote: true }); } catch (_) {}
+                                        try { window.sanitizeAndMigrateClientData(data, { isRemote: true }); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                                     }
                                     window.data = data;
                                 }
@@ -1029,12 +1029,12 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                     window.safeSetLocalStorageMainDbV212('pravejStudyTracker', data || user.initialStudyData);
                                 }
                                 if (window.AndroidSync && typeof window.AndroidSync.pushSnapshotJson === 'function') {
-                                    try { window.AndroidSync.pushSnapshotJson(JSON.stringify(data || user.initialStudyData)); } catch (_) {}
+                                    try { window.AndroidSync.pushSnapshotJson(JSON.stringify(data || user.initialStudyData)); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                                 }
                                 cloudFetchOk = true;
                                 cloudHadData = true;
                             }
-                        } catch (_) {}
+                        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                     }
                     const dataUrl = `/api/user-data/${encodeURIComponent(resolvedSyncKey)}?fresh=1&_ts=${Date.now()}`;
                     for (let loginAttempt = 1; loginAttempt <= (cloudHadData ? 1 : 3); loginAttempt++) {
@@ -1094,7 +1094,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                             Object.keys(data).forEach(k => delete data[k]);
                                             Object.assign(data, dataJson.data);
                                             if (typeof window.sanitizeAndMigrateClientData === 'function') {
-                                                try { window.sanitizeAndMigrateClientData(data, { isRemote: true }); } catch (_) {}
+                                                try { window.sanitizeAndMigrateClientData(data, { isRemote: true }); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                                             }
                                             window.data = data;
                                         }
@@ -1107,7 +1107,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                                 if (typeof window.AndroidSync.pushSnapshotJson === 'function') {
                                                     window.AndroidSync.pushSnapshotJson(JSON.stringify({ success: true, data: data || dataJson.data }));
                                                 }
-                                            } catch (_) {}
+                                            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                                         }
                                     }
                                 }
@@ -1138,7 +1138,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                         }
                     }
                     if (typeof window.reconnectStudyTrackerSseV217 === 'function') {
-                        try { window.reconnectStudyTrackerSseV217(resolvedSyncKey); } catch (_) {}
+                        try { window.reconnectStudyTrackerSseV217(resolvedSyncKey); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                     }
                 }
 
@@ -1206,7 +1206,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                             window.saveFastBootSnapshotV233(data);
                         }
                         if (data.settings?.language && data.settings.language !== prevLangBeforeAuth && typeof window.applyTranslations === 'function') {
-                            try { window.applyTranslations(); } catch (_) {}
+                            try { window.applyTranslations(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                         }
                         if (typeof window.computeCollectionHashesV280 === 'function') {
                             window.__lastCollectionHashesV280 = window.computeCollectionHashesV280(data);
@@ -1219,7 +1219,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                             saveData(true);
                         }
                     }
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
 
                 localStorage.removeItem('study_tracker_force_login');
                 localStorage.setItem('student_onboarding_done', 'true');
@@ -1261,7 +1261,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                     if (typeof window.sendDevicePing === 'function' && resolvedSyncKey) {
                         window.sendDevicePing(resolvedSyncKey, myDeviceId, myDeviceName, true);
                     }
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
 
                 // Open or switch real-time SSE & snapshot stream for the newly verified account immediately
                 try {
@@ -1271,22 +1271,22 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                     if (typeof setupFirestoreSnapshotListener === 'function') {
                         setupFirestoreSnapshotListener();
                     }
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
 
                 if (typeof window.renderUserProfileDrawerV300 === 'function') {
-                    try { window.renderUserProfileDrawerV300(); } catch (_) {}
+                    try { window.renderUserProfileDrawerV300(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                 }
                 if (typeof window.refreshCurrentView === 'function') {
                     window.refreshCurrentView({ preserveViewport: true, silentSync: true });
                 }
                 if (typeof window.__stHotRefreshActiveViewV248 === 'function') {
-                    try { window.__stHotRefreshActiveViewV248(); } catch (_) {}
+                    try { window.__stHotRefreshActiveViewV248(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                 }
                 if (typeof window.STClockEngine !== 'undefined' && typeof window.renderClockPage === 'function' && document.getElementById('page-clock')?.classList?.contains('active')) {
-                    try { window.renderClockPage(); } catch (_) {}
+                    try { window.renderClockPage(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                 }
                 if (typeof window.__stStartLiveDeltaProbeV248 === 'function') {
-                    try { window.__stStartLiveDeltaProbeV248(); } catch (_) {}
+                    try { window.__stStartLiveDeltaProbeV248(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                 }
                 window.hideAuthModal();
                 return { entered: true, state: 'Verified', syncKey: resolvedSyncKey };
@@ -1554,13 +1554,13 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                     if (sidebarUserAvatarIcon) sidebarUserAvatarIcon.setAttribute('data-lucide', 'user');
                 }
                 if (typeof window.syncSettingsAvatarPhotoV300 === 'function') {
-                    try { window.syncSettingsAvatarPhotoV300(); } catch (_) {}
+                    try { window.syncSettingsAvatarPhotoV300(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                 }
                 if (typeof window.syncSettingsProfileCardV219 === 'function') {
-                    try { window.syncSettingsProfileCardV219(); } catch (_) {}
+                    try { window.syncSettingsProfileCardV219(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                 }
                 if (typeof window.syncSettingsAccountLoginPanelV223 === 'function') {
-                    try { window.syncSettingsAccountLoginPanelV223(); } catch (_) {}
+                    try { window.syncSettingsAccountLoginPanelV223(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                 }
                 if (window.lucide) window.lucide.createIcons();
             };
@@ -1569,18 +1569,18 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
             window.wipeAllAuthAndStudyClientStateV222 = async function() {
                 try {
                     if (typeof window.__firestoreLiveUnsubscribe === 'function') {
-                        try { window.__firestoreLiveUnsubscribe(); } catch (_) {}
+                        try { window.__firestoreLiveUnsubscribe(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                         window.__firestoreLiveUnsubscribe = null;
                     }
                     if (window.__studyTrackerSyncEventSource) {
-                        try { window.__studyTrackerSyncEventSource.close(); } catch (_) {}
+                        try { window.__studyTrackerSyncEventSource.close(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                         window.__studyTrackerSyncEventSource = null;
                     }
                     window.__studyTrackerSyncSseUid = '';
                     window.__pendingSave = false;
                     window.__pendingSaveUntil = 0;
                     window.__lastLocalWriteTs = 0;
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
 
                 const authAndOwnerKeys = [
                     'study_tracker_auth_user',
@@ -1639,18 +1639,18 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                     'st_last_sync_at_v274'
                 ];
                 authAndOwnerKeys.forEach((k) => {
-                    try { localStorage.removeItem(k); } catch (_) {}
+                    try { localStorage.removeItem(k); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                 });
                 // Also sweep any dynamic per-day/per-item ClassMate, slide-card, offline-backup, or durable-pref keys
                 try {
                     const dynamicPrefixes = ['st_v215_', 'study_tracker_cm_', 'st_offline_', 'study_tracker_durable_', 'study_tracker_note_locks_'];
                     Object.keys(localStorage).forEach((lsKey) => {
                         if (dynamicPrefixes.some((p) => lsKey.startsWith(p))) {
-                            try { localStorage.removeItem(lsKey); } catch (_) {}
+                            try { localStorage.removeItem(lsKey); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                         }
                     });
-                } catch (_) {}
-                try { sessionStorage.clear(); } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                try { sessionStorage.clear(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                 const rand = Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10);
                 const newGuestId = 'guest_local_' + rand;
                 try {
@@ -1658,18 +1658,18 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                     localStorage.setItem('study_tracker_guest_mode', 'true');
                     localStorage.setItem('study_tracker_mcp_user_id', newGuestId);
                     mcpUserId = newGuestId;
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
 
                 try {
                     if (typeof window.__stClearAuthVaultIdbV230 === 'function') {
                         await window.__stClearAuthVaultIdbV230();
                     }
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                 try {
                     if (typeof window.clearAllStudyDataIdbV221 === 'function') {
                         await window.clearAllStudyDataIdbV221(false);
                     }
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
 
                 try {
                     if (typeof window.createFreshEmptyStudyDataV300 === 'function') {
@@ -1693,11 +1693,11 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                             webPushSubscriptions: []
                         };
                         if (typeof window.data === 'object' && window.data) {
-                            Object.keys(window.data).forEach((k) => { try { delete window.data[k]; } catch (_) {} });
+                            Object.keys(window.data).forEach((k) => { try { delete window.data[k]; } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); } });
                             Object.assign(window.data, freshGuest);
                         }
                     }
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
 
                 window._pendingAuthUser = null;
                 window.currentUser = null;
@@ -1721,7 +1721,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                             credentials: 'include',
                             body: JSON.stringify({ sessionToken: sessToken })
                         }).catch(() => {});
-                    } catch (_) {}
+                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                 }
                 try {
                     if (window.firebaseAuth && (window.fbSignOut || window.firebaseSignOut)) {
@@ -1738,10 +1738,10 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                 }
 
                 if (typeof window.renderHomePage === 'function') {
-                    try { window.renderHomePage(); } catch (_) {}
+                    try { window.renderHomePage(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                 }
                 if (typeof window.renderSubjectsPage === 'function') {
-                    try { window.renderSubjectsPage(); } catch (_) {}
+                    try { window.renderSubjectsPage(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                 }
                 if (document.getElementById('page-mcp')?.classList.contains('active') && typeof window.renderMcpPage === 'function') {
                     window.renderMcpPage();
@@ -1802,7 +1802,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                             if (!parsedUser.sessionToken && savedToken) {
                                 parsedUser.sessionToken = savedToken;
                             } else if (parsedUser.sessionToken && !savedToken) {
-                                try { localStorage.setItem('study_tracker_session_token', parsedUser.sessionToken); } catch (_) {}
+                                try { localStorage.setItem('study_tracker_session_token', parsedUser.sessionToken); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                             }
                             parsedUser.maskedEmail = window.maskEmailAddressV300(parsedUser.maskedEmail || parsedUser.email || '');
                             window.currentUser = parsedUser;
@@ -1831,7 +1831,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                             if (!db.objectStoreNames.contains(AUTH_VAULT_STORE_V230)) {
                                 db.createObjectStore(AUTH_VAULT_STORE_V230);
                             }
-                        } catch (_) {}
+                        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                     };
                     req.onsuccess = () => resolve(req.result);
                     req.onerror = () => resolve(null);
@@ -1846,8 +1846,8 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                         try {
                             const tx = db.transaction(AUTH_VAULT_STORE_V230, 'readwrite');
                             tx.objectStore(AUTH_VAULT_STORE_V230).put({ ...payload, savedAt: Date.now() }, 'active_user');
-                            tx.oncomplete = () => { try { db.close(); } catch (_) {} resolve(true); };
-                            tx.onerror = () => { try { db.close(); } catch (_) {} resolve(false); };
+                            tx.oncomplete = () => { try { db.close(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); } resolve(true); };
+                            tx.onerror = () => { try { db.close(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); } resolve(false); };
                         } catch (_) { try { db.close(); } catch (_e) {} resolve(false); }
                     });
                 } catch (_) { return false; }
@@ -1860,8 +1860,8 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                         try {
                             const tx = db.transaction(AUTH_VAULT_STORE_V230, 'readonly');
                             const req = tx.objectStore(AUTH_VAULT_STORE_V230).get('active_user');
-                            req.onsuccess = () => { try { db.close(); } catch (_) {} resolve(req.result || null); };
-                            req.onerror = () => { try { db.close(); } catch (_) {} resolve(null); };
+                            req.onsuccess = () => { try { db.close(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); } resolve(req.result || null); };
+                            req.onerror = () => { try { db.close(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); } resolve(null); };
                         } catch (_) { try { db.close(); } catch (_e) {} resolve(null); }
                     });
                 } catch (_) { return null; }
@@ -1874,8 +1874,8 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                         try {
                             const tx = db.transaction(AUTH_VAULT_STORE_V230, 'readwrite');
                             tx.objectStore(AUTH_VAULT_STORE_V230).delete('active_user');
-                            tx.oncomplete = () => { try { db.close(); } catch (_) {} resolve(true); };
-                            tx.onerror = () => { try { db.close(); } catch (_) {} resolve(false); };
+                            tx.oncomplete = () => { try { db.close(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); } resolve(true); };
+                            tx.onerror = () => { try { db.close(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); } resolve(false); };
                         } catch (_) { try { db.close(); } catch (_e) {} resolve(false); }
                     });
                 } catch (_) { return false; }
@@ -1902,7 +1902,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                     if (typeof navigator !== 'undefined' && navigator.storage && typeof navigator.storage.persist === 'function') {
                         navigator.storage.persist().catch(() => {});
                     }
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                 if (localStorage.getItem('study_tracker_force_login') === 'true') return;
 
                 // Tier 1: If localStorage lost study_tracker_auth_user (e.g. WebView/PWA refresh/eviction), immediately recover from IndexedDB Auth Vault even while offline!
@@ -1918,9 +1918,9 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                             }
                             if (vaultUser.syncKey) localStorage.setItem('study_tracker_mcp_user_id', vaultUser.syncKey);
                             localStorage.removeItem('study_tracker_guest_mode');
-                        } catch (_) {}
+                        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                         if (typeof window.handleAuthSuccess === 'function') {
-                            try { await window.handleAuthSuccess(vaultUser); } catch (_) {}
+                            try { await window.handleAuthSuccess(vaultUser); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                         } else {
                             window.currentUser = vaultUser;
                             if (typeof window.updateAuthUI === 'function') window.updateAuthUI(vaultUser);
@@ -1953,11 +1953,11 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                         if (res.authenticated && res.uid) {
                             const renewedToken = String(res.sessionToken || tok || '').trim();
                             if (renewedToken) {
-                                try { localStorage.setItem('study_tracker_session_token', renewedToken); } catch (_) {}
+                                try { localStorage.setItem('study_tracker_session_token', renewedToken); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                             }
                             const resolvedSyncKey = String(res.syncKey || res.uid || '').trim();
                             if (resolvedSyncKey && !resolvedSyncKey.startsWith('guest_local_')) {
-                                try { localStorage.setItem('study_tracker_mcp_user_id', resolvedSyncKey); } catch (_) {}
+                                try { localStorage.setItem('study_tracker_mcp_user_id', resolvedSyncKey); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                                 pingUidAfterSession = resolvedSyncKey;
                             }
                             pingAuthenticatedAfterSession = true;
@@ -1996,7 +1996,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                             window.__stSaveAuthVaultIdbV230(parsed);
                                         }
                                     }
-                                } catch (_) {}
+                                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                                 // v2.18.31: If PC PWA booted with empty/default blank data while authenticated, immediately hydrate from cloud!
                                 try {
                                     const countsNow = (typeof window.computeClientCanonicalCountsV274 === 'function' && window.data)
@@ -2007,7 +2007,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                     if (isDataBlank && resolvedSyncKey && typeof window.pullFreshCloudDataV274 === 'function') {
                                         window.pullFreshCloudDataV274({ userId: resolvedSyncKey, maxRetries: 2, source: 'session_verify_empty_hydrate', forceSaveLocal: true }).catch(() => {});
                                     }
-                                } catch (_) {}
+                                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                             }
                         } else if (res.authenticated === false && res.revoked === true) {
                             // Explicitly revoked via password change or manual logout on this token
@@ -2097,7 +2097,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                 try {
                     cachedPlanMode = localStorage.getItem('studyTracker_cachedPlanMode');
                     cachedPlanModeTs = Number(localStorage.getItem('studyTracker_cachedPlanModeUpdatedAt') || 0);
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                 const locExplicitPlanTs = Number(localSettings.planModeUpdatedAt || 0);
                 const incExplicitPlanTs = Number(incSettings.planModeUpdatedAt || 0);
                 const locPlanTs = Math.max(locExplicitPlanTs, cachedPlanModeTs, (localSettings.planMode && localSettings.planMode !== 'foundation_cycle' ? Number(localSettings.updatedAt || locDataUp || 1) : 0));
@@ -2108,13 +2108,13 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                     try {
                         localStorage.setItem('studyTracker_cachedPlanMode', incSettings.planMode);
                         if (incPlanTs > 0) localStorage.setItem('studyTracker_cachedPlanModeUpdatedAt', String(incPlanTs));
-                    } catch (_) {}
+                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                 } else if (effLocalPlanMode) {
                     mergedSettings.planMode = effLocalPlanMode;
                     try {
                         localStorage.setItem('studyTracker_cachedPlanMode', effLocalPlanMode);
                         if (locPlanTs > 0) localStorage.setItem('studyTracker_cachedPlanModeUpdatedAt', String(locPlanTs));
-                    } catch (_) {}
+                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                 } else if (incSettings.planMode) {
                     mergedSettings.planMode = incSettings.planMode;
                 }
@@ -2140,7 +2140,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                         cachedStart = validIsoDate(localStorage.getItem('studyTracker_cachedStartDate'));
                         lsExplicitResetTs = Number(localStorage.getItem('studyTracker_startDateExplicitResetAt') || 0);
                     }
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                 const locStart = validIsoDate(data.appStartDate) || validIsoDate(localSettings.startDate) || validIsoDate(localSettings.appStartDate) || cachedStart;
                 const incStart = validIsoDate(incoming.appStartDate) || validIsoDate(incSettings.startDate) || validIsoDate(incSettings.appStartDate);
                 const locExplicitResetTs = Math.max(Number(localSettings.startDateExplicitResetAt || 0), lsExplicitResetTs);
@@ -2171,20 +2171,20 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                     try {
                         localStorage.setItem('studyTracker_cachedStartDate', effectiveStart);
                         if (maxExplicitResetTs > 0) localStorage.setItem('studyTracker_startDateExplicitResetAt', String(maxExplicitResetTs));
-                    } catch (_) {}
+                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                 }
 
                 // 3. Theme, language & studentName sync by timestamp
                 const locThemeTs = Number(localSettings.themeUpdatedAt || localSettings.updatedAt || locDataUp || 0);
                 const incThemeTs = Number(incSettings.themeUpdatedAt || incSettings.updatedAt || incDataUp || 0);
                 let cachedTheme = null;
-                try { cachedTheme = localStorage.getItem('study_tracker_theme'); } catch (_) {}
+                try { cachedTheme = localStorage.getItem('study_tracker_theme'); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                 if (incSettings.theme && (incThemeTs > locThemeTs || (!localSettings.theme && !cachedTheme))) {
                     mergedSettings.theme = incSettings.theme;
                     try {
                         localStorage.setItem('study_tracker_theme', incSettings.theme);
                         localStorage.setItem('theme', incSettings.theme);
-                    } catch (_) {}
+                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                 } else if (localSettings.theme) {
                     mergedSettings.theme = localSettings.theme;
                 } else if (cachedTheme === 'dark' || cachedTheme === 'light' || cachedTheme === 'system') {
@@ -2200,7 +2200,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                     const rawLsL = (expL === 'en' || expL === 'hi') ? expL : localStorage.getItem('studyTrackerLang');
                     if (rawLsL === 'en' || rawLsL === 'hi') lsLangV234 = rawLsL;
                     lsLangTsV234 = Number(localStorage.getItem('studyTrackerLangUpdatedAt') || 0);
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                 const localExplicitLangTs = Number(localSettings.languageUpdatedAt || 0);
                 const locLangTs = Math.max(localExplicitLangTs, lsLangV234 ? lsLangTsV234 : 0);
                 const incLangTs = Number(incSettings.languageUpdatedAt || 0);
@@ -2214,14 +2214,14 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                     try {
                         localStorage.setItem('studyTrackerLang', validIncLang);
                         if (incLangTs > 0) localStorage.setItem('studyTrackerLangUpdatedAt', String(incLangTs));
-                    } catch (_) {}
+                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                 } else if (effectiveLocLang) {
                     mergedSettings.language = effectiveLocLang;
                     mergedSettings.languageUpdatedAt = Math.max(locLangTs, 0);
                     try {
                         localStorage.setItem('studyTrackerLang', effectiveLocLang);
                         if (locLangTs > 0) localStorage.setItem('studyTrackerLangUpdatedAt', String(locLangTs));
-                    } catch (_) {}
+                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                 } else {
                     mergedSettings.language = 'hi';
                     mergedSettings.languageUpdatedAt = 0;
@@ -3153,7 +3153,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                         if (typeof window.sanitizeAndMigrateClientData === 'function') { window.sanitizeAndMigrateClientData(data); }
                                         if (typeof window.saveFastBootSnapshotV233 === 'function') { window.saveFastBootSnapshotV233(data); }
                                         if (data?.settings?.language && data.settings.language !== prevLangSnap && typeof window.applyTranslations === 'function') {
-                                            try { window.applyTranslations(); } catch (_) {}
+                                            try { window.applyTranslations(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                                         }
                                     }
                                     const savedStr = (typeof window.safeJsonStringify === 'function') ? window.safeJsonStringify(data) : JSON.stringify(data);
@@ -3177,7 +3177,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                         window.__lastCollectionHashesV280 = afterHashesSnap;
                                     }
                                     if (typeof window.initExamStageUpdateBannerV238 === 'function') {
-                                        try { window.initExamStageUpdateBannerV238(false); } catch (_) {}
+                                        try { window.initExamStageUpdateBannerV238(false); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                                     }
                                 }
                                 if (typeof window.updateSyncIndicator === 'function') {
@@ -3245,7 +3245,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                     json = earlyJson;
                                     resOk = true;
                                 }
-                            } catch (_) {}
+                            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                         }
                         if (!resOk) {
                             const res = await __fetchWithTimeout(`/api/user-data/${cleanUserId}?_ts=${Date.now()}`, {
@@ -3338,13 +3338,13 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                         if (typeof window.saveFastBootSnapshotV233 === 'function') { window.saveFastBootSnapshotV233(data); }
                                     }
                                     if (data?.settings?.theme && data.settings.theme !== prevThemeSync && typeof window.applyTheme === 'function') {
-                                        try { window.applyTheme(data.settings.theme); } catch (_) {}
+                                        try { window.applyTheme(data.settings.theme); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                                     }
                                     if (data?.settings?.language && data.settings.language !== prevLangSync && typeof window.applyTranslations === 'function') {
-                                        try { window.applyTranslations(); } catch (_) {}
+                                        try { window.applyTranslations(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                                     }
                                     if (typeof window.initExamStageUpdateBannerV238 === 'function') {
-                                        try { window.initExamStageUpdateBannerV238(false); } catch (_) {}
+                                        try { window.initExamStageUpdateBannerV238(false); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                                     }
                                     const afterHashesSync = (typeof window.computeCollectionHashesV280 === 'function') ? window.computeCollectionHashesV280(data) : null;
                                     window.__lastCollectionHashesV280 = afterHashesSync;
@@ -3458,7 +3458,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                                 }
                                             }, 180);
                                         }
-                                    } catch (_) {}
+                                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                                 }
                             } else {
                                 window.__pushFailed = true;
@@ -3516,7 +3516,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                         const rawSseUid = String(explicitUid || localStorage.getItem('study_tracker_mcp_user_id') || mcpUserId || (window.getOrCreateSyncKey ? window.getOrCreateSyncKey() : '') || '').trim();
                         if (!rawSseUid || String(rawSseUid).startsWith('guest_local_')) {
                             if (window.__studyTrackerSyncEventSource) {
-                                try { window.__studyTrackerSyncEventSource.close(); } catch (_) {}
+                                try { window.__studyTrackerSyncEventSource.close(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                                 window.__studyTrackerSyncEventSource = null;
                                 window.__studyTrackerSyncSseUid = '';
                             }
@@ -3526,7 +3526,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                             return;
                         }
                         if (window.__studyTrackerSyncEventSource) {
-                            try { window.__studyTrackerSyncEventSource.close(); } catch (_) {}
+                            try { window.__studyTrackerSyncEventSource.close(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                             window.__studyTrackerSyncEventSource = null;
                         }
                         const sseUid = encodeURIComponent(rawSseUid);
@@ -3594,7 +3594,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                 if (!patched && document.getElementById('page-mcp')?.classList?.contains('active') && typeof window.loadConnectedDevicesRegistry === 'function') {
                                     window.loadConnectedDevicesRegistry(true);
                                 }
-                            } catch (_) {}
+                            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                         });
                         const handleMcpPushRefresh = () => {
                             try {
@@ -3603,7 +3603,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                 if (typeof window.loadSettingsAiKeysList === 'function') window.loadSettingsAiKeysList();
                                 if (typeof window.refreshDevAuditLogsUI === 'function') window.refreshDevAuditLogsUI();
                                 if (typeof window.updateAiCoachHeaderLiveBadgeV217 === 'function') window.updateAiCoachHeaderLiveBadgeV217();
-                            } catch (_) {}
+                            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                         };
                         es.addEventListener('mcp_terminated', handleMcpPushRefresh);
                         es.addEventListener('mcp_updated', handleMcpPushRefresh);
@@ -3615,12 +3615,12 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                         const map = JSON.parse(localStorage.getItem('study_tracker_mcp_custom_labels') || '{}');
                                         map[String(msg.keyId)] = String(msg.label).trim();
                                         localStorage.setItem('study_tracker_mcp_custom_labels', JSON.stringify(map));
-                                    } catch (_) {}
+                                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                                     if (typeof window.syncRenamedMcpModelEverywhereV219 === 'function') {
                                         window.syncRenamedMcpModelEverywhereV219(msg.keyId, msg.label);
                                     }
                                 }
-                            } catch (_) {}
+                            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                             handleMcpPushRefresh();
                         });
                         es.onerror = () => {
@@ -3692,7 +3692,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                         if (typeof window.AndroidSync !== 'undefined' && window.AndroidSync && typeof window.AndroidSync.pushSnapshotJson === 'function' && window.data) {
                             window.AndroidSync.pushSnapshotJson(JSON.stringify({ success: true, data: window.data }));
                         }
-                    } catch (_) {}
+                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                 };
 
                 // v2.18.48 RED LIST #1 FIX: 5-second active-tab lightweight version probe (0.4KB, 0 Firestore writes)
@@ -3728,8 +3728,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                 }
                             }
                         }
-                    } catch (_) {
-                    } finally {
+                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); } finally {
                         window.__stDeltaProbeBusyV248 = false;
                     }
                 };
@@ -3764,7 +3763,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                             }
                         });
                     }
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
 
                 try {
                     if (typeof BroadcastChannel !== 'undefined') {
@@ -3782,10 +3781,10 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                 if (!activeUidBc || msg.userId !== activeUidBc) return;
                                 if (msg.tabId && msg.tabId === window.__stTabInstanceIdV217) return;
                                 __trigger('same_browser_tab_sync');
-                            } catch (_) {}
+                            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                         };
                     }
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
 
                 window.__startSyncFallbackPoll = function () {
                     if (window.__syncPollTimer) return;
@@ -3941,7 +3940,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
             if (!isVerNow && !isOwnerNow) {
                 return '';
             }
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
         const looksMasked = (v) => {
             const t = String(v == null ? '' : v).trim();
             return !t || t.indexOf('@') === -1 || t.indexOf('*') !== -1;
@@ -4506,7 +4505,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
         try {
             const raw = localStorage.getItem('study_tracker_user_profile_v300');
             if (raw) existing = JSON.parse(raw) || {};
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
 
         // Enforce immutable joinDate from record (Problem 3 #3: Date of joining is NEVER editable!)
         const recordJoinDate = String(
@@ -4558,7 +4557,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
         try {
             localStorage.setItem('study_tracker_user_profile_v300', JSON.stringify(merged));
             localStorage.setItem('pravejStudyTracker', JSON.stringify(d));
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
 
         window.renderUserProfileDrawerV300();
         if (typeof window.updateAuthUI === 'function') window.updateAuthUI(window.currentUser);
@@ -4576,7 +4575,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                         body: JSON.stringify({ userId: uid, profile: merged })
                     });
                     if (res.ok) cloudSynced = true;
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
             }
         }
         if (typeof window.showToast === 'function') {
@@ -5056,7 +5055,7 @@ window.triggerPwaInstall = () => {
                     d.classMate.dismissedSuggestions = Array.from(new Set([...d.classMate.dismissedSuggestions.map(String), ...parsedDis.map(String)]));
                 }
             }
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
 
         const delSet = new Set((d.classMate.deletedReminderIds || []).map(String));
         const tombstones = (d.tombstones && typeof d.tombstones === "object") ? d.tombstones : {};
@@ -5265,7 +5264,7 @@ window.triggerPwaInstall = () => {
         const cm = window.ensureClassMateDataStructureV304();
         cm.dismissedSuggestions = [];
         cm.acceptedSuggestionIds = [];
-        try { localStorage.removeItem("study_tracker_cm_dismissed_sugs_v214"); } catch (_) {}
+        try { localStorage.removeItem("study_tracker_cm_dismissed_sugs_v214"); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
         if (typeof window.saveData === "function") window.saveData();
         if (typeof window.renderClassMatePage === "function") window.renderClassMatePage();
     };
@@ -5318,7 +5317,7 @@ window.triggerPwaInstall = () => {
                 osc.stop(endT + 0.02);
                 osc2.stop(endT + 0.02);
             });
-            setTimeout(() => { try { ctx.close(); } catch (_) {} }, 1600);
+            setTimeout(() => { try { ctx.close(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); } }, 1600);
         } catch (_) { /* ignore audio block on headless */ }
     }
 
@@ -5327,7 +5326,7 @@ window.triggerPwaInstall = () => {
         playTonePatternOnce(sel);
         const cm = window.ensureClassMateDataStructureV304();
         if (cm.settings.vibrationEnabled && navigator.vibrate) {
-            try { navigator.vibrate([180, 80, 180]); } catch (_) {}
+            try { navigator.vibrate([180, 80, 180]); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
         }
     };
 
@@ -5379,7 +5378,7 @@ window.triggerPwaInstall = () => {
                     })
                 }).catch(() => {});
             }
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
     }
 
     // --- Deliver Notification (Level 1 / Level 2 / Level 3 + Quiet Hours + Pre-Alert) ---
@@ -5418,7 +5417,7 @@ window.triggerPwaInstall = () => {
         if (level === 1) {
             if (st.soundEnabled) playTonePatternOnce(st.alarmTone || "classic_bell");
             if (st.vibrationEnabled && navigator.vibrate) {
-                try { navigator.vibrate([200, 100, 200]); } catch (_) {}
+                try { navigator.vibrate([200, 100, 200]); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
             }
             dispatchBrowserOrNativeNotification(reminder, titleText, bodyText, { silent: false, level: 1 });
             return { delivered: true, mode: "level_1_normal", level: 1 };
@@ -5428,7 +5427,7 @@ window.triggerPwaInstall = () => {
         if (level === 2) {
             if (st.soundEnabled) playTonePatternOnce(st.alarmTone || "digital_pulse");
             if (st.vibrationEnabled && navigator.vibrate) {
-                try { navigator.vibrate([350, 120, 350, 120, 350]); } catch (_) {}
+                try { navigator.vibrate([350, 120, 350, 120, 350]); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
             }
             dispatchBrowserOrNativeNotification(reminder, titleText, bodyText, { silent: false, level: 2, requireInteraction: true });
             return { delivered: true, mode: "level_2_important", level: 2 };
@@ -5452,7 +5451,7 @@ window.triggerPwaInstall = () => {
                     silent: Boolean(opts.silent)
                 }));
             }
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
 
         try {
             if (typeof Notification !== "undefined" && Notification.permission === "granted") {
@@ -5481,13 +5480,13 @@ window.triggerPwaInstall = () => {
                 } else {
                     const n = new Notification(title, { body, icon: "/icon-192.png", tag: `classmate_${reminder.id}`, silent: Boolean(opts.silent) });
                     n.onclick = () => {
-                        try { window.focus(); } catch (_) {}
+                        try { window.focus(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                         const navBtn = document.querySelector('.nav-button[data-page="classmate"]');
                         if (navBtn) navBtn.click();
                     };
                 }
             }
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
     }
 
     // --- Section 2.3: Full-Screen Level-3 Alarm Modal Engine ---
@@ -5516,7 +5515,7 @@ window.triggerPwaInstall = () => {
         // Play initial tone + start repeating loop every 2.4 seconds for max 5 minutes (300,000 ms)
         if (st.soundEnabled) playTonePatternOnce(st.alarmTone || "classic_bell");
         if (st.vibrationEnabled && navigator.vibrate) {
-            try { navigator.vibrate([500, 200, 500, 200, 500]); } catch (_) {}
+            try { navigator.vibrate([500, 200, 500, 200, 500]); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
         }
 
         const loopTimer = setInterval(() => {
@@ -5525,7 +5524,7 @@ window.triggerPwaInstall = () => {
                 playTonePatternOnce(latestCm.settings.alarmTone || "classic_bell");
             }
             if (latestCm.settings.vibrationEnabled && navigator.vibrate) {
-                try { navigator.vibrate([400, 150, 400]); } catch (_) {}
+                try { navigator.vibrate([400, 150, 400]); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
             }
         }, 2400);
 
@@ -5583,7 +5582,7 @@ window.triggerPwaInstall = () => {
                 if (bridge && typeof bridge.snoozeExactAlarm === "function") {
                     bridge.snoozeExactAlarm(String(target.id), mins);
                 }
-            } catch (_) {}
+            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
             if (typeof saveData === "function") saveData();
             syncReminderWithNativeBridgeAndServer(target, "snooze");
         }
@@ -5640,7 +5639,7 @@ window.triggerPwaInstall = () => {
                 if (bridge && typeof bridge.stopExactAlarm === "function") {
                     bridge.stopExactAlarm(String(target.id));
                 }
-            } catch (_) {}
+            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
             if (typeof saveData === "function") saveData();
             syncReminderWithNativeBridgeAndServer(target, "stop");
         }
@@ -6051,7 +6050,7 @@ window.triggerPwaInstall = () => {
         try {
             localStorage.setItem("study_tracker_cm_deleted_ids_v214", JSON.stringify(cm.deletedReminderIds));
             localStorage.setItem("study_tracker_cm_dismissed_sugs_v214", JSON.stringify(cm.dismissedSuggestions));
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
         if (typeof window.saveData === "function") window.saveData(true);
         else if (typeof saveData === "function") saveData(true);
         if (removed) syncReminderWithNativeBridgeAndServer(removed, "delete_permanent");
@@ -6099,7 +6098,7 @@ window.triggerPwaInstall = () => {
         if (!cm.dismissedSuggestions.includes(normTitleKey)) cm.dismissedSuggestions.push(normTitleKey);
         try {
             localStorage.setItem("study_tracker_cm_dismissed_sugs_v214", JSON.stringify(cm.dismissedSuggestions));
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
 
         // If user had a different filter tab selected, switch filter to match or 'all' so the newly added reminder is immediately visible
         if (activeFilterType !== "all" && activeFilterType !== sug.type) {
@@ -6178,7 +6177,7 @@ window.triggerPwaInstall = () => {
         }
         try {
             localStorage.setItem("study_tracker_cm_dismissed_sugs_v214", JSON.stringify(cm.dismissedSuggestions));
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
         if (typeof window.saveData === "function") window.saveData(true);
         else if (typeof saveData === "function") saveData(true);
         syncReminderWithNativeBridgeAndServer({ id: sIdStr, title: sug?.title || "" }, "dismiss_suggestion");
@@ -6252,13 +6251,13 @@ window.triggerPwaInstall = () => {
                 if (typeof bridge.requestBatteryOptimizationExemption === "function") bridge.requestBatteryOptimizationExemption();
                 nativeGranted = true;
             }
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
 
         let browserPerm = typeof Notification !== "undefined" ? Notification.permission : "unsupported";
         if (typeof Notification !== "undefined" && typeof Notification.requestPermission === "function") {
             try {
                 browserPerm = await Notification.requestPermission();
-            } catch (_) {}
+            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
         }
 
         // Register PWA Web Push subscription if granted
@@ -6274,7 +6273,7 @@ window.triggerPwaInstall = () => {
                         body: JSON.stringify({ userId: syncKey, permission: browserPerm, route: nativeGranted ? "route_a_native" : "route_b_pwa" })
                     }).catch(() => {});
                 }
-            } catch (_) {}
+            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
         }
 
         window.renderClassMatePage();
@@ -6644,7 +6643,7 @@ window.triggerPwaInstall = () => {
                         const cmObj = window.ensureClassMateDataStructureV304();
                         cmObj.settings.customTone = window.STRingtoneEngine.normalizeTone(tone);
                         if (typeof window.saveData === "function") window.saveData(true);
-                    } catch (_) {}
+                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                 });
             }
         }
@@ -6850,7 +6849,7 @@ window.triggerPwaInstall = () => {
                     }
                 }
             });
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
     }
 
     // v2.19.0 Performance: 15s minute-precision check (3x fewer wakeups than 5s, zero missed minute triggers!)
@@ -6870,7 +6869,7 @@ window.triggerPwaInstall = () => {
             if (deepAlarmId) {
                 window.onNativeAlarmTriggered(deepAlarmId);
             }
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
     }, 600);
 
     // Prompt #9 Section 6: the old inline Test handler embedded JSON.stringify() inside a double-quoted
@@ -6902,7 +6901,7 @@ window.triggerPwaInstall = () => {
         if (topMaster) topMaster.checked = cm.settings.enabled;
         if (typeof window.saveData === "function") window.saveData(true);
         if (typeof window.syncClassMateToAndroidBridge === "function") {
-            try { window.syncClassMateToAndroidBridge(); } catch (_) {}
+            try { window.syncClassMateToAndroidBridge(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
         }
         window.renderClassMatePage();
         if (typeof window.showToast === "function") {
@@ -6933,7 +6932,7 @@ window.triggerPwaInstall = () => {
             }
             const curRep = repSel ? repSel.value : (rec?.repeat || "daily");
             if (box) box.classList.toggle("hidden", curRep !== "weekdays" && curRep !== "custom" && curRep !== "cycle14");
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
     };
     window.closeClassMateReminderModalV304 = window.closeClassMateReminderModal;
     window.saveClassMateReminderFromFormV304 = function(ev) {
@@ -7625,7 +7624,7 @@ window.triggerPwaInstall = () => {
             if (Array.isArray(window.__errors)) {
                 window.__errors = window.__errors.filter(e => !/FIRESTORE.*INTERNAL ASSERTION FAILED|Unexpected state|WebSocket closed without opened|ResizeObserver loop|customThemeColors/i.test(String(e?.message || '')));
             }
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
 
         // Also include any runtime JS errors captured in window.__errors (Section 5 & 6)
         if (Array.isArray(window.__errors) && window.__errors.length > 0) {
@@ -7751,7 +7750,7 @@ window.triggerPwaInstall = () => {
                         e => !(e && (e.module === 'Email & OTP Delivery' || /NOT VERIFIED \(config present/i.test(String(e.message || ''))))
                     );
                 }
-            } catch (_) {}
+            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
             const smtpNote = `Real delivery receipt confirmed — ${deliveredCount} email(s) accepted by ${emailArea.provider || 'the mail server'}`;
             testResults['email_otp'] = { status: 'ok', scorePct: 100, message: `✅ 100% OK — ${smtpNote}` };
             appendDiagLog(`Email Delivery Probe: 100% OK (${smtpNote})`);
@@ -8300,7 +8299,7 @@ window.triggerPwaInstall = () => {
             try {
                 localStorage.setItem('study_tracker_auth_user', JSON.stringify(ownerObj));
                 if (typeof window.__stSaveAuthVaultIdbV230 === 'function') window.__stSaveAuthVaultIdbV230(ownerObj);
-            } catch (_) {}
+            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
             if (typeof window.sendDevicePing === 'function') {
                 window.sendDevicePing(json.userId, localStorage.getItem('study_tracker_device_id') || 'dev_owner', localStorage.getItem('study_tracker_device_name') || 'Device', true);
             }
@@ -8388,7 +8387,7 @@ window.triggerPwaInstall = () => {
                 }, 80);
                 return;
             }
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
     };
 
     // Single Source of Truth helper for Upcoming Recruitments
@@ -8492,7 +8491,7 @@ window.triggerPwaInstall = () => {
                     document.execCommand('copy');
                     ta.remove();
                     done();
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
             });
         } else {
             try {
@@ -8505,7 +8504,7 @@ window.triggerPwaInstall = () => {
                 document.execCommand('copy');
                 ta.remove();
                 done();
-            } catch (_) {}
+            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
         }
     };
 
@@ -8788,7 +8787,7 @@ window.triggerPwaInstall = () => {
             try {
                 const rawAuth = localStorage.getItem('study_tracker_auth_user');
                 if (rawAuth) authUser = JSON.parse(rawAuth);
-            } catch (_) {}
+            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
             const authEmail = String(authUser?.email || '').trim().toLowerCase();
             const isExplicitNonOwner = Boolean(
                 authUser &&
@@ -9067,7 +9066,7 @@ window.triggerPwaInstall = () => {
                 if (document.body.contains(card)) {
                     card.style.opacity = '0';
                     card.style.transform = (typeof window !== 'undefined' && window.innerWidth >= 768) ? 'translateX(36px)' : 'translateY(-16px)';
-                    setTimeout(() => { try { card.remove(); } catch (_) {} }, 220);
+                    setTimeout(() => { try { card.remove(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); } }, 220);
                 }
             }, 10000);
             const closeBtn = card.querySelector('#exam-countdown-close-btn');
@@ -10132,7 +10131,7 @@ window.triggerPwaInstall = () => {
                     if (handle.setPointerCapture && e.pointerId !== undefined) {
                         handle.setPointerCapture(e.pointerId);
                     }
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                 if (window.__stEdgeBarShrinkTimerV215) clearTimeout(window.__stEdgeBarShrinkTimerV215);
                 if (holdTimer) clearTimeout(holdTimer);
                 // Press & hold (~220ms) expands the bar so user can see and slide it to any corner
@@ -10178,7 +10177,7 @@ window.triggerPwaInstall = () => {
                     if (handle.releasePointerCapture && e.pointerId !== undefined) {
                         handle.releasePointerCapture(e.pointerId);
                     }
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                 handle.style.transition = "width 0.18s ease, height 0.18s ease, opacity 0.2s ease, box-shadow 0.2s ease, top 0.18s ease, left 0.18s ease";
 
                 const clientX = typeof e.clientX === "number" ? e.clientX : startX;
@@ -10279,7 +10278,7 @@ window.triggerPwaInstall = () => {
                 const dr = document.getElementById("st-edge-notification-drawer-panel");
                 if (h) h.remove();
                 if (dr) dr.remove();
-            } catch (_) {}
+            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
         }, remainingMs);
 
         return handle;
@@ -10356,7 +10355,7 @@ window.triggerPwaInstall = () => {
                             window.mountTranslucentAndroidEdgeBarV215();
                             return null;
                         }
-                    } catch (_) {}
+                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                 }
                 // Quietly route extra cards straight to Edge-Bar so startup never stacks 2-4 popups at once!
                 if (visualCardCountV241 >= MAX_STARTUP_VISUAL_CARDS_V241) {
@@ -10376,12 +10375,12 @@ window.triggerPwaInstall = () => {
                 const collapseCardToEdgeBar = (ev) => {
                     if (ev && ev.stopPropagation) ev.stopPropagation();
                     if (dismissStorageKey) {
-                        try { sessionStorage.setItem(dismissStorageKey, "1"); } catch (_) {}
+                        try { sessionStorage.setItem(dismissStorageKey, "1"); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                     }
                     card.style.opacity = "0";
                     card.style.transform = "translateX(42px) scale(0.92)";
                     setTimeout(() => {
-                        try { card.remove(); } catch (_) {}
+                        try { card.remove(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                         window.mountTranslucentAndroidEdgeBarV215();
                     }, 220);
                 };
@@ -10852,7 +10851,7 @@ window.triggerPwaInstall = () => {
             if (window.__stClientSyncLogs.length > 50) window.__stClientSyncLogs.length = 50;
             try {
                 localStorage.setItem('st_detailed_sync_logs_v305', JSON.stringify(window.__stClientSyncLogs.slice(0, 25)));
-            } catch (_) {}
+            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
             fetch('/api/sync/logs', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -10861,7 +10860,7 @@ window.triggerPwaInstall = () => {
             if (typeof window.renderMcpSyncIdentityAndLogsBarV305 === 'function') {
                 window.renderMcpSyncIdentityAndLogsBarV305();
             }
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
     };
 
     window.formatCountDiffSummaryV305 = function(beforeC, afterC) {
@@ -10975,7 +10974,7 @@ window.triggerPwaInstall = () => {
                             const whoJson = await whoRes.json();
                             serverHasItemsCount = window.sumCanonicalItemsV305(whoJson?.counts);
                         }
-                    } catch (_) {}
+                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                     if (serverHasItemsCount > 0 || localTotalBefore > 0) {
                         const warnMsg = serverHasItemsCount > 0
                             ? ('सर्वर पर ' + serverHasItemsCount + ' आइटम हैं, पर pull 0 लौटा (User ID: ' + userId + ' → ' + resolvedUserId + ')')
@@ -11062,7 +11061,7 @@ window.triggerPwaInstall = () => {
                     }
                     if (window.__tabRenderCacheV280) delete window.__tabRenderCacheV280.exams;
                     if (typeof window.syncExamFilterBadgesV218 === 'function') {
-                        try { window.syncExamFilterBadgesV218(); } catch (_) {}
+                        try { window.syncExamFilterBadgesV218(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                     }
                 }
                 if (window.data && window.data.settings) {
@@ -11078,7 +11077,7 @@ window.triggerPwaInstall = () => {
                             localStorage.setItem('studyTrackerLang', window.data.settings.language);
                             localStorage.setItem('studyTrackerLangUpdatedAt', String(pullDataLangTs));
                         }
-                    } catch (_) {}
+                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                 }
                 if (typeof window.saveFastBootSnapshotV233 === 'function' && window.data) {
                     window.saveFastBootSnapshotV233(window.data);
@@ -11138,7 +11137,7 @@ window.triggerPwaInstall = () => {
                     } catch (_) { /* ignore */ }
                 }
                 if (window.data?.settings?.language && window.data.settings.language !== prevLangBeforePull && typeof window.applyTranslations === 'function') {
-                    try { window.applyTranslations(); } catch (_) {}
+                    try { window.applyTranslations(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                 }
 
                 const afterCounts = (typeof window.computeClientCanonicalCountsV274 === 'function')
@@ -11279,7 +11278,7 @@ window.triggerPwaInstall = () => {
                     totalItemsReceived: window.sumCanonicalItemsV305(pullRes.afterCounts)
                 })
             }).catch(function() {});
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
 
         const nowStr = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
         const totalRec = pullRes.afterCounts?.upcomingRecruitments ?? 0;
@@ -11380,14 +11379,14 @@ window.triggerPwaInstall = () => {
             if (msg && typeof window.showUndoRibbonV272 === 'function') {
                 window.showUndoRibbonV272(msg, null, 'info');
             }
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
         setTimeout(function() {
             try {
                 const bar = document.getElementById('v272-bottom-undo-ribbon');
                 if (bar && !document.querySelector('#v272-bottom-undo-ribbon button[id="v272-undo-action-btn"]')) {
                     bar.style.opacity = '0';
                 }
-            } catch (_) {}
+            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
             window.__aiActivityToastShowingV306 = false;
             if ((window.__aiActivityToastQueueV306 || []).length > 0) {
                 setTimeout(window.processNextAiActivityToastV306, 250);
@@ -11427,7 +11426,7 @@ window.triggerPwaInstall = () => {
         try {
             let payload = null;
             if (ev && typeof ev.data === 'string' && ev.data.trim().startsWith('{')) {
-                try { payload = JSON.parse(ev.data); } catch (_) {}
+                try { payload = JSON.parse(ev.data); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
             }
             const incomingAct = (payload && (payload.aiActivity || payload.latestAiActivity || (payload.id && payload.model ? payload : null))) || null;
             if (incomingAct && incomingAct.model) {
@@ -11459,7 +11458,7 @@ window.triggerPwaInstall = () => {
                 (window.__stDeviceInstanceIdV217 && payload.sourceDeviceId !== window.__stDeviceInstanceIdV217)
             );
             await window.executeAutoSafePullFromMcpV305('sse_' + (eventType || 'push'), payload?.requestId || null, incomingAct, isRemoteDevicePush);
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
     };
 
     window.executeAutoSafePullFromMcpV305 = async function(triggerReason, requestId, incomingAiActivity, isRemoteDevicePush) {
@@ -11525,8 +11524,7 @@ window.triggerPwaInstall = () => {
                 window.updateAiCoachHeaderLiveBadgeV217();
             }
             window.renderMcpSyncIdentityAndLogsBarV305(null, pullRes);
-        } catch (_) {
-        } finally {
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); } finally {
             window.__autoPullInFlightV305 = false;
             if (window.__autoPullQueuedV306) {
                 const nextReq = window.__autoPullQueuedV306;
@@ -11612,7 +11610,7 @@ window.triggerPwaInstall = () => {
                     window.renderMcpSyncIdentityAndLogsBarV305(st, null);
                 }
             }
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
     };
 
     window.renderMcpSyncIdentityAndLogsBarV305 = function(whoamiData, lastPullRes) {
@@ -11666,7 +11664,7 @@ window.triggerPwaInstall = () => {
                     '📊 Live Counts: <b>' + (counts.subjects || 0) + '</b> Subj • <b>' + (counts.chapters || 0) + '</b> Ch (<b>' + (counts.completedChapters || 0) + '</b> Done) • <b>' + (counts.tasks || 0) + '</b> Tasks • <b>' + (counts.upcomingRecruitments || 0) + '</b> Rec (<b>' + (counts.activeUpcomingRecruitments ?? counts.upcomingRecruitments ?? 0) + '</b> Active) • <b>' + (counts.exams || 0) + '</b> Exams • <b>' + (counts.urls || 0) + '</b> Links • <b>' + (counts.notes || 0) + '</b> Notes' +
                 '</div>' +
                 '<div class="text-[10px] text-slate-400">🔄 Last Diff: ' + diffStr + (recentLog ? (' • Last Log: ' + recentLog.timestampLocal + ' [' + recentLog.status + ']') : '') + '</div>';
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
     };
 
     // Start Real-Time Auto-Sync listener on boot (deferred slightly for instant first paint), visibility focus, and smart anti-heating poll
@@ -11776,7 +11774,7 @@ window.triggerPwaInstall = () => {
                 document.body.appendChild(ta);
                 try { ta.focus({ preventScroll: true }); } catch (_) { try { ta.focus(); } catch (_e) {} }
                 ta.select();
-                try { ta.setSelectionRange(0, url.length); } catch (_) {}
+                try { ta.setSelectionRange(0, url.length); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                 const ok = document.execCommand('copy');
                 ta.remove();
                 return Boolean(ok);
@@ -11790,7 +11788,7 @@ window.triggerPwaInstall = () => {
             if (url === lastToastUrl && (now - lastToastAt) < 1200) return;
             lastToastUrl = url;
             lastToastAt = now;
-            try { if (navigator.vibrate) navigator.vibrate(18); } catch (_) {}
+            try { if (navigator.vibrate) navigator.vibrate(18); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
             if (!nativeHandledToast) {
                 if (typeof window.showNoteCopyToast === 'function') {
                     window.showNoteCopyToast('🔗 लिंक कॉपी हो गया');
@@ -11811,9 +11809,9 @@ window.triggerPwaInstall = () => {
                     try {
                         el.style.backgroundColor = prevBg || '';
                         el.style.borderRadius = prevRad || '';
-                    } catch (_) {}
+                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                 }, 420);
-            } catch (_) {}
+            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
         };
 
         // isTrustedGesture=true when called inside contextmenu or touchend
@@ -11830,7 +11828,7 @@ window.triggerPwaInstall = () => {
                     nativeHandledToast = true;
                     copiedSync = true;
                 }
-            } catch (_) {}
+            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
 
             if (!copiedSync) {
                 copiedSync = syncExecCommandCopy(url);
@@ -11870,7 +11868,7 @@ window.triggerPwaInstall = () => {
         let activeTouchEndBlockerV241 = null;
         const detachActiveTouchEndBlockerV241 = () => {
             if (activeTouchEndBlockerV241) {
-                try { document.removeEventListener('touchend', activeTouchEndBlockerV241, true); } catch (_) {}
+                try { document.removeEventListener('touchend', activeTouchEndBlockerV241, true); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                 activeTouchEndBlockerV241 = null;
             }
         };
@@ -11904,7 +11902,7 @@ window.triggerPwaInstall = () => {
                     const urlToCopy = activeUrl;
                     const wasLongHold = Boolean(urlToCopy && !touchMovedTooFar && heldMs >= TOUCHEND_MIN_HOLD_MS);
                     if (wasLongHold) {
-                        try { ev.preventDefault(); } catch (_) {}
+                        try { ev.preventDefault(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                         window.__stLongPressSuppressClickUntilV230 = Date.now() + 1050;
                         if (!copiedForThisPress) {
                             copyLinkNow(urlToCopy, true);
@@ -11922,7 +11920,7 @@ window.triggerPwaInstall = () => {
                 // Moment 1: Immediate feedback + copy attempt at 420ms
                 window.__stLongPressSuppressClickUntilV230 = Date.now() + 1000;
                 flashAnchorFeedback(activeAnchorEl);
-                try { if (navigator.vibrate) navigator.vibrate(15); } catch (_) {}
+                try { if (navigator.vibrate) navigator.vibrate(15); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                 copyLinkNow(activeUrl, !isTouch);
             }, HOLD_MS);
         };
@@ -12119,7 +12117,7 @@ window.triggerPwaInstall = () => {
                     if (activeCard) activeCard.classList.add('hidden');
                     if (authCard) authCard.classList.remove('hidden');
                 }
-            } catch (_) {}
+            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
         };
 
         setTimeout(() => {
@@ -12134,7 +12132,7 @@ window.triggerPwaInstall = () => {
                 const isBusy = Boolean(window.__pendingSave || window.__syncRunning);
                 if (!isBusy) return 'clean';
                 if (typeof window.performCloudSync === 'function') {
-                    try { void window.performCloudSync(true); } catch (_) {}
+                    try { void window.performCloudSync(true); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                 }
                 const uid = String(localStorage.getItem('study_tracker_mcp_user_id') || '').trim();
                 if (uid && !uid.startsWith('guest_local_') && window.data && typeof fetch === 'function') {
@@ -12160,7 +12158,7 @@ window.triggerPwaInstall = () => {
                 if (window.__pendingSave && typeof window.__stFlushPendingBeforeReloadV226 === 'function') {
                     window.__stFlushPendingBeforeReloadV226();
                 }
-            } catch (_) {}
+            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
         });
     })();
 
@@ -12201,7 +12199,7 @@ window.triggerPwaInstall = () => {
             if (!window.history.state || !window.history.state.stBack) {
                 window.history.replaceState({ stBack: 'exit-guard', depth: 0 }, '', baseUrl());
             }
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
 
         // Ensure [exit-guard(0, baseUrl()) -> home(1, baseUrl() + '#home')] exists — called ONLY during a genuine Chromium UserActivation gesture!
         const ensureHomeGuardOnGesture = () => {
@@ -12219,7 +12217,7 @@ window.triggerPwaInstall = () => {
                         window.history.pushState({ stBack: 'page', page: activeP, depth: 2 }, '', baseUrl() + '#' + activeP);
                     }
                 }
-            } catch (_) {}
+            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
         };
 
         // v2.18.31: Arm home guard on genuine Chromium UserActivation events (click, touchend, pointerup, keydown) so History Manipulation Intervention NEVER skips our exit-guard!
@@ -12266,7 +12264,7 @@ window.triggerPwaInstall = () => {
                     window.history.pushState({ stBack: 'page', page: targetPage, depth: 2 }, '', baseUrl() + hash);
                 }
                 overlayDepth = 0;
-            } catch (_) {}
+            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
         };
 
         // Hook 2: Called whenever ANY popup/modal/drawer/sub-page opens via user tap
@@ -12285,7 +12283,7 @@ window.triggerPwaInstall = () => {
                     '',
                     baseUrl() + '#' + activeP
                 );
-            } catch (_) {}
+            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
         };
 
         // Hook 3: Called when user closes an overlay via its own ✕ / Cancel button (NOT via Back button)
@@ -12298,7 +12296,7 @@ window.triggerPwaInstall = () => {
                     ignoreNextPopstateCount += 1;
                     window.history.back();
                 }
-            } catch (_) {}
+            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
         };
 
         // Step 1 Helper: Close ONLY the topmost currently visible popup / modal / drawer / sub-page
@@ -12475,7 +12473,7 @@ window.triggerPwaInstall = () => {
                         window.StudyTrackerDesktop.exitApp();
                         return 'exit';
                     }
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
                 return 'exit';
             }
             lastHomeBackPressAtV247 = now;
@@ -12510,8 +12508,8 @@ window.triggerPwaInstall = () => {
                     window.StudyTrackerDesktop.exitApp();
                     return;
                 }
-                try { window.close(); } catch (_) {}
-            } catch (_) {}
+                try { window.close(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
         };
 
         // Main Back / Gesture Listener — Popup/Drawer -> Direct Home -> Double-Back Exit

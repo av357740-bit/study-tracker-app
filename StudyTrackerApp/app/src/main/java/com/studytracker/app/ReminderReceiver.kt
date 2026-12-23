@@ -47,7 +47,7 @@ class ReminderReceiver : BroadcastReceiver() {
             // Respect Study Alerts & Class Schedules Master Toggle strictly —
             // never silence Official Clock Alarms, Clock Reminders, Study Timers, or Test Alarms!
             if (!isTest && !isOfficialClock && !cmSettings.masterEnabled) {
-                try { ReminderScheduler.reschedule(app) } catch (_: Exception) {}
+                try { ReminderScheduler.reschedule(app) } catch (_e: Exception) { SafeLog.w("ReminderReceiver", _e) }
                 return
             }
 
@@ -71,7 +71,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     isAlarm = isAlarm,
                     muteChannelSound = useCustomPlayer
                 )
-            } catch (_: Exception) {}
+            } catch (_e: Exception) { SafeLog.w("ReminderReceiver", _e) }
 
             // 2. Audio playback: Alarms loop until stopped; Reminders play ONLY ONCE (max 10s)!
             if (useCustomPlayer) {
@@ -83,7 +83,7 @@ class ReminderReceiver : BroadcastReceiver() {
                         loop = isAlarm,
                         maxDurationMs = if (isAlarm) 5 * 60 * 1000L else 10_000L
                     )
-                } catch (_: Exception) {}
+                } catch (_e: Exception) { SafeLog.w("ReminderReceiver", _e) }
             }
 
             // 3. Repeating reminders & official clock alarms: schedule the next occurrence right away!
@@ -93,7 +93,7 @@ class ReminderReceiver : BroadcastReceiver() {
                     ReminderScheduler.reschedule(app)
                     SmartNotificationEngine.scheduleClockItems(app)
                 }
-            } catch (_: Exception) {}
+            } catch (_e: Exception) { SafeLog.w("ReminderReceiver", _e) }
         } catch (_: Exception) {
             // never crash on broadcast receive
         }

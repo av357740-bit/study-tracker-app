@@ -34,18 +34,15 @@ class AlarmActionReceiver : BroadcastReceiver() {
             // the ringing notification and custom ringtone stop in both cases
             try {
                 AlarmAudioPlayer.stop()
-            } catch (_: Exception) {
-            }
+            } catch (_e: Exception) { SafeLog.w("AlarmActionReceiver", _e) }
             try {
                 AlarmNotifier.cancel(app, id)
-            } catch (e: Exception) {
-            }
+            } catch (_e: Exception) { SafeLog.w("AlarmActionReceiver", _e) }
 
             if (action == ReminderScheduler.ACTION_SNOOZE) {
                 try {
                     ReminderScheduler.snooze(app, id, title, time, notes, level, minutes, toneUri, toneSource)
-                } catch (e: Exception) {
-                }
+                } catch (_e: Exception) { SafeLog.w("AlarmActionReceiver", _e) }
             }
         } catch (e: Exception) {
             // never crash the app

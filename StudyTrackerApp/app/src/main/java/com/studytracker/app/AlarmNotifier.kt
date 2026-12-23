@@ -63,7 +63,7 @@ object AlarmNotifier {
                                 .build()
                             setSound(sound, attrs)
                         }
-                    } catch (_: Exception) {}
+                    } catch (_e: Exception) { SafeLog.w("AlarmNotifier", _e) }
                 }
                 mgr.createNotificationChannel(alarmCh)
             }
@@ -89,7 +89,7 @@ object AlarmNotifier {
                                 .build()
                             setSound(sound, attrs)
                         }
-                    } catch (_: Exception) {}
+                    } catch (_e: Exception) { SafeLog.w("AlarmNotifier", _e) }
                 }
                 mgr.createNotificationChannel(remCh)
             }
@@ -236,8 +236,7 @@ object AlarmNotifier {
         try {
             val mgr = NotificationManagerCompat.from(ctx.applicationContext)
             mgr.cancel(notificationId(id))
-        } catch (_: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("AlarmNotifier", _e) }
     }
 
     private fun bodyText(time: String, notes: String, isAlarm: Boolean): String {

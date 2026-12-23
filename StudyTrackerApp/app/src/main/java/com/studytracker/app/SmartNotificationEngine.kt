@@ -79,8 +79,7 @@ object SmartNotificationEngine {
                     nm.createNotificationChannel(ch)
                 }
             }
-        } catch (_: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("SmartNotificationEngine", _e) }
     }
 
     fun saveSyncedPayload(ctx: Context, json: String) {
@@ -92,16 +91,14 @@ object SmartNotificationEngine {
                 .apply()
             scheduleClockItems(ctx)
             WidgetData.updateAllWidgets(ctx)
-        } catch (_: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("SmartNotificationEngine", _e) }
     }
 
     fun saveTimerTone(ctx: Context, toneJson: String) {
         try {
             JSONObject(toneJson)
             prefs(ctx).edit().putString(KEY_TIMER_TONE, toneJson).apply()
-        } catch (_: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("SmartNotificationEngine", _e) }
     }
 
     fun getTimerTone(ctx: Context): Pair<String, String> {
@@ -459,8 +456,7 @@ object SmartNotificationEngine {
                     }
                 }
             }
-        } catch (_: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("SmartNotificationEngine", _e) }
     }
 
     /**
@@ -482,8 +478,7 @@ object SmartNotificationEngine {
                 ExistingPeriodicWorkPolicy.UPDATE,
                 work
             )
-        } catch (_: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("SmartNotificationEngine", _e) }
     }
 
     fun scheduleSmartAlarmWindows(ctx: Context) {
@@ -517,8 +512,7 @@ object SmartNotificationEngine {
                 if (timeInMillis <= nowMs + 10_000L) add(Calendar.DAY_OF_YEAR, 1)
             }
             scheduleDozeWindow(app, am, 7705, ACTION_SMART_TICK, eCal.timeInMillis)
-        } catch (_: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("SmartNotificationEngine", _e) }
     }
 
     fun scheduleTestNotification(ctx: Context, delaySeconds: Int = 10): Boolean {
@@ -556,8 +550,7 @@ object SmartNotificationEngine {
             } else {
                 am.set(AlarmManager.RTC_WAKEUP, triggerAtMs, pi)
             }
-        } catch (_: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("SmartNotificationEngine", _e) }
     }
 
     /** Schedules all enabled Official Clock Alarms & Clock Reminders with per-item ringtones. */
@@ -572,7 +565,7 @@ object SmartNotificationEngine {
             for (oldId in prevIds) {
                 val cancelPi = buildClockPendingIntent(app, oldId, "", "", "", 3, "", "builtin", PendingIntent.FLAG_NO_CREATE)
                 if (cancelPi != null) {
-                    try { am.cancel(cancelPi); cancelPi.cancel() } catch (_: Exception) {}
+                    try { am.cancel(cancelPi); cancelPi.cancel() } catch (_e: Exception) { SafeLog.w("SmartNotificationEngine", _e) }
                 }
             }
 
@@ -650,8 +643,7 @@ object SmartNotificationEngine {
             }
 
             p.edit().putStringSet(KEY_CLOCK_IDS, scheduled).apply()
-        } catch (_: Exception) {
-        }
+        } catch (_e: Exception) { SafeLog.w("SmartNotificationEngine", _e) }
     }
 
     private fun scheduleExactClock(ctx: Context, am: AlarmManager, triggerMs: Long, pi: PendingIntent) {
@@ -667,7 +659,7 @@ object SmartNotificationEngine {
                 am.set(AlarmManager.RTC_WAKEUP, triggerMs, pi)
             }
         } catch (_: Exception) {
-            try { am.set(AlarmManager.RTC_WAKEUP, triggerMs, pi) } catch (_: Exception) {}
+            try { am.set(AlarmManager.RTC_WAKEUP, triggerMs, pi) } catch (_e: Exception) { SafeLog.w("SmartNotificationEngine", _e) }
         }
     }
 

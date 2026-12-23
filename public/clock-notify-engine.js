@@ -86,7 +86,7 @@
                 window.showUndoToast(msg, function () {});
                 return;
             }
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
     };
 
     const saveAppData = () => {
@@ -94,7 +94,7 @@
             if (typeof window.saveData === 'function') {
                 window.saveData(true);
             }
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
         syncAllToAndroid();
     };
 
@@ -204,22 +204,22 @@
             activeLoopTimer = null;
         }
         if (activeAudioEl) {
-            try { activeAudioEl.pause(); activeAudioEl.currentTime = 0; } catch (_) {}
+            try { activeAudioEl.pause(); activeAudioEl.currentTime = 0; } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
             activeAudioEl = null;
         }
         if (activeAudioUrl) {
-            try { URL.revokeObjectURL(activeAudioUrl); } catch (_) {}
+            try { URL.revokeObjectURL(activeAudioUrl); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
             activeAudioUrl = null;
         }
         if (activeWebAudioCtx) {
-            try { activeWebAudioCtx.close(); } catch (_) {}
+            try { activeWebAudioCtx.close(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
             activeWebAudioCtx = null;
         }
         try {
             if (hasAndroidBridge() && typeof window.AndroidAlarm.stopPreview === 'function') {
                 window.AndroidAlarm.stopPreview();
             }
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
     };
 
     const playBuiltinOnce = (toneId) => {
@@ -267,7 +267,7 @@
                 try {
                     window.AndroidAlarm.previewRingtone(tone.uri, tone.source, Boolean(loop));
                     return true;
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
             }
             // Fallback on web browser if synced from phone
             playBuiltinOnce('classic_bell');
@@ -301,7 +301,7 @@
             try {
                 window.AndroidAlarm.previewRingtone(tone.id, 'builtin', true);
                 return true;
-            } catch (_) {}
+            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
         }
         playBuiltinOnce(tone.id);
         if (loop) {
@@ -444,7 +444,7 @@
         if (sel && t.source === 'builtin') sel.value = t.id;
         // Fire optional hook if registered for auto-save (e.g. Clock Settings or ClassMate Timer)
         if (window.STRingtoneEngine._pickerChangeHooks && window.STRingtoneEngine._pickerChangeHooks[prefix]) {
-            try { window.STRingtoneEngine._pickerChangeHooks[prefix](t); } catch (_) {}
+            try { window.STRingtoneEngine._pickerChangeHooks[prefix](t); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
         }
     };
 
@@ -488,7 +488,7 @@
         window.data = window.data || {};
         if (!window.data.clockData || typeof window.data.clockData !== 'object') {
             let localSaved = null;
-            try { localSaved = JSON.parse(localStorage.getItem('st_clock_data_v1') || 'null'); } catch (_) {}
+            try { localSaved = JSON.parse(localStorage.getItem('st_clock_data_v1') || 'null'); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
             window.data.clockData = localSaved && typeof localSaved === 'object' ? localSaved : DEFAULT_CLOCK_DATA();
         }
         const cd = window.data.clockData;
@@ -504,7 +504,7 @@
     const persistClockLocal = () => {
         try {
             localStorage.setItem('st_clock_data_v1', JSON.stringify(ensureClockData()));
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
     };
 
     const ensureSmartNotifPrefs = () => {
@@ -512,7 +512,7 @@
         window.data.settings = window.data.settings || {};
         if (!window.data.settings.smartNotifications || typeof window.data.settings.smartNotifications !== 'object') {
             let localSaved = null;
-            try { localSaved = JSON.parse(localStorage.getItem('st_smart_notif_v1') || 'null'); } catch (_) {}
+            try { localSaved = JSON.parse(localStorage.getItem('st_smart_notif_v1') || 'null'); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
             window.data.settings.smartNotifications = Object.assign(DEFAULT_SMART_NOTIF(), localSaved || {});
         }
         const sn = window.data.settings.smartNotifications;
@@ -528,7 +528,7 @@
     const persistSmartNotifLocal = () => {
         try {
             localStorage.setItem('st_smart_notif_v1', JSON.stringify(ensureSmartNotifPrefs()));
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
     };
 
     function syncAllToAndroid() {
@@ -550,7 +550,7 @@
             } else if (hasAndroidBridge() && typeof window.AndroidAlarm.reschedule === 'function') {
                 window.AndroidAlarm.reschedule();
             }
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
     }
 
     // =========================================================================
@@ -581,7 +581,7 @@
                         itemId
                     });
                     return true;
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
             }
             const n = new Notification(safeTitle, {
                 body: safeBody,
@@ -590,13 +590,13 @@
                 tag
             });
             n.onclick = function () {
-                try { window.focus(); } catch (_) {}
+                try { window.focus(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
                 try {
                     if (typeof window.__stOpenDeepLinkV248 === 'function') {
                         window.__stOpenDeepLinkV248(tab, subTab, itemId);
                     }
-                } catch (_) {}
-                try { n.close(); } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+                try { n.close(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
             };
             return true;
         } catch (_) {
@@ -611,14 +611,14 @@
         const nav = (pageId) => {
             try {
                 if (typeof window.navigateTo === 'function') window.navigateTo(pageId);
-            } catch (_) {}
+            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
         };
         const clickFirstMatching = (selectors) => {
             for (let i = 0; i < selectors.length; i++) {
                 try {
                     const el = document.querySelector(selectors[i]);
                     if (el) { el.click(); return true; }
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
             }
             return false;
         };
@@ -631,7 +631,7 @@
                     if (window.STClockEngine && typeof window.STClockEngine.setTab === 'function') {
                         window.STClockEngine.setTab(targetSub);
                     }
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
             }, 90);
             return true;
         }
@@ -644,7 +644,7 @@
             setTimeout(() => {
                 try {
                     if (typeof window.setCareerSectorV244 === 'function') window.setCareerSectorV244('govt');
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
                 if (!clickFirstMatching([
                     '.exam-filter-btn[data-filter="selected_recruitments"]',
                     '[data-filter="selected_recruitments"]',
@@ -656,7 +656,7 @@
                 ])) {
                     try {
                         if (typeof window.switchExamsTab === 'function') window.switchExamsTab('selected_recruitments');
-                    } catch (_) {}
+                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
                 }
             }, 140);
             return true;
@@ -674,7 +674,7 @@
                 ])) {
                     try {
                         if (typeof window.switchExamsTab === 'function') window.switchExamsTab('upcoming_recruitments');
-                    } catch (_) {}
+                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
                 }
             }, 140);
             return true;
@@ -701,7 +701,7 @@
             setTimeout(() => {
                 try {
                     if (typeof window.openSettingsSubpageV219 === 'function') window.openSettingsSubpageV219('analytics');
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
             }, 140);
             return true;
         }
@@ -723,7 +723,7 @@
                 setTimeout(() => {
                     try {
                         if (typeof window.openSettingsSubpageV219 === 'function') window.openSettingsSubpageV219(subTab);
-                    } catch (_) {}
+                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
                 }, 140);
             }
             return true;
@@ -735,7 +735,7 @@
                 try {
                     const target = document.querySelector(`[data-task-id="${itemId}"], [data-id="${itemId}"]`);
                     if (target && typeof target.scrollIntoView === 'function') target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
             }, 220);
         }
         return true;
@@ -1100,7 +1100,7 @@
 
     const clampCustomMins = (v) => Math.max(1, Math.min(720, parseInt(v, 10) || 1));
     const saveTimerState = () => {
-        try { localStorage.setItem(TIMER_STORAGE_KEY, JSON.stringify(timerState)); } catch (_) {}
+        try { localStorage.setItem(TIMER_STORAGE_KEY, JSON.stringify(timerState)); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
     };
     const loadTimerState = () => {
         try {
@@ -1125,7 +1125,7 @@
                     }
                 }
             }
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
     };
     const formatTimerMMSS = (sec) => {
         const s = Math.max(0, Math.floor(Number(sec) || 0));
@@ -1139,7 +1139,7 @@
         try {
             const parsed = JSON.parse(localStorage.getItem(TIMER_TONE_KEY) || 'null');
             if (parsed) return normalizeTone(parsed);
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
         return normalizeTone(ensureClockData().settings.defaultTone);
     };
     const playTimerRingtone = (forcePlay) => {
@@ -1166,7 +1166,7 @@
                     window.ClassMateAlarm.scheduleTimer(timerState.remainingSeconds, label, body);
                 }
             }
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
     };
     const syncFloatingTimerPill = () => {
         try {
@@ -1193,7 +1193,7 @@
             }
             const prefix = timerState.mode === 'pomodoro' && timerState.phase === 'break' ? '☕' : '⏲️';
             pill.textContent = `${prefix} ${formatTimerMMSS(timerState.remainingSeconds)}`;
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
     };
     const updateTimerLiveDomOnly = () => {
         const timeEl = document.getElementById('clk-timer-display');
@@ -1238,7 +1238,7 @@
             timerState.completedSessions = (Number(timerState.completedSessions) || 0) + 1;
         }
         playTimerRingtone(false);
-        try { if (navigator.vibrate) navigator.vibrate([260, 120, 260, 120, 320]); } catch (_) {}
+        try { if (navigator.vibrate) navigator.vibrate([260, 120, 260, 120, 320]); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
 
         const notifTitle = timerState.mode === 'custom'
             ? `⏲️ ${timerState.customLabel.trim() || (hi ? 'स्टडी टाइमर पूरा!' : 'Study Timer Done!')}`
@@ -1256,12 +1256,12 @@
             } else if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
                 new Notification(notifTitle, { body: notifBody, icon: '/icon-192.png', tag: 'st-clock-study-timer' });
             }
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
         try {
             if (typeof window.__stSendDesktopNotifV248 === 'function') {
                 window.__stSendDesktopNotifV248(notifTitle, isHindi() ? 'आपका स्टडी टाइमर सेशन पूरा हो गया!' : 'Your study timer session finished!', { tab: 'clock', subTab: 'timer', tag: 'st_timer_done_' + Date.now() });
             }
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
         toast(notifTitle, 'success');
 
         if (timerState.mode === 'pomodoro') {
@@ -1373,7 +1373,7 @@
                         if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
                             Notification.requestPermission().catch(() => {});
                         }
-                    } catch (_) {}
+                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
                     timerState.running = true;
                     timerState.endTimeMs = Date.now() + timerState.remainingSeconds * 1000;
                     syncAndroidNativeTimer(true);
@@ -1398,7 +1398,7 @@
                 if (timerState.soundEnabled) playTimerRingtone(true);
             } else if (act === 'testAlert') {
                 playTimerRingtone(true);
-                try { if (navigator.vibrate) navigator.vibrate([140, 80, 140]); } catch (_) {}
+                try { if (navigator.vibrate) navigator.vibrate([140, 80, 140]); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
                 toast(hi ? '🔔 टाइमर टेस्ट अलर्ट बजाया गया!' : '🔔 Timer test alert played!', 'success');
                 return;
             }
@@ -1426,9 +1426,9 @@
         const savedTimerTone = getSavedTimerTone();
 
         window.STRingtoneEngine.registerChangeHook('clock-timer', (t) => {
-            try { localStorage.setItem(TIMER_TONE_KEY, JSON.stringify(t)); } catch (_) {}
+            try { localStorage.setItem(TIMER_TONE_KEY, JSON.stringify(t)); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
             if (hasAndroidBridge() && typeof window.AndroidAlarm.setTimerTone === 'function') {
-                try { window.AndroidAlarm.setTimerTone(JSON.stringify(t)); } catch (_) {}
+                try { window.AndroidAlarm.setTimerTone(JSON.stringify(t)); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
             }
         });
 
@@ -1772,10 +1772,10 @@
                 const nBody = (item.notes || formatClockTime(item.time, ensureClockData().settings.format24h));
                 window.__stSendDesktopNotifV248(nTitle, nBody, { tab: 'clock', subTab: kind === 'alarm' ? 'alarms' : 'reminders', itemId: item.id || '', tag: 'st_clock_' + (item.id || Date.now()) });
             }
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
         try {
             if (item.vibration !== false && navigator.vibrate) navigator.vibrate([400, 200, 400, 200, 400]);
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
     };
 
     const checkWebClockDue = () => {
@@ -2294,7 +2294,7 @@
                 if (navigator.clipboard && navigator.clipboard.writeText) {
                     navigator.clipboard.writeText(text);
                 }
-            } catch (_) {}
+            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
             toast(isHindi() ? '📋 स्टॉपवॉच लैप्स कॉपी हो गए!' : '📋 Stopwatch laps copied!', 'success');
         },
         swSaveToNotes() {
@@ -2358,7 +2358,7 @@
     };
 
     const writeNotifLog = (log) => {
-        try { localStorage.setItem(SMART_LOG_KEY, JSON.stringify(log)); } catch (_) {}
+        try { localStorage.setItem(SMART_LOG_KEY, JSON.stringify(log)); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
     };
 
     const isQuietHoursNow = (prefs) => {
@@ -2395,7 +2395,7 @@
             try {
                 const ok = window.AndroidAlarm.sendSmartNotification(String(category), String(title), String(body), String(opts.tab || 'home'));
                 if (ok) return true;
-            } catch (_) {}
+            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
         }
 
         // 2. Web / PC PWA Desktop Notification (Service Worker click-to-route + direct fallback)
@@ -2409,7 +2409,7 @@
                 });
                 if (sent) return true;
             }
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
 
         if (opts.force) {
             toast(`${title} — ${body}`, 'success');
@@ -2548,7 +2548,7 @@
                     : (hi
                         ? '⚠️ Android Notification Permission बंद है — नीचे "Enable Permission" दबाएं।'
                         : '⚠️ Android Notification permission is OFF — tap Enable Permission below.');
-            } catch (_) {}
+            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
         } else if (typeof Notification !== 'undefined') {
             permOk = Notification.permission === 'granted';
             permSummary = permOk
@@ -2670,7 +2670,7 @@
                     window.AndroidAlarm.requestNotificationSetup();
                     setTimeout(renderSmartNotifCenterCard, 1200);
                     return;
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
             }
             if (typeof Notification !== 'undefined') {
                 Notification.requestPermission().then((perm) => {
@@ -2700,7 +2700,7 @@
                         toast(isHindi() ? '⏱️ 10 सेकंड का टेस्ट शेड्यूल हुआ — अब ऐप पूरी तरह बंद कर दें, नोटिफिकेशन फिर भी आएगा!' : '⏱️ 10s closed-app alert scheduled — swipe app away now!', 'success');
                         return;
                     }
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
             }
             setTimeout(() => {
                 this.sendTest();
@@ -2750,7 +2750,7 @@
                         ? normalizeTone(existing.customTone)
                         : normalizeTone(cm && cm.settings && cm.settings.customTone ? cm.settings.customTone : DEFAULT_TONE);
                     writeToneToPicker('cm-rem', tone);
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
                 return res;
             };
             window.openClassMateReminderModal.__stTonePatched = true;
@@ -2768,7 +2768,7 @@
                             : readToneFromPicker('cm-rem');
                         saveAppData();
                     }
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
                 return saved;
             };
             window.saveClassMateReminderFromModal.__stTonePatched = true;
@@ -2783,7 +2783,7 @@
                     if (reminder && reminder.customTone && res && res.delivered && res.mode !== 'quiet_hours_silent') {
                         previewTone(reminder.customTone, Number(reminder.level) === 3);
                     }
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
                 return res;
             };
             window.triggerClassMateReminderDeliveryV304.__stTonePatched = true;
@@ -2806,7 +2806,7 @@
                     const cmObj = window.ensureClassMateDataStructureV304();
                     cmObj.settings.customTone = normalizeTone(t);
                     saveAppData();
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
             });
         }
     };
@@ -2826,7 +2826,7 @@
         if (typeof origOpenSub === 'function' && !origOpenSub.__stSmartNotifPatched) {
             window.openSettingsSubpageV219 = function () {
                 const r = origOpenSub.apply(this, arguments);
-                try { renderSmartNotifCenterCard(); } catch (_) {}
+                try { renderSmartNotifCenterCard(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
                 return r;
             };
             window.openSettingsSubpageV219.__stSmartNotifPatched = true;
@@ -2835,7 +2835,7 @@
         if (typeof origRenderSettings === 'function' && !origRenderSettings.__stSmartNotifPatched) {
             window.renderSettingsPage = function () {
                 const r = origRenderSettings.apply(this, arguments);
-                try { renderSmartNotifCenterCard(); } catch (_) {}
+                try { renderSmartNotifCenterCard(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
                 return r;
             };
             window.renderSettingsPage.__stSmartNotifPatched = true;
@@ -2846,7 +2846,7 @@
         if (typeof origSave === 'function' && !origSave.__stClockSyncPatched) {
             window.saveData = function () {
                 const r = origSave.apply(this, arguments);
-                try { syncAllToAndroid(); } catch (_) {}
+                try { syncAllToAndroid(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
                 return r;
             };
             window.saveData.__stClockSyncPatched = true;
@@ -2885,7 +2885,7 @@
                 const stSub = params.get('subTab') || '';
                 const stItem = params.get('itemId') || '';
                 setTimeout(() => {
-                    try { window.__stOpenDeepLinkV248(dl, stSub, stItem); } catch (_) {}
+                    try { window.__stOpenDeepLinkV248(dl, stSub, stItem); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
                 }, 450);
                 try {
                     params.delete('deepLink');
@@ -2893,9 +2893,9 @@
                     params.delete('itemId');
                     const qs = params.toString();
                     window.history.replaceState({}, '', window.location.pathname + (qs ? '?' + qs : '') + (window.location.hash || ''));
-                } catch (_) {}
+                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
             }
-        } catch (_) {}
+        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
     };
 
     if (document.readyState === 'loading') {
