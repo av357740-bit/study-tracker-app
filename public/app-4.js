@@ -334,7 +334,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                         authTabLogin?.classList?.add(...activeTabClasses);
                     }
                     if (authLoginView) authLoginView?.classList?.remove('hidden');
-                    if (authModalTitle) authModalTitle.textContent = 'Study Tracker लॉगिन';
+                    if (authModalTitle) authModalTitle.textContent = 'AI Study Tracker लॉगिन';
                     if (authModalSubtitle) authModalSubtitle.textContent = 'अपने ईमेल व पासवर्ड (कम से कम 8 अक्षर) से सुरक्षित लॉगिन करें';
                     if (authTabsContainer) authTabsContainer?.classList?.remove('hidden');
                 } else if (currentAuthTab === 'verify') {
@@ -3671,7 +3671,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                             (activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'INPUT' || activeEl.isContentEditable) &&
                             activeEl.type !== 'checkbox' && activeEl.type !== 'radio' && activeEl.type !== 'button'
                         );
-                        if ((document.getElementById('page-notices')?.classList?.contains('active') || document.getElementById('page-notes')?.classList?.contains('active')) && !isTypingInFormField && typeof window.renderNoticesPage === 'function') {
+                        if (document.getElementById('page-notices')?.classList?.contains('active') && !isTypingInFormField && typeof window.renderNoticesPage === 'function') {
                             window.renderNoticesPage();
                         }
                         if (document.getElementById('page-clock')?.classList?.contains('active') && !isTypingInFormField && typeof window.renderClockPage === 'function') {
@@ -4747,9 +4747,9 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
             
             window.copyPwaManifestJson = () => {
                 const manifestData = {
-                    "name": "Study Tracker - Digital Study Planner",
-                    "short_name": "Study Tracker",
-                    "description": "Comprehensive Digital Study Tracker, Routine Planner, AI ClassMate, and Syllabus Manager",
+                    "name": "AI Study Tracker - Digital Study Planner",
+                    "short_name": "AI Study Tracker",
+                    "description": "Comprehensive AI Study Tracker, Routine Planner, AI ClassMate, and Syllabus Manager",
                     "start_url": "/",
                     "scope": "/",
                     "id": "/",
@@ -4789,9 +4789,9 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
             }
             window.downloadPwaManifestFile = () => {
                 const manifestData = {
-                    "name": "Study Tracker - Digital Study Planner",
-                    "short_name": "Study Tracker",
-                    "description": "Comprehensive Digital Study Tracker, Routine Planner, AI ClassMate, and Syllabus Manager",
+                    "name": "AI Study Tracker - Digital Study Planner",
+                    "short_name": "AI Study Tracker",
+                    "description": "Comprehensive AI Study Tracker, Routine Planner, AI ClassMate, and Syllabus Manager",
                     "start_url": "/",
                     "scope": "/",
                     "id": "/",
@@ -7373,7 +7373,7 @@ window.triggerPwaInstall = () => {
     window.copyErrorsOnly = () => {
         const timestamp = new Date().toISOString();
         const currentVersion = (window.ST_APP_VERSION || (typeof CURRENT_APP_VERSION !== 'undefined' ? CURRENT_APP_VERSION : 'unknown'));
-        let errText = `--- STUDY TRACKER COLLECTED ERRORS (${collectedErrorsList.length}) ---\n`;
+        let errText = `--- AI STUDY TRACKER COLLECTED ERRORS (${collectedErrorsList.length}) ---\n`;
         errText += `Timestamp: ${timestamp} | Version: v${currentVersion}\n\n`;
 
         if (collectedErrorsList.length === 0) {
@@ -7436,7 +7436,7 @@ window.triggerPwaInstall = () => {
         const overallPct = scores.length > 0 ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 100;
 
         let reportText = `========================================================\n`;
-        reportText += `   STUDY TRACKER - DEEP DIAGNOSTIC REPORT (v${currentVersion})\n`;
+        reportText += `   AI STUDY TRACKER - DEEP DIAGNOSTIC REPORT (v${currentVersion})\n`;
         reportText += `========================================================\n`;
         reportText += `Timestamp: ${timestamp}\n`;
         reportText += `App Version: v${currentVersion}\n`;
@@ -7940,7 +7940,7 @@ window.triggerPwaInstall = () => {
     
 
 // =========================================================================
-// 🚀 STUDY TRACKER v2.7.1 — MULTI-USER AUTH, 3 COPY BUTTONS, INSTANT TERMINATE, DEV MODE HUB & WIDGET HELPERS
+// 🚀 AI STUDY TRACKER v2.7.1 — MULTI-USER AUTH, 3 COPY BUTTONS, INSTANT TERMINATE, DEV MODE HUB & WIDGET HELPERS
 // =========================================================================
 (() => {
     // Ensure window.devModeHub and .list properties are ALWAYS defined and arrays (Section 6 fix)
@@ -8172,7 +8172,7 @@ window.triggerPwaInstall = () => {
     };
 
     window.revokeAiKeyById = async function(keyId, label, btnEl) {
-        if (!confirm(`क्या आप वाकई AI Key "${label}" को स्थायी रूप से Revoke / Terminate करना चाहते हैं?\n\n(यह Key तुरंत लिस्ट से हट जाएगी और दोबारा कनेक्ट होने पर 401 मिलेगा)`)) return;
+        if (!(await window.__stConfirmModal(`क्या आप वाकई AI Key "${label}" को स्थायी रूप से Revoke / Terminate करना चाहते हैं?\n\n(यह Key तुरंत लिस्ट से हट जाएगी और दोबारा कनेक्ट होने पर 401 मिलेगा)`, { title: 'AI Key Revoke करें', confirmText: 'हाँ, Revoke करें', danger: true }))) return;
         // Section 7: Remove from DOM that very second (0ms instant UI removal)!
         try {
             const cardEl = document.getElementById(`settings-key-card-${keyId}`) || document.getElementById(`dev-key-card-${keyId}`) || (btnEl && btnEl.closest('[id^="settings-key-card-"], [id^="dev-key-card-"]'));
@@ -8202,7 +8202,7 @@ window.triggerPwaInstall = () => {
     };
 
     window.triggerPanicRegenerateAllKeys = async function() {
-        if (!confirm('🚨 PANIC BUTTON — Regenerate / Revoke All Keys:\n\nक्या आप अपने अकाउंट की सभी AI Keys और सभी एक्टिव AI सेशन्स को तुरंत बंद (Revoke) करके सूची साफ़ करना चाहते हैं?')) return;
+        if (!(await window.__stConfirmModal('क्या आप अपने अकाउंट की सभी AI Keys और सभी एक्टिव AI सेशन्स को तुरंत बंद (Revoke) करके सूची साफ़ करना चाहते हैं?', { title: '🚨 PANIC BUTTON — सभी Keys Revoke करें', confirmText: 'हाँ, सभी बंद करें', danger: true }))) return;
         // Section 7.4: Immediately clear active keys lists in UI (0ms)!
         const sList = document.getElementById('settings-ai-keys-list');
         if (sList) sList.innerHTML = `<div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 text-slate-500 text-center">सभी Keys तुरंत Revoke कर दी गईं।</div>`;
@@ -8235,9 +8235,9 @@ window.triggerPwaInstall = () => {
 
     // Section 3: In-App 1-Click Gmail App Password / SMTP Setup Prompt
     window.openInAppSmtpSetupPrompt = async function() {
-        const gmailUser = prompt('📬 Real Email Delivery Setup (100% Free Gmail SMTP):\n\nअपना Gmail पता दर्ज करें (जैसे yourname@gmail.com):');
+        const gmailUser = await window.__stPromptModal('अपना Gmail पता दर्ज करें (जैसे yourname@gmail.com):', { title: '📬 Free Gmail SMTP Setup', type: 'email', placeholder: 'yourname@gmail.com' });
         if (!gmailUser || !gmailUser.includes('@')) return;
-        const appPassword = prompt('अपना 16-अक्षरों का Google App Password दर्ज करें:\n(Google Account -> Security -> 2-Step Verification -> App passwords से बनाया गया पासवर्ड):');
+        const appPassword = await window.__stPromptModal('अपना 16-अक्षरों का Google App Password दर्ज करें:\n(Google Account → Security → 2-Step Verification → App passwords):', { title: 'Google App Password', type: 'password', placeholder: '16-character App Password' });
         if (!appPassword) return;
         try {
             const res = await fetch('/api/auth/smtp-config', {
@@ -8259,9 +8259,9 @@ window.triggerPwaInstall = () => {
 
     // v2.7.2 Section 2.3: Private Owner Account Claim Flow (Zero Public User ID Display)
     window.openClaimOwnerPrompt = async function() {
-        const email = prompt('👑 पुराना डेटा क्लेम करें (Owner Data Claim):\n\nअपना पंजीकृत Admin Email पता दर्ज करें:');
+        const email = await window.__stPromptModal('अपना पंजीकृत Admin Email पता दर्ज करें:', { title: '👑 Owner Data Claim', type: 'email', placeholder: 'admin@example.com' });
         if (!email) return;
-        const password = prompt('अपना सुरक्षित पासवर्ड दर्ज करें (कम से कम 8 अक्षर):');
+        const password = await window.__stPromptModal('अपना सुरक्षित पासवर्ड दर्ज करें (कम से कम 8 अक्षर):', { title: 'सुरक्षित पासवर्ड', type: 'password', placeholder: '••••••••' });
         if (!password || password.length < 8) {
             window.__stNotifyAlert('पासवर्ड कम से कम 8 अक्षरों का होना चाहिए।');
             return;
@@ -8344,11 +8344,11 @@ window.triggerPwaInstall = () => {
     window.openChangePasswordPrompt = async function() {
         const savedUserRaw = localStorage.getItem('study_tracker_auth_user');
         const savedUser = savedUserRaw ? JSON.parse(savedUserRaw) : null;
-        const email = (window.currentUser && window.currentUser.email) || (savedUser && savedUser.email) || prompt('अपना रजिस्टर्ड Email दर्ज करें:') || '';
+        const email = (window.currentUser && window.currentUser.email) || (savedUser && savedUser.email) || (await window.__stPromptModal('अपना रजिस्टर्ड Email दर्ज करें:', { title: 'पासवर्ड बदलें', type: 'email' })) || '';
         if (!email) return;
-        const oldPassword = prompt('वर्तमान (पुराना) पासवर्ड दर्ज करें:');
+        const oldPassword = await window.__stPromptModal('वर्तमान (पुराना) पासवर्ड दर्ज करें:', { title: 'पुराना पासवर्ड', type: 'password', placeholder: '••••••••' });
         if (!oldPassword) return;
-        const newPassword = prompt('नया पासवर्ड दर्ज करें (कम से कम 8 अक्षर):');
+        const newPassword = await window.__stPromptModal('नया पासवर्ड दर्ज करें (कम से कम 8 अक्षर):', { title: 'नया पासवर्ड', type: 'password', placeholder: '••••••••' });
         if (!newPassword || newPassword.length < 8) {
             window.__stNotifyAlert('नया पासवर्ड कम से कम 8 अक्षरों का होना चाहिए।');
             return;
@@ -8752,9 +8752,9 @@ window.triggerPwaInstall = () => {
     };
 
     window.promptChangeDevModePin = async function() {
-        const oldPin = prompt('वर्तमान Dev Mode PIN दर्ज करें:');
+        const oldPin = await window.__stPromptModal('वर्तमान Dev Mode PIN दर्ज करें:', { title: 'Dev Mode PIN बदलें', type: 'password', placeholder: '••••' });
         if (!oldPin) return;
-        const newPin = prompt('नया Dev Mode PIN दर्ज करें (कम से कम 4 अंक):');
+        const newPin = await window.__stPromptModal('नया Dev Mode PIN दर्ज करें (कम से कम 4 अंक):', { title: 'नया Dev Mode PIN', type: 'password', placeholder: 'कम से कम 4 अंक' });
         if (!newPin || newPin.length < 4) return;
         try {
             const res = await fetch('/api/dev/change-pin', {
@@ -10805,7 +10805,7 @@ window.triggerPwaInstall = () => {
                 try {
                     if (navigator.share) {
                         await navigator.share({
-                            title: `${exp.folderName} — Study Tracker Links`,
+                            title: `${exp.folderName} — AI Study Tracker Links`,
                             text: exp.text
                         });
                         return;
@@ -10826,7 +10826,7 @@ window.triggerPwaInstall = () => {
 
 
     // ==============================================================================
-    // 🛠️ STUDY TRACKER v2.7.4 — SERVER-FIRST PULL ENGINE (Section 1.4),
+    // 🛠️ AI STUDY TRACKER v2.7.4 — SERVER-FIRST PULL ENGINE (Section 1.4),
     //    3X RETRY HONEST SYNC BUTTON, & ONE-CLICK "REPAIR ALL" (Section 3)
     // ==============================================================================
     window.__stClientSyncLogs = window.__stClientSyncLogs || [];
@@ -11358,7 +11358,7 @@ window.triggerPwaInstall = () => {
         if (!isHi && act.toastEn && !isAppOpen) return act.toastEn;
 
         const model = act.model || 'Claude';
-        const shortName = act.shortName || act.entryName || 'Study Tracker';
+        const shortName = act.shortName || act.entryName || 'AI Study Tracker';
         const whatHi = act.whatChangedHi || act.whatChanged || 'अपडेट किया गया';
         const whatEn = act.whatChangedEn || act.whatChanged || 'Updated';
         const dtShort = act.dateTimeShort || (typeof window.formatIstDateTimeFullClientV306 === 'function' ? window.formatIstDateTimeFullClientV306(act.timestampMs || Date.now()).replace(/\/\d{4}/, '') : '');
@@ -11443,7 +11443,7 @@ window.triggerPwaInstall = () => {
                 }
                 if (typeof window.__stSendDesktopNotifV248 === 'function' && !window.AndroidAlarm) {
                     const aiTitle = '🤖 ' + String(incomingAct.model || 'AI / MCP') + ' सिंक अपडेट';
-                    const aiBody = String(incomingAct.workSummary || incomingAct.shortName || 'Study Tracker डेटा अपडेट हुआ।');
+                    const aiBody = String(incomingAct.workSummary || incomingAct.shortName || 'AI Study Tracker डेटा अपडेट हुआ।');
                     window.__stSendDesktopNotifV248(aiTitle, aiBody, { tab: 'mcp', tag: 'ai_' + (incomingAct.id || Date.now()) });
                 }
             }

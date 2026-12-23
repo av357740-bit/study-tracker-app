@@ -16,7 +16,7 @@
             android:id="@+id/w_clock_title"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:text="STUDY TRACKER CLOCK"
+            android:text="AI STUDY TRACKER CLOCK"
             android:textColor="#7DD3FC"
             android:textSize="10sp"
             android:textStyle="bold"

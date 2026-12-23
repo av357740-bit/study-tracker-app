@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="app_name">Study Tracker</string>
+    <string name="app_name">AI Study Tracker</string>
     <string name="settings_short">Widget Settings</string>
-    <string name="settings_title">Study Tracker - Widget Settings</string>
+    <string name="settings_title">AI Study Tracker - Widget Settings</string>
     <string name="lbl_url">App URL (your website)</string>
     <string name="lbl_key">Sync key</string>
     <string name="lbl_opacity">Widget transparency</string>
@@ -34,7 +34,7 @@
     <string name="density_large">Large</string>
     <string name="btn_reset_all_text_sizes">Reset all widget text &amp; bullet styles</string>
     <string name="btn_add_widget">Add</string>
-    <string name="pin_unsupported">Your launcher does not support adding widgets directly. Long-press the home screen, open Widgets, then choose Study Tracker.</string>
+    <string name="pin_unsupported">Your launcher does not support adding widgets directly. Long-press the home screen, open Widgets, then choose AI Study Tracker.</string>
     <string name="pin_failed">Could not add the widget automatically. Long-press the home screen and add it from Widgets.</string>
 
     <!-- Repair / self-heal control: fixes the common broken states automatically
@@ -54,7 +54,7 @@
     <string name="btn_test_alarm">Ring a test alarm in 10 seconds</string>
     <string name="btn_alarm_refresh_status">Refresh alarm status</string>
     <string name="alarm_guide_title">Step by step (Vivo / Android 15)</string>
-    <string name="alarm_guide_steps">1. ALLOW NOTIFICATIONS\nSettings &gt; Apps &gt; Study Tracker &gt; Notifications &gt; turn on &quot;Allow notifications&quot;. On the same screen open &quot;Lock screen notifications&quot; and choose &quot;Show content&quot; so the alarm is visible on the lock screen.\nFastest way: tap button 1 above.\n\n2. ALLOW &quot;ALARMS &amp; REMINDERS&quot; (exact alarms)\nSettings &gt; Apps &gt; Study Tracker &gt; Special app access &gt; Alarms &amp; reminders &gt; turn ON &quot;Allow setting alarms and reminders&quot;.\nOn Vivo (Funtouch / OriginOS) the same switch is also under: Settings &gt; More settings &gt; Permission manager &gt; Special permissions &gt; Alarms &amp; reminders.\nFastest way: tap button 2 above.\n\n3. SET BATTERY TO UNRESTRICTED\nSettings &gt; Battery &gt; Background power consumption management &gt; Study Tracker &gt; choose &quot;No restrictions&quot;.\nOn Vivo also do these two: Settings &gt; Battery &gt; High background power consumption &gt; Study Tracker &gt; turn the restriction OFF, and i Manager &gt; App manager &gt; Autostart &gt; turn Study Tracker ON.\nFastest way: tap button 3 above.\n\nAfter all three, come back here and tap &quot;Ring a test alarm in 10 seconds&quot;, then close the app. It should ring like a normal phone alarm.</string>
+    <string name="alarm_guide_steps">1. ALLOW NOTIFICATIONS\nSettings &gt; Apps &gt; AI Study Tracker &gt; Notifications &gt; turn on &quot;Allow notifications&quot;. On the same screen open &quot;Lock screen notifications&quot; and choose &quot;Show content&quot; so the alarm is visible on the lock screen.\nFastest way: tap button 1 above.\n\n2. ALLOW &quot;ALARMS &amp; REMINDERS&quot; (exact alarms)\nSettings &gt; Apps &gt; AI Study Tracker &gt; Special app access &gt; Alarms &amp; reminders &gt; turn ON &quot;Allow setting alarms and reminders&quot;.\nOn Vivo (Funtouch / OriginOS) the same switch is also under: Settings &gt; More settings &gt; Permission manager &gt; Special permissions &gt; Alarms &amp; reminders.\nFastest way: tap button 2 above.\n\n3. SET BATTERY TO UNRESTRICTED\nSettings &gt; Battery &gt; Background power consumption management &gt; AI Study Tracker &gt; choose &quot;No restrictions&quot;.\nOn Vivo also do these two: Settings &gt; Battery &gt; High background power consumption &gt; AI Study Tracker &gt; turn the restriction OFF, and i Manager &gt; App manager &gt; Autostart &gt; turn AI Study Tracker ON.\nFastest way: tap button 3 above.\n\nAfter all three, come back here and tap &quot;Ring a test alarm in 10 seconds&quot;, then close the app. It should ring like a normal phone alarm.</string>
     <string name="alarm_guide_footnote">If &quot;Alarms &amp; reminders&quot; is not allowed, the app still rings, but Android may delay the reminder by a few minutes. The status above always tells you the truth.</string>
     <string name="toast_test_alarm_set">Test alarm set - close the app and wait 10 seconds.</string>
     <string name="toast_test_alarm_failed">Could not set the test alarm. Allow notifications and Alarms &amp; reminders first.</string>

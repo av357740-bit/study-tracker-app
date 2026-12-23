@@ -1,7 +1,7 @@
 {
-  "name": "Study Tracker - Digital Study Planner",
-  "short_name": "StudyTrack",
-  "description": "Comprehensive Digital Study Tracker, Routine Planner, DPT, and Syllabus Manager",
+  "name": "AI Study Tracker - Digital Study Planner",
+  "short_name": "AI Study",
+  "description": "AI Study Tracker — Routine Planner, DPT, and Syllabus Manager",
   "start_url": "/",
   "scope": "/",
   "id": "/",
@@ -41,14 +41,14 @@
       "sizes": "1280x720",
       "type": "image/jpeg",
       "form_factor": "wide",
-      "label": "Study Tracker Dashboard"
+      "label": "AI Study Tracker Dashboard"
     },
     {
       "src": "https://i.postimg.cc/zfJZcwLc/IMG-20250615-232432.jpg",
       "sizes": "750x1334",
       "type": "image/jpeg",
       "form_factor": "narrow",
-      "label": "Study Tracker Mobile View"
+      "label": "AI Study Tracker Mobile View"
     }
   ],
   "lang": "hi",

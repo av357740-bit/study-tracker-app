@@ -466,7 +466,7 @@ object SmartNotificationEngine {
     /**
      * Schedules both Play-Protect-safe WorkManager (every 15 min) and Doze-safe
      * AlarmManager windows (90-min periodic tick + morning plan + evening nudge)
-     * so notifications fire reliably even when Study Tracker is completely closed.
+     * so notifications fire reliably even when AI Study Tracker is completely closed.
      */
     fun schedulePeriodicWatcher(ctx: Context) {
         val app = ctx.applicationContext

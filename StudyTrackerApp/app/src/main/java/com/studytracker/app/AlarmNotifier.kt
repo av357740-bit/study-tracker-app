@@ -13,7 +13,7 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 
 /**
- * Builds and posts Study Tracker notifications with strict separation between:
+ * Builds and posts AI Study Tracker notifications with strict separation between:
  *  - ALARMS (channel: classmate_reminders): loops like a real phone alarm (FLAG_INSISTENT,
  *    ongoing, full-screen over lock screen, stopped by Dismiss / Snooze / Volume / Power button).
  *  - REMINDERS (channel: study_reminder_oneshot): rings/chimes ONLY ONCE (no FLAG_INSISTENT,

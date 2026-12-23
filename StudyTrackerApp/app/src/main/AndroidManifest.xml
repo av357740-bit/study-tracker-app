@@ -39,7 +39,7 @@
         android:supportsRtl="true"
         android:theme="@style/Theme.StudyTracker">
 
-        <!-- ===== Study Tracker WebApp Shell (slim, Play Protect hardened) ===== -->
+        <!-- ===== AI Study Tracker WebApp Shell (slim, Play Protect hardened) ===== -->
         <activity
             android:name=".WebAppActivity"
             android:exported="true"
@@ -58,7 +58,7 @@
              NOTE: this is NOT a launcher entry. It is opened from the web app's
              own "Widget Settings" button (custom scheme stwidget://settings),
              which WebAppActivity intercepts, so the app appears only ONCE in the
-             app drawer, as "Study Tracker". The intent-filter below makes the
+             app drawer, as "AI Study Tracker". The intent-filter below makes the
              stwidget scheme resolvable to this activity as well. -->
         <activity
             android:name=".SettingsActivity"

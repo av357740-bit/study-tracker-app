@@ -149,3 +149,9 @@
 - **हल्का Async IndexedDB बैकअप हेल्पर (`window.stBackupIDB`) + डायग्नोस्टिक (`window.__stStorageReport()`):** बड़े ऑफ़लाइन बैकअप/स्नैपशॉट रखने के लिए `study_tracker_idb_v1` KV स्टोर जोड़ा ताकि `localStorage` (5MB सीमा) कभी न भरे या ऐप न अटके।
 - **गलत की-नाम (Typo) फ़िक्स (`public/app-2.js`):** `study_tracker_lang → studyTrackerLang` (`L4639`) और `study_tracker_user_auth → study_tracker_auth_user` (`L18759`, `resolveAuthenticatedSyncKeyV247`)।
 - **कैश बस्ट:** `b=2239 → b=2240` (`public/sw.js`, `index.html`, `public/app-1.js`, `public/app-2.js`) — शून्य पुराने `b2239` टैग।
+
+### Wave 6 (`v2.19.0 b=2241` — आधिकारिक ब्रांड रीनेम "AI Study Tracker" + सभी 17 `confirm`/`prompt` मॉडर्न In-App Modals में + 8 मृत HTML IDs सफ़ाई)
+- **पूरे ऐप का ब्रांड नाम एकरूप (`AI Study Tracker` / `AI स्टडी ट्रैकर`):** `public/manifest.json`, `metadata.json`, `index.html`, `public/sw.js`, `public/app-1..4.js`, `public/clock-notify-engine.js`, `server.ts`, `AndroidManifest.xml`, `strings.xml`, `activity_alarm.xml`, `widget_clock.xml`, और सभी Kotlin यूज़र-फ़ेसिंग टेक्स्ट अपडेट किए गए (`AI AI` दोहराव `0`, तकनीकी IDs/package/URLs/regex 100% सुरक्षित)।
+- **सभी 17 पुराने ब्लॉकिंग ब्राउज़र डायलॉग (`7 confirm()` + `10 prompt()`) → स्मूद In-App Modals:** `public/app-1.js` में `window.__stConfirmModal` और `window.__stPromptModal` जोड़े गए — Android WebView/PC पर डार्क/लाइट सपोर्ट, ESC/बाहर क्लिक पर रद्द, और **Gmail App Password / Account Password / Dev Mode PIN के लिए असली `type="password"` मास्किंग!** अब फ़्रंटएंड में **0** कच्चे `confirm()`/`prompt()` बचे हैं।
+- **मृत HTML ID लुकअप सफ़ाई (`lint-ui`: `69 → 61`):** `particle-canvas` (+ मृत CSS व `initCanvas` कोड), `theme-toggle-btn`, `theme-toggle-btn-mobile`, `view-updates-btn-sidebar`, और पुराने मूव किए जा चुके `page-install` / `page-analytics` / `page-report` / `page-notes` फ़ॉलबैक हटाए गए।
+- **कैश बस्ट:** `b=2240 → b=2241` (`public/sw.js`, `index.html`, `public/app-1.js`, `public/app-2.js`) — `0` पुराने टैग।

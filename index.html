@@ -134,8 +134,8 @@ var escapeHtml = window.escapeHtml;
     } catch (_) {}
 })();
 </script>
-<title>Study Tracker</title>
-<meta name="description" content="Digital Study Tracker, Routine Planner, Official Clock & Study Alerts with Cloud Sync">
+<title>AI Study Tracker</title>
+<meta name="description" content="AI Study Tracker, Routine Planner, Official Clock & Study Alerts with Cloud Sync">
 
 <!-- PWA & Mobile Web App Theme Colors (White #ffffff for Light, #05041A for Dark) -->
 <meta name="theme-color" id="theme-color-meta" content="#ffffff">
@@ -156,7 +156,7 @@ var escapeHtml = window.escapeHtml;
 })();
 </script>
 <meta name="mobile-web-app-capable" content="yes">
-<meta name="application-name" content="Study Tracker">
+<meta name="application-name" content="AI Study Tracker">
 
 <!-- Global Circular-Safe JSON.stringify Engine -->
 <script>
@@ -231,18 +231,18 @@ var escapeHtml = window.escapeHtml;
 <link rel="icon" type="image/png" sizes="512x512" href="/icon-512.png">
 
 <!-- OpenGraph & Social Cards -->
-<meta property="og:title" content="Study Tracker">
-<meta property="og:description" content="Digital Study Tracker, Routine Planner, Official Clock & Study Alerts with Cloud Sync">
+<meta property="og:title" content="AI Study Tracker">
+<meta property="og:description" content="AI Study Tracker, Routine Planner, Official Clock & Study Alerts with Cloud Sync">
 <meta property="og:image" content="/icon-512.png">
 <meta name="twitter:card" content="summary_large_image">
-<meta name="twitter:title" content="Study Tracker">
-<meta name="twitter:description" content="Digital Study Tracker, Routine Planner, Official Clock & Study Alerts with Cloud Sync">
+<meta name="twitter:title" content="AI Study Tracker">
+<meta name="twitter:description" content="AI Study Tracker, Routine Planner, Official Clock & Study Alerts with Cloud Sync">
 <meta name="twitter:image" content="/icon-512.png">
 
 <!-- Apple-specific meta tags for Add to Home Screen -->
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-status-bar-style" id="apple-status-bar-meta" content="default">
-<meta name="apple-mobile-web-app-title" content="Study Tracker">
+<meta name="apple-mobile-web-app-title" content="AI Study Tracker">
 <link rel="apple-touch-icon" sizes="180x180" href="/apple-touch-icon.png">
 <link rel="apple-touch-icon" sizes="192x192" href="/icon-192.png">
 <link rel="apple-touch-icon" sizes="512x512" href="/icon-512.png">
@@ -259,10 +259,10 @@ var escapeHtml = window.escapeHtml;
 <!-- SortableJS, html2canvas, jsPDF, and Marked.js are lazy-loaded on demand via window.__stLoadScriptOnce() -->
 
 <!-- Global Polyfills & Safety Guards (Ensures zero ReferenceErrors across all browsers, test runners & contexts) -->
-<script src="/app-1.js?v=2.19.0&b=2240"></script>
+<script src="/app-1.js?v=2.19.0&b=2241"></script>
 
 <!-- Firebase Modular SDK for Persistent Cloud Firestore & Auth (Async module so gstatic network never delays first paint!) -->
-<script type="module" async src="/firebase-boot.js?v=2.19.0&b=2240"></script>
+<script type="module" async src="/firebase-boot.js?v=2.19.0&b=2241"></script>
 
 <!-- Google Fonts (Non-blocking async load with instant fallback) -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -352,7 +352,6 @@ var escapeHtml = window.escapeHtml;
     }
 
     /* Disable Canvas */
-    #particle-canvas { display: none !important; }
 
     .app-header-title {
         font-family: 'Poppins', sans-serif;
@@ -1785,7 +1784,7 @@ var escapeHtml = window.escapeHtml;
 </style>
 
     <style id="v280-zero-buffering-gpu-css">
-      /* Study Tracker v2.8.0 — Phase 1 Zero-Buffering & 60fps Scroll Layer */
+      /* AI Study Tracker v2.8.0 — Phase 1 Zero-Buffering & 60fps Scroll Layer */
       #sortable-url-list > .url-item {
         content-visibility: auto;
         contain-intrinsic-size: 0 88px;
@@ -1871,7 +1870,7 @@ var escapeHtml = window.escapeHtml;
     <div class="splash-content flex flex-col items-center justify-center p-6 text-center">
         <p class="text-indigo-600 dark:text-indigo-300 font-extrabold text-xs sm:text-sm tracking-[0.25em] uppercase mb-3 animate-pulse">Welcome to</p>
         <div class="relative my-2 p-3 sm:p-4 rounded-3xl bg-indigo-50 dark:bg-indigo-500/20 border border-indigo-200 dark:border-indigo-500/30 shadow-2xl backdrop-blur-md flex items-center justify-center">
-            <img src="/icon-192.png" onerror="this.onerror=null; this.src='/favicon.png';" alt="Study Tracker Icon" class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl shadow-xl object-cover drop-shadow-[0_0_20px_rgba(14,165,233,0.5)] border border-sky-400/30 transition-transform duration-300 hover:scale-105">
+            <img src="/icon-192.png" onerror="this.onerror=null; this.src='/favicon.png';" alt="AI Study Tracker Icon" class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl shadow-xl object-cover drop-shadow-[0_0_20px_rgba(14,165,233,0.5)] border border-sky-400/30 transition-transform duration-300 hover:scale-105">
         </div>
         <h1 class="splash-title text-3xl sm:text-4xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-sky-600 via-indigo-600 to-indigo-700 dark:from-cyan-400 dark:via-sky-400 dark:to-indigo-400 mt-2">AI Study Tracker</h1>
         <p class="splash-subtitle text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-[0.2em] mt-3">Architected by Pravej Ahmad</p>
@@ -1882,7 +1881,7 @@ var escapeHtml = window.escapeHtml;
 <div class="flex h-screen bg-transparent">
     <aside id="sidebar" class="flex flex-col w-64 bg-card-light dark:bg-card-dark relative">
         <div class="flex items-center justify-between p-4 border-b h-16">
-            <h1 class="text-xl font-extrabold app-header-title" data-translate="study_tracker">Study Tracker</h1>
+            <h1 class="text-xl font-extrabold app-header-title" data-translate="study_tracker">AI Study Tracker</h1>
         </div>
         <nav class="flex-grow p-4 space-y-2 no-scrollbar overflow-y-auto">
             <button data-page="home" class="nav-btn w-full flex items-center gap-3 px-4 py-2.5 rounded-lg font-semibold text-base"><i data-lucide="home" class="w-5 h-5"></i> <span data-translate="home">Home</span></button>
@@ -1917,7 +1916,7 @@ var escapeHtml = window.escapeHtml;
 
             <!-- Truly Centered Title in Viewport (Between Left & Right) -->
             <div class="flex-1 flex flex-col items-center justify-center text-center px-1 min-w-0 z-10">
-                <h1 class="text-base sm:text-lg font-black app-header-title text-slate-900 dark:text-white tracking-tight leading-tight">Study Tracker</h1>
+                <h1 class="text-base sm:text-lg font-black app-header-title text-slate-900 dark:text-white tracking-tight leading-tight">AI Study Tracker</h1>
                 <div id="top-sync-indicator" class="inline-flex items-center justify-center gap-1.5 text-[10px] font-bold mt-0.5 min-w-[76px] h-4 text-center">
                     <span id="sync-status-dot" class="w-2 h-2 rounded-full bg-emerald-500 shadow-[0_0_6px_rgba(16,185,129,0.7)] shrink-0"></span>
                     <span id="sync-status-text" class="text-emerald-600 dark:text-emerald-400 font-bold whitespace-nowrap">Synced</span>
@@ -2292,9 +2291,9 @@ var escapeHtml = window.escapeHtml;
                     <details id="classmate-setup-steps" class="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 px-3 py-2 text-xs">
                         <summary class="cursor-pointer font-bold text-slate-700 dark:text-slate-200 select-none">🛠️ Setup steps for reliable alarms (5 steps)</summary>
                         <ol class="mt-2 space-y-1.5 list-decimal list-inside text-slate-600 dark:text-slate-300 leading-relaxed">
-                            <li>Install the latest Study Tracker APK on your phone (the browser version cannot ring while the app is closed).</li>
+                            <li>Install the latest AI Study Tracker APK on your phone (the browser version cannot ring while the app is closed).</li>
                             <li>Open ClassMate for the first time and tap <strong>Permission Allow</strong> — choose <strong>Allow</strong> for notifications.</li>
-                            <li>Phone Settings → Apps → Study Tracker → Battery → choose <strong>Unrestricted</strong> (on some phones: Settings → Apps → Study Tracker → Battery usage → Unrestricted).</li>
+                            <li>Phone Settings → Apps → AI Study Tracker → Battery → choose <strong>Unrestricted</strong> (on some phones: Settings → Apps → AI Study Tracker → Battery usage → Unrestricted).</li>
                             <li>Create one test reminder 2–3 minutes ahead and wait for the alarm (this page's 🔔 Test button rings immediately).</li>
                             <li>If it does not ring, send a screenshot of this ClassMate page plus the error text from Settings → Error Logs.</li>
                         </ol>
@@ -2811,7 +2810,7 @@ html.dark #classmate-settings-drawer.cm7-drawer{
                 <div class="space-y-3 flex-1">
                     <div class="flex flex-wrap items-center gap-2">
                         <span class="px-3 py-1 rounded-full bg-gradient-to-r from-indigo-500 to-purple-600 text-white text-xs font-black tracking-wider uppercase shadow-sm flex items-center gap-1.5">
-                            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> Study Tracker Ecosystem
+                            <i data-lucide="sparkles" class="w-3.5 h-3.5"></i> AI Study Tracker Ecosystem
                         </span>
                         <span class="px-3 py-1 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-xs font-bold border border-slate-200 dark:border-slate-700">
                             Next-Gen Smart Planner
@@ -2819,7 +2818,7 @@ html.dark #classmate-settings-drawer.cm7-drawer{
                     </div>
 
                     <h1 class="text-2xl sm:text-3xl lg:text-4xl font-black text-slate-900 dark:text-slate-100 tracking-tight leading-tight">
-                        Study Tracker — Ultimate Student Management Ecosystem
+                        AI Study Tracker — Ultimate Student Management Ecosystem
                     </h1>
                     <p class="text-sm sm:text-base font-medium text-slate-600 dark:text-slate-400 max-w-2xl leading-relaxed">
                         प्रतियोगी परीक्षाओं की तैयारी के लिए साइंटिफिक रिवीजन, डेली रूटीन, AI ClassMate स्मार्ट अलार्म और AI MCP इंटीग्रेशन से लैस एक संपूर्ण अध्ययन प्रबंधन प्रणाली।
@@ -2868,15 +2867,15 @@ html.dark #classmate-settings-drawer.cm7-drawer{
 
         <!-- SECTION 1: APP KYA HAI & ISE KAISE USE KAREIN (DETAILED GUIDE) -->
         <div class="space-y-6">
-            <!-- Part A: What is Study Tracker? -->
-            <!-- Part A: What is Study Tracker? -->
+            <!-- Part A: What is AI Study Tracker? -->
+            <!-- Part A: What is AI Study Tracker? -->
             <div class="p-5 sm:p-8 bg-white dark:bg-slate-900 rounded-3xl shadow-lg border border-slate-200 dark:border-slate-800 space-y-5">
                 <div class="flex items-center gap-3 pb-3 border-b border-slate-200 dark:border-slate-800">
                     <div class="p-2.5 bg-gradient-to-br from-indigo-500 to-purple-600 text-white rounded-xl shadow-md shrink-0">
                         <i data-lucide="help-circle" class="w-5 h-5"></i>
                     </div>
                     <div>
-                        <h2 class="text-lg sm:text-xl font-black text-slate-900 dark:text-slate-100">Study Tracker क्या है?</h2>
+                        <h2 class="text-lg sm:text-xl font-black text-slate-900 dark:text-slate-100">AI Study Tracker क्या है?</h2>
                         <p class="text-[11px] sm:text-xs text-slate-500 dark:text-slate-400 font-semibold">स्मार्ट, डेटा-ड्रिवन और वैज्ञानिक अध्ययन प्रबंधन प्रणाली</p>
                     </div>
                 </div>
@@ -2892,7 +2891,7 @@ html.dark #classmate-settings-drawer.cm7-drawer{
                         </span>
                     </div>
                     <p class="text-xs sm:text-sm text-slate-800 dark:text-slate-200 font-medium leading-relaxed">
-                        <b>Study Tracker</b> केवल कार्यों की सूची नहीं है — यह गंभीर प्रतियोगी छात्रों (<b>UPSC, State PCS, SSC, Banking, Railways, NEET/JEE</b> आदि) की संपूर्ण तैयारी को अनुशासित रखने वाला अत्याधुनिक स्टडी सिस्टम है।
+                        <b>AI Study Tracker</b> केवल कार्यों की सूची नहीं है — यह गंभीर प्रतियोगी छात्रों (<b>UPSC, State PCS, SSC, Banking, Railways, NEET/JEE</b> आदि) की संपूर्ण तैयारी को अनुशासित रखने वाला अत्याधुनिक स्टडी सिस्टम है।
                     </p>
                 </div>
 
@@ -2961,7 +2960,7 @@ html.dark #classmate-settings-drawer.cm7-drawer{
                         <i data-lucide="book-open-check" class="w-5 h-5"></i>
                     </div>
                     <div>
-                        <h2 class="text-xl font-black text-slate-900 dark:text-slate-100">Study Tracker को कैसे Use करें? (Step-by-Step Guide)</h2>
+                        <h2 class="text-xl font-black text-slate-900 dark:text-slate-100">AI Study Tracker को कैसे Use करें? (Step-by-Step Guide)</h2>
                         <p class="text-xs text-slate-500 dark:text-slate-400 font-semibold">ऐप के मुख्य फीचर्स और सही वर्कफ्लो की पूरी कार्यप्रणाली</p>
                     </div>
                 </div>
@@ -3303,7 +3302,7 @@ html.dark #classmate-settings-drawer.cm7-drawer{
                     <div class="p-3.5 bg-cyan-50/60 dark:bg-cyan-950/20 rounded-xl border border-cyan-100 dark:border-cyan-800/40"><span class="text-[10px] font-black uppercase text-cyan-600 dark:text-cyan-400">Feature 94</span><h4 class="font-bold text-xs text-slate-900 dark:text-slate-100">Full-Text Link Search Vault</h4><p class="text-[11px] text-slate-600 dark:text-slate-400 mt-1">टाइटल या यूआरएल से कोई भी लिंक तुरंत सर्च करना।</p></div>
                     <div class="p-3.5 bg-cyan-50/60 dark:bg-cyan-950/20 rounded-xl border border-cyan-100 dark:border-cyan-800/40"><span class="text-[10px] font-black uppercase text-cyan-600 dark:text-cyan-400">Feature 95</span><h4 class="font-bold text-xs text-slate-900 dark:text-slate-100">Rich Text Notes Editor</h4><p class="text-[11px] text-slate-600 dark:text-slate-400 mt-1">चैप्टर के अंदर महत्वपूर्ण सूत्रों व नोट्स को लिखना।</p></div>
                     <div class="p-3.5 bg-cyan-50/60 dark:bg-cyan-950/20 rounded-xl border border-cyan-100 dark:border-cyan-800/40"><span class="text-[10px] font-black uppercase text-cyan-600 dark:text-cyan-400">Feature 96</span><h4 class="font-bold text-xs text-slate-900 dark:text-slate-100">Markdown & Bullet Point Support</h4><p class="text-[11px] text-slate-600 dark:text-slate-400 mt-1">सुंदर हेडिंग्स व बुलेट पॉइंट्स में नोट्स बनाना।</p></div>
-                    <div class="p-3.5 bg-cyan-50/60 dark:bg-cyan-950/20 rounded-xl border border-cyan-100 dark:border-cyan-800/40"><span class="text-[10px] font-black uppercase text-cyan-600 dark:text-cyan-400">Feature 97</span><h4 class="font-bold text-xs text-slate-900 dark:text-slate-100">External Web Bookmarklet</h4><p class="text-[11px] text-slate-600 dark:text-slate-400 mt-1">ब्राउज़र से सीधे स्टडी ट्रैकर में लिंक जोड़ना।</p></div>
+                    <div class="p-3.5 bg-cyan-50/60 dark:bg-cyan-950/20 rounded-xl border border-cyan-100 dark:border-cyan-800/40"><span class="text-[10px] font-black uppercase text-cyan-600 dark:text-cyan-400">Feature 97</span><h4 class="font-bold text-xs text-slate-900 dark:text-slate-100">External Web Bookmarklet</h4><p class="text-[11px] text-slate-600 dark:text-slate-400 mt-1">ब्राउज़र से सीधे AI स्टडी ट्रैकर में लिंक जोड़ना।</p></div>
                     <div class="p-3.5 bg-cyan-50/60 dark:bg-cyan-950/20 rounded-xl border border-cyan-100 dark:border-cyan-800/40"><span class="text-[10px] font-black uppercase text-cyan-600 dark:text-cyan-400">Feature 98</span><h4 class="font-bold text-xs text-slate-900 dark:text-slate-100">1-Click Copy & Share Link</h4><p class="text-[11px] text-slate-600 dark:text-slate-400 mt-1">दोस्तों के साथ महत्वपूर्ण लेक्चर शेयर करना।</p></div>
                 </div>
             </div>
@@ -3417,7 +3416,7 @@ html.dark #classmate-settings-drawer.cm7-drawer{
                                     </div>
                                 </div>
 
-                                <!-- Full-Width Edit Profile Button (Study Tracker Native Indigo/Dark Blue) -->
+                                <!-- Full-Width Edit Profile Button (AI Study Tracker Native Indigo/Dark Blue) -->
                                 <button type="button" id="settings-edit-profile-btn" data-settings-panel="edit-profile" onclick="window.openSettingsSubpageV219 && window.openSettingsSubpageV219('edit-profile', 'Edit Profile')" class="w-full py-2.5 px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 dark:bg-indigo-600 dark:hover:bg-indigo-500 text-white font-bold text-sm shadow-sm transition active:scale-[0.99] flex items-center justify-center gap-2 cursor-pointer">
                                     <i data-lucide="pencil" class="w-4 h-4"></i>
                                     <span>Edit Profile</span>
@@ -3597,7 +3596,7 @@ html.dark #classmate-settings-drawer.cm7-drawer{
 
                             <!-- 3. Official Release Version Footer (8 consecutive taps unlocks Dev Mode PIN — kept intact!) -->
                             <div class="px-4 py-3 bg-card-light dark:bg-card-dark rounded-2xl shadow-sm border border-slate-200/70 dark:border-slate-800 flex items-center justify-between text-xs text-slate-500 dark:text-slate-400 select-none">
-                                <span class="font-semibold">Study Tracker Official Release</span>
+                                <span class="font-semibold">AI Study Tracker Official Release</span>
                                 <span id="settings-app-version-text" onclick="window.handleSettingsVersionTap && window.handleSettingsVersionTap()" class="font-mono font-bold text-slate-600 dark:text-slate-300 cursor-pointer px-1.5 py-0.5 rounded">v2.18.0</span>
                             </div>
                         </div>
@@ -3647,7 +3646,7 @@ html.dark #classmate-settings-drawer.cm7-drawer{
                                     <div id="settings-acct-auth-card" class="p-4 sm:p-5 bg-card-light dark:bg-card-dark rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-800 space-y-4">
                                         <div class="flex items-start justify-between gap-3 border-b border-slate-100 dark:border-slate-800 pb-3">
                                             <div class="min-w-0">
-                                                <h3 id="auth-modal-title" class="text-base font-extrabold text-slate-900 dark:text-white">Study Tracker लॉगिन</h3>
+                                                <h3 id="auth-modal-title" class="text-base font-extrabold text-slate-900 dark:text-white">AI Study Tracker लॉगिन</h3>
                                                 <p id="auth-modal-subtitle" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5">मोबाइल और पीसी पर रियल-टाइम क्लाउड सिंक के लिए लॉगिन या नया अकाउंट बनाएं।</p>
                                             </div>
                                             <span class="shrink-0 text-[11px] font-bold px-2.5 py-1 rounded-full bg-emerald-50 dark:bg-emerald-500/10 border border-emerald-200 dark:border-emerald-500/30 text-emerald-700 dark:text-emerald-400 flex items-center gap-1">
@@ -4004,7 +4003,7 @@ html.dark #classmate-settings-drawer.cm7-drawer{
                                             <button type="button" data-lang-choice="en" onclick="window.setAppLanguageV219 && window.setAppLanguageV219('en')" class="settings-lang-choice-btn w-full flex items-center justify-between p-4 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800/50 hover:border-indigo-500 transition cursor-pointer">
                                                 <div class="text-left">
                                                     <div class="font-bold text-sm text-slate-900 dark:text-white">English</div>
-                                                    <div class="text-[11px] text-slate-500 dark:text-slate-400">Use Study Tracker in English</div>
+                                                    <div class="text-[11px] text-slate-500 dark:text-slate-400">Use AI Study Tracker in English</div>
                                                 </div>
                                                 <span class="settings-lang-check hidden w-6 h-6 rounded-full bg-indigo-600 text-white flex items-center justify-center"><i data-lucide="check" class="w-3.5 h-3.5"></i></span>
                                             </button>
@@ -4112,7 +4111,7 @@ html.dark #classmate-settings-drawer.cm7-drawer{
                                             🔠 Global &amp; Per-Widget Text Size (60%–180%) • Bullet Shape (● ■ ◆ ▸) &amp; Size • Free Resize
                                         </div>
                                         <div id="control-panel-widget-browser-hint" class="hidden p-3 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/80 dark:border-amber-800/60 text-xs text-amber-800 dark:text-amber-200 leading-relaxed">
-                                            <strong>Android APK में सीधे खुलता है:</strong> सभी 8 विजेट्स का टेक्स्ट साइज़ (60%–180%), बुलेट शेप (Circle/Square/Diamond/Arrow), बुलेट साइज़ व रीसाइज़ सेटिंग्स इंस्टॉल किए गए <strong>Study Tracker Android APK</strong> के अंदर सीधे खुलती हैं।
+                                            <strong>Android APK में सीधे खुलता है:</strong> सभी 8 विजेट्स का टेक्स्ट साइज़ (60%–180%), बुलेट शेप (Circle/Square/Diamond/Arrow), बुलेट साइज़ व रीसाइज़ सेटिंग्स इंस्टॉल किए गए <strong>AI Study Tracker Android APK</strong> के अंदर सीधे खुलती हैं।
                                         </div>
                                     </div>
                                 </div>
@@ -4287,7 +4286,7 @@ html.dark #classmate-settings-drawer.cm7-drawer{
                                     <div class="p-5 bg-card-light dark:bg-card-dark rounded-2xl shadow-sm border border-slate-200/80 dark:border-slate-800 space-y-4 text-xs sm:text-sm text-slate-700 dark:text-slate-300 leading-relaxed">
                                         <div>
                                             <h3 class="font-extrabold text-base text-slate-900 dark:text-white mb-1.5">Terms of Service</h3>
-                                            <p>Study Tracker एक निःशुल्क, ऑफ़लाइन-सक्षम स्टडी मैनेजमेंट और रूटीन ट्रैकिंग ऐप है। आपके सभी स्टडी प्लान, विषय, एग्जाम और नोट्स आपके व्यक्तिगत उपयोग के लिए हैं।</p>
+                                            <p>AI Study Tracker एक निःशुल्क, ऑफ़लाइन-सक्षम स्टडी मैनेजमेंट और रूटीन ट्रैकिंग ऐप है। आपके सभी स्टडी प्लान, विषय, एग्जाम और नोट्स आपके व्यक्तिगत उपयोग के लिए हैं।</p>
                                         </div>
                                         <div class="pt-3 border-t border-slate-100 dark:border-slate-800">
                                             <h3 class="font-extrabold text-base text-slate-900 dark:text-white mb-1.5">Privacy Policy</h3>
@@ -5473,7 +5472,7 @@ html.dark #classmate-settings-drawer.cm7-drawer{
                 </div>
                 <div class="min-w-0">
                     <h2 class="text-base sm:text-lg font-black text-slate-900 dark:text-white flex items-center gap-2 flex-wrap">
-                        <span>Study Tracker System Diagnostics</span>
+                        <span>AI Study Tracker System Diagnostics</span>
                         <span class="text-[10px] font-extrabold uppercase px-2 py-0.5 rounded-full bg-emerald-100 dark:bg-emerald-500/20 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-500/30">Dev Engine</span>
                     </h2>
                     <p class="text-[11px] text-slate-600 dark:text-slate-300">Architect &amp; Developer: <b>प्रवेज अहमद (Pravej Ahmad)</b></p>
@@ -5559,12 +5558,12 @@ html.dark #classmate-settings-drawer.cm7-drawer{
 
         <!-- Footer -->
         <div class="p-3 sm:p-4 border-t border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-900 flex items-center justify-between text-xs text-slate-600 dark:text-slate-300 shrink-0">
-            <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">Study Tracker Core Diagnostics Engine</span>
+            <span class="text-[11px] font-semibold text-slate-500 dark:text-slate-400">AI Study Tracker Core Diagnostics Engine</span>
             <button id="btn-close-diag-bottom" class="px-4 py-1.5 rounded-lg bg-slate-200 hover:bg-slate-300 dark:bg-slate-800 dark:hover:bg-slate-700 font-bold text-slate-800 dark:text-slate-200 cursor-pointer">बंद करें</button>
         </div>
     </div>
 </div>
-<script src="/app-2.js?v=2.19.0&b=2240"></script>
+<script src="/app-2.js?v=2.19.0&b=2241"></script>
 
     <!-- Global Fixed Floating Overlap MCP Working Banner Stack (Shows across ALL pages on Mobile & PC with 0px layout shift) -->
     <div id="mcp-live-coach-banner-stack" aria-live="polite" aria-atomic="false"></div>
@@ -5717,11 +5716,11 @@ html.dark #classmate-settings-drawer.cm7-drawer{
         });
     </script>
 
-    <script src="/app-3.js?v=2.19.0&b=2240"></script>
+    <script src="/app-3.js?v=2.19.0&b=2241"></script>
 
-    <script src="/app-4.js?v=2.19.0&b=2240"></script>
+    <script src="/app-4.js?v=2.19.0&b=2241"></script>
 
-    <script src="/clock-notify-engine.js?v=2.19.0&b=2240"></script>
+    <script src="/clock-notify-engine.js?v=2.19.0&b=2241"></script>
 
 
 <!-- FLOATING BOTTOM/TOP PWA INSTALL BANNER -->
@@ -5733,7 +5732,7 @@ html.dark #classmate-settings-drawer.cm7-drawer{
         <div class="flex-1 min-w-0">
             <div class="flex items-center justify-between gap-1">
                 <h4 class="font-black text-sm text-white flex items-center gap-1.5">
-                    Install Study Tracker
+                    Install AI Study Tracker
                     <span class="px-2 py-0.5 rounded-full bg-emerald-500/20 text-emerald-300 text-[10px] font-bold border border-emerald-500/30">Native App</span>
                 </h4>
                 <button onclick="window.dismissPwaBanner()" class="text-slate-400 hover:text-white p-1 rounded-lg hover:bg-slate-800 transition-colors cursor-pointer">
@@ -6272,7 +6271,7 @@ html.dark #user-profile-drawer .up6-row-action.up6-danger{ border-color:#5b2226;
             </svg>
         </div>
         <h3 id="st-exit-confirm-title" class="text-base sm:text-lg font-extrabold text-slate-900 dark:text-white leading-snug">ऐप बंद करना चाहते हैं?</h3>
-        <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1.5 leading-relaxed">क्या आप Study Tracker से बाहर निकलना चाहते हैं? आपका सारा डेटा सुरक्षित है।</p>
+        <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-400 mt-1.5 leading-relaxed">क्या आप AI Study Tracker से बाहर निकलना चाहते हैं? आपका सारा डेटा सुरक्षित है।</p>
         <p id="st-exit-confirm-native-hint" class="hidden mt-3 text-[11px] sm:text-xs font-bold text-indigo-700 dark:text-indigo-300 bg-indigo-50 dark:bg-indigo-950/60 border border-indigo-200 dark:border-indigo-800 rounded-xl px-3 py-2 leading-snug"></p>
         <div class="mt-5 grid grid-cols-2 gap-2.5">
             <button type="button" id="st-exit-cancel-btn" onclick="window.closeExitConfirmModalV230 && window.closeExitConfirmModalV230()" class="w-full py-2.5 px-4 rounded-xl bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 font-bold text-xs sm:text-sm transition active:scale-95 cursor-pointer">

@@ -1,5 +1,5 @@
 /**
- * Study Tracker v2.18.47 — Official Clock Tab (Alarms, Reminders, Timer, Stopwatch, Settings), Universal Per-Item Custom Ringtone Engine,
+ * AI Study Tracker v2.18.47 — Official Clock Tab (Alarms, Reminders, Timer, Stopwatch, Settings), Universal Per-Item Custom Ringtone Engine,
  * and Smart Android/Web Notification Center Engine.
  *
  * Modules exposed cleanly on `window`:
@@ -380,8 +380,8 @@
         }
         toast(
             isHindi()
-                ? '📱 फोन की सिस्टम रिंगटोन Study Tracker Android APK में सीधे खुलती है। PC/ब्राउज़र पर "Own MP3" या Built-in टोन चुनें।'
-                : '📱 Phone system ringtones open inside the Study Tracker Android APK. On PC/Web, pick your own MP3 or a built-in tone.',
+                ? '📱 फोन की सिस्टम रिंगटोन AI Study Tracker Android APK में सीधे खुलती है। PC/ब्राउज़र पर "Own MP3" या Built-in टोन चुनें।'
+                : '📱 Phone system ringtones open inside the AI Study Tracker Android APK. On PC/Web, pick your own MP3 or a built-in tone.',
             'info'
         );
     };
@@ -565,7 +565,7 @@
             const subTab = String(opts.subTab || '');
             const itemId = String(opts.itemId || '');
             const tag = String(opts.tag || ('st_pwa_' + tab + '_' + Math.floor(Date.now() / 5000)));
-            const safeTitle = String(title || 'Study Tracker');
+            const safeTitle = String(title || 'AI Study Tracker');
             const safeBody = String(body || '');
 
             // Prefer active Service Worker showNotification so clicking focuses/opens the PC PWA cleanly
@@ -1634,7 +1634,7 @@
             ov.className = 'fixed inset-0 z-[200050] hidden flex-col items-center justify-between p-6 bg-gradient-to-b from-slate-950 via-indigo-950 to-slate-900 text-white';
             ov.innerHTML = `
                 <div class="text-center pt-6 space-y-2">
-                    <div id="st-ring-badge" class="inline-block px-3.5 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/40 text-indigo-200 text-xs font-extrabold uppercase tracking-wider">⏰ Study Tracker Clock</div>
+                    <div id="st-ring-badge" class="inline-block px-3.5 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/40 text-indigo-200 text-xs font-extrabold uppercase tracking-wider">⏰ AI Study Tracker Clock</div>
                     <div id="st-ring-time" class="text-6xl font-black tabular-nums tracking-tight">07:00 AM</div>
                 </div>
                 <div class="w-full max-w-md p-6 rounded-3xl bg-white/10 border border-white/20 text-center space-y-2">
@@ -1694,7 +1694,7 @@
                 <!-- Hero Live Digital Clock -->
                 <div class="p-4 sm:p-6 rounded-2xl bg-gradient-to-br from-slate-900 via-indigo-950 to-slate-900 text-white shadow-lg border border-indigo-500/20 flex flex-col md:flex-row md:items-center md:justify-between gap-4">
                     <div class="space-y-1 min-w-0">
-                        <div class="text-[11px] font-extrabold uppercase tracking-widest text-indigo-300">🕒 Study Tracker Official Clock</div>
+                        <div class="text-[11px] font-extrabold uppercase tracking-widest text-indigo-300">🕒 AI Study Tracker Official Clock</div>
                         <div id="st-clock-live-time" class="text-4xl sm:text-5xl font-black tracking-tight tabular-nums leading-none">--:--:--</div>
                         <div id="st-clock-live-date" class="text-xs sm:text-sm text-indigo-200/90 font-medium"></div>
                     </div>
@@ -1758,7 +1758,7 @@
             const tm = document.getElementById('st-ring-time');
             const tt = document.getElementById('st-ring-title');
             const sub = document.getElementById('st-ring-sub');
-            if (badge) badge.textContent = kind === 'alarm' ? '⏰ Study Tracker Alarm' : '🔔 Study Tracker Reminder';
+            if (badge) badge.textContent = kind === 'alarm' ? '⏰ AI Study Tracker Alarm' : '🔔 AI Study Tracker Reminder';
             if (tm) tm.textContent = formatClockTime(item.time, cd.settings.format24h);
             if (tt) tt.textContent = item.label || item.title || 'Alarm';
             if (sub) sub.textContent = item.notes || toneBadgeLabel(item.tone);
@@ -1768,7 +1768,7 @@
         previewTone(item.tone || ensureClockData().settings.defaultTone, true);
         try {
             if (typeof window.__stSendDesktopNotifV248 === 'function') {
-                const nTitle = kind === 'alarm' ? ('⏰ ' + (item.label || 'Study Tracker Alarm')) : ('🔔 ' + (item.title || item.label || 'Study Tracker Reminder'));
+                const nTitle = kind === 'alarm' ? ('⏰ ' + (item.label || 'AI Study Tracker Alarm')) : ('🔔 ' + (item.title || item.label || 'AI Study Tracker Reminder'));
                 const nBody = (item.notes || formatClockTime(item.time, ensureClockData().settings.format24h));
                 window.__stSendDesktopNotifV248(nTitle, nBody, { tab: 'clock', subTab: kind === 'alarm' ? 'alarms' : 'reminders', itemId: item.id || '', tag: 'st_clock_' + (item.id || Date.now()) });
             }
@@ -2647,7 +2647,7 @@
                 'aiModelSync',
                 `ai_sync_${Math.floor(Date.now() / 60000)}`,
                 '🤖 AI / MCP मॉडल कनेक्ट व सिंक हुआ',
-                String(summaryText || 'आपका Study Tracker डेटा AI मॉडल के साथ सफलतापूर्वक सिंक हो गया है।'),
+                String(summaryText || 'आपका AI Study Tracker डेटा AI मॉडल के साथ सफलतापूर्वक सिंक हो गया है।'),
                 { tab: 'mcp' }
             );
         },
@@ -2678,15 +2678,15 @@
                     renderSmartNotifCenterCard();
                 }).catch(() => {});
             } else {
-                toast('📱 Install Study Tracker Android APK for native notifications.', 'info');
+                toast('📱 Install AI Study Tracker Android APK for native notifications.', 'info');
             }
         },
         sendTest() {
             const ok = deliverSmartNotification(
                 'morningPlan',
                 '',
-                '✅ Study Tracker Smart Notification Test',
-                'बधाई हो! आपके Android और Study Tracker नोटिफिकेशन बिल्कुल सही काम कर रहे हैं।',
+                '✅ AI Study Tracker Smart Notification Test',
+                'बधाई हो! आपके Android और AI Study Tracker नोटिफिकेशन बिल्कुल सही काम कर रहे हैं।',
                 { force: true, tab: 'clock' }
             );
             previewTone(ensureClockData().settings.defaultTone, false);

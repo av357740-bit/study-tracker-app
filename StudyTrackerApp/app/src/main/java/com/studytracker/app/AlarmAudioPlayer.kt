@@ -10,7 +10,7 @@ import android.os.Handler
 import android.os.Looper
 
 /**
- * Dedicated per-item ringtone player for Study Tracker Clock Alarms, Clock Reminders,
+ * Dedicated per-item ringtone player for AI Study Tracker Clock Alarms, Clock Reminders,
  * ClassMate Reminders, and Study Timers.
  *
  * Supports:

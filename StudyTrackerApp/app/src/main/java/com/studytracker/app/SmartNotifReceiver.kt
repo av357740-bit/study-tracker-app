@@ -17,7 +17,7 @@ class SmartNotifReceiver : BroadcastReceiver() {
                     SmartNotificationEngine.sendSmartNotification(
                         app,
                         "morningPlan",
-                        "🔔 Study Tracker Background Test Passed!",
+                        "🔔 AI Study Tracker Background Test Passed!",
                         "बधाई! आपका ऐप बंद होने पर भी Smart Notifications सही काम कर रही हैं।",
                         "clock",
                         "test_${System.currentTimeMillis() / 1000}",

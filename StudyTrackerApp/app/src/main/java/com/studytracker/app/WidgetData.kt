@@ -257,7 +257,7 @@ object WidgetData {
         return "$base/api/user-data/" + URLEncoder.encode(key, "UTF-8")
     }
 
-    /** Fetch the latest data from the Study Tracker server. Returns true on success. */
+    /** Fetch the latest data from the AI Study Tracker server. Returns true on success. */
     fun refresh(ctx: Context, forceFresh: Boolean = false): Boolean {
         val urlStr = endpoint(ctx) ?: return false
         return try {

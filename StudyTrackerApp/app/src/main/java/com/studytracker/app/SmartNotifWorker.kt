@@ -7,7 +7,7 @@ import androidx.work.WorkerParameters
 /**
  * Play-Protect-safe periodic background worker (every 15 min) that refreshes study data,
  * evaluates Smart Notifications, reschedules Clock Alarms & ClassMate reminders, and keeps
- * all 8 Android home-screen widgets up to date even when Study Tracker is completely closed.
+ * all 8 Android home-screen widgets up to date even when AI Study Tracker is completely closed.
  */
 class SmartNotifWorker(
     appContext: Context,

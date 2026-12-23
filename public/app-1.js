@@ -388,7 +388,132 @@ window.__stNotifyAlert = function (message) {
             return;
         }
     } catch (_) { /* fallback below */ }
-    try { console.info('[StudyTracker]', message); } catch (_) { /* ignore */ }
+    try { console.info('[AI Study Tracker]', message); } catch (_) { /* ignore */ }
+};
+
+// Wave 6: Non-blocking, Android-WebView-friendly in-app Confirm & Prompt modals (with real password masking!)
+window.__stConfirmModal = function (message, opts) {
+    opts = opts || {};
+    return new Promise(function (resolve) {
+        try {
+            if (typeof document === 'undefined' || !document.body) return resolve(false);
+            const isDark = document.documentElement.classList.contains('dark');
+            const overlay = document.createElement('div');
+            overlay.setAttribute('role', 'dialog');
+            overlay.setAttribute('aria-modal', 'true');
+            overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483100;background:rgba(2,6,23,.68);display:flex;align-items:center;justify-content:center;padding:16px;';
+            const card = document.createElement('div');
+            card.style.cssText = 'width:100%;max-width:400px;border-radius:18px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.45);font-family:system-ui,-apple-system,sans-serif;' + (isDark ? 'background:#0f172a;color:#f1f5f9;border:1px solid #334155;' : 'background:#ffffff;color:#0f172a;border:1px solid #cbd5e1;');
+            const title = document.createElement('div');
+            title.textContent = opts.title || 'पुष्टि करें (Confirm)';
+            title.style.cssText = 'font-size:15px;font-weight:800;margin-bottom:8px;';
+            const body = document.createElement('div');
+            body.textContent = String(message || '');
+            body.style.cssText = 'font-size:13px;line-height:1.5;white-space:pre-line;margin-bottom:18px;opacity:.92;';
+            const row = document.createElement('div');
+            row.style.cssText = 'display:flex;justify-content:flex-end;gap:10px;';
+            const cancelBtn = document.createElement('button');
+            cancelBtn.type = 'button';
+            cancelBtn.textContent = opts.cancelText || 'रद्द करें';
+            cancelBtn.style.cssText = 'padding:9px 16px;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;' + (isDark ? 'background:#1e293b;color:#e2e8f0;border:1px solid #475569;' : 'background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;');
+            const okBtn = document.createElement('button');
+            okBtn.type = 'button';
+            okBtn.textContent = opts.confirmText || 'हाँ, जारी रखें';
+            okBtn.style.cssText = 'padding:9px 16px;border-radius:10px;font-size:13px;font-weight:800;cursor:pointer;border:none;color:#ffffff;background:' + (opts.danger ? '#dc2626' : '#0284c7') + ';';
+            let done = false;
+            const finish = function (val) {
+                if (done) return;
+                done = true;
+                document.removeEventListener('keydown', onKey);
+                try { overlay.remove(); } catch (_) { /* detached */ }
+                resolve(val);
+            };
+            const onKey = function (e) {
+                if (e.key === 'Escape') finish(false);
+            };
+            document.addEventListener('keydown', onKey);
+            overlay.addEventListener('click', function (e) { if (e.target === overlay) finish(false); });
+            cancelBtn.addEventListener('click', function () { finish(false); });
+            okBtn.addEventListener('click', function () { finish(true); });
+            row.appendChild(cancelBtn);
+            row.appendChild(okBtn);
+            card.appendChild(title);
+            card.appendChild(body);
+            card.appendChild(row);
+            overlay.appendChild(card);
+            document.body.appendChild(overlay);
+            okBtn.focus();
+        } catch (_) {
+            resolve(false);
+        }
+    });
+};
+
+window.__stPromptModal = function (message, opts) {
+    opts = opts || {};
+    return new Promise(function (resolve) {
+        try {
+            if (typeof document === 'undefined' || !document.body) return resolve(null);
+            const isDark = document.documentElement.classList.contains('dark');
+            const overlay = document.createElement('div');
+            overlay.setAttribute('role', 'dialog');
+            overlay.setAttribute('aria-modal', 'true');
+            overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483100;background:rgba(2,6,23,.68);display:flex;align-items:center;justify-content:center;padding:16px;';
+            const card = document.createElement('div');
+            card.style.cssText = 'width:100%;max-width:420px;border-radius:18px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.45);font-family:system-ui,-apple-system,sans-serif;' + (isDark ? 'background:#0f172a;color:#f1f5f9;border:1px solid #334155;' : 'background:#ffffff;color:#0f172a;border:1px solid #cbd5e1;');
+            const title = document.createElement('div');
+            title.textContent = opts.title || 'AI Study Tracker';
+            title.style.cssText = 'font-size:15px;font-weight:800;margin-bottom:8px;';
+            const body = document.createElement('div');
+            body.textContent = String(message || '');
+            body.style.cssText = 'font-size:13px;line-height:1.5;white-space:pre-line;margin-bottom:12px;opacity:.92;';
+            const input = document.createElement('input');
+            input.type = opts.type || 'text';
+            input.value = opts.defaultValue != null ? String(opts.defaultValue) : '';
+            input.placeholder = opts.placeholder || '';
+            input.autocomplete = opts.type === 'password' ? 'current-password' : (opts.type === 'email' ? 'email' : 'off');
+            input.style.cssText = 'width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;font-size:14px;margin-bottom:16px;outline:none;' + (isDark ? 'background:#1e293b;color:#f8fafc;border:1px solid #475569;' : 'background:#f8fafc;color:#0f172a;border:1px solid #94a3b8;');
+            const row = document.createElement('div');
+            row.style.cssText = 'display:flex;justify-content:flex-end;gap:10px;';
+            const cancelBtn = document.createElement('button');
+            cancelBtn.type = 'button';
+            cancelBtn.textContent = opts.cancelText || 'रद्द करें';
+            cancelBtn.style.cssText = 'padding:9px 16px;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;' + (isDark ? 'background:#1e293b;color:#e2e8f0;border:1px solid #475569;' : 'background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;');
+            const okBtn = document.createElement('button');
+            okBtn.type = 'button';
+            okBtn.textContent = opts.confirmText || 'ठीक है';
+            okBtn.style.cssText = 'padding:9px 16px;border-radius:10px;font-size:13px;font-weight:800;cursor:pointer;border:none;color:#ffffff;background:#0284c7;';
+            let done = false;
+            const finish = function (val) {
+                if (done) return;
+                done = true;
+                document.removeEventListener('keydown', onKey);
+                try { overlay.remove(); } catch (_) { /* detached */ }
+                resolve(val);
+            };
+            const onKey = function (e) {
+                if (e.key === 'Escape') finish(null);
+            };
+            input.addEventListener('keydown', function (e) {
+                if (e.key === 'Enter') { e.preventDefault(); finish(input.value); }
+            });
+            document.addEventListener('keydown', onKey);
+            overlay.addEventListener('click', function (e) { if (e.target === overlay) finish(null); });
+            cancelBtn.addEventListener('click', function () { finish(null); });
+            okBtn.addEventListener('click', function () { finish(input.value); });
+            row.appendChild(cancelBtn);
+            row.appendChild(okBtn);
+            card.appendChild(title);
+            card.appendChild(body);
+            card.appendChild(input);
+            card.appendChild(row);
+            overlay.appendChild(card);
+            document.body.appendChild(overlay);
+            input.focus();
+        } catch (_) {
+            resolve(null);
+        }
+    });
 };
 // --- B7: single source of truth for the sync key (no hard-coded user id) ---
 // --- B2: cryptographically-strong sync key (>= 24 chars) + key masking for logs ---
@@ -776,7 +901,7 @@ window.prewarmOfflinePwaCacheV273 = async function () {
     try {
         if (typeof caches === 'undefined' || !caches.open) return false;
         if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
-        const cache = await caches.open('study-tracker-shell-v2.19.0-b2240');
+        const cache = await caches.open('study-tracker-shell-v2.19.0-b2241');
         const coreUrls = [
             '/',
             '/index.html',
@@ -784,12 +909,12 @@ window.prewarmOfflinePwaCacheV273 = async function () {
             '/icon-192.png',
             '/icon-512.png',
             '/apple-touch-icon.png',
-            '/app-1.js?v=2.19.0&b=2240',
-            '/app-2.js?v=2.19.0&b=2240',
-            '/app-3.js?v=2.19.0&b=2240',
-            '/app-4.js?v=2.19.0&b=2240',
-            '/clock-notify-engine.js?v=2.19.0&b=2240',
-            '/firebase-boot.js?v=2.19.0&b=2240'
+            '/app-1.js?v=2.19.0&b=2241',
+            '/app-2.js?v=2.19.0&b=2241',
+            '/app-3.js?v=2.19.0&b=2241',
+            '/app-4.js?v=2.19.0&b=2241',
+            '/clock-notify-engine.js?v=2.19.0&b=2241',
+            '/firebase-boot.js?v=2.19.0&b=2241'
         ];
         await Promise.allSettled(coreUrls.map(function (u) {
             return fetch(u, { cache: 'no-cache' }).then(function (resp) {
@@ -1009,7 +1134,7 @@ if (typeof document !== 'undefined') {
 
 
 // ==============================================================================
-// 🛠️ STUDY TRACKER v2.7.4 — CLIENT SELF-HEALING DAEMON (Section 2),
+// 🛠️ AI STUDY TRACKER v2.7.4 — CLIENT SELF-HEALING DAEMON (Section 2),
 //    COMPLETION PERMANENCE GUARD (W1), & EXPIRED RECRUITMENT AUTO-MOVE (Section 13)
 // ==============================================================================
 window.formatDdMmYyyyClientV274 = function (isoStr) {
@@ -2125,7 +2250,7 @@ window.runSelfHealCheckV274 = function (cloudData, localBeforeCounts, sourceLabe
 
 
 // ==============================================================================
-// ⚡ STUDY TRACKER v2.8.0 — PHASE 1 PERFORMANCE INSTRUMENTATION (PRIORITY 0),
+// ⚡ AI STUDY TRACKER v2.8.0 — PHASE 1 PERFORMANCE INSTRUMENTATION (PRIORITY 0),
 //    SILENT DIFF-BASED BACKGROUND SYNC, 60FPS VIRTUALIZED LIST RECYCLER,
 //    TAB CACHE (STALE-WHILE-REVALIDATE), & <100MS INSTANT LINK LAUNCHER
 // ==============================================================================
@@ -3150,7 +3275,7 @@ window.renderDevPerfReportPanelV280 = async function() {
 
 
 // ==============================================================================
-// 🏛️ STUDY TRACKER v2.9.0 — PHASE 2: DATA ARCHITECTURE, SINGLE-STORE RECRUITMENT
+// 🏛️ AI STUDY TRACKER v2.9.0 — PHASE 2: DATA ARCHITECTURE, SINGLE-STORE RECRUITMENT
 //    VIEWS (SECTION 2), SUB-COLLECTION HYDRATION (SECTION 3), INCREMENTAL DELTA
 //    SYNC (<50KB) & LOCAL-FIRST CACHE (SECTION 4)
 // ==============================================================================
@@ -3911,7 +4036,7 @@ if (typeof document !== 'undefined' && document.addEventListener && !window.__st
         return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
     }
 
-    // Returns 0..13 (exact parity with Study Tracker's 14-day routine cycle):
+    // Returns 0..13 (exact parity with AI Study Tracker's 14-day routine cycle):
     // Week 1 (odd ISO week): 0=Sun..6=Sat | Week 2 (even ISO week): 7=Sun..13=Sat
     function getCycleDayIndex(dateInput) {
         const d = toSafeLocalDate(dateInput);

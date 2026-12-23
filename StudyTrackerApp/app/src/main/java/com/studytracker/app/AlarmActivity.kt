@@ -26,7 +26,7 @@ import androidx.core.content.ContextCompat
 class AlarmActivity : AppCompatActivity() {
 
     private var reminderId: String = ""
-    private var reminderTitle: String = "Study Tracker Alarm"
+    private var reminderTitle: String = "AI Study Tracker Alarm"
     private var reminderTime: String = ""
     private var reminderNotes: String = ""
     private var reminderLevel: Int = 2
@@ -100,7 +100,7 @@ class AlarmActivity : AppCompatActivity() {
         val i: Intent? = intent
         reminderId = i?.getStringExtra(ReminderScheduler.EXTRA_ID).orEmpty()
         reminderTitle = i?.getStringExtra(ReminderScheduler.EXTRA_TITLE).orEmpty()
-            .ifBlank { "Study Tracker Alarm" }
+            .ifBlank { "AI Study Tracker Alarm" }
         reminderTime = i?.getStringExtra(ReminderScheduler.EXTRA_TIME).orEmpty()
         reminderNotes = i?.getStringExtra(ReminderScheduler.EXTRA_NOTES).orEmpty()
         reminderLevel = try {

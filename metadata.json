@@ -1,6 +1,6 @@
 {
-  "name": "Study Tracker",
-  "description": "Digital Study Tracker, Routine Planner & AI Mock PYQ Exam Master with Cloud Sync",
+  "name": "AI Study Tracker",
+  "description": "AI Study Tracker — Routine Planner & AI Mock PYQ Exam Master with Cloud Sync",
   "requestFramePermissions": [],
   "majorCapabilities": [
     "MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"

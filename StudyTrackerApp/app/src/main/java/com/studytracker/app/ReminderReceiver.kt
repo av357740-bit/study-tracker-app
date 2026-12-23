@@ -5,7 +5,7 @@ import android.content.Context
 import android.content.Intent
 
 /**
- * Fires when a Study Tracker Reminder, Official Clock Alarm, or Study Timer goes off.
+ * Fires when a AI Study Tracker Reminder, Official Clock Alarm, or Study Timer goes off.
  *
  * Behavior:
  *  - Official Clock Alarms, Study Timers, and Level-3 alarms -> ring like a real alarm
@@ -24,7 +24,7 @@ class ReminderReceiver : BroadcastReceiver() {
             val id = intent?.getStringExtra(ReminderScheduler.EXTRA_ID).orEmpty()
                 .ifBlank { ReminderScheduler.TEST_ID }
             val title = intent?.getStringExtra(ReminderScheduler.EXTRA_TITLE).orEmpty()
-                .ifBlank { "Study Tracker Reminder" }
+                .ifBlank { "AI Study Tracker Reminder" }
             val time = intent?.getStringExtra(ReminderScheduler.EXTRA_TIME).orEmpty()
             val notes = intent?.getStringExtra(ReminderScheduler.EXTRA_NOTES).orEmpty()
             val level = try {

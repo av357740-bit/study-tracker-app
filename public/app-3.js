@@ -508,7 +508,7 @@
             const generateClientSideFallbackReply = (userMsg) => {
                 const msg = String(userMsg || '').trim().toLowerCase();
                 if (msg.includes('creator') || msg.includes('developer') || msg.includes('बनाया') || msg.includes('डेवलपर') || msg.includes('architect') || msg.includes('who made') || msg.includes('किसने') || msg.includes('परवेज') || msg.includes('pravej')) {
-                    return 'इस Study Tracker ऐप को **परवेज़ अहमद (Pravej Ahmad / Appdesigned@PR_Ahmad)** ने बनाया है। वे एक कॉम्पिटिटिव एग्ज़ाम के छात्र हैं जिन्होंने इसे AI की मदद से अपनी पढ़ाई और करियर (Govt + Private) को अनुशासित तरीके से ट्रैक करने के लिए बनाया है।';
+                    return 'इस AI Study Tracker ऐप को **परवेज़ अहमद (Pravej Ahmad / Appdesigned@PR_Ahmad)** ने बनाया है। वे एक कॉम्पिटिटिव एग्ज़ाम के छात्र हैं जिन्होंने इसे AI की मदद से अपनी पढ़ाई और करियर (Govt + Private) को अनुशासित तरीके से ट्रैक करने के लिए बनाया है।';
                 }
                 if (msg.includes('mcp') || msg.includes('ai model') || msg.includes('कनेक्ट') || msg.includes('connect') || msg.includes('कितने एआई') || msg.includes('कौन-कौन')) {
                     return `🤖 **MCP और जुड़े हुए AI मॉडल्स की जानकारी:**\n\n` +

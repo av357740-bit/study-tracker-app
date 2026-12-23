@@ -131,7 +131,7 @@ object WidgetRenderer {
     private fun noData(ctx: Context, v: RemoteViews, kind: String, appWidgetId: Int = 0): Boolean {
         if (WidgetData.hasData(ctx)) return false
         big(ctx, v, "No data yet", kind, WHITE, appWidgetId)
-        sub(ctx, v, "Open Study Tracker and sign in once", kind)
+        sub(ctx, v, "Open AI Study Tracker and sign in once", kind)
         empty(ctx, v, "No data yet - open the app and sign in once", kind)
         return true
     }

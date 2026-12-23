@@ -742,7 +742,7 @@ class WebAppActivity : AppCompatActivity() {
             val clean = rawText.trim().take(2048)
             if (clean.isEmpty()) return
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
-            cm.setPrimaryClip(ClipData.newPlainText("Study Tracker Link", clean))
+            cm.setPrimaryClip(ClipData.newPlainText("AI Study Tracker Link", clean))
             runOnUiThread {
                 try {
                     Toast.makeText(this@WebAppActivity, "लिंक कॉपी हो गया", Toast.LENGTH_SHORT).show()
@@ -893,7 +893,7 @@ class WebAppActivity : AppCompatActivity() {
                 SmartNotificationEngine.sendSmartNotification(
                     this@WebAppActivity.applicationContext,
                     category.orEmpty().ifBlank { "morningPlan" },
-                    title.orEmpty().ifBlank { "Study Tracker" },
+                    title.orEmpty().ifBlank { "AI Study Tracker" },
                     body.orEmpty(),
                     tab.orEmpty().ifBlank { "home" },
                     bypassLimits = true
@@ -1312,7 +1312,7 @@ class WebAppActivity : AppCompatActivity() {
             padding:12px 24px;font-size:15px}
         </style></head><body><div class="box">
           <h1>You are offline</h1>
-          <p>Study Tracker could not reach the internet. Reconnect and tap Retry.
+          <p>AI Study Tracker could not reach the internet. Reconnect and tap Retry.
              If you have opened the app before, your last saved copy will load from the cache.</p>
           <button onclick="if(window.AndroidReloader){AndroidReloader.retry();}">Retry</button>
         </div></body></html>
