@@ -199,4 +199,25 @@
 - **असली स्वाइप-टू-स्नूज़/डिसमिस अलार्म स्क्रीन (`AlarmActivity.kt` + `activity_alarm.xml` + 6 नए drawables):** रेफ़रेंस PDF (पेज 2, 3, 5, 6) के अनुसार डार्क ग्रेडिएंट, बड़ा `68sp` समय + तारीख़, बीच में एग्ज़ैक्ट अलार्म लेबल, पल्सिंग/ब्लिंकिंग हेलो रिंग वाला गोल बटन — **बाईं ओर स्वाइप = स्नूज़ (`Zzz`)**, **दाईं ओर स्वाइप = बंद (`⏰̸`)**, और Volume/Power साइड बटन से भी तुरंत बंद!
 - **20-मिनट पहले लाइव काउंटडाउन नोटिफिकेशन (`AlarmNotifier.kt`, `ReminderReceiver.kt`, `AlarmActionReceiver.kt`, `SmartNotificationEngine.kt`):** शांत `study_pre_alarm_live` चैनल पर `setUsesChronometer(true).setChronometerCountDown(true)` और `अभी बंद करें` बटन (जो उस एक अलार्म को तुरंत कैंसल करता है)। रिमाइंडर नोटिफिकेशन का टेक्स्ट भी छोटा व सटीक किया गया।
 - **वेब Official Clock UI (`public/clock-notify-engine.js` — टैब ऊपर ही, `World Clock` नहीं!):** टूटे हुए `Next:` पिल को साफ़ centered **`Ring in X hours Y minutes`** बैनर में बदला; Vivo PDF स्टाइल कार्ड (`#5D5F9C` एक्सेंट + गोल `+` FAB + `⋮` सेटिंग्स); रिपीटिंग अलार्म बंद करने पर **PDF पेज 17 शीट (`केवल <Date> के लिए बंद करें` / `सभी दोहराए जाने वाले अलार्म बंद करें`)**; एक बार वाले अलार्म के लिए **`Delete after alarm is turned off`** टॉगल; और Settings में अलग-अलग **`Default Alarm Ringtone`** + **`Default Reminder Tone`** + **Pre-Alarm `20m` टॉगल**!
-- **सत्यापन:** `46/46` Android XML वैध, सभी `11/11` `R.id` व `6/6` drawables सत्यापित, `7/7` JS OK, `tsc --noEmit` (`0`), `npm run build` PASS, `lint-ui` (`0 failed, 1 warning`), `contract-test` (`68/68`), `unit.test` (`16/16`)।
+- **सत्यापन:** `46/46` Android XML वैध, सभी `11/11` `R.id` व `6/6` drawables सत्यापित, `7/7` JS OK, `tsc --noEmit` (`0`), `npm run build` PASS, `lint-ui` (`0 failed, 1 warning`), `contract-test` (`68/68`), `unit.test` (`16/16`)। GitHub Release CI `#51576167478` व `#51576163374` **success ✅** (`AIStudyTracker-Android-v2.19.0.apk`, `1.11 MB`)।
+
+---
+
+## ❌ Mistake #13 (`M-13`) — Wave 2 में `study_tracker_seen_build_v2122` को `staleKeys` में डालकर हर रिफ़्रेश पर "What's New" पॉपअप दोबारा चालू कर देना
+- **दिनांक व समय:** `2026-12-24`
+- **Count:** `1` (`🟡 पीली सूची`)
+- **क्या गलती हुई:** Wave 2 की `localStorage` सफ़ाई में `study_tracker_seen_build_v2122` को बिना पूरे रिपो में `rg` किए `staleKeys` (`public/app-1.js`) में डाल दिया गया, जबकि `public/app-2.js:2643` उसी key से जाँचता था कि यूज़र ने पॉपअप देख लिया या नहीं — इसलिए हर रिफ़्रेश पर What's New पॉपअप बार-बार खुलता था!
+- **रोकथाम नियम:** किसी भी `localStorage` key को `staleKeys`/delete सूची में जोड़ने से पहले पूरे रिपो में `rg` करके पक्का करें कि कहीं भी उसे पढ़ा नहीं जा रहा।
+- **स्थिति:** ✅ `v2.19.2 (b=2245)` में जड़ से ठीक (`staleKeys` से हटाया + `checkAppUpdate` अब एकल `seenVersion === CURRENT_APP_VERSION` देखता है) और लाइव ब्राउज़र रीलोड टेस्ट सत्यापित (`repeatAfterReload: false`)।
+
+### v2.19.2 (`b=2245` — Exact PDF Clock UI + Instant Inline SVG Bottom Nav + Single-Line Splash + Fixed What's New Popup & Contrast)
+- **PDF रेफ़रेंस (`alarm-nltg05.pdf`, 17 पेज) जैसा सटीक Clock UI (`public/clock-notify-engine.js`):**
+  - हल्का लैवेंडर `#F0F1F8` (और डार्क मोड `#0B0E1A`) कार्ड डिज़ाइन, साफ़ सफ़ेद गोल अलार्म/रिमाइंडर कार्ड, `Ring in X hours Y minutes`, होलो-रिंग `#5D5F9C` टॉगल, बीच में गोल `+` बटन, `⋮` (Edit/Settings) मेन्यू।
+  - `Stopwatch` स्प्लिट-कलर `00:00.00`, `Timer` (`Running` + `Frequently used timers` + `Add`), `Edit Alarm` (`✕ | Edit Alarm | ✓`, चौड़ा `max-w-[280px]` `#st-alarm-time` ताकि `AM` व आइकन न चिपकें), और `Dismiss once / repeated` बॉटम शीट।
+  - **सभी 5 टैब ऊपर ही रखे गए (`World Clock` नहीं!)** — `360px` मोबाइल पर `...` कटना बंद करने के लिए कॉम्पैक्ट मोबाइल लेबल (`Alarms`, `Remind`, `Timer`, `Watch`, `Settings` / हिंदी `अलार्म`, `रिमाइंडर`, `टाइमर`, `स्टॉपवॉच`, `सेटिंग`)!
+  - लाइव हीरो क्लॉक की रुकी हुई सेकंड्स वाली गलती ठीक (`st-clock-hero-time` → `st-clock-live-time`) और `Mon–Sat` / `Weekdays` संक्षिप्त रिपीट बैज (`public/app-1.js` + `public/clock-notify-engine.js`)।
+- **रिफ़्रेश पर खाली बॉटम नेव आइकन फ़िक्स (`index.html`):** `#mobile-bottom-nav` के सभी 10 आइकन को CDN `lucide.min.js` पर निर्भर रखने की बजाय सीधे इनलाइन `<svg>` कर दिया — 0ms में तुरंत साफ़ दिखते हैं!
+- **What's New पॉपअप दोबारा न आना + सफ़ेद-पर-सफ़ेद कॉन्ट्रास्ट फ़िक्स (`public/app-1.js`, `public/app-2.js`, `index.html`):** `.modal-backdrop > div` के `!important` सफ़ेद बैकग्राउंड ने लाइट मोड में पॉपअप का गहरा नीला ग्रेडिएंट ढँक दिया था — उच्च-विशिष्टता `!important` नियम जोड़कर लाइट व डार्क दोनों मोड में सफ़ेद हेडिंग व स्पष्ट बुलेट्स पक्के किए।
+- **इंट्रो स्प्लैश `AI Study Tracker` सिंगल-लाइन फ़िक्स (`index.html`):** `.splash-title` को `font-size: clamp(1.45rem, 6.8vw, 2.5rem); line-height: 1.15; white-space: nowrap; max-width: 94vw;` किया ताकि `320px–360px` मोबाइल पर भी नाम 1 ही सीधी लाइन में रहे।
+- **कैश बस्ट व सत्यापन:** `b=2244 → b=2245` (`0` पुराने टैग); `node --check` PASS, `npm run build` (`Vite 1.10s`, `esbuild 238ms`, CSS `33.47 kB gzip`), `lint-ui` (`0 failed, 1 warning`), `contract-test` (`68/68`), `unit.test` (`16/16`), तथा `360×800` लाइव ब्राउज़र QA (`final_step_54.png`) में **0** टैब ट्रंकेशन, **0** क्षैतिज ओवरफ़्लो, **0** कंसोल एरर, `सुबह पांच बजे, Mon–Sat` साफ़ रेंडर, और सभी बॉटम SVG आइकन तुरंत लोड! (कोई Android Kotlin/XML बदलाव नहीं, इसलिए `v2.19.1` ही नवीनतम साइन्ड APK रिलीज़ है।)
+

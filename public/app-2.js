@@ -55,11 +55,11 @@ document.addEventListener('DOMContentLoaded', () => {
             if (typeof caches !== 'undefined' && caches.keys) {
                 caches.keys().then(keys => {
                     keys.forEach(k => {
-                        if (k !== 'study-tracker-shell-v2.19.0-b2244') caches.delete(k).catch(() => {});
+                        if (k !== 'study-tracker-shell-v2.19.0-b2245') caches.delete(k).catch(() => {});
                     });
                 }).catch(() => {});
             }
-            const swUrl = '/sw.js?v=2.19.0&b=2244';
+            const swUrl = '/sw.js?v=2.19.0&b=2245';
             const reloadOnceForFreshAppV242 = (targetVer) => {
                 try {
                     const key = 'st_auto_reloaded_ver_v242';
@@ -2640,11 +2640,10 @@ let allCharts = {};
             // Check dedicated browser seen-version key so a server-side appVersion bump (e.g. 2.12.0)
             // always shows the What's New popup once per browser!
             const seenVersion = readSeenAppVersion();
-            const seenBuildV2122 = isLocalStorageUsable() ? localStorage.getItem('study_tracker_seen_build_v2122') : '1';
             try {
                 if (data && data.settings) data.settings.appVersion = CURRENT_APP_VERSION;
             } catch (_) { /* ignore */ }
-            const alreadySeenCurrent = (seenVersion === CURRENT_APP_VERSION && seenBuildV2122 === '1');
+            const alreadySeenCurrent = (seenVersion === CURRENT_APP_VERSION);
 
             if (!alreadySeenCurrent) {
                 if (isLocalStorageUsable()) {

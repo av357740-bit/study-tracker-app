@@ -259,10 +259,10 @@ var escapeHtml = window.escapeHtml;
 <!-- SortableJS, html2canvas, jsPDF, and Marked.js are lazy-loaded on demand via window.__stLoadScriptOnce() -->
 
 <!-- Global Polyfills & Safety Guards (Ensures zero ReferenceErrors across all browsers, test runners & contexts) -->
-<script src="/app-1.js?v=2.19.0&b=2244"></script>
+<script src="/app-1.js?v=2.19.0&b=2245"></script>
 
 <!-- Firebase Modular SDK for Persistent Cloud Firestore & Auth (Async module so gstatic network never delays first paint!) -->
-<script type="module" async src="/firebase-boot.js?v=2.19.0&b=2244"></script>
+<script type="module" async src="/firebase-boot.js?v=2.19.0&b=2245"></script>
 
 <!-- Google Fonts (Non-blocking async load with instant fallback) -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1185,7 +1185,7 @@ var escapeHtml = window.escapeHtml;
             font-weight: bold;
         }
 
-        .mobile-nav-btn i { width: 18px; height: 18px; margin-bottom: 2px; flex-shrink: 0; }
+        .mobile-nav-btn i, .mobile-nav-btn svg { width: 19px; height: 19px; margin-bottom: 2px; flex-shrink: 0; display: block; }
         .mobile-nav-btn span { font-size: 9px; font-weight: 600; line-height: 1.1; white-space: nowrap; }
     }
     
@@ -1232,12 +1232,12 @@ var escapeHtml = window.escapeHtml;
         border-color: rgba(34, 211, 238, 0.4) !important;
     }
     
-    /* Update popup styling */
+    /* Update popup styling — higher specificity + !important beats .modal-backdrop > div white card */
     #update-popup-modal .update-modal-content {
-        background: linear-gradient(145deg, #1e3a8a, #312e81);
-        color: #e0e7ff;
-        border: 1px solid #4f46e5;
-        box-shadow: 0 12px 32px rgba(79, 70, 229, 0.32);
+        background: linear-gradient(145deg, #1e3a8a, #312e81) !important;
+        color: #e0e7ff !important;
+        border: 1px solid #4f46e5 !important;
+        box-shadow: 0 12px 32px rgba(79, 70, 229, 0.35) !important;
         position: relative;
         max-height: 85vh;
         overflow-y: auto !important;
@@ -1245,10 +1245,23 @@ var escapeHtml = window.escapeHtml;
         animation: gentleFadePopup 0.2s ease-out forwards;
     }
     .dark #update-popup-modal .update-modal-content {
-         background: linear-gradient(145deg, #0f172a, #111827);
-         color: #dbeafe;
-         border: 1px solid #5b21b6;
-         box-shadow: 0 12px 32px rgba(15, 23, 42, 0.65);
+        background: linear-gradient(145deg, #0f172a, #1e1b4b) !important;
+        color: #dbeafe !important;
+        border: 1px solid #5b21b6 !important;
+        box-shadow: 0 12px 32px rgba(15, 23, 42, 0.72) !important;
+    }
+    #update-popup-modal #update-popup-header h2,
+    .dark #update-popup-modal #update-popup-header h2 {
+        color: #ffffff !important;
+    }
+    #update-popup-modal #close-update-popup-modal,
+    .dark #update-popup-modal #close-update-popup-modal {
+        background: rgba(255, 255, 255, 0.14) !important;
+        color: #e0e7ff !important;
+    }
+    #update-popup-modal #close-update-popup-modal:hover {
+        background: #ef4444 !important;
+        color: #ffffff !important;
     }
     #update-popup-modal .update-note-item {
         opacity: 0;
@@ -1663,13 +1676,17 @@ var escapeHtml = window.escapeHtml;
 
     .splash-title {
         font-family: 'Poppins', sans-serif;
-        font-size: 2.5rem;
+        font-size: clamp(1.45rem, 6.8vw, 2.5rem);
+        line-height: 1.15;
         font-weight: 900;
         background: linear-gradient(to right, #0ea5e9, #8b5cf6);
         -webkit-background-clip: text;
         -webkit-text-fill-color: transparent;
         margin-bottom: 5px;
-        letter-spacing: -1px;
+        letter-spacing: -0.5px;
+        white-space: nowrap;
+        max-width: 94vw;
+        text-align: center;
     }
 
     .splash-subtitle {
@@ -1872,11 +1889,10 @@ var escapeHtml = window.escapeHtml;
         <div class="relative my-2 p-3 sm:p-4 rounded-3xl bg-indigo-50 dark:bg-indigo-500/20 border border-indigo-200 dark:border-indigo-500/30 shadow-2xl backdrop-blur-md flex items-center justify-center">
             <img src="/icon-192.png" onerror="this.onerror=null; this.src='/favicon.png';" alt="AI Study Tracker Icon" class="w-20 h-20 sm:w-24 sm:h-24 rounded-2xl shadow-xl object-cover drop-shadow-[0_0_20px_rgba(14,165,233,0.5)] border border-sky-400/30 transition-transform duration-300 hover:scale-105">
         </div>
-        <h1 class="splash-title text-3xl sm:text-4xl font-black tracking-tight text-transparent bg-clip-text bg-gradient-to-r from-sky-600 via-indigo-600 to-indigo-700 dark:from-cyan-400 dark:via-sky-400 dark:to-indigo-400 mt-2">AI Study Tracker</h1>
+        <h1 class="splash-title font-black whitespace-nowrap mt-2">AI Study Tracker</h1>
         <p class="splash-subtitle text-xs sm:text-sm font-semibold text-slate-600 dark:text-slate-300 uppercase tracking-[0.2em] mt-3">Architected by Pravej Ahmad</p>
     </div>
 </div>
-</canvas>
 
 <div class="flex h-screen bg-transparent">
     <aside id="sidebar" class="flex flex-col w-64 bg-card-light dark:bg-card-dark relative">
@@ -4428,16 +4444,16 @@ html.dark #classmate-settings-drawer.cm7-drawer{
 
 <nav id="mobile-bottom-nav">
     <div id="mobile-nav-scroller">
-        <button data-page="home" class="mobile-nav-btn active"><i data-lucide="home"></i><span>Home</span></button>
-        <button data-page="subjects" class="mobile-nav-btn"><i data-lucide="book-open"></i><span>Subs</span></button>
-        <button data-page="classmate" class="mobile-nav-btn"><i data-lucide="bell-ring"></i><span>Study Alerts</span></button>
-        <button data-page="clock" class="mobile-nav-btn"><i data-lucide="clock"></i><span>Clock</span></button>
-        <button data-page="exams" class="mobile-nav-btn"><i data-lucide="briefcase"></i><span>Career</span></button>
-        <button data-page="calendar" class="mobile-nav-btn"><i data-lucide="calendar"></i><span>Cal</span></button>
-        <button data-page="url" class="mobile-nav-btn"><i data-lucide="globe"></i><span>URL</span></button>
-        <button data-page="notices" class="mobile-nav-btn"><i data-lucide="sticky-note"></i><span>Notes</span></button>
-        <button data-page="settings" class="mobile-nav-btn"><i data-lucide="settings"></i><span>Set</span></button>
-        <button data-page="mcp" id="mcp-connect-mobile-btn" class="mobile-nav-btn text-sky-600 dark:text-sky-400 font-bold"><i data-lucide="bot" class="text-sky-500"></i><span>AI/MCP</span></button>
+        <button data-page="home" class="mobile-nav-btn active"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8"/><path d="M3 10a2 2 0 0 1 .709-1.528l7-5.999a2 2 0 0 1 2.582 0l7 5.999A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></svg><span>Home</span></button>
+        <button data-page="subjects" class="mobile-nav-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 7v14"/><path d="M3 18a1 1 0 0 1-1-1V4a1 1 0 0 1 1-1h5a4 4 0 0 1 4 4 4 4 0 0 1 4-4h5a1 1 0 0 1 1 1v13a1 1 0 0 1-1 1h-6a3 3 0 0 0-3 3 3 3 0 0 0-3-3z"/></svg><span>Subs</span></button>
+        <button data-page="classmate" class="mobile-nav-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/><path d="M4 2C2.8 3.7 2 5.7 2 8"/><path d="M22 8c0-2.3-.8-4.3-2-6"/></svg><span>Study Alerts</span></button>
+        <button data-page="clock" class="mobile-nav-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><polyline points="12 6 12 12 16 14"/></svg><span>Clock</span></button>
+        <button data-page="exams" class="mobile-nav-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 20V4a2 2 0 0 0-2-2h-4a2 2 0 0 0-2 2v16"/><rect width="20" height="14" x="2" y="6" rx="2"/></svg><span>Career</span></button>
+        <button data-page="calendar" class="mobile-nav-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4"/><path d="M16 2v4"/><rect width="18" height="18" x="3" y="4" rx="2"/><path d="M3 10h18"/></svg><span>Cal</span></button>
+        <button data-page="url" class="mobile-nav-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="10"/><path d="M12 2a14.5 14.5 0 0 0 0 20 14.5 14.5 0 0 0 0-20"/><path d="M2 12h20"/></svg><span>URL</span></button>
+        <button data-page="notices" class="mobile-nav-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M16 3H5a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V8Z"/><path d="M15 3v4a2 2 0 0 0 2 2h4"/></svg><span>Notes</span></button>
+        <button data-page="settings" class="mobile-nav-btn"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.22 2h-.44a2 2 0 0 0-2 2v.18a2 2 0 0 1-1 1.73l-.43.25a2 2 0 0 1-2 0l-.15-.08a2 2 0 0 0-2.73.73l-.22.38a2 2 0 0 0 .73 2.73l.15.1a2 2 0 0 1 1 1.72v.51a2 2 0 0 1-1 1.74l-.15.09a2 2 0 0 0-.73 2.73l.22.38a2 2 0 0 0 2.73.73l.15-.08a2 2 0 0 1 2 0l.43.25a2 2 0 0 1 1 1.73V20a2 2 0 0 0 2 2h.44a2 2 0 0 0 2-2v-.18a2 2 0 0 1 1-1.73l.43-.25a2 2 0 0 1 2 0l.15.08a2 2 0 0 0 2.73-.73l.22-.39a2 2 0 0 0-.73-2.73l-.15-.08a2 2 0 0 1-1-1.74v-.5a2 2 0 0 1 1-1.74l.15-.09a2 2 0 0 0 .73-2.73l-.22-.38a2 2 0 0 0-2.73-.73l-.15.08a2 2 0 0 1-2 0l-.43-.25a2 2 0 0 1-1-1.73V4a2 2 0 0 0-2-2z"/><circle cx="12" cy="12" r="3"/></svg><span>Set</span></button>
+        <button data-page="mcp" id="mcp-connect-mobile-btn" class="mobile-nav-btn text-sky-600 dark:text-sky-400 font-bold"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" class="text-sky-500" aria-hidden="true"><path d="M12 8V4H8"/><rect width="16" height="12" x="4" y="8" rx="2"/><path d="M2 14h2"/><path d="M20 14h2"/><path d="M15 13v2"/><path d="M9 13v2"/></svg><span>AI/MCP</span></button>
     </div>
 </nav>
 <div id="mobile-bottom-nav-filler" aria-hidden="true"></div>
@@ -5563,7 +5579,7 @@ html.dark #classmate-settings-drawer.cm7-drawer{
         </div>
     </div>
 </div>
-<script src="/app-2.js?v=2.19.0&b=2244"></script>
+<script src="/app-2.js?v=2.19.0&b=2245"></script>
 
     <!-- Global Fixed Floating Overlap MCP Working Banner Stack (Shows across ALL pages on Mobile & PC with 0px layout shift) -->
     <div id="mcp-live-coach-banner-stack" aria-live="polite" aria-atomic="false"></div>
@@ -5716,11 +5732,11 @@ html.dark #classmate-settings-drawer.cm7-drawer{
         });
     </script>
 
-    <script src="/app-3.js?v=2.19.0&b=2244"></script>
+    <script src="/app-3.js?v=2.19.0&b=2245"></script>
 
-    <script src="/app-4.js?v=2.19.0&b=2244"></script>
+    <script src="/app-4.js?v=2.19.0&b=2245"></script>
 
-    <script src="/clock-notify-engine.js?v=2.19.0&b=2244"></script>
+    <script src="/clock-notify-engine.js?v=2.19.0&b=2245"></script>
 
 
 <!-- FLOATING BOTTOM/TOP PWA INSTALL BANNER -->
@@ -6280,6 +6296,12 @@ html.dark #user-profile-drawer .up6-row-action.up6-danger{ border-color:#5b2226;
             <button type="button" id="st-exit-ok-btn" onclick="window.confirmExitAppV230 && window.confirmExitAppV230()" class="w-full py-2.5 px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs sm:text-sm shadow-md shadow-rose-500/25 transition active:scale-95 cursor-pointer">
                 Exit
             </button>
+        </div>
+    </div>
+</div>
+
+</body>
+</html>          </button>
         </div>
     </div>
 </div>

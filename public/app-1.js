@@ -275,7 +275,6 @@ if (!window.lucide) {
         migrateIfMissing('study_tracker_user_auth', 'study_tracker_auth_user');
         const staleKeys = [
             'study_tracker_dev_custom_pin',
-            'study_tracker_seen_build_v2122',
             'st_subject_toggles_healed_v2122',
             'st_subject_toggles_healed_v215'
         ];
@@ -913,7 +912,7 @@ window.prewarmOfflinePwaCacheV273 = async function () {
     try {
         if (typeof caches === 'undefined' || !caches.open) return false;
         if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
-        const cache = await caches.open('study-tracker-shell-v2.19.0-b2244');
+        const cache = await caches.open('study-tracker-shell-v2.19.0-b2245');
         const coreUrls = [
             '/',
             '/index.html',
@@ -921,12 +920,12 @@ window.prewarmOfflinePwaCacheV273 = async function () {
             '/icon-192.png',
             '/icon-512.png',
             '/apple-touch-icon.png',
-            '/app-1.js?v=2.19.0&b=2244',
-            '/app-2.js?v=2.19.0&b=2244',
-            '/app-3.js?v=2.19.0&b=2244',
-            '/app-4.js?v=2.19.0&b=2244',
-            '/clock-notify-engine.js?v=2.19.0&b=2244',
-            '/firebase-boot.js?v=2.19.0&b=2244'
+            '/app-1.js?v=2.19.0&b=2245',
+            '/app-2.js?v=2.19.0&b=2245',
+            '/app-3.js?v=2.19.0&b=2245',
+            '/app-4.js?v=2.19.0&b=2245',
+            '/clock-notify-engine.js?v=2.19.0&b=2245',
+            '/firebase-boot.js?v=2.19.0&b=2245'
         ];
         await Promise.allSettled(coreUrls.map(function (u) {
             return fetch(u, { cache: 'no-cache' }).then(function (resp) {
@@ -4098,6 +4097,8 @@ if (typeof document !== 'undefined' && document.addEventListener && !window.__st
         }
         const wDays = sanitizeWeeklyDays(item.repeatDays || item.days || item.customDays);
         if (wDays.length === 0 || wDays.length === 7) return isHi ? 'रोज़ाना' : 'Daily';
+        if (wDays.length === 5 && [1, 2, 3, 4, 5].every(x => wDays.includes(x))) return isHi ? 'सोम–शुक्र' : 'Weekdays';
+        if (wDays.length === 6 && !wDays.includes(0)) return isHi ? 'सोम–शनि' : 'Mon–Sat';
         return wDays.map(d => labels[d]).join(', ');
     }
 
