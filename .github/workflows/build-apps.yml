@@ -76,27 +76,44 @@ jobs:
           if [ -n "$APKSIGNER" ] && [ -x "$APKSIGNER" ]; then
             "$APKSIGNER" verify --verbose "$APK_FILE"
           fi
-          cp "$APK_FILE" "release-artifacts/AIStudyTracker-Android-v2.19.0.apk"
+          cp "$APK_FILE" "release-artifacts/AIStudyTracker-Latest.apk"
           ls -lh release-artifacts/
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4
         with:
           name: AIStudyTracker-Android-APK
-          path: release-artifacts/AIStudyTracker-Android-v2.19.0.apk
+          path: release-artifacts/AIStudyTracker-Latest.apk
           retention-days: 30
   publish-github-release:
-    name: Publish GitHub Release (on v* tags)
+    name: Publish Direct APK to GitHub Releases (No ZIP)
     needs: [build-android-apk]
-    if: startsWith(github.ref, 'refs/tags/v')
+    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || github.event_name == 'workflow_dispatch'
     runs-on: ubuntu-latest
     steps:
-      - name: Download all built artifacts
+      - name: Download built APK
         uses: actions/download-artifact@v4
         with:
+          name: AIStudyTracker-Android-APK
           path: all-downloads
-      - name: Create GitHub Release with Android APK
+      - name: Publish Direct APK Release (on v* tags)
+        if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
         with:
-          files: |
-            all-downloads/**/*.apk
+          make_latest: "true"
+          files: all-downloads/AIStudyTracker-Latest.apk
           generate_release_notes: true
+      - name: Update Permanent Latest Direct APK Release (on main/manual)
+        if: "!startsWith(github.ref, 'refs/tags/v')"
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: latest-apk
+          name: "AI Study Tracker — Latest Direct APK"
+          body: |
+            सीधा **1-क्लिक `.apk` डाउनलोड** (बिना `.zip` निकाले, बिना पुराना ऐप डिलीट किए Update होता है):
+            - नीचे **Assets → `AIStudyTracker-Latest.apk`** पर क्लिक करें।
+            - Commit: `${{ github.sha }}`
+            - Permanent Keystore से साइन किया गया (इन-प्लेस अपडेट सुरक्षित)।
+          make_latest: "true"
+          files: all-downloads/AIStudyTracker-Latest.apk
+          target_commitish: ${{ github.sha }}
+
