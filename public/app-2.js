@@ -40,7 +40,7 @@ window.guideToControlPanelToggle = window.guideToControlPanelToggle || function(
         }
         const container = el?.closest('.flex') || el?.closest('label') || el?.parentElement;
         if (container) {
-            try { container.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            try { container.scrollIntoView({ behavior: 'smooth', block: 'center' }); } catch (_) {}
         }
     }, 150);
 };
@@ -55,11 +55,11 @@ document.addEventListener('DOMContentLoaded', () => {
             if (typeof caches !== 'undefined' && caches.keys) {
                 caches.keys().then(keys => {
                     keys.forEach(k => {
-                        if (k !== 'study-tracker-shell-v2.19.0-b2246') caches.delete(k).catch(() => {});
+                        if (k !== 'study-tracker-shell-v2.19.1-b2238') caches.delete(k).catch(() => {});
                     });
                 }).catch(() => {});
             }
-            const swUrl = '/sw.js?v=2.19.0&b=2246';
+            const swUrl = '/sw.js?v=2.19.1&b=2238';
             const reloadOnceForFreshAppV242 = (targetVer) => {
                 try {
                     const key = 'st_auto_reloaded_ver_v242';
@@ -67,7 +67,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     if (sessionStorage.getItem(key) === mark) return;
                     sessionStorage.setItem(key, mark);
                     window.location.reload();
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                } catch (_) {}
             };
             const registerSwSafelyV220 = async (attempt) => {
                 try {
@@ -95,7 +95,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             }
                             reloadOnceForFreshAppV242(serverVer);
                         }
-                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                    } catch (_) {}
                 } catch (_) {
                     // Gracefully swallow transient SW registration/network errors without polluting error telemetry
                 }
@@ -161,30 +161,756 @@ document.addEventListener('DOMContentLoaded', () => {
         "current-affairs": ["1. National Affairs & Govt Schemes","2. International Summits & Treaties","3. Economy, Banking & GDP Updates","4. Sports Tournaments & Winners","5. Awards, Honors & Person in News","6. Science, Defence & Space Tech","7. Books, Authors & Important Days","8. State Initiatives & Indices Rankings"]
     };
 
-    const CURRENT_APP_VERSION = (typeof window !== 'undefined' && window.ST_APP_VERSION) ? String(window.ST_APP_VERSION) : "2.19.0";
+    const CURRENT_APP_VERSION = (typeof window !== 'undefined' && window.ST_APP_VERSION) ? String(window.ST_APP_VERSION) : "2.19.1";
     if (typeof window !== 'undefined') window.CURRENT_APP_VERSION = CURRENT_APP_VERSION; // Also compatible with legacy changelog check: const CURRENT_APP_VERSION_LEGACY = "20.9.1 (v2.9.1)"; // v3.0.0: Exam Full-Screen Reader Mode, Instant Day/Count Stability, Unified AI/MCP Hub, 238 Links Auto-Recovery, SMTP/Firebase Email Multi-Tier & 12 Backend Stability Guards
     // DPT feature completely removed in Fix Prompt #8
     const REVISION_EXCLUDED_SUBJECTS =['static-gk', 'संविधान-articles', 'maths-formulas'];
     
     // Updates Logic (Auto-limits to 10 in UI with realistic past dates)
-    // Full changelog lazy-loaded from /data/changelog.json on Updates page (keeps initial app-2.js ~107 KB lighter!)
-    let updateNotes = {"2.19.0":{"date":"2026-12-14","popupLines":["अल्ट्रा-फास्ट Hot/Cold Delta क्लाउड सिंक (90% तक कम राइट्स), 7-दिन + 14-दिन रूटीन साइकिल डे पिकर, और Official Clock के सभी 5 टैब + MCP टूल्स व Repeating Delete विकल्प जोड़े गए।","Study Alerts & Class Schedules मास्टर ऑन/ऑफ टॉगल, सख्त Govt बनाम Private करियर सेपरेशन, Home Fill Form दो-टैब (Govt/Private), Fresh Open सर्च रीसेट और अपग्रेडेड Android विजेट्स व APK बिल्ड।"],"popupLinesEn":["Ultra-fast Hot/Cold Delta cloud sync (>90% fewer Firestore writes), universal 7-Day + 14-Day Routine Cycle day picker, full 5-tab Official Clock MCP suite, and Skip-Once vs Delete-Permanently dialog.","Renamed Study Alerts & Class Schedules with top master toggle, strict Govt vs Private career separation, 2-tab Fill Form (Govt/Private), fresh-launch search reset, and upgraded Android widgets & slim Play-Protect APK."],"features":[{"title":"Hot/Cold Delta क्लाउड सिंक + SSE रियल-टाइम + 1-राउंडट्रिप ऑटो-रिकवरी ⚡🔄","note":"PC PWA और Android APK के बीच बदलाव अब 90% से ज़्यादा कम Firestore राइट-यूनिट में सिंक होते हैं, ईमेल लॉगिन पर डेटा एक ही राउंडट्रिप में रिस्टोर होता है और स्क्रॉल/सेव बिल्कुल लैग-फ्री व ऑफलाइन-रेडी है।"},{"title":"7-दिन वीकली + 14-दिन रूटीन साइकिल डे पिकर (Web + Clock + Android + AI) 📆🔁","note":"Other Tasks, Official Clock Alarms, Reminders और Study Alerts जोड़ते/एडिट करते समय अब आप 7-दिन (Sun–Sat) या 14-दिन (Week 1 व Week 2) रूटीन साइकिल चुन सकते हैं — जो PC, Android विजेट व AI टूल्स सब जगह समान काम करता है।"},{"title":"Official Clock 5-टैब ओवरहॉल + Repeating Delete + Stopwatch नोट्स सेव ⏰⏱️","note":"दोहराए जाने वाले अलार्म/रिमाइंडर हटाने पर अब 'केवल अगला स्किप करें' या 'हमेशा के लिए हटाएँ' विकल्प मिलता है, Stopwatch लैप्स को कॉपी या Study Notes में सेव कर सकते हैं और AI को सभी 5 Clock MCP टूल्स का पूरा कंट्रोल मिला।"},{"title":"Study Alerts & Class Schedules मास्टर टॉगल + सख्त Govt/Private सेपरेशन 🛡️🏛️🏢","note":"AI ClassMate का नाम बदलकर Study Alerts & Class Schedules किया गया और ऊपर मास्टर ऑन/ऑफ स्विच जोड़ा गया; Career में Govt और Private जॉब्स सख्ती से अलग रहेंगे (AI फर्स्ट-स्टेप ऑटो-फिक्स + 45→0 बैज ग्लिच फिक्स), Fill Form टैब में केवल Selected भर्तियाँ Govt/Private टैब में दिखेंगी।"},{"title":"Fresh Open रीसेट + अपग्रेडेड Android विजेट्स व स्लिम APK बिल्ड 📱✨","note":"ऐप बंद कर दोबारा खोलने पर सभी सर्च बॉक्स अपने-आप साफ़ होंगे व डिफ़ॉल्ट व्यू खुलेगा; Android Selected Recruitment विजेट में Govt और Private अलग सेक्शन दिखेंगे, टिक किए टास्क तुरंत सेव होंगे और Play Protect के लिए APK को स्लिम व क्लीन किया गया।"}]}};
-    let __fullChangelogLoaded = false;
-    let __fullChangelogPromise = null;
-    const ensureFullChangelogLoaded = () => {
-        if (__fullChangelogLoaded) return Promise.resolve(updateNotes);
-        if (__fullChangelogPromise) return __fullChangelogPromise;
-        __fullChangelogPromise = fetch("/data/changelog.json?v=" + encodeURIComponent(CURRENT_APP_VERSION), { cache: "default" })
-            .then(r => r && r.ok ? r.json() : null)
-            .then(full => {
-                if (full && typeof full === "object") {
-                    updateNotes = Object.assign({}, updateNotes, full);
-                    __fullChangelogLoaded = true;
-                }
-                return updateNotes;
-            })
-            .catch(() => updateNotes);
-        return __fullChangelogPromise;
+    const updateNotes = {
+        "2.19.1": {
+            date: "2026-12-24",
+            popupLines: [
+                "आधिकारिक क्लॉक का पूरा नया OneUI रूप (कॉम्पैक्ट घड़ी, व्हील टाइम पिकर, स्वाइप लॉक-स्क्रीन अलार्म और 20-मिनट शांत काउंटडाउन) + रिमाइंडर ग्लोबल व कस्टम टोन।",
+                "करियर पेज पर स्क्रॉल-कोलैप्स हेडर, दोनों स्थिर पट्टियाँ, फुल-स्क्रीन सॉर्ट, सही टैब-वार Govt/Private गिनती और What's New पॉपअप सिर्फ एक बार।"
+            ],
+            popupLinesEn: [
+                "Official Clock OneUI redesign (compact hero, wheel time picker, swipe lock-screen alarm, silent 20-min pre-alarm countdown) plus global & per-reminder tones.",
+                "Career scroll-collapse header with dual sticky bars, full-screen sort dropdown, tab-scoped Govt/Private counts, single-line splash, and once-per-update What's New."
+            ],
+            features: [
+                { "title": "Official Clock संपूर्ण रीडिज़ाइन + 20-मिनट शांत प्री-अलार्म ⏰✨", "note": "कॉम्पैक्ट डिजिटल घड़ी कार्ड और साफ Next अलार्म लाइन, 3-डॉट मेन्यू, व्हील टाइम पिकर, 14-दिन साइकिल, 'Only dismiss once' पॉपअप, 'Delete after turning off', Snooze आवृत्ति/अंतराल, और अलार्म से 20 मिनट पहले शांत काउंटडाउन नोटिफिकेशन।" },
+                { "title": "लॉक-स्क्रीन स्वाइप अलार्म + रिमाइंडर ग्लोबल/कस्टम टोन 🔕➡️", "note": "Android अलार्म रिंगिंग स्क्रीन अब डार्क पल्सिंग गोले के साथ बाएँ स्वाइप = Snooze (Zzz) और दाएँ स्वाइप = Dismiss सपोर्ट करती है। रिमाइंडर में Once मोड, Settings में ग्लोबल डिफ़ॉल्ट टोन और प्रति-रिमाइंडर अलग टोन सुविधा।" },
+                { "title": "Career स्क्रॉल-कोलैप्स + फुल-स्क्रीन सॉर्ट + सही टैब गिनती 🏛️🏢", "note": "स्क्रॉल करते ही ऊपरी हेडर छुपेगा पर Govt/Private और Search/Sort/Fullscreen दोनों स्थिर रहेंगे। फुल-स्क्रीन मोड में नया Sort ड्रॉपडाउन जोड़ा गया, सेक्टर गिनती अब सक्रिय टैब के अनुसार दिखेगी, और AI Updates All पैनल सुरक्षित व भरोसेमंद किया गया।" },
+                { "title": "सिंगल-लाइन स्प्लैश + तेज़ रीफ़्रेश + एक बार What's New 🚀", "note": "इंट्रो पर 'AI Study Tracker' अब सभी मोबाइल पर एक ही लाइन में दिखेगा, What's New पॉपअप हर रीफ़्रेश पर दोबारा नहीं खुलेगा, और PC PWA ↔ Android APK ↔ AI MCP सिंक और तेज़ किया गया।" }
+            ]
+        },
+        "2.19.0": {
+            date: "2026-12-14",
+            popupLines: [
+                "अल्ट्रा-फास्ट Hot/Cold Delta क्लाउड सिंक (90% तक कम राइट्स), 7-दिन + 14-दिन रूटीन साइकिल डे पिकर, और Official Clock के सभी 5 टैब + MCP टूल्स व Repeating Delete विकल्प जोड़े गए।",
+                "Study Alerts & Class Schedules मास्टर ऑन/ऑफ टॉगल, सख्त Govt बनाम Private करियर सेपरेशन, Home Fill Form दो-टैब (Govt/Private), Fresh Open सर्च रीसेट और अपग्रेडेड Android विजेट्स व APK बिल्ड।"
+            ],
+            popupLinesEn: [
+                "Ultra-fast Hot/Cold Delta cloud sync (>90% fewer Firestore writes), universal 7-Day + 14-Day Routine Cycle day picker, full 5-tab Official Clock MCP suite, and Skip-Once vs Delete-Permanently dialog.",
+                "Renamed Study Alerts & Class Schedules with top master toggle, strict Govt vs Private career separation, 2-tab Fill Form (Govt/Private), fresh-launch search reset, and upgraded Android widgets & slim Play-Protect APK."
+            ],
+            features: [
+                { "title": "Hot/Cold Delta क्लाउड सिंक + SSE रियल-टाइम + 1-राउंडट्रिप ऑटो-रिकवरी ⚡🔄", "note": "PC PWA और Android APK के बीच बदलाव अब 90% से ज़्यादा कम Firestore राइट-यूनिट में सिंक होते हैं, ईमेल लॉगिन पर डेटा एक ही राउंडट्रिप में रिस्टोर होता है और स्क्रॉल/सेव बिल्कुल लैग-फ्री व ऑफलाइन-रेडी है।" },
+                { "title": "7-दिन वीकली + 14-दिन रूटीन साइकिल डे पिकर (Web + Clock + Android + AI) 📆🔁", "note": "Other Tasks, Official Clock Alarms, Reminders और Study Alerts जोड़ते/एडिट करते समय अब आप 7-दिन (Sun–Sat) या 14-दिन (Week 1 व Week 2) रूटीन साइकिल चुन सकते हैं — जो PC, Android विजेट व AI टूल्स सब जगह समान काम करता है।" },
+                { "title": "Official Clock 5-टैब ओवरहॉल + Repeating Delete + Stopwatch नोट्स सेव ⏰⏱️", "note": "दोहराए जाने वाले अलार्म/रिमाइंडर हटाने पर अब 'केवल अगला स्किप करें' या 'हमेशा के लिए हटाएँ' विकल्प मिलता है, Stopwatch लैप्स को कॉपी या Study Notes में सेव कर सकते हैं और AI को सभी 5 Clock MCP टूल्स का पूरा कंट्रोल मिला।" },
+                { "title": "Study Alerts & Class Schedules मास्टर टॉगल + सख्त Govt/Private सेपरेशन 🛡️🏛️🏢", "note": "AI ClassMate का नाम बदलकर Study Alerts & Class Schedules किया गया और ऊपर मास्टर ऑन/ऑफ स्विच जोड़ा गया; Career में Govt और Private जॉब्स सख्ती से अलग रहेंगे (AI फर्स्ट-स्टेप ऑटो-फिक्स + 45→0 बैज ग्लिच फिक्स), Fill Form टैब में केवल Selected भर्तियाँ Govt/Private टैब में दिखेंगी।" },
+                { "title": "Fresh Open रीसेट + अपग्रेडेड Android विजेट्स व स्लिम APK बिल्ड 📱✨", "note": "ऐप बंद कर दोबारा खोलने पर सभी सर्च बॉक्स अपने-आप साफ़ होंगे व डिफ़ॉल्ट व्यू खुलेगा; Android Selected Recruitment विजेट में Govt और Private अलग सेक्शन दिखेंगे, टिक किए टास्क तुरंत सेव होंगे और Play Protect के लिए APK को स्लिम व क्लीन किया गया।" }
+            ]
+        },
+        "2.18.48": {
+            date: "2026-12-13",
+            popupLines: [
+                "PC PWA ↔ Android APK रियल-टाइम सिंक, ईमेल लॉगिन डेटा रिस्टोर और डेस्कटॉप ब्राउज़र नोटिफिकेशन पूरी तरह फिक्स व तेज़ किए गए।",
+                "AI मॉडल्स के लिए Official Clock (Alarms, Reminders, Timers) + AI ClassMate फुल MCP टूल्स, Date-Range Exam Countdown, Selected Recruitment विजेट और Android बंद-ऐप अलर्ट फिक्स किए गए।"
+            ],
+            popupLinesEn: [
+                "Fixed PC PWA <-> Android APK live two-way sync, email login data restore, and desktop browser notifications with click-to-open deep linking.",
+                "Added full Clock & AI ClassMate MCP tools for AI models, Exam Date-Range Countdown, Selected Recruitment home widget, anti-vanish widget rendering, and Android closed-app notifications."
+            ],
+            features: [
+                { "title": "PC PWA ↔ Android APK इंस्टैंट लाइव सिंक + डेस्कटॉप नोटिफिकेशन 🔄💻📱", "note": "ईमेल लॉगिन पर पूरा डेटा तुरंत रिस्टोर होता है, ?fresh=1 लॉगिन पर लाइव Cloud डेटा आता है, SSE ऑटो-रीकनेक्ट + 5-सेकंड डेल्टा सिंक से Personal Notes, Clock, ClassMate और Tasks तुरंत लाइव अपडेट रहते हैं और PC PWA पर क्लिकेबल डेस्कटॉप नोटिफिकेशन मिलते हैं।" },
+                { "title": "Official Clock + AI ClassMate फुल MCP टूल्स (View/Add/Edit/Toggle/Delete) ⏰🤖", "note": "कनेक्टेड AI मॉडल्स अब सीधे Study Tracker के Alarms, Reminders, Timers और AI ClassMate रिमाइंडर्स देख, जोड़, एडिट, ऑन/ऑफ और डिलीट कर सकते हैं, get_all_study_data में भी पूरा Clock/ClassMate डेटा शामिल है, और बंद-ऐप Android पर भी AI टाइमर्स/अलार्म बजते हैं।" },
+                { "title": "Exam Date-Range Countdown + Selected Recruitment विजेट 🎯📅", "note": "यदि परीक्षा की तारीख़ रेंज में हो (जैसे 23–29 May) और आपने अपनी पक्की तारीख़ न डाली हो, तो Dashboard, Upcoming, Sort, History व विजेट में काउंटडाउन प्रारंभ तिथि से चलेगा व रेंज लेबल दिखेगा; Android होम विजेट अब केवल Selected Recruitment दिखाएगा और टैप करने पर सीधे Selected टैब खुलेगा।" },
+                { "title": "Android विजेट बुलेट ड्रॉएबल्स, एंटी-वैनिश, बंद-ऐप अलर्ट व What's New डेवलपर क्रेडिट 🛡️🔔", "note": "सभी 6 कस्टम बुलेट आकार (Square/Diamond/Arrow) ड्रॉएबल्स जोड़े गए, Android होम-स्क्रीन विजेट्स गायब नहीं होंगे, टिक किए टास्क तुरंत हरे दिखेंगे, बंद-ऐप नोटिफिकेशन वर्कर चालू हुआ, AI ClassMate साइडबार मल्टी-सेलेक्ट ग्लिच हटाया गया और What's New पॉप-अप में छोटे अक्षरों में डेवलपर (Pravej Ahmad) का नाम जोड़ा गया।" }
+            ]
+        },
+        "2.18.44": {
+            date: "2026-12-11",
+            popupLines: [
+                "Exams अब Career हब बन गया है — अलग-अलग Government Jobs और Private Jobs सेक्शन, Private MCP टूल्स व शेड्यूल्ड प्रॉम्प्ट्स के साथ।",
+                "Analytics, Report, Backup और Install अब Settings में मर्ज हो गए हैं, साथ ही Ask AI v2 लाइव स्ट्रीमिंग व रात 12:00 बजे Today's Plan ऑटो-रीसेट फिक्स किया गया।"
+            ],
+            popupLinesEn: [
+                "Exams is now Career Hub with strictly separated Government Jobs and Private Jobs sections, dedicated Private MCP tools & daily automation prompts.",
+                "Merged Analytics, Study Report, Import/Export & Install into Settings, upgraded Ask AI (Yenchat v2) with live SSE streaming & 4 modes, and fixed 12:00 AM Today's Plan reset."
+            ],
+            features: [
+                { "title": "Career हब: Government + Private Jobs दो अलग ट्रैक 🏛️🏢", "note": "Career पेज पर अब 2-Way सेक्टर स्विचर के साथ Government और Private जॉब्स के सभी 8 टैब (Upcoming, Selected, Rejected, All, Applied, Upcoming, In Process, History) पूरी तरह अलग व सुरक्षित रहेंगे।" },
+                { "title": "Settings हब कंसोलिडेशन + Home AI Automation कार्ड ⚙️🤖", "note": "Analytics, Study Report, Import & Export और Install App अब Settings के अंदर साफ़ सब-पेजों में उपलब्ध हैं, और Home पेज पर AI Automation शॉर्टकट जोड़ा गया।" },
+                { "title": "Ask AI (Yenchat v2) लाइव स्ट्रीमिंग + 4 मोड ⚡🧠💼🌐", "note": "Gemini 4 Hydrogen आधारित तेज़ लाइव स्ट्रीमिंग, 4 वन-टैप मोड (Quick, Tutor, Career, Web), स्टार्टर चिप्स, Clear Chat और Copy Reply बटन जोड़े गए।" },
+                { "title": "रात 12:00 बजे Today's Plan ऑटो-रीसेट फिक्स 🕛✅", "note": "दिन बदलते ही रात 12:00 बजे Today's Completed लिस्ट स्वतः साफ़ होगी और कल का प्लान Yesterday's History में सुरक्षित रहेगा।" }
+            ]
+        },
+        "2.18.43": {
+            date: "2026-12-10",
+            popupLines: [
+                "Selected भर्ती लिस्ट में अब Upcoming Recruitment जैसा पूरा विवरण (Start/End Date, Advt No, Qualification, Selection Process, Fee, Syllabus, Posts, Notes व AI Updates) दिखेगा।",
+                "जुड़े हुए AI मॉडल्स के लिए समर्पित Selected व Rejected MCP टूल्स जोड़े गए (Rejected लिस्ट 4-फ़ील्ड कॉम्पैक्ट बनी रहेगी)।"
+            ],
+            popupLinesEn: [
+                "Selected Recruitment cards now display full Upcoming Recruitment details (Start/End Date, Advt No, Qualification, Selection Process, Fee, Syllabus, Posts, Notes & AI Updates).",
+                "Added dedicated MCP tools for AI models to read and manage Selected & Rejected lists (Rejected remains 4-field compact)."
+            ],
+            features: [
+                { "title": "Selected लिस्ट में पूर्ण Upcoming Recruitment कार्ड विवरण ✅📋", "note": "Selected टैब के प्रत्येक कार्ड पर अब प्रारंभ/अंतिम तिथि, विज्ञापन संख्या, शैक्षणिक योग्यता, सिलेक्शन प्रोसेस, आवेदन शुल्क, सिलेबस, कुल पद, संभावित परीक्षा, बैटरी प्रोग्रेस, पूरा नोट्स, Share, Edit व लाइव AI Updates दिखेंगे।" },
+                { "title": "Selected व Rejected के लिए समर्पित MCP AI टूल्स 🤖🔄", "note": "सभी जुड़े हुए AI मॉडल्स (Claude, ChatGPT, Grok, Vibe, Sarvam) अब get_selected_rejected_recruitments और manage_selected_rejected_recruitments टूल्स से Selected व Rejected सूचियाँ सीधे पढ़, जोड़, एडिट व मैनेज कर सकेंगे।" }
+            ]
+        },
+        "2.18.42": {
+            date: "2026-12-06",
+            popupLines: [
+                "Exams साइडबार में Selected व Rejected भर्ती लिस्ट जोड़ी गई — Upcoming Recruitment कार्ड पर छोटे Select/Reject आइकन बटन व कन्फर्मेशन पॉपअप।",
+                "अंतिम तिथि निकलते ही Selected व Rejected प्रविष्टियाँ स्वतः स्थायी डिलीट होंगी और AI Rejected भर्तियों को दोबारा कभी ऐड नहीं कर पाएगा।"
+            ],
+            popupLinesEn: [
+                "Added Selected & Rejected recruitment tabs in Exams sidebar with compact card icons and confirmation popup.",
+                "Entries auto-delete permanently after their Last Date expires, and AI models are blocked from re-adding Rejected recruitments."
+            ],
+            features: [
+                { "title": "Upcoming Recruitment कार्ड पर Select / Reject आइकन व नई लिस्ट ✅🚫", "note": "हर अपकमिंग रिक्रूटमेंट कार्ड पर दो कॉम्पैक्ट आइकन बटन जोड़े गए हैं — क्लिक करने पर कन्फर्मेशन पॉपअप आएगा और हाँ करने पर भर्ती तुरंत Upcoming Recruitment से हटकर Selected या Rejected लिस्ट में चली जाएगी।" },
+                { "title": "क्लीन 4-फील्ड Rejected व्यू, Auto-Expiry डिलीट और AI लॉक 🛡️⏳", "note": "Rejected लिस्ट में केवल आधिकारिक नाम, विज्ञापन संख्या, प्रारंभ तिथि व अंतिम तिथि दिखेगी। अंतिम तिथि बीतने पर Selected व Rejected दोनों सूचियों से रिकॉर्ड स्वतः स्थायी डिलीट हो जाएंगे, और किसी भी AI को Rejected भर्ती दोबारा जोड़ने से सर्वर पर ही रोका जाएगा।" }
+            ]
+        },
+        "2.18.41": {
+            date: "2026-12-06",
+            popupLines: [
+                "क्रॉस-प्रोवाइडर Bearer Key लॉक, 90% कम Firestore कोटा खपत, और Android मोबाइल मेन्यू बार ज़ीरो-बफ़रिंग स्क्रॉल।",
+                "डैशबोर्ड पर असली स्टूडेंट नाम, कैलेंडर/बैनर पर क्लिक से 4-लाइन स्पेशल डे विवरण, और 30-दिन संतुलित पॉपअप शेड्यूल।"
+            ],
+            popupLinesEn: [
+                "Strict per-provider Bearer Key lock, 90% lower Firestore quota usage, and zero-buffering Android mobile menu scroll.",
+                "Fixed real student name on Dashboard, clickable 4-line Special Day details modal, and 30-day balanced startup banners."
+            ],
+            features: [
+                { "title": "स्ट्रिक्ट प्रोवाइडर Bearer Key लॉक व अनिवार्य AI रूल्स 🔐🤖", "note": "अब एक AI की Bearer API Key दूसरे AI में स्वीकार नहीं होगी (401 लॉक), और हर कनेक्टेड AI को काम से पहले AI Instructions व सभी Job Aggregator URLs लाइव चेक करना अनिवार्य है।" },
+                { "title": "90% कम Firebase कोटा + ज़ीरो-बफ़रिंग मेन्यू + 4-लाइन कैलेंडर ⚡📅", "note": "Firestore डुप्लीकेट राइट्स बंद किए गए, Android WebView मेन्यू बार स्मूथ हुआ, कैलेंडर/डैशबोर्ड स्पेशल डे क्लिक पर 4-पॉइंट विवरण मिलेगा, और स्टार्टअप बैनर पूरे महीने संतुलित दिखेंगे।" }
+            ]
+        },
+        "2.18.40": {
+            date: "2026-12-06",
+            popupLines: [
+                "OAuth पॉपअप में Bearer API Key लॉगिन जोड़ा गया, प्रीसेट क्लिक पर फालतू एंट्री बंद, और Working AI हमेशा टॉप पर।",
+                "ऐप मिनिमाइज़ करके लौटने पर एग्जाम पेज पर जंप होने की समस्या और रिवोक्ड आइटम्स लिस्ट से पूरी तरह ठीक किए गए।"
+            ],
+            popupLinesEn: [
+                "Added Bearer API Key login inside OAuth consent popup, deferred preset list entry until authorized, and pinned Working AI to top.",
+                "Fixed app resume jumping to the Exam page and removed terminated items from the active Connected List."
+            ],
+            features: [
+                { "title": "OAuth पॉपअप में Bearer API Key ऑथेंटिकेशन 🔑✅", "note": "अब किसी भी AI मॉडल को जोड़ते समय खुलने वाले OAuth पेज में Email/Password के साथ Study Tracker की Bearer API Key डालकर सीधे तुरंत ऑथराइज़ कर सकते हैं।" },
+                { "title": "क्लीन MCP Connected List व Exam जंप फिक्स 🚀🛡️", "note": "अब केवल वास्तव में ऑथराइज़/कनेक्ट हुए AI ही Connected List में दिखेंगे (रिवोक्ड/टर्मिनेटेड नहीं), वर्किंग मॉडल सबसे ऊपर आएगा, और ऐप मिनिमाइज़ कर लौटने पर आप उसी पेज पर रहेंगे।" }
+            ]
+        },
+        "2.18.39": {
+            date: "2026-12-06",
+            popupLines: [
+                "Sarvam AI Custom MCP 'Blocked by security review' फिक्स — साफ MCP मेटाडेटा व सुरक्षित टूल स्कोप।",
+                "लगातार 30 दिन निष्क्रिय रहने वाले किसी भी AI मॉडल का ऑटो-परमानेंट टर्मिनेशन (कभी वापस कनेक्ट नहीं होगा)।"
+            ],
+            popupLinesEn: [
+                "Fixed Sarvam AI Custom MCP 'Blocked by security review' with clean MCP metadata & scoped tools.",
+                "Added 30-day continuous inactivity auto-permanent termination for idle AI connections."
+            ],
+            features: [
+                { "title": "Sarvam AI Custom MCP सिक्योरिटी-रिव्यू फिक्स 🛡️✅", "note": "MCP initialize निर्देशों और टूल विवरणों से सभी सिक्योरिटी-स्कैनर ट्रिगर व इंटरनल टूल्स हटाकर साफ, मानक MCP मेटाडेटा लागू किया गया ताकि Sarvam AI व सभी क्लाइंट बिना ब्लॉक हुए तुरंत कनेक्ट हों।" },
+                { "title": "30-दिन निष्क्रिय AI ऑटो-परमानेंट टर्मिनेशन 🔒⏳", "note": "कोई भी कनेक्टेड AI मॉडल लगातार 30 दिन तक इस्तेमाल न होने पर स्वतः हमेशा के लिए Terminate (401 लॉक) हो जाएगा और दोबारा कभी कनेक्ट नहीं हो पाएगा। हर सक्रिय कनेक्शन के साथ शेष दिन भी दिखेंगे।" }
+            ]
+        },
+        "2.18.38": {
+            date: "2026-12-06",
+            popupLines: [
+                "Day Counter स्थायी लॉक, 90% Firestore कोटा शील्ड व Sarvam/AI स्थायी Bearer Key कनेक्शन।",
+                "अप्लाइड एग्जाम स्टेज अपडेट के लिए 10-सेकंड स्लिम टॉप बैनर व राइट-एज साइडबार डॉक जोड़ा गया।"
+            ],
+            popupLinesEn: [
+                "Permanent Day Counter lock, 90% Firestore Quota Shield & instant per-AI Bearer Key connections.",
+                "Added 10-second slim Exam Stage Advancement top banner with Right-Edge Sidebar Dock."
+            ],
+            features: [
+                { "title": "स्थायी Day Counter लॉक + 90% Firestore कोटा शील्ड 🔒🛡️", "note": "MCP कनेक्ट होने या क्लाउड सिंक के बाद Day Counter कभी अपने-आप Day 1 नहीं होगा। साथ ही GZIP कम्प्रेशन और 8-सेकंड राइट-बैचिंग से फ्री कोटा खपत ~90% कम हो गई है।" },
+                { "title": "तुरंत Sarvam AI व सभी AI के लिए स्थायी Bearer Key कनेक्शन 🔑⚡", "note": "AI/MCP पेज से भ्रमित करने वाला User Sync ID कार्ड हटाया गया और Sarvam AI (Custom MCP + Custom API), ChatGPT, Claude, Vibe व Grok के लिए 1-टैप Copy Key व स्थायी कॉम्पैक्ट कनेक्शन लिस्ट जोड़ी गई।" },
+                { "title": "Applied Exam स्टेज अपडेट स्लिम 10s टॉप बैनर + साइडबार डॉक 🎯📌", "note": "जब भी कोई AI मॉडल आपके अप्लाइड एग्जाम की स्टेज (Admit Card, PET/PST, CBT आदि) आगे बढ़ाएगा, ऐप खुलते ही ऊपर 10 सेकंड का स्लिम बैनर दिखेगा और फिर राइट साइडबार डॉक में सेव होकर 1-टैप में सीधे एग्जाम कार्ड तक ले जाएगा।" }
+            ]
+        },
+        "2.18.37": {
+            date: "2026-12-04",
+            popupLines: [
+                "Railway Routine अब 12-24 घंटे व क्लाउड सिंक के बाद भी स्थायी रहेगा (Foundation लीक फिक्स)।",
+                "Subject पेज से Postpone/Complete सीधे Today's Task से सिंक व अगले दिन Postponed चैप्टर नोट हाइलाइट के साथ पहले दिखेगा।"
+            ],
+            popupLinesEn: [
+                "Railway Routine now stays permanently locked across days & cloud sync (zero Foundation task leak).",
+                "Subject page Postpone/Complete syncs live with Today's Plan & resumes Postponed chapters first with highlighted notes."
+            ],
+            features: [
+                { "title": "स्थायी Railway Routine लॉक (जीरो Foundation लीक) 🚆🔒", "note": "क्लाउड मर्ज, मिडनाइट कैरी-ओवर और बूट टाइमस्टैम्प फिक्स के बाद Railway Routine चुनने पर 12-24 घंटे या अगले दिन भी केवल Railway Routine के ही विषय दिखेंगे।" },
+                { "title": "Subject पेज ↔ Today's Plan स्मार्ट सिंक (Postpone / Complete) ✅⏸️", "note": "Subject पेज से किसी भी चैप्टर को Completed या Postpone करने पर आज के उस विषय का पुराना पेंडिंग टास्क तुरंत हटकर Done/Completed में चला जाएगा और Postpone करते समय 'कहाँ तक पढ़ा' नोट लिखने का स्पष्ट प्रॉम्प्ट दिखेगा।" },
+                { "title": "अगले दिन Postponed चैप्टर को पहली प्राथमिकता + हाइलाइट नोट बॉक्स 📌✨", "note": "अगली बार जब वह विषय रूटीन में आएगा, तो पहले आपका Postponed चैप्टर दिखेगा और उसके ठीक नीचे हाइलाइट बॉक्स में आपका लिखा नोट (यहाँ तक पढ़ा जा चुका है) साफ दिखाई देगा।" }
+            ]
+        },
+        "2.18.36": {
+            date: "2026-12-04",
+            popupLines: [
+                "English भाषा स्थायी लॉक, सेम-ईमेल मोबाइल-पीसी सिंक व जीरो अनरजिस्टर्ड बग फिक्स।",
+                "इंस्टेंट रिफ्रेश (जीरो स्केलेटन देरी), बिना दोहे का नया AI Coach व 30% छोटा Chapter पॉपअप।"
+            ],
+            popupLinesEn: [
+                "Permanent English language lock, same-email Mobile/PC sync & zero false unregistered-email bug.",
+                "Instant refresh (zero skeleton delay), refreshed AI Coach (no Doha) & 30% compact Chapter popup."
+            ],
+            features: [
+                { "title": "स्थायी English/Hindi भाषा लॉक (ज़ीरो ऑटो-रीसेट) 🌐🔒", "note": "रिमोट क्लाउड सैनिटाइज़ेशन, onSnapshot और सभी सिंक पथों में explicit भाषा लॉक जोड़ा गया है ताकि चुनी गई English भाषा कभी अपने-आप Hindi न हो।" },
+                { "title": "टियर-5 अकाउंट रिकवरी व सेम-ईमेल मल्टी-डिवाइस सिंक 🔐📱💻", "note": "लॉगिन, पासवर्ड रीसेट और डुप्लिकेट साइनअप गार्ड अब सीधे Firestore के स्थायी खाते से वेरिफाई होते हैं—कभी गलत 'ईमेल पंजीकृत नहीं है' नहीं आएगा और Mobile व PC पर हमेशा ताज़ा डेटा लोड होगा।" },
+                { "title": "इंस्टेंट रिफ्रेश (ज़ीरो स्केलेटन डिले) व कॉम्पैक्ट Chapter पॉपअप ⚡📐", "note": "सभी बाहरी CDN व Firebase स्क्रिप्ट नॉन-ब्लॉकिंग async किए गए और SW कैश ऑप्टिमाइज़ हुआ, साथ ही Chapter पॉपअप बिना स्क्रोल के 30% छोटा और AI Coach बिना दोहे के लाइव MCP/Sarvam AI अपडेट्स के साथ तैयार है।" }
+            ]
+        },
+        "2.18.35": {
+            date: "2026-12-03",
+            popupLines: [
+                "English भाषा स्थायी रूप से लॉक (कभी अपने-आप Hindi नहीं होगी) व 1-ईमेल = 1-स्थायी खाता शील्ड मजबूत।",
+                "कोल्ड-स्टार्ट और कोटा-लिमिट स्थिति में भी अकाउंट लॉगिन व लोकल डेटा ड्यूरेबल WAL बैकअप से 100% सुरक्षित।"
+            ],
+            features: [
+                { "title": "स्थायी भाषा लॉक (English ↔ हिंदी ज़ीरो ऑटो-रीसेट) 🌐🔒", "note": "डिफ़ॉल्ट इनिशियलाइज़र, सैनिटाइज़ेशन, ऑन-स्नैपशॉट, और सभी क्लाउड पुल में भाषा टाइमस्टैम्प और लाइव UI ट्रांसलेशन सिंक किए गए हैं ताकि चुनी हुई English भाषा रीलोड, टैब स्विच या सिंक के बाद भी कभी Hindi में न पलटे।" },
+                { "title": "डिस्क WAL + पर-ईमेल मिरर + डुप्लिकेट साइन-अप ब्लॉकर 🔐🛡️", "note": "कोल्ड-स्टार्ट और Firestore कोटा सीमा (429) के दौरान भी आपका डेटा व ईमेल रजिस्ट्रेशन डिस्क बैकअप और मिरर में सुरक्षित रहता है—न तो गलत 'ईमेल पंजीकृत नहीं है' एरर आएगा, न ही एक ही ईमेल पर डुप्लिकेट खाता बनेगा और न ही ऑटो-लॉगआउट होगा।" },
+                { "title": "स्मार्ट कोटा-सेफ़ सिंक (85%+ कम अनावश्यक रीड्स) ⚡📉", "note": "टैब स्विच, पिंग और ऑटो-सिंक में अनावश्यक `?fresh=1` रीड्स बंद कर 60-सेकंड थ्रॉटल और 429 कूलडाउन शील्ड जोड़ी गई है।" }
+            ]
+        },
+        "2.18.34": {
+            date: "2026-12-03",
+            popupLines: [
+                "English भाषा अब अपने-आप Hindi नहीं होगी — भाषा का चुनाव सभी सिंक व रीलोड में स्थायी रूप से लॉक रहेगा।",
+                "अकाउंट लॉगिन व 1-ईमेल = 1-स्थायी खाता शील्ड: कोल्ड-स्टार्ट या कोटा पर भी 'अनरजिस्टर्ड' बग, डुप्लिकेट अकाउंट व ऑटो-लॉगआउट खत्म।"
+            ],
+            features: [
+                { "title": "स्थायी भाषा लॉक (English ↔ हिंदी ऑटो-रीसेट फिक्स) 🌐🔒", "note": "क्लाउड सिंक व सर्वर मर्ज में सामान्य डेटा अपडेट टाइमस्टैम्प से भाषा ओवरराइट होने की बग जड़ से ठीक कर दी गई है। अब आप जब भी English या हिंदी चुनेंगे, वह अलग भाषा-टाइमस्टैम्प के साथ लोकल व क्लाउड दोनों जगह स्थायी रूप से लॉक रहेगी और कभी अपने-आप नहीं बदलेगी।" },
+                { "title": "ज़ीरो-लॉस अकाउंट सुरक्षा व 1-ईमेल = 1-स्थायी खाता शील्ड 🔐🛡️", "note": "Firebase Auth स्थायी मिरर के साथ अब सर्वर रीस्टार्ट या Firestore डेली कोटा (429) की स्थिति में भी कभी 'यह ईमेल पंजीकृत नहीं है' एरर नहीं आएगा, एक ही ईमेल पर दोबारा साइन-अप व डुप्लिकेट अकाउंट पूरी तरह ब्लॉक रहेंगे, और मोबाइल व PC दोनों पर मैनुअल लॉगआउट तक सेशन स्थायी रहेगा।" },
+                { "title": "Firestore डेली रीड कोटा शील्ड (80%+ कम रीड्स) ⚡📉", "note": "अनावश्यक बार-बार होने वाले बैकग्राउंड Firestore रीड्स को स्मार्ट कैशिंग और 429 कूलडाउन से नियंत्रित किया गया है ताकि मुफ़्त टियर पर ऐप बिना रुकावट तेज़ व स्मूथ चले।" }
+            ]
+        },
+        "2.18.33": {
+            date: "2026-12-03",
+            popupLines: [
+                "रिफ्रेश पर स्केलेटन/आउटलाइन देरी खत्म (तुरंत लोड + ऑफ़लाइन तेज़) और चैप्टर पॉपअप 30% छोटा व बिना स्क्रॉल।",
+                "AI Coach से कबीर दोहा हटाकर लाइव MCP व नए फ़ीचर्स जोड़े गए, और अपडेट पॉपअप अब सिर्फ़ 2 सटीक लाइनों में।"
+            ],
+            features: [
+                { "title": "तुरंत रिफ्रेश स्पीड (ज़ीरो स्केलेटन देरी) ⚡", "note": "सभी भारी बाहरी स्क्रिप्ट्स को नॉन-ब्लॉकिंग किया गया, सर्विस वर्कर में कैश-फ़र्स्ट बंडल/CDN व हेड प्री-फ़ेच + फास्ट-बूट स्नैपशॉट जोड़ा गया ताकि रिफ्रेश करने पर तुरंत पूरा डेटा और सभी फ़ीचर्स बिना स्केलेटन इंतज़ार के खुलें।" },
+                { "title": "AI Advanced Coach अपग्रेड (कबीर दोहा हटाया गया) 🤖", "note": "AI Coach से सभी कबीर दोहे हटा दिए गए हैं और अब इसमें जुड़े हुए MCP AI मॉडल्स (ChatGPT, Claude, Vibe, Grok, Sarvam AI), लाइव MCP एक्टिविटी, आज का प्लान, Upcoming Recruitments व Future Queue की रीयल-टाइम जानकारी दिखती है।" },
+                { "title": "चैप्टर पॉपअप 30% छोटा व ज़ीरो स्क्रॉल + संक्षिप्त 2-लाइन अपडेट पॉपअप 📐✨", "note": "Subject पेज के चैप्टर पॉपअप का आकार ~30% छोटा कर स्क्रॉल हटाया गया है ताकि मोबाइल व PC दोनों में सब साफ़ दिखे और कुछ न कटे। साथ ही नया अपडेट पॉपअप अब सिर्फ़ 2 साफ़ लाइनों में सटीक बदलाव दिखाता है।" }
+            ]
+        },
+        "2.18.32": {
+            date: "2026-12-03",
+            features: [
+                { "title": "नया Sarvam AI (Indus) MCP Quick Preset: OAuth 2.1 + PKCE S256 के सभी फ़ील्ड्स 1-क्लिक कॉपी के साथ 🇮🇳🤖🔗", "note": "MCP पेज के Quick AI Presets में अब ChatGPT, Claude AI, Vibe और Grok AI के साथ 5वाँ रेडीमेड 'Sarvam AI' प्रीसेट जुड़ गया है—इसमें Sarvam AI के Add Custom MCP Server के सभी अनिवार्य और वैकल्पिक फ़ील्ड्स (Name, Description, Server URL, Client ID, Client Secret, Issuer/Metadata URL, Authorization URL, Token URL, Revoke URL, Registration URL व PKCE चेकलिस्ट) 1-क्लिक कॉपी के साथ उपलब्ध हैं।" }
+            ]
+        },
+        "2.18.31": {
+            date: "2026-12-03",
+            features: [
+                { "title": "v2.18.31 रेड-लिस्ट महा-अपग्रेड: ज़ीरो पेज शेक/झटका, 100% परमानेंट Undo, कस्टम Tag + लास्ट-3 टैग सजेशन, Future Queue '+' बटन, स्थायी PC PWA लॉगिन व सुपर-फास्ट स्पीड ⚡🛡️✅", "note": "1) पेज हिलने / झिलमिलाने व झटके से रिफ्रेश होने का जड़ से खात्मा: अब टास्क कम्प्लीट करने, स्क्रॉल करने या बैकग्राउंड सिंक पर पूरा पेज कभी नहीं हिलेगा—फ्रेम-बैच्ड आइकन इंजन, लॉक्ड पेज हाइट व ज़ीरो-इको SSE लागू किया गया है। 2) टास्क Undo परमानेंट फिक्स (Other Tasks व Regular Chapters): अब किसी टास्क को कम्प्लीट करके Undo करने पर पेज रिफ्रेश करने के बाद भी वह वापस Completed में नहीं जाएगा—इन-फ़्लाइट सिंक रेस कंडीशन, विजेट टोगल व क्लाउड कम्प्लीशन लेजर तीनों ठीक कर दिए गए हैं। 3) Add Other Task में कस्टम Tag और लास्ट-3 सजेशन: अब जो Tag आप लिखेंगे (जैसे फाउंडेशन) वही कार्ड पर दिखेगा, और Tag बॉक्स के नीचे केवल आखिरी 3 इस्तेमाल किए गए टैग्स का साफ़ स्लाइड-डाउन सजेशन आएगा। 4) Future Queue में नया '+' बटन: अब Notes के Future Queue से भी सीधे Other Task जोड़ा जा सकता है। 5) PC Installed PWA व मोबाइल में स्थायी लॉगिन + वास्तविक Back→Exit कन्फ़र्मेशन पॉपअप।" },
+                { "title": "v2.18.30 मेगा फिक्स: स्थायी लॉगिन (ज़ीरो ऑटो-लॉगआउट), स्मार्ट Back बटन + Exit पॉपअप, Android लॉन्ग-प्रेस लिंक कॉपी व सीधे डिफ़ॉल्ट ब्राउज़र में बाहरी लिंक 🔐⬅️📋🌐", "note": "1) स्थायी लॉगिन व 'ईमेल पंजीकृत नहीं है' बग का जड़ से खात्मा: अब PC और मोबाइल दोनों में मैनुअल Logout करने तक लॉगिन हमेशा बना रहेगा—सर्वर पर स्थायी हस्ताक्षरित (HMAC) सेशन टोकन, 1-वर्ष ऑटो-रिन्यू कुकी व क्लाउड Firestore (users_auth) से कोल्ड-स्टार्ट ऑटो-रिकवरी जोड़ी गई है ताकि 24 घंटे बाद या दोनों डिवाइस पर एक ही ईमेल से लॉगिन होने पर कभी डेटा न उड़े और न ही अपने-आप लॉगआउट हो। 2) स्मार्ट हाइरार्किकल Back बटन (Android व PWA): अब किसी भी पॉपअप (जैसे Exam का AI Activity पॉपअप, ड्रॉअर या सेटिंग्स सब-पेज) पर Back दबाने पर सिर्फ़ वह पॉपअप बंद होगा, दूसरी बार Back दबाने पर इनर टैब से Home पेज आएगा और Home पर Back दबाने पर साफ़ Exit Confirmation पॉपअप (Cancel / Exit) खुलेगा। 3) Android Studio ऐप व PWA में Click & Hold लिंक कॉपी: अब AI Activity पॉपअप सहित पूरे ऐप के किसी भी लिंक को दबाकर रखने पर तुरंत कॉपी होगा (स्क्रॉलिंग बिना किसी रुकावट के 100% स्मूथ रहेगी)। 4) बाहरी लिंक सीधे डिफ़ॉल्ट ब्राउज़र में: Android ऐप के अंदर किसी भी बाहरी लिंक (AI Activity, Exams, URLs, Notes आदि) पर क्लिक करने पर अब वह सीधे फोन के डिफ़ॉल्ट ब्राउज़र (Chrome) में खुलेगा।" },
+                { "title": "v2.18.29 ChatGPT MCP कनेक्शन संपूर्ण फिक्स: MCP 2026-07-28 server/discover व सभी 47+ टूल्स रजिस्ट्रेशन 100% चालू 🤖🔗✅", "note": "1) लाइव सर्वर लॉग्स से पकड़ा गया असली कारण ठीक: ChatGPT (openai-mcp/1.0.0) नए MCP 2026-07-28 प्रोटोकॉल के तहत 'server/discover' कॉल करता है, जहाँ सर्वर पहले पुराना 'initialize' रिस्पॉन्स भेज रहा था—अब 'server/discover' को शुद्ध MCP 2026-07-28 DiscoverResult (resultType, supportedVersions, ttlMs, cacheScope, _meta serverInfo) व 'tools/list' को सही 2026-07-28 ListToolsResult के साथ जोड़ा गया है। 2) सभी 47 User टूल्स व 56 Dev टूल्स के JSON Schema (manage_classmate_reminders integer enum सहित) व /.well-known/mcp.json प्रोटोकॉल सूची को ChatGPT के सख्त वैलिडेटर के अनुरूप अपडेट किया गया है।" },
+                { "title": "v2.18.28 ChatGPT MCP फिक्स: OAuth 401 टोकन बग व सभी टूल्स (Today Tasks, Exams, Notes, Search/Fetch) 100% चालू 🤖🔗✅", "note": "1) सबसे बड़ा असली बग ठीक: OAuth 2.1 से जारी होने वाले स्थायी साइन्ड टोकन (~260+ अक्षर) सर्वर के 180-अक्षर लिमिट से कट जा रहे थे, जिससे ChatGPT कनेक्ट दिखने के बाद भी initialize/tools/list पर 401 एरर आ रहा था—अब पूरा 1024-अक्षर तक का टोकन सुरक्षित रूप से मान्य होता है। 2) tools/list से गैर-मानक iconUrl/extra फ़ील्ड्स हटाकर शुद्ध MCP मानक annotations (readOnlyHint, destructiveHint, idempotentHint, openWorldHint) लागू किए गए। 3) ChatGPT Connectors व Deep Research के लिए अनिवार्य आधिकारिक 'search' व 'fetch' टूल्स जोड़े गए और 4 टूल्स के अधूरे JSON Schema सुधारे गए। 4) OAuth Discovery (/.well-known/*) व MCP initialize से 27KB भारी base64 आइकन ब्लोट हटाकर हल्के HTTPS आइकन, सही protocolVersion (2025-03-26 / 2025-06-18), JSON-RPC Batch सपोर्ट, Streamable HTTP SSE/Mcp-Session-Id व डायनामिक WWW-Authenticate हेडर जोड़े गए।" },
+                { "title": "v2.18.27 संपूर्ण Reset सफ़ाई: ClassMate (0 प्री-सीड रिमाइंडर व ऑटो-सुझाव) सहित पूरे ऐप के सभी पेजों से पुराने/प्री-लोडेड डेटा का 100% सफ़ाया 🧹🔔✅", "note": "1) ClassMate पेज पर Reset App के बाद अपने-आप बनने वाले 2 प्री-लोडेड रिमाइंडर्स (Biology 7:00 PM / YouTube Maths 6:00 AM) और 8 हार्डकोडेड ऑटो-सुझाव (RWA/KGS/RRB ALP/BRO GREF आदि) क्लाइंट, सर्वर और 60-सेकंड बैकग्राउंड क्रॉन तीनों जगह से स्थायी रूप से हटा दिए गए हैं—अब Reset के बाद ClassMate बिल्कुल 0 नए जैसा खुलता है। 2) पूरे ऐप का संपूर्ण ऑडिट कर 7 अन्य छिपे Reset लीक्स भी जड़ से बंद किए गए: Startup पर Biology Ch 1 ऑटो-कम्प्लीट होना, AI/MCP का पुराना Activity Log वापस आना, स्थानीय Durable Prefs से पुराने Completed Chapters/Toggles/Note Locks लौटना, localStorage के 22+ छिपे ऑफ़लाइन बैकअप/क्यू/ClassMate कुंजियाँ बची रहना, Reset पर Day काउंटर का पुरानी तारीख पर जाना, और Android Native AlarmManager अलार्म्स का क्लियर होना।" },
+                { "title": "v2.18.26 फिक्स: Exam पेज (Upcoming Recruitment व Applied Exams) पर डिलीट तुरंत हटेगा और रिफ्रेश पर कभी वापस नहीं आएगा (Android व Web) 🗑️✅📱", "note": "1) Exam पेज की Upcoming Recruitment लिस्ट से किसी भी भर्ती को Delete करने पर अब कार्ड स्क्रीन से तुरंत हट जाता है (पहले केवल काउंटिंग कम होती थी और कार्ड वहीं दिखता रहता था)। 2) Delete करने पर ID + टाइटल टॉम्बस्टोन व 0ms तत्काल क्लाउड सिंक के साथ सर्वर के Shrink Guard, recruitments_store, Watchdog और Boot-Restore में डिलीट किए गए एग्जाम/रिक्रूटमेंट वापस लाने वाले सभी बग्स जड़ से ठीक कर दिए गए हैं। 3) Android Studio ऐप में Pull-to-Refresh करने से पहले कोई भी पेंडिंग Delete/Save स्वतः क्लाउड पर फ्लश होगा ताकि रिफ्रेश करने पर डिलीट किया गया डेटा कभी वापस न आए।" },
+                { "title": "v2.18.25 एकीकृत Settings लॉगिन पेज: पुराना अलग Login पॉपअप हटाया गया, सभी Auth फ़ीचर्स अब केवल Settings में ✨🔐📱", "note": "1) अब पूरे ऐप में केवल एक ही एकीकृत Login/Sign Up पेज है—Settings के 'Account & Login' सब-पेज में (पुराना अलग फुल-स्क्रीन लॉगिन पेज हटा दिया गया है)। 2) MCP पेज के 'Log in now' बटन, हेडर/साइडबार या लॉगआउट के बाद भी अब सीधे Settings के इसी Account & Login पेज पर ले जाया जाता है। 3) पुराने लॉगिन पेज के सभी बेहतरीन फ़ीचर्स—1-Click ईमेल वेरिफिकेशन लिंक + ऑटो-पोल + Check Status/Verify + 60s Resend Link + Gmail इनबॉक्स बटन, Forgot Password + नया पासवर्ड कन्फ़र्म बॉक्स, साइन-अप में प्रोफ़ाइल फ़ोटो अपलोड, Target Exam व Daily Target Hours (कस्टम विकल्प सहित), और Owner Data Claim—बिना किसी बैकएंड बदलाव के सीधे Settings लॉगिन पेज में जोड़ दिए गए हैं।" },
+                { "title": "v2.18.24 फिक्स: Android व Web पर Exam टैब पूरा खाली Reset, पुराना लॉगिन Email/ID साफ़ और Settings Account/Login स्टेट 100% एकसमान 🧹✅📱", "note": "1) Reset App के बाद Exam टैब (Upcoming Recruitment, Applied Forms, Exams व History) अब Android Studio ऐप व PWA दोनों में 100% खाली (0%) होता है—सक्रिय अकाउंट ID स्वतः पहचानकर क्लाउड + सभी 6 सब-स्टोर्स + Android WebView कैश/कुकीज़ + विजेट कैश एक साथ साफ़ होते हैं। 2) क्लाउड रीसेट के बाद नया खाली स्टेट (0 आइटम) अब EMPTY_PULL_BLOCKED गार्ड द्वारा रोका नहीं जाता, जिससे पुराने एग्जाम/रिक्रूटमेंट दोबारा वापस नहीं आते। 3) लॉगआउट या रीसेट के बाद Settings प्रोफ़ाइल कार्ड में पुराना लॉगिन Email/ID अब कभी नहीं दिखता और लॉगिन रहने पर ऊपर ईमेल के साथ नीचे 'Account & Sync (Connected)' दिखता है—दोनों विपरीत स्टेट (लॉगिन ईमेल + Login बटन) अब कभी एक साथ नहीं दिखेंगे।" },
+                { "title": "v2.18.23 मेगा अपग्रेड: 95% Firebase कोटा शील्ड, स्थायी ज़ीरो-डिस्कनेक्ट MCP OAuth, जीवित स्पार्कल आइकन, Control Panel डायरेक्ट लिंक, Settings लॉगिन/साइनअप व Android तेज़ स्पीड + लॉन्ग-प्रेस लिंक कॉपी ✨🛡️⚡📱", "note": "1) Firebase Daily Quota (20,000) सख्त लीक शील्ड: निष्क्रिय रहने पर शून्य बैकग्राउंड राइट्स, डुप्लीकेट/मिरर राइट्स समाप्त, बड़े डॉक्यूमेंट्स पर ऑटो-GZIP कॉम्प्रेशन (~95% Write Units की बचत) और 429 बस्ट पर गलत '20,000' लॉक बग स्थायी रूप से ठीक। 2) स्थायी ज़ीरो-डिस्कनेक्ट MCP OAuth: अब एक बार कनेक्ट होने के बाद क्रिप्टोग्राफ़िक हस्ताक्षरित स्थायी टोकन से AI मॉडल 4–6 घंटे में अपने-आप डिस्कनेक्ट या दोबारा ऑथराइज़ नहीं माँगेगा, और Terminate/Remove करने पर कुंजी, OAuth क्लाइंट व रिफ्रेश टोकन 100% समाप्त हो जाते हैं (ज़ीरो घोस्ट कार्ड्स)। 3) Ask AI के ऊपर What's New स्पार्कल आइकन ~50% बड़ा किया गया है—बिना घूमे अब यह एक्स्ट्रा स्लो-मोशन में जीवित रोशनी की हल्की तरंगों जैसा ब्लिंक करता है। 4) Dashboard के Today's Plan में बंद टैब (Fill Form / Other Tasks आदि) के बटन पर क्लिक करने पर अब सीधे Settings के Control Panel सब-पेज में उसी सटीक टॉगल पर स्क्रॉल व हाइलाइट होता है। 5) Settings में प्रोफ़ाइल कार्ड के ठीक नीचे नया 'Account & Login' रो व समर्पित सब-पेज जोड़ा गया है जहाँ से सीधे Login व Sign Up किया जा सकता है। 6) PWA और StudyTrackerApp (Android Studio) दोनों में अब किसी भी लिंक को दबाकर रखने (Click & Hold) पर URL सीधे कॉपी होकर 'लिंक कॉपी हो गया' टोस्ट दिखता है। 7) ऐप खुलने की स्पीड और Reset App प्रक्रिया को Android व PWA दोनों में पैरेलल और हल्का (ज़ीरो 400ms डोम-स्कैन लैग) बनाया गया है।" },
+                { "title": "v2.18.22 मेगा सुरक्षा, स्थायी MCP कनेक्शन, सख्त पासवर्ड, परमानेंट Logout/Delete Account व Pure Cloud-First 2x सुपर-स्मूथ अपग्रेड 🔐🤖☁️⚡", "note": "1) स्थायी MCP OAuth 2.1 कनेक्शन (10-वर्ष लाइफटाइम व नॉन-डिस्ट्रक्टिव रिफ्रेश टोकन + डॉट-मुक्त क्लाउड बैकअप)—अब कोई भी जुड़ा हुआ AI मॉडल 2–6 घंटे में अपने-आप डिस्कनेक्ट नहीं होगा जब तक आप स्वयं Terminate न करें। 2) MCP में (0) Auto-Orientation & Proactive Execution नियम जोड़ा गया है जबकि (4) Absolute Zero-Memory Privacy सहित सभी पुराने नियम 100% सुरक्षित हैं। 3) सख्त क्रिप्टोग्राफ़िक (Scrypt) पासवर्ड जाँच—अब Login, Logout, Verify Password, Delete Account व OAuth Consent हर जगह केवल सही पासवर्ड ही स्वीकार होगा। 4) स्थायी Logout व Reset App + Auto-Logout—अब Logout या Reset करने पर पेज रिफ्रेश करने के बाद भी अकाउंट अपने-आप दोबारा लॉगिन नहीं होगा और ऐप 100% नए जैसा खुलेगा। 5) Settings से Delete Account करने पर बिना किसी ब्लॉक होने वाले पॉपअप के अकाउंट सर्वर, लोकल और Cloud Firestore तीनों जगह से स्थायी रूप से डिलीट होकर तुरंत लॉगआउट हो जाता है। 6) ब्राउज़र का लोकल/ऑफ़लाइन स्टडी-डेटा सेविंग (localStorage, IndexedDB व SW डेटा कैश) हटाकर Pure Cloud-First RAM इंजन लागू किया गया है जिससे मोबाइल और पीसी दोनों पर ऐप 2 गुना अधिक तेज़ और मक्खन-सा स्मूथ चलता है।" },
+                { "title": "v2.18.21 क्लाउड-ओनली सिंक व 100% सटीक Reset App सुधार (ज़ीरो लोकल डेटा फ़ाइलें + मोबाइल↔PC एक जैसा डेटा) ☁️🔄🧹", "note": "1) Reset App व साइट डेटा क्लियर करने के बाद भी पुराना डेटा या केमिस्ट्री 8% / जीव विज्ञान 4% (उपलब्धियां 2/1) वापस आने वाले सभी छिपे कारणों (सर्वर की लोकल फ़ाइलें, पुराना कम्प्लीशन लेजर, ऑटो-रिकवरी व ब्राउज़र कैश) को जड़ से समाप्त कर दिया गया—अब Reset करने पर सभी विषय बिल्कुल 0% और नया डेटा दिखता है। 2) सर्वर पर यूज़र स्टडी डेटा की सभी लोकल फ़ाइलें बंद व साफ़ कर दी गईं—अब केवल Cloud Firestore ही एकमात्र विश्वसनीय स्रोत है। 3) Reset App में पॉपअप प्रॉम्प्ट के बजाय साफ़ इन-ऐप कन्फ़र्मेशन बॉक्स जोड़ा गया है जो क्लाउड, सभी साथी स्टोर्स, IndexedDB व सर्विस वर्कर कैश सब कुछ एक साथ साफ़ करता है। 4) एक ही ईमेल से मोबाइल और पीसी पर लॉगिन करने पर अब हमेशा ताज़ा क्लाउड डेटा (?fresh=1 + रियल-टाइम सिंक) लोड होता है जिससे दोनों डिवाइस पर बिल्कुल एक जैसा डेटा दिखता है।" },
+                { "title": "v2.18.20 सुपर-स्मूथ व ज़ीरो-लैग अपग्रेड: धुंधली लेयर/स्लो-स्क्रॉल फिक्स, स्पार्कल आइकन रोटेशन, लाइव AI टास्क बैनर व PC↔मोबाइल पर्सनल नोट्स सिंक ⚡✨🔄", "note": "1) बटन क्लिक के बाद अचानक स्क्रीन पर आने वाली धुंधली (ब्लर) लेयर, स्क्रॉल बफरिंग व फोन/पीसी गर्म होने के सभी GPU-भारी ब्लर/ग्लो एनिमेशन हटाकर ऑटो स्टक-ओवरले हीलर व स्मार्ट 120ms सेव-ऑप्टिमाइज़ेशन जोड़ा गया—अब ऐप 2 गुना अधिक तेज़ व मक्खन-सा स्मूथ चलता है। 2) होमपेज पर Ask AI के ठीक ऊपर से 'New' शब्द व आउटलाइन हटाकर केवल साफ़ स्पार्कल आइकन रखा गया है जो एक ही जगह पर स्लो-मोशन में क्लॉकवाइज़ व एंटी-क्लॉकवाइज़ घूमता रहता है। 3) लाइव AI वर्किंग बैनर अब बिना भारी एनिमेशन के घूमते स्पार्कल आइकन के साथ AI मॉडल का नाम और उसका सटीक लाइव काम (जैसे भर्ती जोड़ना/नोट अपडेट करना) व 'Working/Updating...' बारी-बारी से दिखाता है। 4) एक ही ईमेल पर PC और मोबाइल के बीच पर्सनल नोट्स व स्टडी डेटा सिंक की सभी खामियाँ (क्रॉस-कंटेनर कैश, क्लॉक-स्क्यू और पोस्ट-मर्ज पुल) जड़ से ठीक कर दी गईं।" },
+                { "title": "v2.18.19 सुधार: डार्क/लाइट मोड संपूर्ण रंग सुधार, डुप्लीकेट भर्ती (65→असली संख्या) स्थायी सफ़ाई व MCP ब्रांड आइकन अपग्रेड 🌗🧹🎨", "note": "1) होमपेज के 'भरे हुए फॉर्म' (Applied Forms) और 'Upcoming Exams' कार्ड्स में डार्क मोड में दिखने वाले ग्रे बॉक्स व लाइट मोड के हल्के कालेपन को पूरी तरह ठीक कर दिया गया है—अब मोबाइल, पीसी व ऑफ़लाइन PWA हर जगह डार्क मोड में शुद्ध डार्क और लाइट मोड में साफ़ लाइट थीम दिखती है। 2) Exam पेज की Upcoming Recruitment लिस्ट में एक ही भर्ती की 2–3 डुप्लीकेट कॉपी (जैसे MCP में 20–21 और ऐप में 65 दिखना) की समस्या को सर्वर, क्लाउड मर्ज, लोकल स्टोर व Sync Shrink-Guard चारों स्तरों पर स्मार्ट सिमैंटिक डिडुप्लीकेशन से स्थायी रूप से समाप्त कर दिया गया है—अतिरिक्त डुप्लीकेट IDs ऑटो-मर्ज व टॉम्बस्टोन होकर कभी वापस नहीं आएँगी। 3) MCP सर्वर के initialize, mcp.json, OAuth Discovery व Consent स्क्रीन में Study Tracker का एम्बेडेड लोगो सबसे पहले जोड़ा गया है ताकि सपोर्टेड AI कनेक्टर्स पर ऐप का अपना असली आइकन दिखे।" },
+                { "title": "v2.18.18 मेगा सुरक्षा व सिंक सुधार: MCP डिलीट स्थायी लॉक, Ghost 'AI Model' कार्ड्स समाप्त, सटीक Last Connected समय व सख्त Live AI प्रोटोकॉल 🛡️🤖🔒", "note": "1) MCP या किसी भी डिवाइस से डिलीट की गई Upcoming Recruitments अब कभी वापस नहीं आएँगी—सर्वर, क्लाउड फ़ायरस्टोर, मोबाइल, पीसी व ऑफ़लाइन PWA चारों जगह डुप्लीकेट-प्रूफ़ ID + टाइटल टॉम्बस्टोन और स्मार्ट Sync Shrink-Guard लागू किया गया है। 2) AI/MCP पेज पर 6–20 घंटे बाद अपने-आप बनने वाले फर्जी 'AI Model' कार्ड्स को जड़ से बंद कर दिया गया है—अज्ञात या टर्मिनेटेड टोकन अब कभी नया कार्ड नहीं बना पाएँगे और सीधे 401 पर ब्लॉक होंगे। 3) Connected AI Models पर दिखने वाली '112/712/812 दिन पहले' जैसी गलत तारीखों को सर्वर-क्लॉक सिंक (serverNowMs + lastActiveAgoMs) से पूरी तरह ठीक कर दिया गया है। 4) सभी AI मॉडल्स के लिए अब हर टास्क से पहले '🤖 AI Instructions' लाइव पढ़ना, Exam टैब के किसी भी काम से पहले यूज़र की Eligibility लाइव पढ़ना, नई भर्ती खोजते समय डिफ़ॉल्ट URL फ़ोल्डर के सभी लिंक खोलकर जाँचना और यूज़र की कोई भी पर्सनल जानकारी AI Memory में कभी सेव न करना 100% अनिवार्य कर दिया गया है।" },
+                { "title": "v2.18.17 सुधार: पर्सनल नोट्स फुल-स्क्रीन व्यू में Delete बटन व सुरक्षित कन्फ़र्मेशन पॉपअप 🗑️📝✅", "note": "अब किसी भी पर्सनल नोट को फुल-स्क्रीन व्यू में खोलने पर Unlock/Lock, Copy और Edit के साथ-साथ एक साफ़ लाल रंग का Delete (डिलीट) बटन भी मिलता है। इस पर क्लिक करने पर मोबाइल व पीसी दोनों के लिए साफ़ कन्फ़र्मेशन पॉपअप खुलता है और पुष्टि करते ही नोट लॉक-लेजर व क्लाउड टॉम्बस्टोन सहित स्थायी रूप से डिलीट हो जाता है ताकि रिफ्रेश या सिंक के बाद दोबारा वापस न आए।" },
+                { "title": "v2.18.16 सुधार: Exam फ़िल्टर सटीक काउंटिंग, पर्सनल नोट्स फुल-पेज रेंडरिंग फिक्स व लॉक नोट 1-क्लिक अनलॉक 🎯📝🔓", "note": "Exam पेज के सभी 6 फ़िल्टर बैज (Upcoming Recruitment, All Exams, Applied Forms, Upcoming Exams, In Process, History) को एक ही सिंगल-सोर्स काउंटिंग इंजन से जोड़ा गया है—डुप्लीकेट, एक्सपायर्ड, नॉन-ISO डेट और डिलीटेड रिकॉर्ड्स अपने-आप छँटते हैं व मोबाइल साइडबार खोलने पर भी हमेशा एकदम सटीक संख्या दिखती है। Claude/AI/MCP से जुड़े पर्सनल नोट्स को फुल-पेज में खोलने पर केवल '•' खाली दिखने की HTML बग, कार्ड की पहली लाइन के अतिरिक्त स्पेस और रीडर के Back/Close आइकन गायब होने की समस्या को स्थायी रूप से ठीक किया गया है। साथ ही किसी लॉक किए गए पर्सनल नोट को पासवर्ड डालकर खोलने के बाद अब फुल-पेज व्यू के ऊपर खुला ताला (🔓 Unlock) बटन दिखता है, जिस पर 1 क्लिक करते ही बिना दोबारा पासवर्ड पूछे नोट का लॉक स्थायी रूप से हट जाता है और रिफ्रेश/क्लाउड सिंक के बाद भी अनलॉक ही रहता है।" },
+                { "title": "v2.18.15 स्थायी सुरक्षा अपग्रेड: Firestore Write-Leak शील्ड, पारदर्शी Quota UI, Other Task Undo फिक्स व Gemini वर्किंग नाम सुधार 🛡️🔥✅", "note": "Firestore के छिपे Write लीक्स को बंद करने के लिए सभी सिस्टम/OAuth/रजिस्ट्री व Companion Stores पर डिस्क-आधारित SHA-1 Zero-Diff डिडुप, सख्त 429 Cooldown, क्लाउड राइट से पहले ~440 KB डुप्लीकेट URL कॉम्पैक्शन, और दिन में केवल 1 बार बैकअप नियम जोड़ा गया है। AI/MCP पेज के Firestore Daily Quota कार्ड में अब 90%+ या कोटा पूरा होने पर लाल चेतावनी रंग व साफ़ हिंदी संदेश दिखता है तथा Developer Hub में Live Write Breakdown जुड़ गया है। इसके अलावा डैशबोर्ड के Today's Plan में 'Add Other Task' को Undo करने पर रिफ्रेश के बाद वापस Completed न होने का स्थायी फिक्स किया गया है, और Gemini के काम करते समय फ़्लोटिंग Working... बैनर में केवल 'Google' के बजाय उसका असली Gemini मॉडल नाम दिखाने का सुधार किया गया है।" },
+                { "title": "v2.18.14 अपग्रेड: Developer Hub 6-ऑप्शन कनेक्टर (54 Tools), Audit Log फिक्स, कस्टम मॉडल नाम लॉक, स्थायी Daily Quota व चमकता स्लिम Working... बैनर ⚡🔐✨", "note": "Developer Mode Hub में अब MCP पेज जैसा 6-ऑप्शन रेडीमेड Dev Connection Generator (Custom Name, Remote MCP URL, OAuth Client ID, OAuth Client Secret, Direct Full Link, Bearer Token — कुल 54 Dev Tools, Normal 45 Tools) जोड़ा गया है और Dev Keys व 30-Day Audit Logs लोड न होने की त्रुटि 100% ठीक की गई है। MCP पेज पर Connected AI Models से कोडिंग जैसा टेक्स्ट (aikey_...) हटाकर कस्टम नाम को स्थायी लॉक किया गया है, Firestore Daily Quota (Reads, Writes, MCP Requests Today) को क्लाउड-स्थायी बनाया गया है ताकि बीच दिन में 0 न हो, फ्लोटिंग Working... बैनर को 24% पतला/सेंटर, मैचिंग आउटलाइन व चमकते ग्लो/शिमर एनिमेशन के साथ अपग्रेड किया गया है और सभी AI मॉडल्स को अपना लेटेस्ट मॉडल नाम भेजने का नियम जोड़ा गया है।" },
+                { "title": "मेगा v2.18.13 अपग्रेड: नया प्रोफ़ाइल-आधारित Settings (मोबाइल व पीसी टू-पेन), AI Updates मैक्स-5 कैप, MCP परमानेंट नाम (✏️), ऑल-पेज ओवरलैप वर्किंग बैनर व अल्ट्रा-स्मूथ UI 🚀✨🛡️", "note": "Settings पेज को बिल्कुल नए आधुनिक प्रोफ़ाइल फ़ॉर्मेट (मोबाइल के लिए बैक-एरो सब-पेज व पीसी के लिए अलग टू-पेन डेस्कटॉप लेआउट) में ऐप के नेवी ब्लू व व्हाइट रंगों के साथ तैयार किया गया है—जिसमें फ़ोटो, नाम, ईमेल, About Me, Target Exam, Date of Joining, Edit Profile, App Language, Appearance (Light/Dark/System), Control Panel, Manual Routine Management, Advance Routine Management, Reset Study Day Counter, Reset App, Password Manager (Change Password व Delete Account), Terms & Privacy तथा सबसे नीचे Logout शामिल हैं। साथ ही हर भर्ती/एग्ज़ाम में मैक्स-5 AI Updates कैप, MCP मॉडल का स्थायी नाम एडिट (✏️), सभी पेजों पर बिना शिफ्ट के चमकता MCP Working ओवरलैप बैनर, होमपेज पर Ask AI के ऊपर चमकता ✨ New बटन, Dev Modal कॉन्ट्रास्ट व MCP Auth सुधार और अल्ट्रा-स्मूथ स्क्रॉलिंग जोड़ी गई है।" },
+                { "title": "AI Advanced Coach के ठीक ऊपर स्लिम आउटलाइन कलरफुल 'Working...' बैनर (7s ऑटो-स्लाइड, रैंडम लेफ्ट/राइट एनिमेशन) ✨🌈🤖", "note": "स्क्रीन के सबसे ऊपर वाला बैनर हटाकर अब मोबाइल और PC दोनों पर होम डैशबोर्ड के AI Advanced Coach कार्ड के ठीक ऊपर पतली, रंगीन आउटलाइन व कलरफुल टेक्स्ट वाली एनिमेटेड पट्टी लगाई गई है। वर्किंग के दौरान हल्का शिमर व पल्स एनिमेशन चलता है; लगातार काम होने पर यह बनी रहती है और 7 सेकंड से अधिक निष्क्रियता पर रैंडम बाएं या दाएं से स्मूथ स्लाइड-आउट हो जाती है। एक साथ 2 या अधिक AI मॉडल्स जुड़ने पर दूसरी पट्टी ठीक नीचे अलग रंग में दिखती है।" },
+                { "title": "Firestore डेली राइट कोटा शील्ड (85–95% Writes बचत) व MCP क्लाउड वेरिफिकेशन सुधार 🔥🛡️⚡", "note": "20,000/दिन Firestore कोटा को जल्दी खत्म करने वाले सभी 6 फालतू राइट लीक्स बंद कर दिए गए हैं—हर 5 सेकंड का आक्रामक रीट्राई लूप हटाकर स्मार्ट एक्सपोनेंशियल बैकऑफ़ (1→30 मिनट), completion_ledger व सभी companion स्टोर्स की डिस्क-पर्सिस्टेड हैश डिडुप्लीकेशन, AI Keys/बैकअप/लॉग्स के डबल-ट्रिपल राइट्स की कटौती, 429 पर SDK डबल-रीट्राई पर रोक और मुख्य डॉक्यूमेंट पर Zero-Diff गार्ड लागू किया गया है। साथ ही मुख्य डेटा पहले सेव होने से सभी MCP AI मॉडल्स को बार-बार 'verified: false / Local Pending Queue' की समस्या से राहत मिलती है और PC ↔ मोबाइल रियल-टाइम सिंक पहले से अधिक तेज़ व स्थिर रहता है।" },
+                { "title": "टॉप स्क्रीन पर स्लिम कलरफुल AI 'Working...' लाइव बैनर (20s ऑटो-स्लाइड व मल्टी-मॉडल रंग) + Exam पेज सॉर्ट/फ़िल्टर 100% फिक्स 🌈🤖📊", "note": "अब जब भी कोई AI मॉडल MCP के माध्यम से काम करता है या थोड़ी देर के लिए भी कनेक्ट होता है, होमपेज के मौजूदा 'Working...' इंडिकेटर के साथ-साथ स्क्रीन के सबसे ऊपर (मोबाइल व PC दोनों पर) एक पतला, रंगीन एनिमेटेड बैनर दाएं/बाएं से स्मूथ स्लाइड-इन होता है जो मॉडल के नाम के साथ 'Working...' दिखाता है; काम बंद होने के ठीक 20 सेकंड बाद वह स्वतः स्लाइड-आउट हो जाता है और एक से अधिक मॉडल सक्रिय होने पर प्रत्येक अलग-अलग रंगों में दिखते हैं। साथ ही Exam पेज के सभी 9 सॉर्ट/फ़िल्टर विकल्पों (Nearest Date, Most Posts, Lowest Fee, High Priority, Recently Added, Recently Updated, A-Z, Online, Offline) की तारीख, फीस ('Notification अनुसार'), प्राथमिकता व मोबाइल ड्रॉपडाउन त्रुटियों को पूरी तरह ठीक कर दिया गया है।" },
+                { "title": "मल्टी-टॉगल Task Undo सुधार + MCP AI ज़ीरो-मेमोरी प्राइवेसी व सस्पेंस कन्फ़र्मेशन नियम ↩️🔒🤖", "note": "अब Chapters, Manual Chapters, Revisions और Other Tasks (Repeating व Non-Repeating) को कितनी भी बार Complete → Undo → Complete → Undo करने पर टास्क हमेशा सही तरीके से एक्टिव लिस्ट में लौटता है और 'Completed Tasks' ड्रॉपडाउन से तुरंत हट जाता है। साथ ही सभी MCP-कनेक्टेड AI मॉडल्स के लिए अनिवार्य नियम जोड़ा गया है कि वे यूज़र की Eligibility या कोई भी Personal Information केवल लाइव उपयोग करेंगे, अपनी AI Memory में कभी सेव नहीं करेंगे, बिना पात्रता वाली भर्ती कभी ऐड नहीं करेंगे और संदिग्ध (Suspense) पात्रता वाली भर्ती को बिना चैट में यूज़र से पूछे ऐड नहीं करेंगे।" },
+                { "title": "MCP डुप्लीकेट भर्ती शील्ड, ऑटो Applied Forms ट्रांसफ़र, अनिवार्य फ़र्स्ट-स्टेप प्रोटोकॉल व सटीक AI कनेक्शन काउंट 🛡️🤖✅", "note": "अब कोई भी MCP AI मॉडल (ChatGPT, Claude, Vibe, Grok) एक ही अपकमिंग भर्ती या Applied Form को दोबारा (डुप्लीकेट) ऐड नहीं कर पाएगा—सिस्टम सभी मॉडल्स के बीच नाम, विज्ञापन संख्या और URL की क्रॉस-चेकिंग करता है। किसी अपकमिंग भर्ती को Applied/Completed मार्क करते ही वह स्वतः Applied Forms में ट्रांसफ़र होकर Upcoming लिस्ट से हट जाती है। साथ ही सभी AI मॉडल्स के लिए पहले चरण में AI Instructions और Kabir's Eligibility पढ़ना अनिवार्य किया गया है, पुराने Revoked कनेक्शंस को स्वचालित प्रून कर केवल अंतिम 4 रखे गए हैं और Yenchat अब एकदम सटीक सक्रिय MCP काउंट दिखाता है।" },
+                { "title": "डैशबोर्ड डिफ़ॉल्ट 'Today's Task' + संडे मैजिक, Other Tasks Undo फिक्स, Applied Forms लाइट/डार्क थीम व सुरक्षित डेट 🎯🌗🗓️", "note": "ऐप खोलने पर अब सोमवार से शनिवार हमेशा 'Today's Task' टैब और केवल रविवार (Sunday) को ही 'Fill Form' टैब डिफ़ॉल्ट खुलता है। Other Tasks में किसी टास्क को Complete करके Undo दबाने पर वह तुरंत पेंडिंग में लौट आता है और नीचे 'Completed Task(s)' ड्रॉपडाउन से भी तुरंत हट जाता है। डैशबोर्ड के Applied Forms कार्ड्स अब Light Mode में साफ लाइट थीम और Dark Mode में डार्क थीम दिखाते हैं तथा 'TBD' जैसी तिथियों पर कभी 'Invalid Date' नहीं दिखता।" },
+                { "title": "संपूर्ण English/Hindi भाषा स्विच व 100% इंस्टेंट ऑफ़लाइन PWA सपोर्ट 🌐📶⚡", "note": "English भाषा चुनने पर सभी डैशबोर्ड टैब्स, सप्ताह के दिन, यूआरएल, रूटीन, सेटिंग्स व कार्ड हेडिंग्स सही अंग्रेज़ी में दिखते हैं (और Hindi चुनने पर हिंदी में)। साथ ही ऑफ़लाइन वर्ज़न-गार्ड लूप और Service Worker (v2.18.7) प्री-वार्मिंग को सुधारकर बिना इंटरनेट के भी ऐप को तुरंत व स्मूथ खुलने योग्य बनाया गया है।" },
+                { "title": "यूनिफाइड OAuth 2.1 + PKCE स्वतः रीकनेक्ट शील्ड व [MCP Handshake] कंसोल डायग्नोस्टिक्स 🔐🛡️🤖", "note": "ChatGPT, Claude, Grok और Vibe AI कनेक्शंस के लिए 5-मिनट आइडमपोटेंट रिफ्रेश-टोकन ग्रेस, प्री-वैलिडेशन (एक्सपायरी व टोकन वैधता जांच), एक्सपोनेंशियल बैकऑफ रीट्राई तथा कस्टम कनेक्शन नाम का स्थायी क्लाउड बैकअप जोड़ा गया है। साथ ही क्लाइंट व सर्वर दोनों पर विस्तृत [MCP Handshake] लॉगिंग लागू की गई है जो SERVER_UNREACHABLE और INVALID_CREDENTIALS को अलग-अलग रिकॉर्ड करती है और 2024 की गलत तारीख ('741 दिन पहले') को 2026 में सुधारती है।" },
+                { "title": "PC ↔ मोबाइल रियल-टाइम SSE सिंक व Ask AI (संक्षिप्त उत्तर, लेआउट कंटेनमेंट व कॉम्पैक्ट ब्लू सोर्स लिंक) 🔄💬🌐", "note": "एक ही ईमेल से PC और मोबाइल पर लॉगिन होने पर एक डिवाइस का बदलाव दूसरे पर बिना रिफ्रेश के तुरंत दिखता है। होमपेज Ask AI (Yenchat) में अधिकतम फ्री-टियर लिमिट वाला मॉडल, सटीक व संक्षिप्त उत्तर, ऐप में दर्ज परवेज़ अहमद का वास्तविक डेवलपर परिचय, चैटबॉट व AI Updates पैनल्स पर CSS contain:layout + will-change से 100% जिटर-फ्री रेंडरिंग, तथा कम से कम शब्दों व छोटे फॉन्ट में क्लिक करने योग्य नीले हाइपरलिंक स्रोत (#2563eb) जोड़े गए हैं।" },
+                { "title": "50-घंटे AI Activity कटऑफ, 15-आइटम Exam History पर्मनेंट पर्ज, URL Root स्टार्ट, Day 1 व टॉप स्क्रॉल 🚀📱✨", "note": "AI Activity Log में अब केवल अंतिम 50 घंटों का डेटा और Exam History में केवल नवीनतम 15 रिकॉर्ड्स ही स्थायी रूप से रहते हैं। ऐप दोबारा खोलने पर URL पेज हमेशा Root से खुलता है व सभी लिंक्स स्पष्ट दिखते हैं, नए यूज़र Day 1 से शुरू होते हैं और हर टैब बदलने पर पेज स्मूथली सबसे ऊपर (0, 0) पर खुलता है।" }
+            ]
+        },
+        "2.17.1": {
+            date: "2026-11-18",
+            features: [
+                { "title": "MCP हैंडशेक डायग्नोस्टिक्स, टनल वेरिफिकेशन व एक्सपोनेंशियल बैकऑफ रीट्राई 🔍🛡️⚡", "note": "AI/MCP Hub में नया डायग्नोस्टिक लॉगिंग व टनल वेरिफिकेशन कार्ड जोड़ा गया है जो RFC 9728/8414 डिस्कवरी, DCR रजिस्ट्रेशन, OAuth टोकन व MCP प्रॉब की हर स्टेज के सटीक कारण रिकॉर्ड करता है तथा नेटवर्क/क्लाउड-रन अस्थायी त्रुटियों पर एक्सपोनेंशियल बैकऑफ से स्वतः पुनः प्रयास करता है।" },
+                { "title": "यूनिफाइड OAuth प्रोवाइडर इंटरफ़ेस (ChatGPT, Claude, Grok, Vibe) व Pre-MCP वैलिडेशन 🔐🤖", "note": "सभी चारों AI मॉडल्स के लिए एकीकृत OAuth 2.1 प्रोवाइडर लेयर और सुरक्षित वॉल्ट जोड़ा गया है। किसी भी MCP या प्रीसेट प्रयास से पहले पुराने/टर्मिनेटेड टोकन व ड्राफ्ट की सर्वर से पूर्व-जांच होती है और निष्क्रिय क्रेडेंशियल स्वतः साफ़ हो जाते हैं ताकि बार-बार 'Revocation' या 'Not Found' एरर न आएँ।" },
+                { "title": "जीरो-जंप स्मूथ स्क्रॉल, एंटी-हीटिंग GPU शील्ड व जर्क-फ्री साइलेंट सिंक 🚀❄️📱", "note": "स्क्रॉल करते समय बैकग्राउंड सिंक और रोटेटिंग कार्ड री-रेंडर को स्क्रॉल शांत होने तक टाला गया है, तथा भारी ब्लर/इनफ़ाइनाइट एनिमेशन हटाकर मोबाइल व पीसी दोनों पर डिवाइस हीटिंग, स्क्रॉल बफ़रिंग और 'Page Jump / Jerky Refresh' को जड़ से समाप्त किया गया है।" }
+            ]
+        },
+        "2.17.0": {
+            date: "2026-11-15",
+            features: [
+                { "title": "ChatGPT, Claude AI, Vibe (Mistral) व Grok AI के 1-Click प्रीसेट चिप्स + इनबिल्ट OAuth 2.1 (PKCE S256 & DCR) 🔐🤖✨", "note": "MCP पेज पर '+ नया Connection बनाओ' के ठीक नीचे ChatGPT, Claude AI, Vibe और Grok AI के 4 ऑफिशियल आइकॉन वाले प्रीसेट चिप्स जोड़े गए हैं। किसी भी चिप पर क्लिक करते ही बिना पॉपअप के स्मूथ इनलाइन ड्रॉअर खुलता है जिसमें कस्टम नाम और सभी अनिवार्य/वैकल्पिक OAuth 2.1 + PKCE (S256) व डायरेक्ट URL फ़ील्ड्स 1-Click Copy बटन के साथ तैयार मिलते हैं। जब तक AI वास्तव में कनेक्ट नहीं होता, वह लिस्ट में फालतू नहीं दिखता, और Terminate करने पर उसका OAuth टोकन व एक्सेस हमेशा के लिए (401 KEY_REVOKED) समाप्त हो जाता है।" },
+                { "title": "AI Advanced Coach में लाइव 'Last Updated — Model • Date, Time' और 'Working...' बैज + PC बॉटम-राइट स्टार्टअप कार्ड्स ⚡📊🖥️", "note": "होम डैशबोर्ड के AI Advanced Coach कार्ड के ऊपरी हिस्से में आउटलाइन बॉक्स के साथ रियल-टाइम 'Last Updated — <Model> • <Date, Time>' और किसी भी AI मॉडल के काम करते समय लाइव 'Working...' एनिमेशन जोड़ा गया है जो PC और मोबाइल दोनों पर कार्ड के भीतर सटीक दिखता है। साथ ही PC/लैपटॉप पर स्टार्टअप नोटिफिकेशन कार्ड्स (छूटे हुए टास्क, पर्व/त्योहार, अलार्म व अंतिम तिथि भर्ती) अब बीच के बजाय दाएं-नीचे (Bottom-Right) से स्मूथ स्लाइड-इन होकर स्वतः बंद होते हैं।" },
+                { "title": "MCP 'Working...' एनिमेशन, स्थायी Terminate बटन, 10-कनेक्टर लिमिट फिक्स और जीरो-रिवोक गारंटी 🤖⚡", "note": "AI Connections में अब 'Active now' के बजाय केवल वास्तविक AI टूल कॉल के दौरान धीरे चमकता 'Working...' (1→2→3 एनिमेटेड डॉट्स) दिखता है और काम पूरा होते ही स्वतः 'Connected • Ready' में बदल जाता है। सक्रिय कनेक्टर कार्ड्स से 'Copy URL' हटाकर केवल स्थायी 'Terminate' बटन रखा गया है (नया कनेक्शन बनाते समय 1-बार कॉपी बॉक्स सुरक्षित है), और अधिकतम 10 कनेक्टर सीमा बिना किसी अनचाही KEY_REVOKED त्रुटि के सुचारू रूप से काम करती है।" },
+                { "title": "जीरो-रीलोड स्मूथ स्टार्टअप, बिना स्केलेटन फ्लिकर स्थिर लेआउट व लॉक नोट्स 100% डिलीट शील्ड 🔒🔄✨", "note": "ऐप खुलने पर होने वाला अचानक पेज रीलोड, खाली/स्केलेटन फ्लैश और सिंक के समय पेज हिलने-डुलने (Flicker/Jump) की समस्या को स्थायी प्लेसहोल्डर्स व इन-प्लेस अपडेट से पूरी तरह ठीक कर दिया गया है। बड़े (150KB+) व छोटे पर्सनल नोट्स का लॉक PC और मोबाइल दोनों पर स्थायी रहता है, और एक बार लॉक होने पर यूज़र द्वारा लॉक हटाए बिना कोई भी आंतरिक या बाहरी (AI/MCP/सिंक) प्रक्रिया नोट या उसकी सामग्री को डिलीट नहीं कर सकती।" }
+            ]
+        },
+        "2.16.0": {
+            date: "2026-11-12",
+            features: [
+                { "title": "पर्सनल नोट्स ड्यूरेबल लॉक लेजर (बड़े नोट्स 100% लॉक), जीरो डुप्लीकेट हेडर, क्रॉस-डिवाइस URL टाइटल सिंक व स्मार्ट कोटा शील्ड 🔒🌐⚡", "note": "पर्सनल नोट्स के कार्ड पर लॉक बटन (🔒) अब छोटे और बड़े (100KB+) दोनों नोट्स पर तुरंत काम करता है तथा ड्यूरेबल लॉक लेजर के कारण पेज रिफ्रेश या क्लाउड सिंक के बाद भी लॉक कभी नहीं हटता। मोबाइल और पीसी दोनों पर दोहरी हेडिंग (Personal Notes 2-2 दिखने) की समस्या जड़ से समाप्त कर दी गई है। साथ ही AI या यूज़र द्वारा बदले गए URL नाम (जैसे देश के नाम) अब मोबाइल और पीसी दोनों पर तुरंत एक समान दिखते हैं तथा अनावश्यक बैकग्राउंड क्लाउड राइट्स को रोककर स्पीड और कोटा सुरक्षा को दोगुना किया गया है।" }
+            ]
+        },
+        "2.15.0": {
+            date: "2026-11-12",
+            features: [
+                { "title": "पर्सनल नोट्स क्लीन लॉक-व्यू, ऑटो-रीलॉक, AI ClassMate 3-लाइन साइडबार व झनकार रिंगटोन, स्मूथ Exams स्क्रॉल एवं पासवर्ड-कन्फर्म लॉगआउट 🔒🔔✨", "note": "पर्सनल नोट्स में दोहरी हेडिंग की समस्या जड़ से ठीक की गई है तथा बड़े नोट्स भी बिना किसी रुकावट के लॉक/अनलॉक होते हैं। लॉक नोट खोलने पर बाहर निकलते ही या 1 मिनट (60 सेकंड) की निष्क्रियता पर वह स्वतः दोबारा लॉक हो जाता है। AI/MCP को सभी नोट्स की लाइन-दर-लाइन पात्रता जांचने व सुरक्षित अपेंड/अपडेट (बिना डिलीट या 40% से अधिक काटे) की अनुमति दी गई है। साथ ही AI ClassMate में 3-लाइन लेफ्ट साइडबार मेनू, गियर सेटिंग बटन, क्रिस्टल झनकार रिंगटोन व डिलीट से पहले कन्फर्मेशन डायलॉग, Exams पेज पर मोबाइल/पीसी स्मूथ स्क्रॉल, Settings में बाहर केवल गोल फोटो व नाम और लॉगआउट से पहले पासवर्ड पुष्टि लागू की गई है।" },
+                { "title": "MCP ऑफिशियल स्टडी ट्रैकर आइकॉन, 10 AI Keys लिमिट, लाइव Firestore कोटा बार व पर्सनल नोट्स कस्टम मदर कोड बाउंस-फ्री सिंक 🚀🔒📊", "note": "Claude/AI कनेक्टर में अब सीधे Study Tracker का अपना आइकॉन दिखता है और सक्रिय AI Keys की सीमा 3 से बढ़ाकर 10 कर दी गई है। MCP पेज पर कनेक्टेड कार्ड्स में केवल स्थायी 'Terminate' बटन रखा गया है तथा सबसे ऊपर पतली लाइन में रियल-टाइम Firestore Daily Quota (Reads/Writes और 1:30 PM IST रीसेट समय) व वास्तविक MCP रिक्वेस्ट काउंटर जोड़ा गया है। साथ ही URL पेज पर AI द्वारा जोड़े गए लिंक्स का स्थायी सिंक, बड़े पर्सनल नोट्स का 100% लॉक, कस्टम मदर कोड (बिना 1969 दिखाए), प्रीमियम SVG पैडलॉक आइकॉन, लॉक नोट्स की AI/MCP से पूर्ण सुरक्षा और झटके-रहित (Zero-Jitter) सुपर-स्मूथ सिंक लागू किया गया है।" },
+                { "title": "⚡ AI Activity Log — Connected AI 2.0 व 3-लेवल बैकग्राउंड MCP सुरक्षा कवच 🤖🛡️", "note": "अब जब भी ऐप खुलेगा या एक्टिव होगा, 'AI Activity Log — Connected AI' तुरंत अपने-आप सिंक होकर चारों कनेक्टेड AI मॉडल्स (Vibe AI, Claude AI, ChatGPT AI, Grok AI) का लाइव कनेक्शन स्टेटस (🟢 Connected & Active), अपडेट्स की संख्या और समय दिखाएगा। साथ ही बिना गति कम किए 3-लेवल बैकग्राउंड सिक्योरिटी और MCP बल्क-डिलीट लॉक लागू किया गया है।" },
+                { "title": "पर्सनल नोट्स कार्ड पासवर्ड लॉक (🔒), पासवर्ड बदलें (🔑) व मदर पासवर्ड (1969) रीसेट 🔏✨", "note": "Personal Notes के प्रत्येक कार्ड में अब Copy, Edit, Delete के साथ '🔒 Lock' बटन जोड़ा गया है। किसी भी व्यक्तिगत नोट कार्ड पर अलग पासवर्ड लगाकर उसे तुरंत लॉक किया जा सकता है। लॉक कार्ड में पासवर्ड बदलने (Change Password) और पासवर्ड भूल जाने पर मदर पासवर्ड '1969' से नया पासवर्ड बनाने या तुरंत अनलॉक/रीसेट करने की संपूर्ण सुविधा 100% वर्किंग बटन के साथ दी गई है।" },
+                { "title": "AI ClassMate 'Smart Command-Center' 3-टैब रीडिज़ाइन व 100% वर्किंग ऑटो-सजेस्ट (1-Click + Accept All) ⏰⚡", "note": "AI ClassMate पेज को पूरी तरह नए 'Smart Command-Center' इंटरफ़ेस (सक्रिय अलार्म टाइमलाइन, स्मार्ट ऑटो-सजेस्ट हब, साउंड व स्नूज़) में बदला गया है। ऑटो-सजेस्ट पर क्लिक करने पर अलार्म न बनने का बग जड़ से ठीक कर दिया गया है तथा '⚡ सभी एक साथ बनाएँ (Accept All)' और MCP द्वारा ऑटो-सजेस्ट अलार्म बनाने की सुविधा जोड़ी गई है।" },
+                { "title": "रूटीन (Foundation / Railway / Custom) व सब्जेक्ट टॉगल का सटीक तालमेल 📚🎯", "note": "अब Foundation, Railway या Custom में से जो भी रूटीन चुना जाएगा, Today's Tasks में उसी रूटीन के अनुसार दिन-प्रतिदिन के विषय चलेंगे। यदि Subjects पेज से किसी एक विषय का टॉगल बंद (OFF) किया जाता है, तो रूटीन बिना बिगड़े सामान्य रूप से चलेगा और केवल वही बंद किया गया विषय Today's Tasks से हटेगा।" },
+                { "title": "बिना बॉटम-लाइन के 10-सेकंड स्टार्टअप कार्ड्स ➔ प्रेस-एंड-होल्ड एक्सपैंडेबल Android Edge-Bar 📱🔔", "note": "स्टार्टअप नोटिफिकेशन कार्ड्स के नीचे से घटने वाली टाइमर लाइन हटा दी गई है और वे 10 सेकंड बाद स्क्रीन के किनारे एक साफ़ दिखने वाले Android Edge-Bar में बदल जाते हैं। इस बार पर टैप करने से नोटिफिकेशन ड्रॉअर स्थिर रूप से खुलता है, और इसे दबाकर रखने (Press & Hold) पर यह बड़ा हो जाता है ताकि आप इसे किसी भी कोने में स्लाइड कर सकें (छोड़ने के 5 सेकंड बाद स्वतः पतली लाइन में लौट आता है)।" },
+                { "title": "पर्सनल नोट्स क्लीन बड़ा ताला (🔒) कार्ड व्यू, 1-टैप पॉपअप अनलॉक ➔ फुल-स्क्रीन रीडर व कार्ड स्क्रॉल लॉक 🔏✨", "note": "पर्सनल नोट को लॉक करने पर अब कार्ड पर किसी भी अतिरिक्त टेक्स्ट या बटन की भीड़ के बिना केवल शीर्षक और बीच में एक बड़ा ताला (🔒) दिखता है। लॉक कार्ड पर क्लिक करते ही पासवर्ड पॉपअप खुलता है (जिसमें अनलॉक, पासवर्ड बदलें और मदर पासवर्ड 1969 रीसेट तीनों विकल्प हैं) और पासवर्ड डालते ही नोट तुरंत फुल-स्क्रीन रीडर में खुल जाता है। साथ ही छोटे कार्ड के अंदर की स्क्रॉलिंग लॉक कर दी गई है ताकि पेज स्क्रॉल करते समय कार्ड के अंदर का टेक्स्ट न हिले, और सभी कार्ड्स (दूसरे/तीसरे कार्ड सहित) 100% लॉक/अनलॉक होते हैं।" },
+                { "title": "रूटीन स्विच व मैन्युअल सब्जेक्ट टॉगल (ON/OFF) की 100% स्थायी मेमोरी + स्मूथ साइलेंट सिंक 📚⚡", "note": "जब आप पहली बार कोई रूटीन (Foundation / Railway / Custom) चुनते हैं तो उसके सभी विषय स्वतः ऑन रहते हैं, लेकिन एक बार जब आप Subjects पेज से अपने अनुसार किसी विषय को बंद (OFF) कर देते हैं, तो ऐप बंद करके दोबारा खोलने पर भी वे विषय हमेशा बंद ही रहते हैं। इसके अलावा बैकग्राउंड सिंक के दौरान 'Syncing...' या पेज हिलने (Jerky Re-render) की समस्या को पूरी तरह शांत और स्मूथ कर दिया गया है।" },
+                { "title": "वेलकम हेडर फेस्टिवल एनिमेशन बैज व करेंट अफेयर्स के सभी महत्वपूर्ण दिवस (संक्षिप्त कारण सहित) 🪔🇮🇳📅", "note": "'Welcome, Kabir 🍁!' के नीचे तारीख के पास दिखने वाले पर्व/महत्वपूर्ण दिवस बैज और कैलेंडर में जनवरी से दिसंबर तक के सभी राष्ट्रीय व अंतर्राष्ट्रीय परीक्षा उपयोगी दिवस उनके संक्षिप्त कारण (जैसे: 'राष्ट्रीय एकता दिवस — सरदार वल्लभभाई पटेल जयंती', 'लाचित दिवस — वीर लाचित बोरफुकन जयंती') के साथ एक ही पंक्ति में जोड़े गए हैं।" }
+            ]
+        },
+        "2.14.0": {
+            date: "2026-11-08",
+            features: [
+                { "title": "100% कोल्ड-स्टार्ट ऑफ़लाइन ओपन फिक्स (PWA व Android App) 📴⚡", "note": "अब इंटरनेट पूरी तरह बंद होने और ऐप क्लोज़ होने की स्थिति में भी ऐप खोलते ही तुरंत कैश से (<50ms में) बिना किसी रुकावट के खुलता है। बाहरी CDN स्क्रिप्ट्स (Tailwind, Lucide, Chart.js, Marked) के लिए स्मार्ट ऑफ़लाइन फॉलबैक जोड़ा गया है।" },
+                { "title": "AI ClassMate द्विभाषी (हिंदी/अंग्रेज़ी) प्रोफेशनल रीडिज़ाइन, स्थायी डिलीट व ऑटो-सजेस्ट फिक्स ⏰🌐", "note": "AI ClassMate पेज अब पूरी तरह हिंदी और अंग्रेज़ी दोनों मोड में काम करता है। डेली रिमाइंडर में 'केवल आज हटाएँ (Skip Today)' और 'हमेशा के लिए डिलीट (Delete Permanently)' के अलग विकल्प दिए गए हैं ताकि डिलीट किए गए रिमाइंडर अगले दिन वापस न आएँ। साथ ही स्वीकार/अस्वीकार किए गए ऑटो-सजेस्ट अब ऐप दोबारा खोलने पर कभी दोबारा नहीं दिखते।" },
+                { "title": "स्मार्ट स्लाइड-इन नोटिफिकेशन कार्ड्स (10-सेकंड ऑटो-क्लोज़ व ✕ बटन) 🔔📋", "note": "पॉपअप के बजाय ऊपर से स्मूथ स्लाइड-इन कार्ड्स जोड़े गए हैं: (1) ऐप बंद रहने पर छूटे हुए अलार्म (Missed Alarms) का कार्ड, (2) अपकमिंग रिक्रूटमेंट फॉर्म की अंतिम तिथि केवल आज (Last Date Today) होने पर बड़ा चेतावनी कार्ड, और (3) आज के पर्व/त्योहार का कार्ड — सभी 10 सेकंड में अपने-आप बंद होते हैं और ✕ बटन से तुरंत हटाए जा सकते हैं।" },
+                { "title": "2026 और 2027 का संपूर्ण पर्व/अवकाश कैलेंडर व वेलकम हेडर में रंगीन त्योहार बैज 🪔🗓️", "note": "2026 और 2027 के सभी प्रमुख पर्व व अवकाश जोड़ दिए गए हैं। होम स्क्रीन पर 'Welcome, Kabir 🍁!' के ठीक नीचे दिन और तारीख के बगल में आज का पर्व रंगीन बैज में दिखता है तथा कैलेंडर पेज पर भी महीने के सभी पर्व दिखते हैं।" },
+                { "title": "एडवांस 'Ask AI' (येंचैट) लाइव सर्च एनिमेशन व संपूर्ण MCP/ऐप ज्ञान + Day Counter स्थिरता 🤖🔍", "note": "होम स्क्रीन के चैटबॉट को Google Search Grounding (लाइव देश-दुनिया समाचार) और सर्च एनिमेशन से लैस किया गया है। इसे जुड़े हुए सभी 4 AI मॉडल्स, MCP कनेक्ट करने की विधि और Personal Notes पात्रता की पूरी जानकारी है। साथ ही Day Counter का अचानक 25-30 पर कूदने वाला बग स्थायी रूप से ठीक कर दिया गया है।" }
+            ]
+        },
+        "2.13.0": {
+            date: "2026-11-07",
+            features: [
+                { "title": "अपकमिंग रिक्रूटमेंट मैन्युअल एंट्री तुरंत दृश्यता व स्मार्ट डिफ़ॉल्ट्स 📋✨", "note": "अपकमिंग रिक्रूटमेंट (Upcoming Recruitment) में मैन्युअल रूप से कोई भी भर्ती जोड़ने पर अब वह बिना पेज रीलोड किए तुरंत उसी समय 'Upcoming Recruitment' और डैशबोर्ड के 'Fill Form' दोनों टैब में सबसे ऊपर दिखाई देती है। साथ ही खाली छोड़े गए फ़ील्ड्स (जैसे Advt No, Eligibility %, Expected Date, Fee, Official URL) के लिए स्मार्ट डिफ़ॉल्ट्स जोड़े गए हैं।" },
+                { "title": "'Mark Filled' व AI Applied करने पर अपकमिंग रिक्रूटमेंट से 100% ऑटो-ट्रांसफर और रिमूवल 🔄✅", "note": "किसी भी अपकमिंग रिक्रूटमेंट (जैसे रेलवे एनटीपीसी आदि) को मैन्युअल रूप से 'Mark Filled' करने या किसी भी AI मॉडल (Claude, ChatGPT, Grok, Vibe) द्वारा MCP के ज़रिए Applied करने पर उसके सभी विवरण (Advt No, Fee, Total Posts, Official URL, Mode, Notes, AI Updates) सीधे 'Applied Forms' में ट्रांसफर हो जाते हैं और वह कार्ड अपकमिंग रिक्रूटमेंट से तुरंत हट जाता है।" },
+                { "title": "नया MCP टूल 'mark_recruitment_as_applied' व AI सुरक्षा कवच (Undo Snapshot + Key Lock) 🤖🛡️", "note": "AI मॉडल्स के लिए विशेष 'mark_recruitment_as_applied' और 'undo_last_ai_action' टूल्स जोड़े गए हैं। हर AI बदलाव से पहले ऑटोमैटिक प्री-म्यूटेशन स्नैपशॉट सेव होता है और API Key से मॉडल का नाम (Claude AI, ChatGPT AI, Grok AI, Vibe AI) कड़ाई से लॉक रहता है।" },
+                { "title": "100% ऑफ़लाइन PWA मोड व इंटरनेट आते ही ऑटो-सिंक 📴☁️", "note": "Service Worker कैशिंग को अपग्रेड किया गया है ताकि बिना इंटरनेट के भी पूरा ऐप, सभी आइकन्स, चार्ट्स और आपका पूरा स्टडी डेटा ऑफ़लाइन काम करे और इंटरनेट जुड़ते ही अपने-आप क्लाउड से सिंक हो जाए।" },
+                { "title": "200%–300% सुपर-फास्ट परफॉर्मेंस व जीरो हीटिंग (Anti-Heating CPU Shield) 🚀❄️", "note": "बैकग्राउंड पोलिंग और पूरे पेज के बार-बार आइकन री-स्कैन को बंद करके केवल आवश्यक कंटेनर रेंडरिंग लागू की गई है, जिससे मोबाइल और पीसी दोनों पर बैटरी की बचत हो और डिवाइस कभी गर्म न हो।" }
+            ]
+        },
+        "2.12.0": {
+            date: "2026-11-06",
+            features: [
+                { "title": "सब्जेक्ट टॉगल्स (Physics, Chemistry, Biology, Math) व रूटीन हार्मनी का 100% स्थायी लॉक 🔒🧬📚", "note": "सब्जेक्ट्स पेज पर बंद किए गए विषय (जैसे History, Reasoning, Hindi, Static GK आदि) अब क्लाउड सिंक या रीलोड पर कभी अपने-आप चालू नहीं होंगे, और चालू किए गए विषय (जैसे Biology, Physics, Chemistry, Math) रूटीन चाहे कोई भी हो (Railway / Foundation / Custom) कभी अपने-आप बंद नहीं होंगे। मोनोटोनिक सीक्वेंस लॉक (toggleSeq) द्वारा सर्वर-क्लाइंट घड़ी के अंतर (Clock Skew) की समस्या जड़ से समाप्त कर दी गई है।" },
+                { "title": "डैशबोर्ड 'Fill Form' व 'Other Tasks' से Control Panel ड्रॉपडाउन ऑटो-ओपन व स्मार्ट गाइड ⚙️👆", "note": "डैशबोर्ड पर बंद पड़े Fill Form या Other Tasks टैब के 'Turn On (सेटिंग्स में ऑन करें ➔)' बटन पर क्लिक करने पर अब ऐप सीधे Settings में जाकर बंद पड़े Control Panel ड्रॉपडाउन को अपने-आप खोलता (Auto-Expand) है और संबंधित टॉगल पर एनिमेटेड हाइलाइट व 'यहाँ से ऑन करें 👉' संकेतक दिखाता है।" },
+                { "title": "AI Activity Log पॉपअप में सबसे ताज़ा अपडेट करने वाला AI Model सबसे ऊपर (Dynamic First) ⚡🤖", "note": "AI Activity Log पॉपअप में अब मॉडल्स का क्रम फिक्स नहीं है — जिस AI मॉडल (जैसे ChatGPT AI या Claude AI) ने सबसे हाल में अपडेट किया है, उसका कार्ड अपने-आप सबसे ऊपर (First/Front) दिखाई देता है।" },
+                { "title": "Upcoming Recruitment से डुप्लीकेट मोबाइल Search / Sort / AI Log बार हटाया गया 🧹📱", "note": "Exam पेज के Upcoming Recruitment सेक्शन में मोबाइल और पीसी पर दिखने वाला दूसरा डुप्लीकेट Search, '🕒 नए' Sort, AI Log और फ़िल्टर बार हटा दिया गया है ताकि पेज एकदम साफ़ और व्यवस्थित दिखे।" },
+                { "title": "MCP पेज पर 'AI Connections' ब्रांडिंग, कस्टम नाम लॉक व स्थायी Terminate 🛡️🔌", "note": "'Claude Connections' का नाम बदलकर 'AI Connections' किया गया है ताकि सभी AI मॉडल्स (Claude, ChatGPT, Grok, Vibe) के लिए उपयुक्त रहे। यूजर द्वारा रखे गए कनेक्शन नाम अब कभी 'AI Connection (...xxxx)' में नहीं बदलेंगे, और पुराने Terminate किए गए कनेक्शन स्थायी रूप से हटा दिए गए हैं।" },
+                { "title": "Zero-Jitter सिंक शील्ड व 20+ बैकएंड स्टेबिलिटी सुरक्षा कवच 🚀🛡️", "note": "बैकग्राउंड सिंक और SSE इवेंट्स के दौरान अनावश्यक री-रेंडर रोककर ऐप के झटके (UI Jitter) को 100% समाप्त किया गया है और अनावश्यक फाइलों को हटाकर प्रोजेक्ट को हल्का व तेज़ बनाया गया है।" }
+            ]
+        },
+        "2.11.0": {
+            date: "2026-11-03",
+            features: [
+                { "title": "AI Activity Log रिलेटिव टाइमस्टैम्प (5m/6h/1d पहले), हाई-कैपेसिटी स्टोरेज (IndexedDB + Auto-Compact), Exam History Last-15 लिमिट व ClassMate ऑटो-सजेशन 2.0 ⚡📦🎯", "note": "AI Activity Log पॉपअप से मॉडल के बगल का अनावश्यक वर्ज़न बैज (v2.11.0) हटाकर प्रत्येक अपडेट का रिलेटिव समय ('5 मिनट पहले', '6 घंटे पहले', '1 दिन पहले') जोड़ा गया है। ब्राउज़र स्टोरेज को IndexedDB (500MB+) व ऑटो-कॉम्पैक्ट इंजन से जोड़ा गया है ताकि 'स्टोरेज भर गया है' की चेतावनी कभी न आए। Exam साइडबार हिस्ट्री को अधिकतम अंतिम 15 एग्जाम तक सीमित किया गया है और ClassMate ऑटो-सजेशन को सभी टास्क्स, अपकमिंग रिक्रूटमेंट्स व आज के विषयों के साथ 100% सक्रिय किया गया है।" },
+                { "title": "P1–P8 मास्टर स्टेबिलिटी अपडेट व 6 Android Widgets लाइव सिंक 🚀📱💻", "note": "साइडबार सिंगल-पास स्मूथ नेविगेशन (P1), कम्प्लीटेड चैप्टर्स परमानेंस लेजर (P2), कंट्रोल पैनल के 5 टॉगल्स का स्थायी लॉक (P3), सब्जेक्ट ड्रॉपडाउन ऑटो-क्लोज़ फिक्स (P4), सभी पेजों पर एकसमान कैनोनिकल चैप्टर काउंट (P5), सेलेक्टिव सेक्शन चेकबॉक्स रीस्टोर व तेज़ क्लाउड बैकअप (P6), अपरिवर्तनीय नाइटली स्नैपशॉट्स (P7), और सब्जेक्ट टॉगल्स (जैसे केवल Physics, Chemistry, Biology ऑन करने पर Today's Task व सभी 6 Android होम-स्क्रीन विजेट्स में केवल वही विषय दिखना — P8) लागू किया गया है।" },
+                { "title": "UI Jitter व Reflow का पूर्ण उन्मूलन 🚫⚡", "note": "ऐप खुलने और बैकग्राउंड सिंक के दौरान होने वाले UI झटके (Jitter), लेआउट शिफ्ट और अनावश्यक DOM री-रेंडर को जड़ से समाप्त किया गया है। हेडर सिंक स्टेटस और कार्ड्स के लिए स्थिर आयाम तय किए गए हैं।" },
+                { "title": "कंट्रोल पैनल लेक्चर्स (Lectures) टॉगल का विशेष नियम लागू 🎥⚙️", "note": "यूजर निर्देशानुसार Lectures टॉगल केवल और केवल कंट्रोल पैनल में उपलब्ध है। इसे बंद (OFF) करने पर डैशबोर्ड के Today's Tasks से लेक्चर्स टैब और सेक्शन पूरी तरह गायब हो जाता है (कोई खाली या अक्षम कार्ड भी नहीं दिखता), जबकि चालू (ON) रहने पर पूरा लेक्चर्स टैब दिखाई देता है।" },
+                { "title": "अपकमिंग रिक्रूटमेंट फुल-स्क्रीन व्यू में Search, Smart Sort व AI Log बार 🔍📑", "note": "फुल-स्क्रीन रीडर मोड में खोज (Search by name/notes), स्मार्ट सॉर्ट ड्रॉपडाउन (तारीख, पद, फीस, प्राथमिकता) और AI Log बार को सीधे शीर्ष पर जोड़ दिया गया है, जिससे मोबाइल और पीसी दोनों पर बिना बाहर निकले भर्ती तुरंत फ़िल्टर की जा सके।" },
+                { "title": "Last Update v2: मॉडल-प्रथम रंगीन चिप, रिलेटिव टाइम व डायनेमिक मॉडल्स ⚡📊", "note": "लास्ट अपडेट चिप को नया रूप दिया गया है: मॉडल का नाम पहले (रंगीन बैज: Claude AI, ChatGPT AI, Grok AI, Vibe AI) -> तारीख -> रिलेटिव समय ('5 मिनट पहले', '6 घंटे पहले') -> 'Last Update' आउटलाइन्ड चिप।" },
+                { "title": "यूनिवर्सल लिंक कॉपी: लॉन्ग-प्रेस (~500ms) व एक-क्लिक कॉपी बटन 🔗📋", "note": "किसी भी वेबसाइट/नोटिस URL या लिंक कार्ड पर ~500ms तक दबाए रखने (Long-press) पर या कॉपी बटन दबाने पर लिंक तुरंत क्लिपबोर्ड पर कॉपी होता है और '🔗 लिंक कॉपी हो गया' का टोस्ट दिखाई देता है।" },
+                { "title": "लेक्चर्स साइडबार स्क्रॉलिंग व नीचे के सब्जेक्ट्स दृश्यता फिक्स 📱📜", "note": "Subjects पेज के साइडबार में लेक्चर्स सब-मेन्यू और फ़िल्टर लिस्ट के नीचे पर्याप्त पैडिंग (pb-28) जोड़ी गई है ताकि नीचे के सभी विषय और मैन्युअल जोड़ने का बटन मोबाइल और पीसी दोनों पर पूरी तरह दिखाई दें और कभी न कटें।" },
+                { "title": "कंट्रोल पैनल व सब्जेक्ट टॉगल्स का स्थायी क्लाउड व लोकल लॉक 🔒☁️", "note": "कंट्रोल पैनल के 5 टॉगल्स और विषयों का एक्टिव/इनएक्टिव स्टेटस अब रीलोड, नए सिंक या सर्वर डिप्लॉय पर कभी डिफ़ॉल्ट में नहीं बदलता। यूजर द्वारा किया गया हर चुनाव हमेशा स्थायी रहता है।" },
+                { "title": "रूटीन (Railway Foundation Routine) व कम्प्लीटेड चैप्टर्स पूर्ण सुरक्षा 🛡️🚂", "note": "क्लाउड सिंक और सर्वर स्टार्ट के दौरान यूजर की रूटीन और पूर्ण किए गए अध्यायों (completedChaptersLedger) को कभी ओवरराइट या रीसेट नहीं किया जाता।" }
+            ]
+        },
+        "2.10.0": {
+            date: "2026-10-30",
+            features: [
+                { "title": "MCP Server-Side Rule Enforcement, 10-Line Notes Validator, Real-Time SSE Sync (<1s) व 4-Model AI Activity Log 🛡️⚡", "note": "सर्वर पर सख्त नियम जांच (10-लाइन भर्ती नोट्स फॉर्मेट, डुप्लीकेट नाम पहचान, Read-Modify-Write सुरक्षा, देवनागरी जांच, Key से स्वतः AI Model पहचान और प्रति सेशन 14 बदलाव सीमा) लागू की गई है। साथ ही 1–2 सेकंड में बिना रिफ्रेश ऑटो-सिंक, AI Activity Toast और Exam पेज पर 4-मॉडल (Vibe, Claude, ChatGPT, Grok) पॉपअप और 'सबसे ज़्यादा पद वाला पहले' सॉर्टिंग जोड़ी गई है।" },
+                { "title": "कंट्रोल पैनल 5 टॉगल्स, रूटीन, डे काउंटर व रिक्रूटमेंट काउंट (34/45) का 100% स्थायी सिंक लॉक 🔒⚡", "note": "कंट्रोल पैनल के 5 टॉगल्स (Lectures, Revisions, Fill Form, Other Tasks, Missed Chapters) का अपने-आप बंद होना, Railway रूटीन का Foundation में बदलना, डे काउंटर का Day 19 पर कूदना, और अपकमिंग रिक्रूटमेंट काउंट का 45 ↔ 34 उछलना जड़ से बंद कर दिया गया है। अब सभी सेटिंग्स तुरंत (Immediate Sync) क्लाउड और लोकल स्टोरेज दोनों में स्थायी रूप से सेव होती हैं।" },
+                { "title": "स्टडी रूटीन (Railway Cycle) ऑटो-रीसेट सुरक्षा शील्ड 🛡️🚂", "note": "Railway (RRB NTPC / Group D) चक्र को क्लाउड सिंक या रीलोड के दौरान गलती से 'foundation_cycle' में बदलने से पूरी तरह सुरक्षित कर दिया गया है। क्लाउड मर्ज और ऐप इनिशियलाइज़ेशन दोनों में यूजर की चुनी हुई साइकिल व सेटिंग्स (5 टॉगल) हमेशा सुरक्षित और स्थायी रहती हैं।" },
+                { "title": "स्टडी डे काउंटर एटॉमिक रीसेट व क्लाउड लॉक 🔢☁️", "note": "स्टडी डे काउंटर को रीसेट या बदलने पर अब वह ऐप के लोकल स्टोरेज, सेटिंग्स और क्लाउड में एक साथ एटॉमिक रूप से अपडेट होता है, जिससे सर्वर रीस्टार्ट या दूसरे डिवाइस पर सिंक होने पर डे काउंट कभी रीवर्ट नहीं होता।" },
+                { "title": "मल्टी-डिवाइस ईमेल सत्यापन व क्लाउड रन रीस्टार्ट फॉलबैक 📱💻✉️", "note": "कंटेनर रीस्टार्ट होने के बाद भी 'ईमेल पंजीकृत नहीं है' का झूठा एरर खत्म कर दिया गया है — अब सिस्टम सीधे फायरस्टोर से अकाउंट सत्यापित करता है, और मोबाइल/डेस्कटॉप के बीच क्रॉस-डिवाइस ईमेल सत्यापन बिना रुकावट के तुरंत पूरा होता है।" },
+                { "title": "MCP कनेक्शन टर्मिनेशन स्थायित्व व अधिकतम 4 हिस्ट्री कार्ड्स 🔌🔒", "note": "AI/MCP Hub में किसी भी कनेक्शन को 'Terminate' करने पर अब उसकी दोनों कुंजी पहचान (devkey_ और aikey_) स्थायी रूप से निरस्त (Tombstoned) रहती हैं ताकि स्वतः पुनः कनेक्ट न हो, और डिस्कनेक्टेड कार्ड्स की संख्या 4 तक सीमित रखकर पेज को साफ़ व तेज़ रखा गया है।" },
+                { "title": "ClassMate 5-सेकंड पंकचुअल रिमाइंडर टिकर व 60fps GPU ड्रॉअर ⏰⚡", "note": "ClassMate रिमाइंडर्स की जाँच अब हर 5 सेकंड में सटीक रूप से होती है जिससे मिनट बदलते ही बिना किसी विलंब के समय पर अलर्ट मिले, और सभी साइड ड्रॉअर्स में हार्डवेयर-एक्सेलरेटेड GPU ट्रांज़िशन (translate3d) लागू किया गया है।" },
+                { "title": "Settings Control Panel 'Turn On' बटन फिक्स व स्मूथ ऑटो-नेविगेशन ⚙️⚡", "note": "डैशबोर्ड पर किसी भी बंद फ़ीचर (Lectures, Fill Form, Other Tasks, Missed Chapters, Revisions) के 'Turn On (सेटिंग्स में ऑन करें ➔)' बटन पर क्लिक करने पर आने वाले जावास्क्रिप्ट एरर (guideToControlPanelToggle is not a function) को जड़ से ठीक कर दिया गया है। अब क्लिक करते ही फ़ीचर सीधे ऑन होकर सेटिंग्स में संबंधित टॉगल पर स्मूथली स्क्रॉल और हाइलाइट होता है।" },
+                { "title": "MCP Auto-Sync, Quota Paradox Fix & 8 New Diagnostic Tools 🔄🛡️", "note": "सिंक पर '0 entries' दिखने की समस्या, User ID बेमेल (Alias Mapping), और Google Firestore Daily Write Quota Paradox (20,000/day) को जड़ से ठीक किया गया है। अब MCP से बदलाव होते ही ऐप अपने-आप सुरक्षित Pull करता है (request_app_sync), खाली डेटा से कभी ओवरराइट नहीं करता, और MCP पेज पर Sync ID (whoami) व Cloud Verification स्टेटस साफ़ दिखता है।" },
+                { "title": "Cloud Sync 'HTTP 404' एरर का स्थायी समाधान ☁️✅", "note": "AI / Claude MCP Hub और Cloud Sync करते समय आने वाले '⚠️ ❌ HTTP 404' एरर को जड़ से ठीक कर दिया गया है। अब नए या पुराने किसी भी यूज़र अकाउंट के लिए क्लाउड डेटा अपने-आप इनिशियलाइज़ और सिंक होता है।" },
+                { "title": "आधुनिक व हल्का User Profile डिज़ाइन + पूरा (Unmasked) Email ID 👤✉️", "note": "User Profile ड्रॉअर के अंदर ईमेल आईडी में दिखने वाले स्टार (d***6@...) को हटाकर पूरा ईमेल पता साफ़ तौर पर दिखाया गया है, और पूरे प्रोफ़ाइल पेज को मोबाइल व पीसी दोनों के लिए आधुनिक, व्यवस्थित और हल्का (Lightweight) बनाया गया है।" },
+                { "title": "लॉगिन/वेरिफ़िकेशन से OTP विकल्प हटाया गया व 100% असली ईमेल लिंक सत्यापन ✅", "note": "लॉगिन/वेरिफ़िकेशन स्क्रीन से 6-Digit OTP भरने का बॉक्स हटा दिया गया है। अब ईमेल पर आए Verification Link पर क्लिक करने के बाद ही 'Check Status / Verify' बटन वास्तविक सत्यापन की पुष्टि करता है।" },
+                { "title": "Subjects पेज की ऊपर-नीचे स्क्रॉलिंग और Bottom Menu Bar की तेज़ दाएँ-बाएँ स्क्रॉलिंग ⚡📱💻", "note": "विषय और अध्याय (Subjects & Chapters) पेज पर ऊपर-नीचे (Vertical) स्क्रॉलिंग को मोबाइल और पीसी दोनों के लिए ठीक किया गया है, तथा नीचे के टैब बार (Home, Subs, Exam, Notes, Settings आदि) को दाएँ-बाएँ स्क्रॉल करना बेहद तेज़ और स्मूथ बनाया गया है।" },
+                { "title": "अनावश्यक आसमानी नीला/बैंगनी बैकग्राउंड व चमक हटाई गई 🎨", "note": "ऐप के बैकग्राउंड, कार्ड्स और बटनों से अनावश्यक आसमानी नीला (Sky-Blue) और बैंगनी (Indigo/Purple) रंग हटाकर मूल क्लीन डार्क और लाइट थीम बहाल की गई है।" },
+                { "title": "Multi-Device Pairing (60s Pairing Code) removed 🧹", "note": "The PC & Mobile 60s pairing card is gone for good — one email login on both devices already gives the same data. The MCP explainer, AI connection cards and email-login sync are untouched." },
+                { "title": "Selective Chapters removed, Download/Upload JSON kept 🧹", "note": "The 'Selective Mode' toggle and the 'X/X selective' counters are removed from every subject card. Download, Upload, the + Add button, search and the URL/bookmarks feature all still work, and no chapter, progress or completed state was touched." },
+                { "title": "Honest diagnostics + one true version ✅", "note": "The Deep Diagnostic no longer expects a hardcoded 36 MCP tools (the count now comes from the live server), the Email probe only passes on a real delivery receipt, and the app, the server and the cache-busting script versions are one single number." },
+                { "title": "Day 1 on a fresh install + Guest-safe MCP links 🔢", "note": "A fresh install or guest now starts at Day 1 instead of Day 16/17, a logged-in account counts from its own first study date, and the MCP page blocks link generation in Guest mode with a clear warning." },
+                { "title": "AI ClassMate crash fixed 🐞", "note": "The ClassMate page no longer throws 'Uncaught SyntaxError: Unexpected end of input' when a reminder is tested, and the page renders every time you open it." }
+            ]
+        },
+        "2.9.1": {
+            date: "2026-10-21",
+            features: [
+                { "title": "Exam सेक्शन में [⛶ फुल स्क्रीन] डिस्ट्रैक्शन-फ्री मोड 🖥️📱", "note": "Upcoming Recruitment, Upcoming Exam और Completed/History में Sort बाय के ठीक बगल में नया '⛶ फुल स्क्रीन' बटन जोड़ा गया है — इसे दबाते ही हेडर व साइडबार छुप जाते हैं और पूरी स्क्रीन पर साफ़-सुथरे कार्ड्स (मोबाइल पर 1 कॉलम, पीसी पर 2–3 कॉलम) बिना किसी कटौती के दिखते हैं।" },
+                { "title": "Instant Day Counter & Sub-Tab Reload Stability ⚡🔢", "note": "पेज रीलोड या टैब बदलने पर हेडर में Day 9 का 1 सेकंड के लिए Day 1 दिखना (Count Flash) हमेशा के लिए खत्म कर दिया गया है। साथ ही जिस सब-टैब (Upcoming Recruitment, History, Links Folder आदि) पर रीलोड करेंगे, ऐप ठीक उसी जगह खुलेगा।" },
+                { "title": "Unified AI / Claude MCP Hub (डुप्लीकेट सेक्शन हटाया गया) 🤖🔑", "note": "Settings के अंदर मौजूद डुप्लीकेट AI Key फॉर्म को हटाकर सभी फीचर्स (Key Label, Expiry, 3 Copy Buttons — Copy Server URL, Copy Key, Copy Full Link और Active Connections Table) को एक ही जगह AI/MCP टैब में जोड़ दिया गया है।" },
+                { "title": "238 Govt Job Links Auto-Restoration & 12+ Backend Stability Shields 🛡️🚀", "note": "Central Govt Jobs (137 लिंक्स + 6 सब-फोल्डर्स) और Bihar Govt Jobs (101 लिंक्स) की ऑटो-रिकवरी, Multi-Tier Email (SMTP + Firebase Verified Fallback), Auto-Flush Durable Queue, Active User ID Alias Sync, 6 Legacy MCP Tools का अपग्रेड और 12 नए बैकएंड स्टेबिलिटी इंजन जोड़े गए हैं।" }
+            ]
+        },
+        "20.6 (v2.7.3)": {
+            date: "2026-10-19",
+            features: [
+                { "title": "60fps Ultra-Smooth Bottom Menu/Tab Bar Scroll ⚡📱", "note": "नीचे वाले मेनू बार (Home, Subs, ClassMate, Exam, Cal, URL, Imp/Exp, Stats आदि सभी टैब्स) की स्क्रॉल बफरिंग जड़ से खत्म कर दी गई है — अब GPU हार्डवेयर एक्सेलेरेशन और जीरो री-रेंडर के साथ राइट-से-लेफ्ट स्क्रॉल एकदम मक्खन जैसा स्मूथ (60fps) चलता है।" },
+                { "title": "Login/Verify से OTP हटाया गया — सिर्फ़ Email Verification Link ✉️🔗", "note": "लॉगिन और वेरिफ़िकेशन पेज से OTP का बॉक्स पूरी तरह हटा दिया गया है। अब केवल काम करने वाला 'Verify your email' लिंक और 60s Resend विकल्प उपलब्ध है।" },
+                { "title": "AI Study Tracker Team ब्रांडिंग (No Personal Gmail ID) 🛡️", "note": "हर वेरिफ़िकेशन/रीसेट ईमेल के सिग्नेचर और ऐप में अब केवल 'AI Study Tracker Team' दिखता है — कोई भी व्यक्तिगत Gmail ID टीम के नाम में नहीं छपती।" },
+                { "title": "Full Offline Mode वापस चालू + Auto-Sync Queue 📴🔄", "note": "बिना इंटरनेट (Airplane Mode) के भी ऐप < 2 सेकंड में आपके पिछले सिंक किए गए पूरे डेटा के साथ खुलता है, ऑफलाइन बदलाव सुरक्षित क्यू में सेव होते हैं और इंटरनेट आते ही अपने-आप क्लाउड पर सिंक हो जाते हैं।" }
+            ]
+        },
+        "20.5 (v2.7.2)": {
+            date: "2026-10-18",
+            features: [
+                { "title": "Today's Plan Complete / Skip Undo & Toast Action Button Fix ↩️", "note": "Today's Plan से किसी भी चैप्टर या टास्क को Complete या Skip (Postpone) करने पर नीचे आने वाली हरी/काली पट्टी (Toast) में अब '↩ Undo / ✕ बंद करें' बटन काम करता है। Undo दबाते ही चैप्टर तुरंत वापस Pending स्टेटस में Today's Plan में आ जाता है।" },
+                { "title": "Exam Countdown Card & Live Days Remaining Fix ⏳", "note": "Dashboard और Exams पेज के Exam Countdown Card में अब केवल वास्तविक आगामी परीक्षा तिथि (examDate) के आधार पर सटीक बचे हुए दिन (Days Remaining), TODAY/TMRW अलर्ट और स्मूथ काउंटडाउन दिखता है।" },
+                { "title": "Folder Share Widget (WhatsApp + Copy + Native Share) 📂🔗", "note": "Saved Links / Bookmarks के हर फोल्डर पर नया Share बटन जोड़ा गया है जिससे पूरे फोल्डर और सब-फोल्डर के लिंक्स को एक क्लिक में सुंदर फॉर्मेट में Copy, WhatsApp या अन्य ऐप्स पर शेयर किया जा सकता है।" },
+                { "title": "संत कबीर दास जी के प्रेरणादायक दोहे व Sync ID सुरक्षा लॉक 📜🔒", "note": "डैशबोर्ड पर संत कबीर दास जी के क्लासिकल दोहे अर्थ सहित जोड़े गए हैं, User Sync ID को डिफ़ॉल्ट रूप से मास्क व कन्फर्मेशन लॉक से सुरक्षित किया गया है, और Firebase Email Verification व Firestore 429 कोटा सुरक्षा को अपग्रेड किया गया है।" }
+            ]
+        },
+        "20.4 (v2.7.1)": {
+            date: "2026-10-18",
+            features: [
+                { "title": "Dev Key 36-Tools Connection Fix & 3 Copy Buttons 🔑", "note": "Mistral (Vibe), Claude और Cursor में Dev Key से कनेक्ट करने की समस्या जड़ से ठीक कर दी गई है — अब URL (?key=), Authorization: Bearer Header, और दोनों तरीकों से सभी 36 टूल्स तुरंत कनेक्ट होते हैं। साथ ही हर Key पर 3 अलग Copy Buttons (Copy Server URL, Copy Key, Copy Full Link) और हिंदी गाइड जोड़ी गई है।" },
+                { "title": "Tab/Page Switch Scroll Top Reset & Instant Terminate UX ⚡", "note": "किसी भी टैब या पेज पर जाने पर अब पेज हमेशा सबसे ऊपर (Top) से खुलता है (जबकि पॉपअप बंद करने पर उसी जगह बना रहता है)। किसी भी Key को Terminate करने पर वह उसी सेकंड एक्टिव लिस्ट से हट जाती है और उसका 30-दिन का इतिहास केवल Dev Audit Log में रहता है।" },
+                { "title": "Percentage-Wise Deep Diagnostics & Dev Mode Hub Fix 📊", "note": "Diagnostics अब हर मॉड्यूल का असली प्रोब चलाकर प्रतिशत स्कोर (0%–100%) और सटीक कारण दिखाता है, तथा Developer Mode Hub का TypeError ('reading list') जड़ से समाप्त कर दिया गया है।" },
+                { "title": "Widget Instant Sync (<1s), Green Other Tasks & 52 Recruitment Parity 📱", "note": "होम स्क्रीन और विजेट पर 'Add Other Task' को टिक करने पर अब वह गायब होने के बजाय वहीं हरे (Green Completed) रंग में दिखता है, Upcoming Recruitment की संख्या ऐप और विजेट दोनों में एक समान (52) रहती है, और विजेट टिक सिंक < 1 सेकंड में पूरा होता है।" }
+            ]
+        },
+        "20.3 (v2.7.0)": {
+            date: "2026-10-17",
+            features: [
+                { "title": "Email-Only Multi-User Login & Verification Fix ✉️", "note": "Google लॉगिन को पूरी तरह हटाकर केवल सुरक्षित Email + Password (कम से कम 8 अक्षर) लॉगिन लागू किया गया है। साइन-अप और पासवर्ड रीसेट पर अब 1-Click Verification Link (24 घंटे वैध) और 6-Digit OTP दोनों मिलते हैं, साथ ही 60s Resend Cooldown और 5 गलत पासवर्ड प्रयासों पर 15 मिनट लॉक जोड़ा गया है।" },
+                { "title": "48+ Char AI Connection Keys & 100% Server-Side Terminate 🔐", "note": "Settings → Security & Connections और Claude Connections में नाम के साथ 48+ अक्षरों की क्रिप्टो-रैंडम AI Keys (Always Valid या Custom Time Expiry: 1 दिन, 7 दिन, 30 दिन) और 'Regenerate All Keys' पैनिक बटन जोड़ा गया है। Terminate करने पर अब सर्वर पर तुरंत Key Revoke हो जाती है और दोबारा कनेक्ट होने पर 401 मिलता है।" },
+                { "title": "PC ↔ Mobile 60s Pairing Code & <2s Real-Time Push Sync 💻📱", "note": "मोबाइल और पीसी को अकाउंट-आधारित 60-सेकंड के वन-टाइम साइन किए गए Pairing Code + ईमेल पुष्टि से जोड़ने और < 2 सेकंड में दोनों तरफ़ (Two-Way) रियल-टाइम टास्क सिंक करने की सुविधा जोड़ी गई है।" },
+                { "title": "2-Tier Tool Access, Diagnostic Suite & 2x Smooth Performance ⚡", "note": "User Keys और Dev Keys का 2-Tier सुरक्षा मॉडल, ग्लोबल ऑफलाइन एरर क्यू, और Diff-Based सिंक + वर्चुअलाइज़्ड बुकमार्क रेंडरिंग लागू किया गया है।" }
+            ]
+        },
+        "20.2 (v2.6.0)": {
+            date: "2026-10-17",
+            features: [
+                { "title": "Other Tasks Completion Lock (Never Reappears Today) ✅", "note": "Today's Task में किसी भी Other Task या Repeating Daily Task को कंप्लीट करने के बाद उसके दोबारा Pending लिस्ट में वापस आ जाने की समस्या जड़ से ठीक कर दी गई है। अब कंप्लीट किया गया टास्क आज के दिन केवल Completed लिस्ट में ही रहेगा और क्लाउड सिंक से कभी वापस अन-कंप्लीट नहीं होगा।" },
+                { "title": "Chapter Postpone Persistence Fix (Subjects & Dashboard) 📌", "note": "Subjects/Chapters पेज या डैशबोर्ड से किसी भी चैप्टर (जैसे Maths — Percentage) को Postpone करने पर अब वह तुरंत और स्थायी रूप से Postpone स्टेटस व टाइमस्टैम्प के साथ सेव होता है — क्लाउड सिंक या री-रेंडर पर अपने-आप हटकर वापस Pending नहीं बनेगा।" },
+                { "title": "6 Android Home-Screen Widgets Bidirectional Click & Sync Fix 📱", "note": "होम-स्क्रीन विजेट पर किसी भी सब्जेक्ट/चैप्टर या टास्क को टिक करने पर अब वह 100% सटीक रूप से कंप्लीट होता है और ऐप के Subjects व Completed Tasks के साथ दोनों तरफ़ (Bidirectional) सिंक रहता है।" },
+                { "title": "Cloud Sync Race-Condition Immunity Engine 🛡️", "note": "performCloudSync STEP 1 में लोकल बदलाव सेव होते समय पुराने क्लाउड स्नैपशॉट द्वारा लोकल एक्शन को ओवरराइट करने वाला रेस-कंडीशन बग पूरी तरह समाप्त कर दिया गया है।" }
+            ]
+        },
+        "20.1 (v2.5.0)": {
+            date: "2026-10-16",
+            features: [
+                { "title": "Unified AI Updates Popup Across All Exam & Recruitment Cards ✨", "note": "Upcoming Recruitment, Applied Forms, Upcoming Exam, In Process और History के हर कार्ड पर ✨ AI Updates पॉपअप, काउंट बैज, कलरफुल सेक्शन-कार्ड्स और सिंगल अपडेट Edit/Delete जोड़ा गया।" },
+                { "title": "Live Updates → Google AI Mode Auto-Prompt & Auto-Record 🔴", "note": "Live Updates बटन दबाते ही कार्ड के पूरे डेटा से 7-हिस्सों वाला हिंदी प्रॉम्प्ट बनकर Google AI Mode खुलता है और नया जवाब डुप्लीकेट जाँच के साथ अपने-आप रिकॉर्ड होता है।" }
+            ]
+        },
+        "20.0 (v2.4.0)": {
+            date: "2026-10-15",
+            features: [
+                { "title": "Firestore Quota Optimization & Midnight IST Rollover ⚡", "note": "हर सेव पर अतिरिक्त क्लाउड राइट्स को हटाकर कोटा की बचत की गई और रात 12 बजे IST पर डेली प्लान व रिपीटिंग टास्क्स का ऑटो-रोलओवर जोड़ा गया।" }
+            ]
+        },
+        "19.9": {
+            date: "2026-10-12",
+            features: [
+                { "title": "Personal Notes & Deleted Items Cloud Tombstone Sync Immunity 🛡️", "note": "MCP या AI द्वारा जोड़े गए पर्सनल नोट्स, लेक्चर्स और लिंक्स को डिलीट करने के बाद क्लाउड सिंक से दोबारा वापस आ जाने वाला बग हमेशा के लिए ठीक किया गया। डिलीट होते ही परमानेंट टॉम्बस्टोन (Tombstone) और टाइमस्टैम्प क्लाउड व लोकल दोनों पर रिकॉर्ड होता है जिससे किसी भी डिवाइस पर दोबारा डिलीटेड आइटम कभी वापस नहीं आएगा।" },
+                { "title": "Universal Cross-Device Notes, URLs & Steppers Seamless Sync 🚀", "note": "क्लाउड स्नैपशॉट मर्जर में पर्सनल नोट्स, यूआरएल और लिंक्स को टॉम्बस्टोन-अवेयर डुअल-सिंक में जोड़ा गया। मोबाइल और पीसी दोनों डिवाइस पर 100% सटीक, स्मूथ और बिना किसी लैग के डेटा सुरक्षित रहता है।" }
+            ]
+        },
+        "19.8": {
+            date: "2026-10-09",
+            features: [
+                { "title": "Applied Forms & In Process 6-Tab Navigation Architecture 📋", "note": "साइडबार में 6 सुव्यवस्थित टैब्स (Upcoming Recruitment, All Exams, Applied Forms, Upcoming Exams, In Process, History), स्टेटस-आधारित सिंगल सोर्स ऑटो-रूटिंग (जिसमें 8वाँ 'Not Qualified' स्टेटस शामिल), और 'Applied Exams' का पूरे ऐप व MCP में 'Applied Forms' में पूर्ण मानकीकरण।" },
+                { "title": "Single Source Status Auto-Routing Engine 🎯", "note": "स्टेटस चुनते ही प्रविष्टि अपने सही टैब (Applied Forms / In Process / History) में बिना किसी डुप्लीकेशन के प्रदर्शित होती है। Add/Edit मोडल व कार्ड्स में सभी 8 स्टेटस और भर्ती चरणों का स्पष्ट प्रदर्शन।" }
+            ]
+        },
+        "19.7": {
+            date: "2026-10-09",
+            features: [
+                { "title": "Dark Mode Bottom Nav & Gesture Safe Area Absolute Fix 🛡️", "note": "डार्क मोड में बॉटम नेविगेशन बार और नीचे की फोन जेस्चर/सिस्टम बार (#05041A) के बीच का सफ़ेद पट्टी बग पूर्णतः समाप्त। viewport-fit=cover, html/body min-height 100dvh, overscroll-behavior none, dynamic theme-color meta (#05041A / #ffffff) व safe-area filler div के साथ मोबाइल और पीसी दोनों पर 100% सीमलेस डार्क अनुभव।" }
+            ]
+        },
+        "19.6": {
+            date: "2026-10-07",
+            features: [
+                { "title": "Ask AI (Yenchat) Zero-Crash Non-JSON & Timeout Immunity Engine 🛡️", "note": "/api/chat एंडपॉइंट पर सुपर-फास्ट Gemini 3.5 Flash Lite मॉडल प्राथमिकता, 3.5s हार्ड टाइमआउट गार्ड, तथा क्लाइंट और सर्वर दोनों स्तरों पर HTML/नॉन-JSON रिस्पॉन्स से 100% सुरक्षा। कभी भी Unexpected token '<' जैसी कोई त्रुटि नहीं आएगी और छात्र को हमेशा तुरंत सटीक हिंदी उत्तर व स्टडी समरी प्राप्त होगी।" }
+            ]
+        },
+        "19.5": {
+            date: "2026-10-07",
+            features: [
+                { "title": "Dark/Light Mode Navigation & Splash Screen Absolute Sync 🌓", "note": "डार्क मोड में मोबाइल बॉटम नेविगेशन बार 100% डार्क (#05041A) और लाइट मोड में शुद्ध व्हाइट (#ffffff)। ऐप ओपनिंग स्प्लैश स्क्रीन पर किसी भी प्रकार का कलर फ्लैश पूरी तरह समाप्त — लाइट मोड में स्टेटस बार और स्प्लैश स्क्रीन एकसमान व्हाइट, तथा डार्क मोड में स्टेटस बार व स्प्लैश स्क्रीन एकसमान डार्क। मोबाइल और पीसी दोनों पर परफेक्ट सीमलेस व्यू।" }
+            ]
+        },
+        "19.4": {
+            date: "2026-10-06",
+            features: [
+                { "title": "Mobile Bottom Navigation Bar Light Mode Perfect Alignment 🎨", "note": "लाइट मोड में मोबाइल बॉटम नेविगेशन बार को शुद्ध व्हाइट (#ffffff) बैकग्राउंड, क्लीन बॉर्डर और Android OS सिस्टम नेविगेशन बार (gesture/buttons) के साथ 100% सीमलेस सिंक किया गया। डार्क मोड (#05041A) और लाइट मोड दोनों में ऊपर का स्टेटस बार और नीचे का नेविगेशन बार पूर्णतः एकरूप दिखेंगे।" }
+            ]
+        },
+        "19.3": {
+            date: "2026-10-06",
+            features: [
+                { "title": "Upcoming Recruitment AI Model Selection & Card Badge 🤖", "note": "Upcoming Recruitment कार्ड में केवल शीर्ष-दाएं कोने में ही AI मॉडल का बैज प्रदर्शित होगा। पुराने कार्ड्स पर कोई अनपेक्षित AI नाम नहीं दिखेगा। पॉपअप में 2 डिफ़ॉल्ट AI मॉडल (Claude 3.5 Sonnet, Gemini 2.0 Flash) और कस्टम AI मॉडल टाइप/ऐड करने का पूर्ण विकल्प उपलब्ध।" },
+                { "title": "AI ClassMate Smart Reminder & Level-3 Full-Screen Alarm ⏰", "note": "5 प्रकार के स्मार्ट रिमाइंडर (क्लास/पढ़ाई, टास्क, एग्ज़ाम काउंटडाउन, फॉर्म लास्ट-डेट, कस्टम/क्लास शिफ्ट), Auto-Suggest इंजन, और 5/10/15/30/कस्टम मिनट स्नूज़ वाला फुल-स्क्रीन अलार्म।" },
+                { "title": "Live Exam Timestamps & Relative Edit Indicators ⏱️", "note": "सभी Applied Forms व Upcoming Recruitment कार्ड्स में रियल-टाइम रिलेटिव समय (जैसे '10 मिनट पहले', '2 दिन पहले') और टॉप पर यूनिवर्सल अपडेटेड टाइम का लाइव प्रदर्शन।" }
+            ]
+        },
+        "18.3": {
+            date: "2026-10-03",
+            features: [
+                { "title": "Cloud Write & AI Chat 403 Error Fix 🛡️", "note": "Google Cloud Run / AI Studio ओरिजिन वेरिफिकेशन को अपडेट किया गया जिससे क्लाउड राइट और Yenchat AI चैट बिना किसी रुकावट 100% सुचारू रूप से कार्य कर रहे हैं।" },
+                { "title": "ClassList Defensive Guarding ⚡", "note": "सभी UI व बैकग्राउंड फंक्शन्स में नल-सुरक्षित (null-safe) क्लासलिस्ट चेक्स लगाए गए जिससे कोई अनपेक्षित जावास्क्रिप्ट एरर न आए।" }
+            ]
+        },
+        "18.2": {
+            date: "2026-10-03",
+            features: [
+                { "title": "Exam Mode Filter & Clean Single-Language Sort 🌐", "note": "Exams पेज से Online/Offline को साइडबार से हटाकर मुख्य फिल्टर में एकीकृत किया गया। दूर की तारीख (Furthest Date) विकल्प हटाया गया, हिंदी/इंग्लिश भाषा अनुसार शुद्ध एकभाषी विकल्प प्रदर्शित। Add Exam पॉपअप में परीक्षा मोड (Online/Offline) सेक्शन जोड़ा गया।" },
+                { "title": "Smart Fresh Launch to Home Page 🏠", "note": "ऐप बंद करने के बाद दोबारा खोलने पर सीधे होमपेज पर खुलेगा, जबकि ऐप के भीतर पेज रिफ्रेश करने पर आप उसी पेज पर बने रहेंगे।" }
+            ]
+        },
+        "18.1": {
+            date: "2026-10-03",
+            features: [
+                { "title": "MCP URLs & Folders Sync Engine 🗂️", "note": "manage_urls_and_folders में लिंक टाइटल और नाम (name & title) दोनों सुरक्षित रूप से सिंक, फोल्डर ऑब्जेक्ट्स folders array (id, name, parentFolder) में और फोल्डर के अंदर लिंक का शत-प्रतिशत सटीक प्रदर्शन।" }
+            ]
+        },
+        "19.2": {
+            date: "2026-10-05",
+            features: [
+                { "title": "Google AI Interactive Quiz Mode & 25+ Exams PYQ Suite 🚀", "note": "गूगल AI सर्च मोड (udm=50) के साथ डायरेक्ट इंटरैक्टिव क्विज़ मोड इंटीग्रेशन। रेलवे (10 परीक्षाएं), एसएससी (7 परीक्षाएं), बिहार (8 परीक्षाएं), व अन्य पुलिस परीक्षाओं के आधिकारिक पैटर्न, टाइमिंग, कस्टम क्वेश्चन काउंट, भाषा चयन (हिंदी/English/द्विभाषी) और इंटरनेट से प्रामाणिक PYQs के साथ बिना किसी अतिरिक्त बात के सीधे टेस्ट शुरू करने की सुविधा।" },
+                { "title": "Applied Forms Popup Mobile Fit & Height Optimization 📱", "note": "Applied Forms (Add/Edit Exam) पॉपअप को पूर्णतः कॉम्पैक्ट और रिस्पॉन्सिव बनाया गया, जिससे मोबाइल और पीसी दोनों पर सभी फील्ड्स और सेव बटन बिना किसी कट-ऑफ के सहजता से प्रदर्शित होते हैं।" },
+                { "title": "Developer Attribution & Smart Study Engine ⚡", "note": "Study Tracker में डेवलपर 'Pravej Ahmad (प्रवेज अहमद)' की आधिकारिक पहचान और क्लाउड सिंक इंजन।" }
+            ]
+        },
+        "19.1": {
+            date: "2026-10-05",
+            features: [
+                { "title": "Status Bar & Bottom Nav Theme Color Alignment 🎨", "note": "डार्क मोड में स्टेटस बार और हेडिंग का कलर बिल्कुल #05041A तथा बॉटम नेविगेशन बार #0A192F पर सेट। लाइट मोड में स्टेटस बार और नेविगेशन बार पूरी तरह व्हाइट (#ffffff) में सीमलेस।" },
+                { "title": "Mobile Modals Compact & Overflow Protection 📱", "note": "Upcoming Recruitment व Applied Forms पॉपअप को कॉम्पैक्ट बनाया गया (max-height व स्मूथ स्क्रॉलिंग), जिससे नीचे का बटन कभी नहीं कटता और बॉटम नेविगेशन के ऊपर सुरक्षित खुलता है।" },
+                { "title": "Upcoming Recruitment Notes Full Expand (MORE/LESS) 📝", "note": "रिक्रूटमेंट कार्ड्स में 'MORE' बटन पर क्लिक करने पर पूरा नोट्स टेक्स्ट बुलेट पॉइंट्स और लाइन ब्रेक्स सहित खुलकर दिखता है और 'LESS' से कोलैप्स होता है।" }
+            ]
+        },
+        "19.0": {
+            date: "2026-10-04",
+            features: [
+                { "title": "Real-Time Tombstone Sync & Deletion Protection Engine 🛡️", "note": "डिलीट किए गए Applied Forms और Tasks को दोबारा जिंदा होने से रोकने के लिए Tombstone आर्किटेक्चर (deleted: true, deletedAt), Read-Before-Write क्लाउड सिंकिंग, और रीयल-टाइम onSnapshot ऑटो-रिफ्रेश।" },
+                { "title": "Field-Level Timestamp Conflict Resolution ⏱️", "note": "प्रत्येक परीक्षा, टास्क और चैप्टर में updatedAt टाइमस्टैम्प। क्लाउड और लोकल में नवीनतम रिकॉर्ड ही मान्य।" },
+                { "title": "Clean Auto-Repair Isolation 🧹", "note": "ऑटो-रिपेयर केवल तकनीकी कमियों (IDs/Dates) को ठीक करेगा, यूज़र द्वारा हटाए गए चैप्टर्स या परीक्षाओं को कभी रीस्टोर नहीं करेगा।" }
+            ]
+        },
+        "18.0": {
+            date: "2026-10-02",
+            features: [
+                { "title": "MCP Auto-Repair & Data Health Engine 🛠️", "note": "auto_repair_and_sync टूल पूरी तरह लाइव। छूटे हुए चैप्टर नंबरिंग (Hindi 7, 8, 9, 11), टाइपो ('कण्ण्व वंश' -> 'कण्व वंश'), missing/duplicate IDs, खराब तारीखें और ऑर्फ़न टास्क स्वतः ठीक।" },
+                { "title": "Strict Sync ID & Multi-User Resolution 👤", "note": "userId पैरामीटर का शत-प्रतिशत सटीक रिज़ॉल्यूशन। गलत या गैर-मौजूद ID पर स्पष्ट त्रुटि संदेश, किसी अन्य यूज़र का डेटा कभी नहीं दिखेगा।" },
+                { "title": "Shared Daily Plan & Real-Time Sync 📅", "note": "डेली प्लान का लॉजिक शेयर किया गया। MCP और ऐप दोनों एक ही Firestore todayPlan पर काम करते हैं। बैकग्राउंड फोकस व रीकनेक्ट पर ऑटो-सिंक।" },
+                { "title": "Exams Countdown & AI Live Updates ⏱️", "note": "get_exams_and_history में वास्तविक दिनों का काउंटडाउन (daysLeft), परीक्षा स्थिति और AI लाइव अपडेट्स को एकीकृत किया गया।" },
+                { "title": "Balanced Study Suggestions & PWA 128px Icon 🚀", "note": "nextSuggestedChaptersToStudy अब सभी एक्टिव विषयों और रिवीजन चक्रों के अनुसार संतुलित सुझाव देता है। PWA मैनिफेस्ट और 128px MCP आइकॉन सपोर्ट।" }
+            ]
+        },
+        "17.0": {
+            date: "2026-09-30",
+            features: [
+                { "title": "Strict User Data Isolation & Sync Key Security 🔒", "note": "हर यूज़र (Sync ID) का डेटा क्लाउड में 100% अलग और सुरक्षित कर दिया गया है। डिफ़ॉल्ट या अन्य प्रोफाइल का डेटा कभी मिक्स नहीं होगा।" },
+                { "title": "Full Cloud Reset Engine 🧼", "note": "रीसेट करने पर अब क्लाउड फायरस्टोर, इन-मेमोरी कैश और लोकल बैकअप से पूरा पुराना डेटा पूरी तरह फ्रेश हो जाता है।" },
+                { "title": "Payload Compaction & Zero Truncation ⚡", "note": "MCP टूल्स रिस्पॉन्स को कॉम्पैक्ट और सटीक बनाया गया जिससे टोकन लिमिट या रिजल्ट ट्रंकेट होने की समस्या पूर्णतः हल हो गई।" },
+                { "title": "Subjects & Chapters Clean Re-Indexing 📚", "note": "पॉलिटी में 1 से 37 तक सटीक नंबरिंग, डुप्लीकेट चैप्टर्स का सम्पूर्ण निवारण, इंग्लिश फाउंडेशन और करंट अफेयर्स का नया सिलेबस तथा फिजिक्स टाइपो सुधार।" }
+            ]
+        },
+        "16.0": {
+            date: "2026-09-29",
+            features: [
+                { "title": "Core System Stability & Multi-Device Sync 🚀", "note": "क्लाउड डेटाबेस सिंक्रोनाइज़ेशन, मल्टी-डिवाइस स्टेट मैनेजमेंट और सिस्टम परफॉर्मेंस को और अधिक तीव्र एवं स्थिर बनाया गया।" },
+                { "title": "Active Tab Retention on Refresh 🔄", "note": "अब किसी भी टैब (URL, ClassMate, Settings, Exams आदि) पर रहने के दौरान पेज रिफ्रेश करने पर आप सीधे उसी टैब पर रहेंगे, होम पेज पर वापस नहीं फेंकेगा।" },
+                { "title": "Official Study Tracker Splash Logo 🌟", "note": "एप्लिकेशन लोड होते ही स्प्लैश स्क्रीन पर आपका असली स्टडी लोगो ग्लोइंग इफेक्ट के साथ प्रदर्शित होगा।" },
+                { "title": "Ultra-Resilient Circular JSON Engine 🛡️", "note": "क्लाउड डेटा सिंक और बैकअप के दौरान किसी भी सर्कुलर स्ट्रक्चर एरर से 100% सुरक्षा।" }
+            ]
+        },
+        "15.0": {
+            date: "2026-08-15",
+            features: [
+                { "title": "Live Official Exam Intelligence 🌐", "note": "Exams और Upcoming Forms में नया 'Live Official Update' बटन। अब सीधे सरकारी भर्ती पोर्टल से एडमिट कार्ड, एग्जाम डेट और आंसर की का ताजा स्टेटस एक क्लिक में जानें।" },
+                { "title": "Advt No. & Fee Tracker 💰", "note": "Upcoming Exam Forms में विज्ञापन संख्या (Advt No.) और आवेदन शुल्क (Fee ₹) का नया विकल्प जोड़ा गया।" },
+                { "title": "Claude AI & MCP Cloud Automation 🤖", "note": "MCP Tools को 400+ ऑटोमेशन टूल्स तक विस्तारित किया गया। अब Claude AI सीधे आपके पूरे रूटीन, AI ClassMate और नोट्स को ऑटोमैटिक मैनेज कर सकता है।" },
+                { "title": "Enhanced Mobile Feature Tour 📱", "note": "मोबाइल और पीसी दोनों स्क्रीन साइज के अनुसार फीचर गाइड और एरो प्वाइंटर्स को पूरी तरह सटीक बनाया गया।" }
+            ]
+        },
+        "14.6": {
+            date: "2026-07-28",
+            features:[
+                { "title": "Dashboard Customizer 🛠️", "note": "Settings में Control Panel के अंदर अब आप Lectures, Fill Form और Other Tasks टैब्स को अपनी सुविधा के अनुसार छिपा या दिखा सकते हैं।" },
+                { "title": "Cleaner Workspace 🧹", "note": "अनचाहे टैब्स को बंद करने से डैशबोर्ड और भी साफ और तेज़ महसूस होगा।" },
+                { "title": "Smart Tab Fallback 🧠", "note": "यदि कोई टैब छिपा हुआ है, तो सिस्टम बुद्धिमानी से अगले उपलब्ध टैब को ऑटो-सिलेक्ट कर लेगा।" }
+            ]
+        },
+        "14.5": {
+            date: "2026-07-10",
+            features:[
+                { "title": "Other Tasks Tab Sync 🔄", "note": "डैशबोर्ड के 'Other Tasks' टैब को अब मुख्य टुडे प्लान के साथ सिंक कर दिया गया है। अब आपको दोनों जगह एक जैसे ही कार्य दिखेंगे।" },
+                { "title": "Clean Future Queue 🧹", "note": "Notes पेज पर 'Future Task Queue' से पुराने पूरे हो चुके या डिलीट किए गए टास्क हटा दिए गए हैं। अब यहाँ सिर्फ भविष्य के और आज के एक्टिव टास्क ही दिखेंगे।" },
+                { "title": "History Protection 🛡️", "note": "पुराने रिकॉर्ड अब केवल 'History' टैब में सुरक्षित रहेंगे, जिससे फ्यूचर लिस्ट बिल्कुल साफ़-सुथरी रहेगी।" }
+            ]
+        },
+        "14.4": {
+            date: "2026-06-25",
+            features:[
+                { "title": "Sidebar Subject Delete 🗑️", "note": "अब आप Subjects पेज के साइडबार में 'Lectures' लिस्ट के अंदर से भी किसी भी सब्जेक्ट को सीधे डिलीट कर सकते हैं।" },
+                { "title": "Enhanced Navigation 🧭", "note": "साइडबार को और भी स्मूथ बनाया गया है ताकि मोबाइल और PC दोनों में सब्जेक्ट मैनेज करना आसान हो।" },
+                { "title": "Safety Confirmations 🛡️", "note": "सब्जेक्ट डिलीट करने से पहले अब एक प्रॉपर कन्फर्मेशन बॉक्स आएगा ताकि गलती से कोई डेटा न हटे।" }
+            ]
+        },
+        "14.3": {
+            date: "2026-06-02",
+            features:[
+                { "title": "Mobile Calendar Fixed 📱", "note": "मोबाइल व्यू में गायब 'Calendar' बटन को नीचे बॉटम नेविगेशन बार में जोड़ दिया गया है। अब आप मोबाइल से भी पिछला रिकॉर्ड भर सकते हैं।" },
+                { "title": "Navigation Sync 🔄", "note": "मोबाइल मेनू को अब PC साइडबार के क्रम (Order) के साथ सिंक कर दिया गया है ताकि इस्तेमाल में आसानी हो।" }
+            ]
+        },
+        "14.2": {
+            date: "2026-05-18",
+            features:[
+                { "title": "Past Lecture Entry 🗓️", "note": "अब आप कैलेंडर में जाकर पिछली किसी भी तारीख पर क्लिक करके उस दिन का लेक्चर 'Mark as Completed' कर सकते हैं।" },
+                { "title": "Dual Mode Completion ⚡", "note": "कैलेंडर पॉपअप में अब Chapters और Lectures के दो अलग विकल्प मिलते हैं, जिससे पुरानी प्रोग्रेस भरना आसान हो गया है।" },
+                { "title": "Stability & Lag Fix ❄️", "note": "कैलेंडर के रेंडरिंग इंजन को ऑप्टिमाइज़ किया गया है ताकि मोबाइल और PC पर स्क्रॉलिंग के दौरान हीटिंग न हो।" }
+            ]
+        },
+        "14.1": {
+            date: "2026-04-30",
+            features:[
+                { "title": "Lectures System 🎥", "note": "Subjects पेज पर नया Lectures फीचर ऐड किया गया है जहाँ आप Bulk में लेक्चर्स ऐड कर सकते हैं और उनका शेड्यूल सेट कर सकते हैं।" },
+                { "title": "Dashboard Tabs 📑", "note": "डैशबोर्ड को 4 टैब्स (Today's Task, Fill Form, Lectures, Other Tasks) में बांटा गया है।" },
+                { "title": "Sunday Magic ✨", "note": "संडे के दिन डिफ़ॉल्ट रूप से 'Fill Form' टैब ओपन होगा, बाकी दिन 'Today's Task'।" },
+                { "title": "Saved Chapters 💾", "note": "लेक्चर कम्पलीट करते समय चैप्टर का नाम डालें, वह डेट और टाइम के साथ सब्जेक्ट पेज में सेव हो जाएगा।" }
+            ]
+        },
+        "13.3": {
+            date: "2026-04-12",
+            features:[
+                { "title": "UI Cleanup 🧹", "note": "Settings पेज से Gradient Theme और Theme Colors (Advanced) को हटा दिया गया है ताकि ऐप और भी तेज़ और हल्का चले।" },
+                                { "title": "Performance Boost ⚡", "note": "अतिरिक्त UI एलिमेंट्स हटाने से ऐप के DOM का भार कम हुआ है, जिससे बैटरी और हीटिंग की समस्या बिल्कुल खत्म हो गई है और ऐप मक्खन की तरह स्मूथ है।" }
+            ]
+        },
+        "13.2": {
+            date: "2026-03-25",
+            features:[
+                { "title": "Ultimate Notes Layout 📓", "note": "Notes पेज को पूरी तरह बदल दिया गया है। अब इसमें Sidebar Tabs हैं (Personal Notes, Exam Forms, Future Queue)।" },
+                { "title": "Exam Forms Tab 📝", "note": "एक नया टैब 'Exam Forms' जोड़ा गया है, जहाँ से आप सारे फॉर्म्स देख सकते हैं और नया फॉर्म भी ऐड कर सकते हैं।" },
+                { "title": "Rich Text Editor ✍️", "note": "Personal Notes ऐड करने के लिए अब नया 'Rich Text Editor' है। इसमें आप Bold, Color, और Bullet Points डाल सकते हैं।" },
+                { "title": "Zero Lag System 🚀", "note": "ऐप के कोड को 5x फ़ास्ट किया गया है। अब किसी भी टैब पर क्लिक करने पर तुरंत रिजल्ट आएगा, बिना गर्म हुए।" }
+            ]
+        },
+        "13.1": {
+            date: "2026-03-01",
+            features:[
+                                { "title": "Delete Button Fixed 🛠️", "note": "डैशबोर्ड पर 'Other Tasks' के डिलीट बटन अब 100% काम करेंगे।" },
+                { "title": "Settings Dropdown Fix 🐞", "note": "एडवांस रूटीन में सब्जेक्ट लिस्ट अब अपने आप लोड हो जाएगी, क्लिक करने का इंतज़ार नहीं करना पड़ेगा।" },
+                { "title": "Performance Boost ❄️", "note": "लैपटॉप और मोबाइल में हीटिंग (गर्म होने) की समस्या को कम करने के लिए ग्राफिक्स को और हल्का किया गया है।" }
+            ]
+        },
+        "13.0": {
+            date: "2025-02-05",
+            features: [
+                { "title": "Advanced URL Manager 📂", "note": "URL पेज को पूरी तरह नया बनाया गया है। अब 'Clean View' में फोल्डर खुलेंगे (Main फोल्डर छिप जाएगा)।" },
+                { "title": "Drag & Drop Sorting ✋", "note": "किसी भी फोल्डर या लिंक को दबाकर रखें (Touch & Hold) और ऊपर-नीचे स्लाइड करके मूव करें।" },
+                { "title": "Infinite Sub-Folders 🗂️", "note": "फोल्डर के अंदर फोल्डर, उसके अंदर और फोल्डर... अब कोई सीमा नहीं है।" },
+                { "title": "Color Coding 🎨", "note": "Main फोल्डर और Sub-फोल्डर्स के लिए अलग-अलग और प्रीमियम रंग डिजाइन किए गए हैं।" }
+            ]
+        },
+        "12.4": {
+            date: "2025-02-01",
+            features: [
+                { "title": "Future Task Separation 📅", "note": "भविष्य (Future) के टास्क अब 'Notes' पेज पर बाईं तरफ (Left Side) एक अलग लिस्ट में दिखेंगे।" },
+                { "title": "Job/Tag Tracker 🏷️", "note": "'Add Other Task' में अब 'Tag' का ऑप्शन है। 'Job' टैग वाले टास्क अलग लिस्ट में दिखेंगे।" }
+            ]
+        },
+        "12.3": {
+            date: "2025-01-16",
+            features: [
+                { "title": "Anti-Heating Engine ❄️", "note": "पीसी और मोबाइल को गर्म होने से बचाने के लिए ग्राफिक्स को हल्का किया गया है।" }
+            ]
+        },
+        "12.2": {
+            date: "2025-01-15",
+            features: [
+                { "title": "Fill Form Routine Fixed 📝", "note": "रेलवे और फाउंडेशन दोनों रूटीन में 'Fill Form' अब हर रविवार (Sunday) को डैशबोर्ड पर सही दिखेगा।" },
+                { "title": "Advanced Routine Fixed 🛠️", "note": "सेटिंग्स में 'Select Subject' ड्रॉपडाउन अब 100% काम करेगा। खाली लिस्ट की समस्या को ठीक कर दिया गया है।" },
+                { "title": "History & Future Log 📜", "note": "'Notes' पेज पर अब दो नए सेक्शन हैं: 1. 'Pending Task Queue' (भविष्य के टास्क), 2. 'Recent History' (डिलीट/पूरे किए गए टास्क)।" },
+                { "title": "Delete Task Upgrade 🗑️", "note": "आप 'Notes' पेज से भी अब किसी भी पेंडिंग टास्क को डिलीट कर सकते हैं।" },
+                { "title": "Super Cooling Mode ❄️", "note": "एप्लीकेशन अब लैपटॉप और मोबाइल पर बिल्कुल भी गर्म नहीं होगा। एनिमेशन और मेमोरी को 5x ऑप्टिमाइज़ किया गया है।" }
+            ]
+        },
+        "12.1": {
+            date: "2025-01-14",
+            features: [
+                { "title": "History Fixed (100%) 📜", "note": "नोट्स पेज पर 'Task History' अब पूरी तरह ठीक है। डिलीट या कम्प्लीट किए गए टास्क अब कभी गायब नहीं होंगे।" },
+                { "title": "Performance Boost 🚀", "note": "डेटा सेविंग को ऑप्टिमाइज़ किया गया है ताकि ऐप भारी न हो और स्मूथ चले।" }
+            ]
+        },
+        "12.0": {
+            date: "2025-01-13",
+            features: [
+                { "title": "Collapsed Chapters & Folders 📂", "note": "सब्जेक्ट और URL पेज पर लिस्ट अब डिफ़ॉल्ट रूप से बंद (Collapsed) रहेगी।" },
+                { "title": "Exam Grid & Links 🔗", "note": "एग्जाम 1x4 ग्रिड में दिखेंगे और लिंक क्लिक करने योग्य होंगे।" }
+            ]
+        },
+        "11.3": {
+            date: "2025-01-12",
+            features: [
+                { "title": "Big Exam Grid 🔢", "note": "डैशबोर्ड पर अब 4 एग्जाम Grid में दिखेंगे।" },
+                { "title": "Exam Alert Colors 🚨", "note": "एग्जाम पास आने पर रंग अपने आप बदलेंगे।" }
+            ]
+        },
+        "11.2": {
+            date: "2025-01-11",
+            features: [
+                { "title": "New Revision Cycle 🧠", "note": "रिवीजन का तरीका बदल दिया गया है। अब रिवीजन ठीक **8वें दिन** और **23वें दिन** आएगा।" },
+                { "title": "Backup Import Fixed 🛠️", "note": "Full Backup Import वाली समस्या को ठीक कर दिया गया है।" }
+            ]
+        },
+        "11.1": {
+            date: "2025-01-10",
+            features: [
+                { "title": "History Fix (100% Solved) 📜", "note": "अब 'Other Task' को Complete या Delete करने पर वह तुरंत 'Notes & History' पेज पर रिकॉर्ड हो जाएगा। यह अब कभी मिस नहीं होगा।" },
+                { "title": "Mega Update Popup 🚀", "note": "अपडेट पॉप-अप अब पिछले 10 बदलावों को दिखाता है। आप पॉप-अप के अंदर ही स्क्रॉल करके सब कुछ पढ़ सकते हैं।" },
+                { "title": "Notes UI Fix 📱", "note": "मोबाइल मेनू में नाम अब सही 'Notes' दिखाई देगा।" }
+            ]
+        },
+        "11.0": {
+            date: "2025-01-09",
+            features: [
+                { "title": "Splash Screen Intro ✨", "note": "ऐप खोलते ही अब एक प्रीमियम एनिमेटेड इंट्रो दिखेगा। Professional Look!" },
+                { "title": "System Default Theme 🌗", "note": "नया 'System' मोड जोड़ा गया है जो आपके फोन/पीसी की सेटिंग के अनुसार अपने आप डार्क या लाइट हो जाएगा।" },
+                { "title": "Mobile Name Fix 📱", "note": "मोबाइल मेनू में 'Notics' को बदलकर 'Notes' कर दिया गया है।" }
+            ]
+        },
+        "10.5": {
+            date: "2025-01-08",
+            features: [
+                { "title": "Strict Postpone Logic (FIXED) 📌", "note": "पोस्टपोन किए गए चैप्टर अब 100% गारंटी के साथ अगली बार सबसे पहले दिखेंगे। पेज नंबर वाला नोट भी सुरक्षित रहेगा।" },
+                { "title": "True Random Chapters 🎲", "note": "Today's Task में अब चैप्टर हमेशा 'रैंडम' (Random) आएंगे, कभी भी पहला चैप्टर बार-बार नहीं आएगा।" },
+                { "title": "History Visible 📜", "note": "'Notes & History' पेज पर अब पिछले 30 दिनों के पूरे किए गए टास्क साफ दिखाई देंगे।" },
+                { "title": "Performance Boost 🚀", "note": "पीसी और मोबाइल को गर्म होने से बचाने के लिए और स्क्रॉलिंग को स्मूथ बनाने के लिए कोड को 5x ऑप्टिमाइज़ किया गया है।" }
+            ]
+        },
+        "10.4": {
+            date: "2025-01-08",
+            features: [
+                { "title": "Random & Smart Plan 🧠", "note": "Today's Plan अब पूरा हो चुके चैप्टर्स को कभी नहीं दिखाएगा। साथ ही, अब चैप्टर्स 'रैंडम' (Random) आएंगे, हमेशा पहला नहीं।" },
+                { "title": "Strict Postpone Logic 📌", "note": "अगर आपने कोई चैप्टर पोस्टपोन किया और पेज नंबर लिखा, तो अगली बार वही चैप्टर और वही नया नोट सबसे पहले दिखेगा।" },
+                { "title": "Priority Tasks 🔥", "note": "Other Task में 'Priority' का ऑप्शन है। एग्जाम जैसी तारीखों को 3 दिन पहले से डैशबोर्ड पर अलग रंगों में दिखाया जाएगा।" },
+                { "title": "Notices & History 📝", "note": "नया 'Notice' पेज! जहाँ आप अपने पर्सनल नोट्स लिख सकते हैं और पुराने टास्क्स की हिस्ट्री देख सकते हैं।" }
+            ]
+        },
+        "10.3": {
+            date: "2025-01-06",
+            features: [
+                { "title": "Super Speed Mode 🚀", "note": "एप्लीकेशन अब 5 गुना तेज है। हीटिंग प्रॉब्लम को पूरी तरह ठीक कर दिया गया है।" },
+                { "title": "System Theme 🌗", "note": "अब 3 थीम मोड हैं: Day, Dark, और System Default।" }
+            ]
+        }
     };
 
     const DB_KEY = 'pravejStudyTracker';
@@ -223,7 +949,7 @@ document.addEventListener('DOMContentLoaded', () => {
     function studyDayIsLoggedInAccount() {
         try {
             if (typeof window.isUserLoggedInAndVerifiedV300 === 'function' && window.isUserLoggedInAndVerifiedV300()) return true;
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
         return false;
     }
 
@@ -366,7 +1092,7 @@ document.addEventListener('DOMContentLoaded', () => {
             "geography": "Geography", "biology": "Biology", "economics": "Economics",
             "history": "History", "math": "Math", "static-gk": "Static GK",
             "reasoning": "Reasoning", "संविधान-articles": "Constitution (Articles)", "maths-formulas": "Maths Formulas & Tables", "fill-form": "Form Filling / Misc",
-            "study_tracker": "AI Study Tracker", "home": "Home", "subjects": "Subjects", "activity": "Activity",
+            "study_tracker": "Study Tracker", "home": "Home", "subjects": "Subjects", "activity": "Activity",
             "calendar": "Calendar", "analytics": "Analytics", "report": "Report", "settings": "Settings", "reminders": "Reminders",
             "import_export": "Import/Export", "import_export_data": "Import & Export Data",
             "light_mode": "Light Mode", "dark_mode": "Dark Mode", "collapse": "Collapse", "expand": "Expand",
@@ -453,7 +1179,7 @@ document.addEventListener('DOMContentLoaded', () => {
             "geography": "भूगोल", "biology": "जीव विज्ञान", "economics": "अर्थशास्त्र",
             "history": "इतिहास", "math": "गणित", "static-gk": "स्टेटिक जीके",
             "reasoning": "रीजनिंग", "संविधान-articles": "संविधान (अनुच्छेद)", "maths-formulas": "गणित सूत्र और तालिका", "fill-form": "फॉर्म भरना / विविध",
-            "study_tracker": "AI स्टडी ट्रैकर", "home": "होम", "subjects": "विषय", "activity": "गतिविधि",
+            "study_tracker": "स्टडी ट्रैकर", "home": "होम", "subjects": "विषय", "activity": "गतिविधि",
             "calendar": "कैलेंडर", "analytics": "एनालिटिक्स", "report": "रिपोर्ट", "settings": "सेटिंग्स", "reminders": "रिमाइंडर",
             "import_export": "इंपोर्ट/एक्सपोर्ट", "import_export_data": "डेटा इंपोर्ट और एक्सपोर्ट करें",
             "light_mode": "लाइट मोड", "dark_mode": "डार्क मोड", "collapse": "संक्षिप्त करें", "expand": "विस्तार करें",
@@ -632,7 +1358,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 }
                 if (isOwnerMail || sk === 'user_k6ybd5g2smygt8sf' || u.isOwner === true) return true;
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
         return false;
     };
 
@@ -678,7 +1404,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 fresh.settings.language = lockedLang;
                 if (lockedLangTs > 0) fresh.settings.languageUpdatedAt = lockedLangTs;
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
         fresh.appStartDate = new Date().toISOString().slice(0, 10);
         return fresh;
     };
@@ -690,7 +1416,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 Object.keys(localStorage).forEach(k => {
                     if (k.startsWith('study_tracker_fast_boot_v233_')) localStorage.removeItem(k);
                 });
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
             data = window.createFreshEmptyStudyDataV300();
         } else {
             const bootUid = String(localStorage.getItem('study_tracker_mcp_user_id') || '').trim();
@@ -707,7 +1433,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     window.__stHydratedFromFastBootV233 = Boolean(fastBootRaw);
                 } catch (innerError) {
                     console.warn("Data corruption detected. Resetting.");
-                    if (fastBootKey) { try { localStorage.removeItem(fastBootKey); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); } }
+                    if (fastBootKey) { try { localStorage.removeItem(fastBootKey); } catch (_) {} }
                     data = window.createFreshEmptyStudyDataV300();
                 }
             } else {
@@ -764,11 +1490,11 @@ document.addEventListener('DOMContentLoaded', () => {
             localStorage.setItem('studyTracker_cachedPlanMode', data.settings.planMode);
             if (dataModeTs > 0) localStorage.setItem('studyTracker_cachedPlanModeUpdatedAt', String(dataModeTs));
         }
-    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+    } catch (_) {}
 
     // --- COMPREHENSIVE DATA MIGRATION AND DEDUPLICATION ENGINE ---
 
-    const CANONICAL_RECOVERED_BOOKMARKS_CLIENT = [{"id":"url-1791965710466","type":"link","name":"ChatGPT Ai","title":"ChatGPT Ai","url":"https://chatgpt.com","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-14","updatedAt":1791965710466},{"id":"url-1791995597082","type":"link","name":"Google AI Studio👑","title":"Google AI Studio👑","url":"https://aistudio.google.com/prompts/new_chat","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-14","updatedAt":1791995597082},{"id":"url-1791995602556","type":"link","name":"Grok","title":"Grok","url":"https://grok.com/?nocache=1","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-14","updatedAt":1791995602556},{"id":"url-1791995608225","type":"link","name":"Qwen","title":"Qwen","url":"https://chat.qwen.ai/?nocache=1","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-14","updatedAt":1791995608225},{"id":"url-1791995614219","type":"link","name":"character Ai","title":"character Ai","url":"https://character.ai/?nocache=1","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-14","updatedAt":1791995614219},{"id":"url-1791995619649","type":"link","name":"Perplexity","title":"Perplexity","url":"https://www.perplexity.ai/?nocache=1","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-14","updatedAt":1791995619649},{"id":"url-1791995625259","type":"link","name":"Google Gemini","title":"Google Gemini","url":"https://gemini.google.com/u/0/app?hl=en-IN&nocache=1","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-14","updatedAt":1791995625259},{"id":"url-1791995630027","type":"link","name":"Le Chat","title":"Le Chat","url":"https://chat.mistral.ai/chat","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-14","updatedAt":1791995630027},{"id":"url-1791995635488","type":"link","name":"Claude","title":"Claude","url":"https://claude.ai/new?forceReload=true","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-14","updatedAt":1791995635488},{"id":"url-1791995640359","type":"link","name":"DeepSeek - Ai","title":"DeepSeek - Ai","url":"https://chat.deepseek.com/?t=123456&fbclid=test","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-14","updatedAt":1791995640359},{"id":"url-1792073363370","type":"link","name":"You AI","title":"You AI","url":"https://you.com/?chatMode=default&nocache=1","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-15","updatedAt":1792073363370},{"id":"url-1792073369369","type":"link","name":"Kimi - AI","title":"Kimi - AI","url":"https://www.kimi.com/?nocache=1","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-15","updatedAt":1792073369369},{"id":"url-1792073374873","type":"link","name":"Models - Hugging Face","title":"Models - Hugging Face","url":"https://huggingface.co/models?forceReload=true","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-15","updatedAt":1792073374873},{"id":"url-1792073380665","type":"link","name":"Meta AI","title":"Meta AI","url":"https://www.meta.ai/?nr=1&forceReload=true","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-15","updatedAt":1792073380665},{"id":"url-1792073386508","type":"link","name":"MathGPT - AI Math Solver","title":"MathGPT - AI Math Solver","url":"https://math-gpt.org/?nocache=1","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-15","updatedAt":1792073386508},{"id":"url-1792073392153","type":"link","name":"Sora Ai","title":"Sora Ai","url":"https://sora.chatgpt.com/onboarding","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-15","updatedAt":1792073392153},{"id":"url-1792073397802","type":"link","name":"Ecosia Ai","title":"Ecosia Ai","url":"https://www.ecosia.org/chat?q=chat%20ai","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-15","updatedAt":1792073397802},{"id":"url-1792073403304","type":"link","name":"AI Code","title":"AI Code","url":"https://deepai.org/chat/ai-code","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-15","updatedAt":1792073403304},{"id":"url-1792073408879","type":"link","name":"Together Chat Ai","title":"Together Chat Ai","url":"https://chat.together.ai/","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-15","updatedAt":1792073408879},{"id":"url-1792073414466","type":"link","name":"BLACKBOX.AI","title":"BLACKBOX.AI","url":"https://www.blackbox.ai/?pricing_skipped=true","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-15","updatedAt":1792073414466},{"id":"url-1792073467280","type":"link","name":"TTS Ai","title":"TTS Ai","url":"https://dashboard.getlisten2it.com/organisation/lka7JpgJAs/integration/IF7Mm8SLzc/content/kqdoaLO1G7","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-15","updatedAt":1792073467280},{"id":"url-1792073472040","type":"link","name":"GLM-4.6 Ai","title":"GLM-4.6 Ai","url":"https://chat.z.ai/","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-15","updatedAt":1792073472040},{"id":"url-1792073477605","type":"link","name":"New chat · GitHub Copilot","title":"New chat · GitHub Copilot","url":"https://github.com/copilot","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-15","updatedAt":1792073477605},{"id":"url-1792073483316","type":"link","name":"Median make App Studio","title":"Median make App Studio","url":"https://median.co/app/vnag5hn6w5dx5dgp1mtr6d40c8/build","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-15","updatedAt":1792073483316},{"id":"url-1792073488788","type":"link","name":"Yandex — fast Internet search","title":"Yandex — fast Internet search","url":"https://yandex.com/","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-15","updatedAt":1792073488788},{"id":"url-1792073494643","type":"link","name":"Claude console Playground","title":"Claude console Playground","url":"https://platform.claude.com/dashboard","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-15","updatedAt":1792073494643},{"id":"url-1792073500216","type":"link","name":"Pi, your personal AI","title":"Pi, your personal AI","url":"https://pi.ai/talk","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-15","updatedAt":1792073500216},{"id":"url-1792073509060","type":"link","name":"Arena AI: The Official AI Ranking & LLM Leaderboard","title":"Arena AI: The Official AI Ranking & LLM Leaderboard","url":"https://arena.ai/","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-15","updatedAt":1792073509060},{"id":"url-1792073514695","type":"link","name":"Sarvam Ai","title":"Sarvam Ai","url":"https://indus.sarvam.ai/indus","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-15","updatedAt":1792073514695},{"id":"url-1791965710394","type":"link","name":"edu-mails.com","title":"edu-mails.com","url":"https://edu-mails.com","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965710394},{"id":"url-1791965710506","type":"link","name":"tempmail.edu.ge","title":"tempmail.edu.ge","url":"https://tempmail.edu.ge","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965710506},{"id":"url-1791965710513","type":"link","name":"boomlify","title":"boomlify","url":"https://boomlify.com","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965710513},{"id":"url-1791965710556","type":"link","name":"edumailfree(chatgpt)","title":"edumailfree(chatgpt)","url":"https://edumailfree.com","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965710556},{"id":"url-1791965710655","type":"link","name":"ues.edu.pl","title":"ues.edu.pl","url":"https://ues.edu.pl","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965710655},{"id":"url-1791965710806","type":"link","name":"edumail.online","title":"edumail.online","url":"https://edumail.online","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965710806},{"id":"url-1791965710868","type":"link","name":"edumaili","title":"edumaili","url":"https://edumaili.com","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965710868},{"id":"url-1791965711302","type":"link","name":"eztempmail","title":"eztempmail","url":"https://eztempmail.com","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965711302},{"id":"url-1791965711305","type":"link","name":"GetEduMail","title":"GetEduMail","url":"https://getedumail.com","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965711305},{"id":"url-1791965711366","type":"link","name":"tempmailto","title":"tempmailto","url":"https://tempmailto.com","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965711366},{"id":"url-1791965711369","type":"link","name":"disposalmail","title":"disposalmail","url":"https://disposalmail.com","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965711369},{"id":"url-1791965711371","type":"link","name":"mailwave","title":"mailwave","url":"https://mailwave.dev","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965711371},{"id":"url-1791965711373","type":"link","name":"zenvex","title":"zenvex","url":"https://zenvex.dev","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965711373},{"id":"url-1791965711375","type":"link","name":"temporam","title":"temporam","url":"https://temporam.com","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965711375},{"id":"url-1791965711391","type":"link","name":"e-mail.edu.pl","title":"e-mail.edu.pl","url":"https://e-mail.edu.pl","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965711391},{"id":"url-1791965711442","type":"link","name":"temp-mail.edu.rs","title":"temp-mail.edu.rs","url":"https://temp-mail.edu.rs","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965711442},{"id":"url-1791965711460","type":"link","name":"tempumail","title":"tempumail","url":"https://tempumail.com","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965711460},{"id":"url-1791965711549","type":"link","name":"mtempmail","title":"mtempmail","url":"https://mtempmail.com","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965711549},{"id":"url-1791965711663","type":"link","name":"tmailor","title":"tmailor","url":"https://tmailor.com","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965711663},{"id":"url-1791965711666","type":"link","name":"dispose.lol","title":"dispose.lol","url":"https://dispose.lol","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965711666},{"id":"url-1791965711679","type":"link","name":"santhoshi.edu.pl","title":"santhoshi.edu.pl","url":"https://santhoshi.edu.pl","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965711679},{"id":"url-1791996281734","type":"link","name":"Trashmail","title":"Trashmail","url":"https://trashmail.ws/","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791996281734},{"id":"url-1791996286370","type":"link","name":"EduBox Network","title":"EduBox Network","url":"https://postinbox.org/mailbox","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791996286370},{"id":"url-1791996290973","type":"link","name":"EduBox Network","title":"EduBox Network","url":"https://edumail.to/mailbox","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791996290973},{"id":"url-1791996296415","type":"link","name":"Temp Mail PW - Instant Disposable Temporary Email Service","title":"Temp Mail PW - Instant Disposable Temporary Email Service","url":"https://tempmail.pw/","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791996296415},{"id":"url-1791996302386","type":"link","name":"TempMailX - Free Temp Mail & Disposable Email","title":"TempMailX - Free Temp Mail & Disposable Email","url":"https://tempmailx.xyz/","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791996302387},{"id":"url-1791996307842","type":"link","name":"Inbox - TempMail.Id.Vn","title":"Inbox - TempMail.Id.Vn","url":"https://tempmail.id.vn/en/inbox","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791996307842},{"id":"url-1791996312569","type":"link","name":"Free Temp Mail with Password & Recovery Key","title":"Free Temp Mail with Password & Recovery Key","url":"https://tempmaillab.com/","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791996312569},{"id":"url-1792073520313","type":"link","name":"Chemistry","title":"Chemistry","url":"https://app.khanglobalstudies.com/courses/foundation-recorded-batch-by-khan-sir?llid=1229&vvid=41437&forceReload=true","folderName":"Foundation Course","folder":"Foundation Course","date":"2026-10-15","updatedAt":1792073520313},{"id":"url-1792073525902","type":"link","name":"History","title":"History","url":"https://app.khanglobalstudies.com/courses/foundation-recorded-batch-by-khan-sir?llid=1233&vvid=41793","folderName":"Foundation Course","folder":"Foundation Course","date":"2026-10-15","updatedAt":1792073525902},{"id":"url-1792073532057","type":"link","name":"English Foundation","title":"English Foundation","url":"https://app.khanglobalstudies.com/courses/english-foundation-2026?llid=10773","folderName":"Foundation Course","folder":"Foundation Course","date":"2026-10-15","updatedAt":1792073532057},{"id":"url-1792073535894","type":"link","name":"Maths Rwa","title":"Maths Rwa","url":"https://www.rojgarwithankit.co.in/free-courses/62/content/1184","folderName":"Foundation Course","folder":"Foundation Course","date":"2026-10-15","updatedAt":1792073535894},{"id":"url-1792073542035","type":"link","name":"RWA Class PDF","title":"RWA Class PDF","url":"https://www.rojgarwithankit.co.in/new-courses/1033/content?activeTab=Content","folderName":"Foundation Course","folder":"Foundation Course","date":"2026-10-15","updatedAt":1792073542035},{"id":"url-1792073550096","type":"link","name":"RWA Oneshot Group D","title":"RWA Oneshot Group D","url":"https://www.rojgarwithankit.co.in/new-courses/1030/content?activeTab=Content","folderName":"Foundation Course","folder":"Foundation Course","date":"2026-10-15","updatedAt":1792073550096},{"id":"url-1792073555838","type":"link","name":"Currents Affairs RWA pdf","title":"Currents Affairs RWA pdf","url":"https://www.rojgarwithankit.co.in/new-courses/31/content?activeTab=Content","folderName":"Foundation Course","folder":"Foundation Course","date":"2026-10-15","updatedAt":1792073555838},{"id":"url-1792073561314","type":"link","name":"RRB Group D Physics Classes 2026 | Group D Science Practice Set 17 | RRB Group D Physics MCQs - YouTube","title":"RRB Group D Physics Classes 2026 | Group D Science Practice Set 17 | RRB Group D Physics MCQs - YouTube","url":"https://www.youtube.com/watch?v=73sjR2cQ3ZA&list=PLJYorn6oy2kQ","folderName":"Foundation Course","folder":"Foundation Course","date":"2026-10-15","updatedAt":1792073561314},{"id":"url-1792073715023","type":"link","name":"Account home | Cloudflare","title":"Account home | Cloudflare","url":"https://dash.cloudflare.com/54dacc26f85e6b2b406b76c3daaf4da4/home/developer-platform","folderName":"AM","folder":"AM","date":"2026-10-15","updatedAt":1792073715023},{"id":"url-1792073726404","type":"link","name":"YenChat AI - Median App Studio","title":"YenChat AI - Median App Studio","url":"https://median.co/app/vnag5hn6w5dx5dgp1mtr6d40c8/interface","folderName":"AM","folder":"AM","date":"2026-10-15","updatedAt":1792073726404},{"id":"url-1792073732073","type":"link","name":"All Apps | OneSignal","title":"All Apps | OneSignal","url":"https://dashboard.onesignal.com/apps","folderName":"AM","folder":"AM","date":"2026-10-15","updatedAt":1792073732073},{"id":"url-1792073737909","type":"link","name":"PR-AI Study Tracker - Median App Studio","title":"PR-AI Study Tracker - Median App Studio","url":"https://median.co/app/wzkr4daz8vz7kp7z88mnc0vm0g/build","folderName":"AM","folder":"AM","date":"2026-10-15","updatedAt":1792073737909},{"id":"url-1791996036410","type":"link","name":"SSC GD Constable Final Result 2025: SSC GD Constable का फाईन","title":"SSC GD Constable Final Result 2025: SSC GD Constable का फाईन","url":"https://dshelpingforever.co.in/ssc-gd-constable-final-result-2025.html","folderName":"AM","folder":"AM","date":"2026-10-14","updatedAt":1791996036410},{"id":"url-1792076010843","type":"link","name":"photo 2026 04 02 13 45 28 — Postimages","title":"photo 2026 04 02 13 45 28 — Postimages","url":"https://postimages.org/","folderName":"AM","folder":"AM","date":"2026-10-15","updatedAt":1792076010843},{"id":"url-1792076002934","type":"link","name":"Splash screen","title":"Splash screen","url":"https://lottiefiles.com/","folderName":"AM","folder":"AM","date":"2026-10-15","updatedAt":1792076002934},{"id":"url-1792075997290","type":"link","name":"AI Study Tracker Official | Google AI Studio","title":"AI Study Tracker Official | Google AI Studio","url":"https://aistudio.google.com/apps/e047c11d-5442-4316-9b63-6161e4195a3f?showPreview=true&showAssistant=true","folderName":"AM","folder":"AM","date":"2026-10-15","updatedAt":1792075997290},{"id":"url-1791996054979","type":"link","name":"हिन्दी (Hindi) - PYQs - Grok","title":"हिन्दी (Hindi) - PYQs - Grok","url":"https://grok.com/project/51c5076f-d68c-4e1e-a03e-775e9f69d6d6?tab=attachments","folderName":"DPT-G","folder":"DPT-G","date":"2026-10-14","updatedAt":1791996054979},{"id":"url-1791996060553","type":"link","name":"अर्थशास्त्र (Economics) - PYQs - Grok","title":"अर्थशास्त्र (Economics) - PYQs - Grok","url":"https://grok.com/project/684a47d9-f1da-4b21-8751-ef143acea30a?tab=attachments","folderName":"DPT-G","folder":"DPT-G","date":"2026-10-14","updatedAt":1791996060553},{"id":"url-1791996065099","type":"link","name":"भूगोल (Geography) - PYQs - Grok","title":"भूगोल (Geography) - PYQs - Grok","url":"https://grok.com/project/5d074e1e-8f0b-4086-8ed3-27f2fe57c230?tab=attachments","folderName":"DPT-G","folder":"DPT-G","date":"2026-10-14","updatedAt":1791996065099},{"id":"url-1791996069885","type":"link","name":"पोलिटी (Polity) - PYQs - Grok","title":"पोलिटी (Polity) - PYQs - Grok","url":"https://grok.com/project/185a6145-93dc-46be-a4ee-1cc942c7db91?tab=conversations","folderName":"DPT-G","folder":"DPT-G","date":"2026-10-14","updatedAt":1791996069885},{"id":"url-1791996153626","type":"link","name":"फ़िज़िक्स (Physics) - PYQs - Grok","title":"फ़िज़िक्स (Physics) - PYQs - Grok","url":"https://grok.com/project/ed6479cd-913c-4ff7-aa95-6c137f8f5c2b?tab=conversations&chat=bbdfe38a-4437-4a1e-9654-5558f5b19d2a","folderName":"DPT-G","folder":"DPT-G","date":"2026-10-14","updatedAt":1791996153626},{"id":"url-1791996174248","type":"link","name":"DPT- तर्कशक्ति (Reasoning) -PYQs - Grok","title":"DPT- तर्कशक्ति (Reasoning) -PYQs - Grok","url":"https://grok.com/project/109deb95-3615-4988-a7ba-c9964d4f8d5b?chat=9e194e31-f075-4369-a829-32b84e4afbbd","folderName":"DPT-G","folder":"DPT-G","date":"2026-10-14","updatedAt":1791996174248},{"id":"url-1791996185438","type":"link","name":"HW - Currents Affairs Daily - Grok","title":"HW - Currents Affairs Daily - Grok","url":"https://grok.com/project/0c53c6f0-4a23-439d-b62f-ce27d43ac650?tab=conversations&chat=e3b83120-065b-4136-9ada-b123ce0f5034","folderName":"DPT-G","folder":"DPT-G","date":"2026-10-14","updatedAt":1791996185438},{"id":"url-1791996169402","type":"link","name":"इतिहास (History) - PYQs - Grok","title":"इतिहास (History) - PYQs - Grok","url":"https://grok.com/project/176053bd-40bc-41e4-9212-4bf5a785ee7c?tab=conversations&chat=a9d23d2a-9f9a-4d61-8df4-bc4b0a53e097","folderName":"DPT-G","folder":"DPT-G","date":"2026-10-14","updatedAt":1791996169402},{"id":"url-1791996179927","type":"link","name":"DPT- Mathematics (गणित) - PYQs - Grok","title":"DPT- Mathematics (गणित) - PYQs - Grok","url":"https://grok.com/project/3187e759-0c71-4f6b-840f-17fbae9bdf8a?tab=conversations&chat=0d007e8c-4fb1-4124-8102-0901712993cf","folderName":"DPT-G","folder":"DPT-G","date":"2026-10-14","updatedAt":1791996179927},{"id":"url-1791996190043","type":"link","name":"✨Daily Current Affairs - Grok","title":"✨Daily Current Affairs - Grok","url":"https://grok.com/project/4ad2f702-e3ef-4abc-b4f8-aa1348b0c1ca?tab=conversations&chat=f1ad6e12-1723-4833-bd91-188654fe9817","folderName":"DPT-G","folder":"DPT-G","date":"2026-10-14","updatedAt":1791996190044},{"id":"url-1791996159293","type":"link","name":"बयोलॉजी (Biology -PYQs) - Grok","title":"बयोलॉजी (Biology -PYQs) - Grok","url":"https://grok.com/project/acb21eb0-1bec-47e6-b5df-d423fbc272c7?tab=conversations&chat=b4709b66-c880-48f7-86dc-223854f981c3","folderName":"DPT-G","folder":"DPT-G","date":"2026-10-14","updatedAt":1791996159293},{"id":"url-1791996164833","type":"link","name":"कैमिस्ट्रि (Chemistry) - PYQs - Grok","title":"कैमिस्ट्रि (Chemistry) - PYQs - Grok","url":"https://grok.com/project/b06bf342-3c00-4f70-b612-7c01a0754192?tab=conversations&chat=acf1abd7-b368-4fc3-b49f-465bf9a2036c","folderName":"DPT-G","folder":"DPT-G","date":"2026-10-14","updatedAt":1791996164833},{"id":"url-1791996194661","type":"link","name":"Govt/Pvt Job Daily🏆 - Grok","title":"Govt/Pvt Job Daily🏆 - Grok","url":"https://grok.com/project/b443ed7c-bace-411f-977a-4f2b11aa9120?tab=conversations&chat=ec682ec6-3a55-482c-9691-c3748be5b878","folderName":"DPT-G","folder":"DPT-G","date":"2026-10-14","updatedAt":1791996194661},{"id":"url-1791996200550","type":"link","name":"Static GK All States✨ - Grok","title":"Static GK All States✨ - Grok","url":"https://grok.com/project/de55d1c6-a06c-47b2-bb2a-515b9cc5abeb?tab=conversations&chat=adc36b5e-0329-4bab-816d-cb0f7fe44c97&rid=6849074c-aef4-42cb-bea3-c62a594bb8f2","folderName":"DPT-G","folder":"DPT-G","date":"2026-10-14","updatedAt":1791996200550},{"id":"url-1792073573384","type":"link","name":"ITI Sarkari Job","title":"ITI Sarkari Job","url":"https://itisarkarijob.com/","folderName":"Job Portals","folder":"Job Portals","date":"2026-10-15","updatedAt":1792073573384},{"id":"url-1792073578982","type":"link","name":"Video DownloadHelper 9.5.0.1 Crx (Latest Version) - Crx4Chrome","title":"Video DownloadHelper 9.5.0.1 Crx (Latest Version) - Crx4Chrome","url":"https://www.crx4chrome.com/crx/51037/","folderName":"Job Portals","folder":"Job Portals","date":"2026-10-15","updatedAt":1792073578982},{"id":"url-1792073584594","type":"link","name":"Sarkari Exam : Sarkari Result 2025, SarkariResult.com.cm, SarkariResult","title":"Sarkari Exam : Sarkari Result 2025, SarkariResult.com.cm, SarkariResult","url":"https://www.sarkariexam.com/","folderName":"Job Portals","folder":"Job Portals","date":"2026-10-15","updatedAt":1792073584594},{"id":"url-1792073598375","type":"link","name":"SarkariResult.com.cm : Sarkari Result 2025 , Sarkari Results Official","title":"SarkariResult.com.cm : Sarkari Result 2025 , Sarkari Results Official","url":"https://sarkariresult.com.cm/","folderName":"Job Portals","folder":"Job Portals","date":"2026-10-15","updatedAt":1792073598375},{"id":"url-1792073603155","type":"link","name":"Sarkari Result – Sarkari Result 2025, Sarkari Exam Updates, SarkariResultCM","title":"Sarkari Result – Sarkari Result 2025, Sarkari Exam Updates, SarkariResultCM","url":"https://sarkariresultcm.in/","folderName":"Job Portals","folder":"Job Portals","date":"2026-10-15","updatedAt":1792073603155},{"id":"url-1791995933344","type":"link","name":"DS helping Forever","title":"DS helping Forever","url":"https://dshelpingforever.co.in/","folderName":"Job Portals","folder":"Job Portals","date":"2026-10-14","updatedAt":1791995933344},{"id":"url-1791965711363","type":"link","name":"Getmodnow","title":"Getmodnow","url":"https://getmodnow.com","folderName":"Bookmarks Bar","folder":"Bookmarks Bar","date":"2026-10-14","updatedAt":1791965711363},{"id":"url-1791995554959","type":"link","name":"🏠Home","title":"🏠Home","url":"https://www.youtube.com/","folderName":"YouTube Classes","folder":"YouTube Classes","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995560531","type":"link","name":"KGS Railway Exams","title":"KGS Railway Exams","url":"https://www.youtube.com/@kgs_railway/streams","folderName":"YouTube Classes","folder":"YouTube Classes","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995565972","type":"link","name":"KGS SSC Exams - Live","title":"KGS SSC Exams - Live","url":"https://www.youtube.com/@ssc_kgs/streams","folderName":"YouTube Classes","folder":"YouTube Classes","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995572036","type":"link","name":"RANKERS GURUKUL","title":"RANKERS GURUKUL","url":"https://www.youtube.com/@rankersgurukullive/streams","folderName":"YouTube Classes","folder":"YouTube Classes","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995576918","type":"link","name":"KGS UP Exams - YouTube","title":"KGS UP Exams - YouTube","url":"https://www.youtube.com/@kgs_UP/streams","folderName":"YouTube Classes","folder":"YouTube Classes","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995582137","type":"link","name":"PHYSICS : RWA Foundation","title":"PHYSICS : RWA Foundation","url":"https://www.youtube.com/playlist?list=PLFbsfiyAdS0LNpX-sIaRbR0X324olQQX5","folderName":"YouTube Classes","folder":"YouTube Classes","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995472458","type":"link","name":"⚡ KGS Direct Maths Forced","title":"⚡ KGS Direct Maths Forced","url":"https://app.khanglobalstudies.com/courses/maths-foundation-2025-by-gaurav-sir?llid=5709&vvid=225774&forceReload=true","folderName":"Khan Global Studies","folder":"Khan Global Studies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995477860","type":"link","name":"⚡KGS Direct My Courses","title":"⚡KGS Direct My Courses","url":"https://app.khanglobalstudies.com/courses?forceReload=true","folderName":"Khan Global Studies","folder":"Khan Global Studies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995482613","type":"link","name":"⚡KGS Direct Live","title":"⚡KGS Direct Live","url":"https://app.khanglobalstudies.com/live?forceReload=true","folderName":"Khan Global Studies","folder":"Khan Global Studies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995488126","type":"link","name":"Rankers gurukul","title":"Rankers gurukul","url":"https://rankersgurukul.com/private/myProfile/detail/MyCourse:29146&parent=","folderName":"Khan Global Studies","folder":"Khan Global Studies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995492757","type":"link","name":"Dashboard","title":"Dashboard","url":"https://app.khanglobalstudies.com/","folderName":"Khan Global Studies","folder":"Khan Global Studies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995530930","type":"link","name":"Reasoning by Kartik Sir","title":"Reasoning by Kartik Sir","url":"https://app.khanglobalstudies.com/courses/ssc-gd-foundation-batch-2025-26?llid=7234&vvid=279337&forceReload=true","folderName":"Direct GD Links","folder":"Direct GD Links","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995534770","type":"link","name":"Physics by Shushant Sir","title":"Physics by Shushant Sir","url":"https://app.khanglobalstudies.com/courses/ssc-gd-foundation-batch-2025-26?llid=7235&vvid=279325&forceReload=true","folderName":"Direct GD Links","folder":"Direct GD Links","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995539754","type":"link","name":"Polity By Prabhu Sir","title":"Polity By Prabhu Sir","url":"https://app.khanglobalstudies.com/courses/ssc-gd-foundation-batch-2025-26?llid=7316&vvid=279332&forceReload=true","folderName":"Direct GD Links","folder":"Direct GD Links","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995544700","type":"link","name":"Maths By Amit Sir","title":"Maths By Amit Sir","url":"https://app.khanglobalstudies.com/courses/ssc-gd-foundation-batch-2025-26?llid=7330&vvid=279315&forceReload=true","folderName":"Direct GD Links","folder":"Direct GD Links","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995549406","type":"link","name":"Hindi By jitu sir","title":"Hindi By jitu sir","url":"https://app.khanglobalstudies.com/courses/ssc-gd-foundation-batch-2025-26?llid=8661&vvid=390895","folderName":"Direct GD Links","folder":"Direct GD Links","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1792073626095","type":"link","name":"Temperory Numbers with OTP","title":"Temperory Numbers with OTP","url":"https://anonymsms.com/","folderName":"Temp Number & Mail","folder":"Temp Number & Mail","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1792073630886","type":"link","name":"Temp Mail - Disposable Temporary Email","title":"Temp Mail - Disposable Temporary Email","url":"https://temp-mail.org/en/view/6816487cc295cb01514f4c60","folderName":"Temp Number & Mail","folder":"Temp Number & Mail","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1792073652656","type":"link","name":"EduMail | Free Edu Mail | EduMail","title":"EduMail | Free Edu Mail | EduMail","url":"https://edumail.biz/","folderName":"Temp Number & Mail","folder":"Temp Number & Mail","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1792073657328","type":"link","name":"ins- TempMail - Free Temp mail - Working TempMail 2025 - Disposable email - Temp Mail | Tempmail","title":"ins- TempMail - Free Temp mail - Working TempMail 2025 - Disposable email - Temp Mail | Tempmail","url":"https://tempmail.com.tr/en","folderName":"Temp Number & Mail","folder":"Temp Number & Mail","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1792073662845","type":"link","name":"Edu Mail - Free Edu Email Generator – Get Student Email Instantly - TempMail | Edu Mail","title":"Edu Mail - Free Edu Email Generator – Get Student Email Instantly - TempMail | Edu Mail","url":"https://edumail.me/","folderName":"Temp Number & Mail","folder":"Temp Number & Mail","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1792073679561","type":"link","name":"इतिहास (History)","title":"इतिहास (History)","url":"https://www.google.com/search?q=%E0%A4%AE%E0%A5%88%E0%A4%82+%E0%A4%9A%E0%A4%BE%E0%A4%B9%E0%A4%A4%E0%A4%BE+%E0%A4%B9%E0%A5%82%E0%A4%81+%E0%A4%95%E0%A4%BF+%E0%A4%86%E0%A4%AA+%E0%A4%87%E0%A4%A4%E0%A4%BF%E0%A4%B9%E0%A4%BE%E0%A4%B8+%E0%A4%B5%E0%A4%BF%E0%A4%B7%E0%A4%AF+%E0%A4%B8%E0%A5%87+%E0%A4%9C%E0%A4%B2%E0%A4%BE%E0%A4%B2%E0%A5%81%E0%A4%A6%E0%A5%8D%E0%A4%A6%E0%A5%80%E0%A4%A8+%E0%A4%AE%E0%A5%8B%E0%A4%B9%E0%A4%AE%E0%A5%8D%E0%A4%AE%E0%A4%A6+%E0%A4%85%E0%A4%95%E0%A4%AC%E0%A4%B0+%E0%A4%AA%E0%A4%B0+%E0%A4%86%E0%A4%A7%E0%A4%BE%E0%A4%B0%E0%A4%BF%E0%A4%A4+20+%E0%A4%AA%E0%A4%BF%E0%A4%9B%E0%A4%B2%E0%A5%87+%E0%A4%B5%E0%A4%B0%E0%A5%8D%E0%A4%B7+%E0%A4%95%E0%A5%87+%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%B6%E0%A5%8D%E0%A4%A8+%28PYQs%29+%E0%A4%A6%E0%A5%87%E0%A4%82%E0%A5%A4%0A%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%B6%E0%A5%8D%E0%A4%A8+%E0%A4%B9%E0%A4%BF%E0%A4%82%E0%A4%A6%E0%A5%80+%E0%A4%AE%E0%A5%87%E0%A4%82+%E0%A4%B9%E0%A5%8B%E0%A4%82+%E0%A4%94%E0%A4%B0+%E0%A4%B9%E0%A4%B0+%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%B6%E0%A5%8D%E0%A4%A8+%E0%A4%95%E0%A5%87+%E0%A4%B8%E0%A4%BE%E0%A4%A5+%E0%A4%9A%E0%A4%BE%E0%A4%B0+%E0%A4%B5%E0%A4%BF%E0%A4%95%E0%A4%B2%E0%A5%8D%E0%A4%AA+%28MCQs%29+%E0%A4%B9%E0%A5%8B%E0%A4%82%E0%A5%A4%0A%E0%A4%AF%E0%A5%87+%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%B6%E0%A5%8D%E0%A4%A8+SSC%2C+%E0%A4%B0%E0%A5%87%E0%A4%B2%E0%A4%B5%E0%A5%87+%E0%A4%94%E0%A4%B0+%E0%A4%B0%E0%A4%BE%E0%A4%9C%E0%A5%8D%E0%A4%AF+%E0%A4%AA%E0%A4%B0%E0%A5%80%E0%A4%95%E0%A5%8D%E0%A4%B7%E0%A4%BE%E0%A4%93%E0%A4%82+%E0%A4%AE%E0%A5%87%E0%A4%82+%E0%A4%AA%E0%A5%82%E0%A4%9B%E0%A5%87+%E0%A4%97%E0%A4%8F+%E0%A4%B9%E0%A5%8B%E0%A4%82%E0%A5%A4%0A%0A%E0%A4%B9%E0%A4%B0+%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%B6%E0%A5%8D%E0%A4%A8+%E0%A4%95%E0%A5%87+%E0%A4%A8%E0%A5%80%E0%A4%9A%E0%A5%87+%E0%A4%AF%E0%A4%B9+%E0%A4%9C%E0%A4%BE%E0%A4%A8%E0%A4%95%E0%A4%BE%E0%A4%B0%E0%A5%80+%E0%A4%A6%E0%A5%87%E0%A4%82%3A%0A%0A%E0%A4%95%E0%A4%BF%E0%A4%B8+%E0%A4%AA%E0%A4%B0%E0%A5%80%E0%A4%95%E0%A5%8D%E0%A4%B7%E0%A4%BE+%E0%A4%AE%E0%A5%87%E0%A4%82+%E0%A4%AA%E0%A5%82%E0%A4%9B%E0%A4%BE+%E0%A4%97%E0%A4%AF%E0%A4%BE+%E0%A4%A5%E0%A4%BE+%28%E0%A4%9C%E0%A5%88%E0%A4%B8%E0%A5%87+SSC+CGL%2C+RRB+NTPC+%E0%A4%86%E0%A4%A6%E0%A4%BF%29%0A%0A%E0%A4%B5%E0%A4%B0%E0%A5%8D%E0%A4%B7+%E0%A4%AF%E0%A4%BE%E0%A4%A4%E0%A4%BE%E0%A4%B0%E0%A5%80%E0%A4%96%2C+%E0%A4%9C%E0%A4%AC+%E0%A4%AA%E0%A5%82%E0%A4%9B%E0%A4%BE+%E0%A4%97%E0%A4%AF%E0%A4%BE+%E0%A4%A5%E0%A4%BE%0A%0A%E0%A4%9C%E0%A4%AC+%E0%A4%AE%E0%A5%88%E0%A4%82+%E0%A4%89%E0%A4%A4%E0%A5%8D%E0%A4%A4%E0%A4%B0+%E0%A4%A6%E0%A5%82%E0%A4%81%2C+%E0%A4%A4%E0%A5%8B+%E0%A4%86%E0%A4%AA+%E0%A4%AE%E0%A5%81%E0%A4%9D%E0%A5%87+%E0%A4%AC%E0%A4%A4%E0%A4%BE%E0%A4%8F%E0%A4%81%3A%0A%0A%E0%A4%AE%E0%A5%87%E0%A4%B0%E0%A4%BE+%E0%A4%95%E0%A5%81%E0%A4%B2+%E0%A4%B8%E0%A5%8D%E0%A4%95%E0%A5%8B%E0%A4%B0+%28%E0%A4%95%E0%A4%BF%E0%A4%A4%E0%A4%A8%E0%A5%87+%E0%A4%B8%E0%A4%B9%E0%A5%80+%E0%A4%94%E0%A4%B0+%E0%A4%97%E0%A4%B2%E0%A4%A4%29%0A%0A%E0%A4%B9%E0%A4%B0+%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%B6%E0%A5%8D%E0%A4%A8+%E0%A4%95%E0%A5%87+%E0%A4%B2%E0%A4%BF%E0%A4%8F+%E0%A4%B8%E0%A4%B9%E0%A5%80+%E0%A4%89%E0%A4%A4%E0%A5%8D%E0%A4%A4%E0%A4%B0+%E0%A4%94%E0%A4%B0+%E0%A4%9B%E0%A5%8B%E0%A4%9F%E0%A4%BE+%E0%A4%B5%E0%A4%BF%E0%A4%B6%E0%A5%8D%E0%A4%B2%E0%A5%87%E0%A4%B7%E0%A4%A3%0A%0A%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%B6%E0%A5%8D%E0%A4%A8+%E0%A4%95%E0%A5%87+%E0%A4%A8%E0%A5%80%E0%A4%9A%E0%A5%87+%E0%A4%AB%E0%A4%BF%E0%A4%B0+%E0%A4%B8%E0%A5%87+%E0%A4%AA%E0%A4%B0%E0%A5%80%E0%A4%95%E0%A5%8D%E0%A4%B7%E0%A4%BE+%E0%A4%95%E0%A4%BE+%E0%A4%A8%E0%A4%BE%E0%A4%AE+%E0%A4%94%E0%A4%B0+%E0%A4%B5%E0%A4%B0%E0%A5%8D%E0%A4%B7+%E0%A4%B2%E0%A4%BF%E0%A4%96%E0%A5%87%E0%A4%82%0A%0A%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%B6%E0%A5%8D%E0%A4%A8+%E0%A4%85%E0%A4%B8%E0%A4%B2%E0%A5%80+PYQs+++%E0%A4%B9%E0%A5%8B%E0%A4%82%2C+%E0%A4%A4%E0%A4%BE%E0%A4%95%E0%A4%BF+%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A5%88%E0%A4%95%E0%A5%8D%E0%A4%9F%E0%A4%BF%E0%A4%B8+%E0%A4%9F%E0%A5%87%E0%A4%B8%E0%A5%8D%E0%A4%9F+%E0%A4%9C%E0%A5%88%E0%A4%B8%E0%A4%BE+%E0%A4%85%E0%A4%A8%E0%A5%81%E0%A4%AD%E0%A4%B5+%E0%A4%AE%E0%A4%BF%E0%A4%B2%E0%A5%87%E0%A5%A4","folderName":"DPT","folder":"DPT","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1792073685706","type":"link","name":"https://www.nobleexamcity.com/p/topic-wise-one-liner-static-gk-previous.html","title":"https://www.nobleexamcity.com/p/topic-wise-one-liner-static-gk-previous.html","url":"https://www.nobleexamcity.com/p/topic-wise-one-liner-static-gk-previous.html","folderName":"DPT","folder":"DPT","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1792073705586","type":"link","name":"अर्थशास्त्र (Economics)","title":"अर्थशास्त्र (Economics)","url":"https://www.google.com/search?q=%E0%A4%AE%E0%A5%88%E0%A4%82+%E0%A4%9A%E0%A4%BE%E0%A4%B9%E0%A4%A4%E0%A4%BE+%E0%A4%B9%E0%A5%82%E0%A4%81+%E0%A4%95%E0%A4%BF+%E0%A4%86%E0%A4%AA+%E0%A4%85%E0%A4%B0%E0%A5%8D%E0%A4%A5%E0%A4%B6%E0%A4%BE%E0%A4%B8%E0%A5%8D%E0%A4%A4%E0%A5%8D%E0%A4%B0+%28Economics%29+%E0%A4%B5%E0%A4%BF%E0%A4%B7%E0%A4%AF+%E0%A4%B8%E0%A5%87+%E0%A4%B6%E0%A5%87%E0%A4%AF%E0%A4%B0+%E0%A4%AC%E0%A4%BE%E0%A4%9C%E0%A4%BC%E0%A4%BE%E0%A4%B0+%28Share+Market%29+%E0%A4%B8%E0%A5%87+%E0%A4%9C%E0%A5%81%E0%A4%A1%E0%A4%BC%E0%A5%87+20+%E0%A4%AA%E0%A4%BF%E0%A4%9B%E0%A4%B2%E0%A5%87+%E0%A4%B5%E0%A4%B0%E0%A5%8D%E0%A4%B7+%E0%A4%95%E0%A5%87+%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%B6%E0%A5%8D%E0%A4%A8+%28PYQs%29+%E0%A4%A6%E0%A5%87%E0%A4%82%E0%A5%A4+%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%B6%E0%A5%8D%E0%A4%A8+%E0%A4%B9%E0%A4%BF%E0%A4%82%E0%A4%A6%E0%A5%80+%E0%A4%AE%E0%A5%87%E0%A4%82+%E0%A4%B9%E0%A5%8B%E0%A4%82+%E0%A4%94%E0%A4%B0+%E0%A4%B9%E0%A4%B0+%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%B6%E0%A5%8D%E0%A4%A8+%E0%A4%95%E0%A5%87+%E0%A4%B8%E0%A4%BE%E0%A4%A5+%E0%A4%9A%E0%A4%BE%E0%A4%B0+%E0%A4%B5%E0%A4%BF%E0%A4%95%E0%A4%B2%E0%A5%8D%E0%A4%AA+%28MCQs%29+%E0%A4%B9%E0%A5%8B%E0%A4%82%E0%A5%A4","folderName":"DPT","folder":"DPT","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1792073710405","type":"link","name":"राजनीति शास्त्र (Polity)","title":"राजनीति शास्त्र (Polity)","url":"https://www.google.com/search?q=%E0%A4%AE%E0%A5%88%E0%A4%82+%E0%A4%9A%E0%A4%BE%E0%A4%B9%E0%A4%A4%E0%A4%BE+%E0%A4%B9%E0%A5%82%E0%A4%81+%E0%A4%95%E0%A4%BF+%E0%A4%86%E0%A4%AA+%E0%A4%B0%E0%A4%BE%E0%A4%9C%E0%A4%A8%E0%A5%80%E0%A4%A4%E0%A4%BF+%E0%A4%B6%E0%A4%BE%E0%A4%B8%E0%A5%8D%E0%A4%A4%E0%A5%8D%E0%A4%B0+%28Polity%29+%E0%A4%B5%E0%A4%BF%E0%A4%B7%E0%A4%AF+%E0%A4%B8%E0%A5%87+%E0%A4%AD%E0%A4%BE%E0%A4%B0%E0%A4%A4+%E0%A4%95%E0%A4%BE+%E0%A4%B8%E0%A4%B0%E0%A5%8D%E0%A4%B5%E0%A5%8B%E0%A4%9A%E0%A5%8D%E0%A4%9A+%E0%A4%A8%E0%A5%8D%E0%A4%AF%E0%A4%BE%E0%A4%AF%E0%A4%BE%E0%A4%B2%E0%A4%AF+%28Supreme+Court+of+India%29+%E0%A4%AA%E0%A4%B0+%E0%A4%86%E0%A4%A7%E0%A4%BE%E0%A4%B0%E0%A4%BF%E0%A4%A4+20+%E0%A4%AA%E0%A4%BF%E0%A4%9B%E0%A4%B2%E0%A5%87+%E0%A4%B5%E0%A4%B0%E0%A5%8D%E0%A4%B7+%E0%A4%95%E0%A5%87+%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%B6%E0%A5%8D%E0%A4%A8+%28PYQs%29+%E0%A4%A6%E0%A5%87%E0%A4%82%E0%A5%A4","folderName":"DPT","folder":"DPT","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1792073608779","type":"link","name":"SSC GD Constable Mock Test","title":"SSC GD Constable Mock Test","url":"https://www.futurekul.com/free-mock-test/ssc-gd-constable","folderName":"Mock Tests","folder":"Mock Tests","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1792073614802","type":"link","name":"SSC GD Constable Mock Test 2024, Free 20+ Practice Tests","title":"SSC GD Constable Mock Test 2024, Free 20+ Practice Tests","url":"https://cracku.in/ssc-gd-mock-test","folderName":"Mock Tests","folder":"Mock Tests","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1792073620539","type":"link","name":"pyqs competitive for exams ssc railway and staes exams कैमिस्ट्रि चैप्टर mole मोल 20 सवाल देना वही देना जो preious question हो testbook जैसे प्लैटफार्म से as it is सवाल दो जैसे दिया गया है ऑप्शन के साथ साथ ही ये भी बताओ की कौन से exam मे कब पूछा गया है ये सवाल ध्यान रहे जवाब मे दूंगा score तुम बताना अंतिम मे - Google Search","title":"pyqs competitive for exams ssc railway and staes exams कैमिस्ट्रि चैप्टर mole मोल 20 सवाल देना वही देना जो preious question हो testbook जैसे प्लैटफार्म से as it is सवाल दो जैसे दिया गया है ऑप्शन के साथ साथ ही ये भी बताओ की कौन से exam मे कब पूछा गया है ये सवाल ध्यान रहे जवाब मे दूंगा score तुम बताना अंतिम मे - Google Search","url":"https://www.google.com/search?q=pyqs+competitive+for++exams+ssc+railway+and+staes+exams+%E0%A4%95%E0%A5%88%E0%A4%AE%E0%A4%BF%E0%A4%B8%E0%A5%8D%E0%A4%9F%E0%A5%8D%E0%A4%B0%E0%A4%BF+%E0%A4%9A%E0%A5%88%E0%A4%AA%E0%A5%8D%E0%A4%9F%E0%A4%B0+mole+%E0%A4%AE%E0%A5%8B%E0%A4%B2+20+%E0%A4%B8%E0%A4%B5%E0%A4%BE%E0%A4%B2+%E0%A4%A6%E0%A5%87%E0%A4%A8%E0%A4%BE+%E0%A4%B5%E0%A4%B9%E0%A5%80+%E0%A4%A6%E0%A5%87%E0%A4%A8%E0%A4%BE+%E0%A4%9C%E0%A5%8B+preious+question+%E0%A4%B9%E0%A5%8B+testbook+%E0%A4%9C%E0%A5%88%E0%A4%B8%E0%A5%87+%E0%A4%AA%E0%A5%8D%E0%A4%B2%E0%A5%88%E0%A4%9F%E0%A4%AB%E0%A4%BE%E0%A4%B0%E0%A5%8D%E0%A4%AE+%E0%A4%B8%E0%A5%87+as+it+is+%E0%A4%B8%E0%A4%B5%E0%A4%BE%E0%A4%B2+%E0%A4%A6%E0%A5%8B+%E0%A4%9C%E0%A5%88%E0%A4%B8%E0%A5%87+%E0%A4%A6%E0%A4%BF%E0%A4%AF%E0%A4%BE+%E0%A4%97%E0%A4%AF%E0%A4%BE+%E0%A4%B9%E0%A5%88+%E0%A4%91%E0%A4%AA%E0%A5%8D%E0%A4%B6%E0%A4%A8+%E0%A4%95%E0%A5%87+%E0%A4%B8%E0%A4%BE%E0%A4%A5+%E0%A4%B8%E0%A4%BE%E0%A4%A5+%E0%A4%B9%E0%A5%80+%E0%A4%AF%E0%A5%87+%E0%A4%AD%E0%A5%80+%E0%A4%AC%E0%A4%A4%E0%A4%BE%E0%A4%93+%E0%A4%95%E0%A5%80+%E0%A4%95%E0%A5%8C%E0%A4%A8+%E0%A4%B8%E0%A5%87+exam+%E0%A4%AE%E0%A5%87+%E0%A4%95%E0%A4%AC+%E0%A4%AA%E0%A5%82%E0%A4%9B%E0%A4%BE+%E0%A4%97%E0%A4%AF%E0%A4%BE+%E0%A4%B9%E0%A5%88+%E0%A4%AF%E0%A5%87+%E0%A4%B8%E0%A4%B5%E0%A4%BE%E0%A4%B2++%E0%A4%A7%E0%A5%8D%E0%A4%AF%E0%A4%BE%E0%A4%A8+%E0%A4%B0%E0%A4%B9%E0%A5%87+%E0%A4%9C%E0%A4%B5%E0%A4%BE%E0%A4%AC+%E0%A4%AE%E0%A5%87+%E0%A4%A6%E0%A5%82%E0%A4%82%E0%A4%97%E0%A4%BE+score+%E0%A4%A4%E0%A5%81%E0%A4%AE+%E0%A4%AC%E0%A4%A4%E0%A4%BE%E0%A4%A8%E0%A4%BE+%E0%A4%85%E0%A4%82%E0%A4%A4%E0%A4%BF%E0%A4%AE+%E0%A4%AE%E0%A5%87","folderName":"Mock Tests","folder":"Mock Tests","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995498196","type":"link","name":"Aljebra✨","title":"Aljebra✨","url":"https://app.khanglobalstudies.com/courses/maths-foundation-2025-by-gaurav-sir?llid=8504&vvid=390865","folderName":"Maths Foundation","folder":"Maths Foundation","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995503860","type":"link","name":"Trigonometry🍂","title":"Trigonometry🍂","url":"https://app.khanglobalstudies.com/courses/maths-foundation-2025-by-gaurav-sir?llid=10100&vvid=413431","folderName":"Maths Foundation","folder":"Maths Foundation","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1792073668716","type":"link","name":"TikTok For Business","title":"TikTok For Business","url":"https://ads.tiktok.com/business/notfound","folderName":"AI Video Tools","folder":"AI Video Tools","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1792073674486","type":"link","name":"Symphony Creative Studio: AI-Powered Video Creation with Dreamina Seedance 2.0","title":"Symphony Creative Studio: AI-Powered Video Creation with Dreamina Seedance 2.0","url":"https://ads.tiktok.com/creative/creativestudio/home/en","folderName":"AI Video Tools","folder":"AI Video Tools","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995585977","type":"link","name":"Studio","title":"Studio","url":"https://studio.youtube.com/channel/UCaKVo1gLy1LPzWutE2aC7dA/videos/upload?filter=%5B%5D&sort=%7B%22columnType%22%3A%22date%22%2C%22sortOrder%22%3A%22DESCENDING%22%7D","folderName":"Studio and Weather","folder":"Studio and Weather","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995591411","type":"link","name":"पतरघट, बिहार मौसम रेडार मैप | MSN मौसम","title":"पतरघट, बिहार मौसम रेडार मैप | MSN मौसम","url":"https://www.msn.com/hi-in/weather/maps/lightning/in-%E0%A4%AA%E0%A4%A4%E0%A4%B0%E0%A4%98%E0%A4%9F,%E0%A4%AC%E0%A4%BF%E0%A4%B9%E0%A4%BE%E0%A4%B0?loc=eyJsIjoi4KSq4KSk4KSw4KSY4KSfIiwiciI6IuCkrOCkv%2BCkueCkvuCksCIsImMiOiLgpK3gpL7gpLDgpKQiLCJpIjoiSU4iLCJnIjoiaGktaW4iLCJ4IjoiODYuNzk0OTk4MTY4OTQ1MzEiLCJ5IjoiMjUuODIwOTk5MTQ1NTA3ODEyIn0%3D&weadegreetype=C&content=Storm_wxlgtnb&zoom=9","folderName":"Studio and Weather","folder":"Studio and Weather","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995300777","type":"link","name":"KatmovieHD","title":"KatmovieHD","url":"https://katworld.net/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995323723","type":"link","name":"dailymotion","title":"dailymotion","url":"https://www.dailymotion.com/in","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995329339","type":"link","name":"Sora","title":"Sora","url":"https://getmodnow.net/download/sora.html","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995347800","type":"link","name":"katmoviefix","title":"katmoviefix","url":"https://katmoviefix.study/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995358906","type":"link","name":"MoviesBaba - Indian / Bollywood / South Indian - Movies & We","title":"MoviesBaba - Indian / Bollywood / South Indian - Movies & We","url":"https://moviesbaba.lol/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995363618","type":"link","name":"HDHub4u Official – Download HD Movies WebSeries & TV Shows","title":"HDHub4u Official – Download HD Movies WebSeries & TV Shows","url":"https://new5.hdhub4u.cl/?utm=mn1","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995369273","type":"link","name":"Bolly4u | The Official Home of Bolly4u.org Movies","title":"Bolly4u | The Official Home of Bolly4u.org Movies","url":"https://bollyplay.xyz/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995374770","type":"link","name":"BollyFlix | Official Site, Bolly Flix, 300MB Movies, 9xMovie","title":"BollyFlix | Official Site, Bolly Flix, 300MB Movies, 9xMovie","url":"https://bollyflix.af/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995380263","type":"link","name":"Bolly4u | The Official Home of Bolly4u.org Movies","title":"Bolly4u | The Official Home of Bolly4u.org Movies","url":"https://bolly4u.football/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995385193","type":"link","name":"Bolly4u | The Official Home of Bolly4u.org Movies","title":"Bolly4u | The Official Home of Bolly4u.org Movies","url":"https://bolly4ux.lol/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995390679","type":"link","name":"Bolly4u | The Official Home of Bolly4u.org Movies","title":"Bolly4u | The Official Home of Bolly4u.org Movies","url":"https://bolly4ux.net/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995396392","type":"link","name":"Home","title":"Home","url":"https://new.katmoviehd.top/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995402082","type":"link","name":"KatMovieHD","title":"KatMovieHD","url":"https://katmovieshd.net/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995407597","type":"link","name":"BollyFlix | Official Site, Bolly Flix, 300MB Movies, 9xMovie","title":"BollyFlix | Official Site, Bolly Flix, 300MB Movies, 9xMovie","url":"https://new.bollyflix.vote/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995413081","type":"link","name":"HDHub4u Official – Download HD Movies WebSeries & TV Shows","title":"HDHub4u Official – Download HD Movies WebSeries & TV Shows","url":"https://new1.hdhub4u.free/?utm=mn1","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995418478","type":"link","name":"Bolly4u | The Official Home of Bolly4u.org Movies","title":"Bolly4u | The Official Home of Bolly4u.org Movies","url":"https://bolly4uas.com/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995428794","type":"link","name":"BollyFlix | Official Site, Bolly Flix, 300MB Movies, 9xMovie","title":"BollyFlix | Official Site, Bolly Flix, 300MB Movies, 9xMovie","url":"https://bollyflix.photo/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995434678","type":"link","name":"Bolly4u | The Official Home of Bolly4u.org Movies","title":"Bolly4u | The Official Home of Bolly4u.org Movies","url":"https://bolly4uz.lol/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995289557","type":"link","name":"hdhub4u","title":"hdhub4u","url":"https://new1.hdhub4u.limo/?utm=gs","folderName":"Quick Access","folder":"Quick Access","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995295217","type":"link","name":"x","title":"x","url":"https://x.com/home","folderName":"Quick Access","folder":"Quick Access","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995467515","type":"link","name":"Rwa","title":"Rwa","url":"https://rwa.streamfiles.eu.org/index.php#all","folderName":"Free Batch","folder":"Free Batch","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995461788","type":"link","name":"###","title":"###","url":"https://archivegenocide.com/","folderName":"New Folder","folder":"New Folder","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995440143","type":"link","name":"9mob","title":"9mob","url":"https://9mod.com/","folderName":"APK","folder":"APK","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995445805","type":"link","name":"LiteApks","title":"LiteApks","url":"https://liteapks.com/apps/art-design","folderName":"APK","folder":"APK","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995451449","type":"link","name":"Getmodpc","title":"Getmodpc","url":"https://getmodpc.net/","folderName":"APK","folder":"APK","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995456998","type":"link","name":"MOD APK World - Download 100% Working OTT Mod APKs (2026)","title":"MOD APK World - Download 100% Working OTT Mod APKs (2026)","url":"https://modapk.world/","folderName":"APK","folder":"APK","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995306498","type":"link","name":"Flix","title":"Flix","url":"https://bollyflix.free/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995311946","type":"link","name":"B4U","title":"B4U","url":"https://bolly4u.ski/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995317482","type":"link","name":"HDhub4","title":"HDhub4","url":"https://new1.hdhub4u.limo/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995334896","type":"link","name":"moviecounter","title":"moviecounter","url":"https://moviescounter.boston/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995340379","type":"link","name":"worldfree4u","title":"worldfree4u","url":"https://worldfree4u.dog/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995353423","type":"link","name":"Boll4u","title":"Boll4u","url":"https://bolly4ux.co/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995423922","type":"link","name":"Filmpire","title":"Filmpire","url":"https://filmpire.sc/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000}];
+    const CANONICAL_RECOVERED_BOOKMARKS_CLIENT = [{"id":"url-1791965710466","type":"link","name":"ChatGPT Ai","title":"ChatGPT Ai","url":"https://chatgpt.com","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-14","updatedAt":1791965710466},{"id":"url-1791995597082","type":"link","name":"Google AI Studio👑","title":"Google AI Studio👑","url":"https://aistudio.google.com/prompts/new_chat","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-14","updatedAt":1791995597082},{"id":"url-1791995602556","type":"link","name":"Grok","title":"Grok","url":"https://grok.com/?nocache=1","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-14","updatedAt":1791995602556},{"id":"url-1791995608225","type":"link","name":"Qwen","title":"Qwen","url":"https://chat.qwen.ai/?nocache=1","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-14","updatedAt":1791995608225},{"id":"url-1791995614219","type":"link","name":"character Ai","title":"character Ai","url":"https://character.ai/?nocache=1","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-14","updatedAt":1791995614219},{"id":"url-1791995619649","type":"link","name":"Perplexity","title":"Perplexity","url":"https://www.perplexity.ai/?nocache=1","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-14","updatedAt":1791995619649},{"id":"url-1791995625259","type":"link","name":"Google Gemini","title":"Google Gemini","url":"https://gemini.google.com/u/0/app?hl=en-IN&nocache=1","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-14","updatedAt":1791995625259},{"id":"url-1791995630027","type":"link","name":"Le Chat","title":"Le Chat","url":"https://chat.mistral.ai/chat","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-14","updatedAt":1791995630027},{"id":"url-1791995635488","type":"link","name":"Claude","title":"Claude","url":"https://claude.ai/new?forceReload=true","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-14","updatedAt":1791995635488},{"id":"url-1791995640359","type":"link","name":"DeepSeek - Ai","title":"DeepSeek - Ai","url":"https://chat.deepseek.com/?t=123456&fbclid=test","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-14","updatedAt":1791995640359},{"id":"url-1792073363370","type":"link","name":"You AI","title":"You AI","url":"https://you.com/?chatMode=default&nocache=1","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-15","updatedAt":1792073363370},{"id":"url-1792073369369","type":"link","name":"Kimi - AI","title":"Kimi - AI","url":"https://www.kimi.com/?nocache=1","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-15","updatedAt":1792073369369},{"id":"url-1792073374873","type":"link","name":"Models - Hugging Face","title":"Models - Hugging Face","url":"https://huggingface.co/models?forceReload=true","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-15","updatedAt":1792073374873},{"id":"url-1792073380665","type":"link","name":"Meta AI","title":"Meta AI","url":"https://www.meta.ai/?nr=1&forceReload=true","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-15","updatedAt":1792073380665},{"id":"url-1792073386508","type":"link","name":"MathGPT - AI Math Solver","title":"MathGPT - AI Math Solver","url":"https://math-gpt.org/?nocache=1","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-15","updatedAt":1792073386508},{"id":"url-1792073392153","type":"link","name":"Sora Ai","title":"Sora Ai","url":"https://sora.chatgpt.com/onboarding","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-15","updatedAt":1792073392153},{"id":"url-1792073397802","type":"link","name":"Ecosia Ai","title":"Ecosia Ai","url":"https://www.ecosia.org/chat?q=chat%20ai","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-15","updatedAt":1792073397802},{"id":"url-1792073403304","type":"link","name":"AI Code","title":"AI Code","url":"https://deepai.org/chat/ai-code","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-15","updatedAt":1792073403304},{"id":"url-1792073408879","type":"link","name":"Together Chat Ai","title":"Together Chat Ai","url":"https://chat.together.ai/","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-15","updatedAt":1792073408879},{"id":"url-1792073414466","type":"link","name":"BLACKBOX.AI","title":"BLACKBOX.AI","url":"https://www.blackbox.ai/?pricing_skipped=true","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-15","updatedAt":1792073414466},{"id":"url-1792073467280","type":"link","name":"TTS Ai","title":"TTS Ai","url":"https://dashboard.getlisten2it.com/organisation/lka7JpgJAs/integration/IF7Mm8SLzc/content/kqdoaLO1G7","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-15","updatedAt":1792073467280},{"id":"url-1792073472040","type":"link","name":"GLM-4.6 Ai","title":"GLM-4.6 Ai","url":"https://chat.z.ai/","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-15","updatedAt":1792073472040},{"id":"url-1792073477605","type":"link","name":"New chat · GitHub Copilot","title":"New chat · GitHub Copilot","url":"https://github.com/copilot","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-15","updatedAt":1792073477605},{"id":"url-1792073483316","type":"link","name":"Median make App Studio","title":"Median make App Studio","url":"https://median.co/app/vnag5hn6w5dx5dgp1mtr6d40c8/build","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-15","updatedAt":1792073483316},{"id":"url-1792073488788","type":"link","name":"Yandex — fast Internet search","title":"Yandex — fast Internet search","url":"https://yandex.com/","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-15","updatedAt":1792073488788},{"id":"url-1792073494643","type":"link","name":"Claude console Playground","title":"Claude console Playground","url":"https://platform.claude.com/dashboard","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-15","updatedAt":1792073494643},{"id":"url-1792073500216","type":"link","name":"Pi, your personal AI","title":"Pi, your personal AI","url":"https://pi.ai/talk","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-15","updatedAt":1792073500216},{"id":"url-1792073509060","type":"link","name":"Arena AI: The Official AI Ranking & LLM Leaderboard","title":"Arena AI: The Official AI Ranking & LLM Leaderboard","url":"https://arena.ai/","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-15","updatedAt":1792073509060},{"id":"url-1792073514695","type":"link","name":"Sarvam Ai","title":"Sarvam Ai","url":"https://indus.sarvam.ai/indus","folderName":"AI Tools","folder":"AI Tools","date":"2026-10-15","updatedAt":1792073514695},{"id":"url-1791965710394","type":"link","name":"edu-mails.com","title":"edu-mails.com","url":"https://edu-mails.com","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965710394},{"id":"url-1791965710506","type":"link","name":"tempmail.edu.ge","title":"tempmail.edu.ge","url":"https://tempmail.edu.ge","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965710506},{"id":"url-1791965710513","type":"link","name":"boomlify","title":"boomlify","url":"https://boomlify.com","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965710513},{"id":"url-1791965710556","type":"link","name":"edumailfree(chatgpt)","title":"edumailfree(chatgpt)","url":"https://edumailfree.com","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965710556},{"id":"url-1791965710655","type":"link","name":"ues.edu.pl","title":"ues.edu.pl","url":"https://ues.edu.pl","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965710655},{"id":"url-1791965710806","type":"link","name":"edumail.online","title":"edumail.online","url":"https://edumail.online","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965710806},{"id":"url-1791965710868","type":"link","name":"edumaili","title":"edumaili","url":"https://edumaili.com","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965710868},{"id":"url-1791965711302","type":"link","name":"eztempmail","title":"eztempmail","url":"https://eztempmail.com","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965711302},{"id":"url-1791965711305","type":"link","name":"GetEduMail","title":"GetEduMail","url":"https://getedumail.com","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965711305},{"id":"url-1791965711366","type":"link","name":"tempmailto","title":"tempmailto","url":"https://tempmailto.com","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965711366},{"id":"url-1791965711369","type":"link","name":"disposalmail","title":"disposalmail","url":"https://disposalmail.com","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965711369},{"id":"url-1791965711371","type":"link","name":"mailwave","title":"mailwave","url":"https://mailwave.dev","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965711371},{"id":"url-1791965711373","type":"link","name":"zenvex","title":"zenvex","url":"https://zenvex.dev","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965711373},{"id":"url-1791965711375","type":"link","name":"temporam","title":"temporam","url":"https://temporam.com","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965711375},{"id":"url-1791965711391","type":"link","name":"e-mail.edu.pl","title":"e-mail.edu.pl","url":"https://e-mail.edu.pl","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965711391},{"id":"url-1791965711442","type":"link","name":"temp-mail.edu.rs","title":"temp-mail.edu.rs","url":"https://temp-mail.edu.rs","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965711442},{"id":"url-1791965711460","type":"link","name":"tempumail","title":"tempumail","url":"https://tempumail.com","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965711460},{"id":"url-1791965711549","type":"link","name":"mtempmail","title":"mtempmail","url":"https://mtempmail.com","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965711549},{"id":"url-1791965711663","type":"link","name":"tmailor","title":"tmailor","url":"https://tmailor.com","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965711663},{"id":"url-1791965711666","type":"link","name":"dispose.lol","title":"dispose.lol","url":"https://dispose.lol","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965711666},{"id":"url-1791965711679","type":"link","name":"santhoshi.edu.pl","title":"santhoshi.edu.pl","url":"https://santhoshi.edu.pl","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791965711679},{"id":"url-1791996281734","type":"link","name":"Trashmail","title":"Trashmail","url":"https://trashmail.ws/","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791996281734},{"id":"url-1791996286370","type":"link","name":"EduBox Network","title":"EduBox Network","url":"https://postinbox.org/mailbox","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791996286370},{"id":"url-1791996290973","type":"link","name":"EduBox Network","title":"EduBox Network","url":"https://edumail.to/mailbox","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791996290973},{"id":"url-1791996296415","type":"link","name":"Temp Mail PW - Instant Disposable Temporary Email Service","title":"Temp Mail PW - Instant Disposable Temporary Email Service","url":"https://tempmail.pw/","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791996296415},{"id":"url-1791996302386","type":"link","name":"TempMailX - Free Temp Mail & Disposable Email","title":"TempMailX - Free Temp Mail & Disposable Email","url":"https://tempmailx.xyz/","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791996302387},{"id":"url-1791996307842","type":"link","name":"Inbox - TempMail.Id.Vn","title":"Inbox - TempMail.Id.Vn","url":"https://tempmail.id.vn/en/inbox","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791996307842},{"id":"url-1791996312569","type":"link","name":"Free Temp Mail with Password & Recovery Key","title":"Free Temp Mail with Password & Recovery Key","url":"https://tempmaillab.com/","folderName":"Edumails","folder":"Edumails","date":"2026-10-14","updatedAt":1791996312569},{"id":"url-1792073520313","type":"link","name":"Chemistry","title":"Chemistry","url":"https://app.khanglobalstudies.com/courses/foundation-recorded-batch-by-khan-sir?llid=1229&vvid=41437&forceReload=true","folderName":"Foundation Course","folder":"Foundation Course","date":"2026-10-15","updatedAt":1792073520313},{"id":"url-1792073525902","type":"link","name":"History","title":"History","url":"https://app.khanglobalstudies.com/courses/foundation-recorded-batch-by-khan-sir?llid=1233&vvid=41793","folderName":"Foundation Course","folder":"Foundation Course","date":"2026-10-15","updatedAt":1792073525902},{"id":"url-1792073532057","type":"link","name":"English Foundation","title":"English Foundation","url":"https://app.khanglobalstudies.com/courses/english-foundation-2026?llid=10773","folderName":"Foundation Course","folder":"Foundation Course","date":"2026-10-15","updatedAt":1792073532057},{"id":"url-1792073535894","type":"link","name":"Maths Rwa","title":"Maths Rwa","url":"https://www.rojgarwithankit.co.in/free-courses/62/content/1184","folderName":"Foundation Course","folder":"Foundation Course","date":"2026-10-15","updatedAt":1792073535894},{"id":"url-1792073542035","type":"link","name":"RWA Class PDF","title":"RWA Class PDF","url":"https://www.rojgarwithankit.co.in/new-courses/1033/content?activeTab=Content","folderName":"Foundation Course","folder":"Foundation Course","date":"2026-10-15","updatedAt":1792073542035},{"id":"url-1792073550096","type":"link","name":"RWA Oneshot Group D","title":"RWA Oneshot Group D","url":"https://www.rojgarwithankit.co.in/new-courses/1030/content?activeTab=Content","folderName":"Foundation Course","folder":"Foundation Course","date":"2026-10-15","updatedAt":1792073550096},{"id":"url-1792073555838","type":"link","name":"Currents Affairs RWA pdf","title":"Currents Affairs RWA pdf","url":"https://www.rojgarwithankit.co.in/new-courses/31/content?activeTab=Content","folderName":"Foundation Course","folder":"Foundation Course","date":"2026-10-15","updatedAt":1792073555838},{"id":"url-1792073561314","type":"link","name":"RRB Group D Physics Classes 2026 | Group D Science Practice Set 17 | RRB Group D Physics MCQs - YouTube","title":"RRB Group D Physics Classes 2026 | Group D Science Practice Set 17 | RRB Group D Physics MCQs - YouTube","url":"https://www.youtube.com/watch?v=73sjR2cQ3ZA&list=PLJYorn6oy2kQ","folderName":"Foundation Course","folder":"Foundation Course","date":"2026-10-15","updatedAt":1792073561314},{"id":"url-1792073715023","type":"link","name":"Account home | Cloudflare","title":"Account home | Cloudflare","url":"https://dash.cloudflare.com/54dacc26f85e6b2b406b76c3daaf4da4/home/developer-platform","folderName":"AM","folder":"AM","date":"2026-10-15","updatedAt":1792073715023},{"id":"url-1792073726404","type":"link","name":"YenChat AI - Median App Studio","title":"YenChat AI - Median App Studio","url":"https://median.co/app/vnag5hn6w5dx5dgp1mtr6d40c8/interface","folderName":"AM","folder":"AM","date":"2026-10-15","updatedAt":1792073726404},{"id":"url-1792073732073","type":"link","name":"All Apps | OneSignal","title":"All Apps | OneSignal","url":"https://dashboard.onesignal.com/apps","folderName":"AM","folder":"AM","date":"2026-10-15","updatedAt":1792073732073},{"id":"url-1792073737909","type":"link","name":"PR-Study Tracker - Median App Studio","title":"PR-Study Tracker - Median App Studio","url":"https://median.co/app/wzkr4daz8vz7kp7z88mnc0vm0g/build","folderName":"AM","folder":"AM","date":"2026-10-15","updatedAt":1792073737909},{"id":"url-1791996036410","type":"link","name":"SSC GD Constable Final Result 2025: SSC GD Constable का फाईन","title":"SSC GD Constable Final Result 2025: SSC GD Constable का फाईन","url":"https://dshelpingforever.co.in/ssc-gd-constable-final-result-2025.html","folderName":"AM","folder":"AM","date":"2026-10-14","updatedAt":1791996036410},{"id":"url-1792076010843","type":"link","name":"photo 2026 04 02 13 45 28 — Postimages","title":"photo 2026 04 02 13 45 28 — Postimages","url":"https://postimages.org/","folderName":"AM","folder":"AM","date":"2026-10-15","updatedAt":1792076010843},{"id":"url-1792076002934","type":"link","name":"Splash screen","title":"Splash screen","url":"https://lottiefiles.com/","folderName":"AM","folder":"AM","date":"2026-10-15","updatedAt":1792076002934},{"id":"url-1792075997290","type":"link","name":"Study Tracker Official | Google AI Studio","title":"Study Tracker Official | Google AI Studio","url":"https://aistudio.google.com/apps/e047c11d-5442-4316-9b63-6161e4195a3f?showPreview=true&showAssistant=true","folderName":"AM","folder":"AM","date":"2026-10-15","updatedAt":1792075997290},{"id":"url-1791996054979","type":"link","name":"हिन्दी (Hindi) - PYQs - Grok","title":"हिन्दी (Hindi) - PYQs - Grok","url":"https://grok.com/project/51c5076f-d68c-4e1e-a03e-775e9f69d6d6?tab=attachments","folderName":"DPT-G","folder":"DPT-G","date":"2026-10-14","updatedAt":1791996054979},{"id":"url-1791996060553","type":"link","name":"अर्थशास्त्र (Economics) - PYQs - Grok","title":"अर्थशास्त्र (Economics) - PYQs - Grok","url":"https://grok.com/project/684a47d9-f1da-4b21-8751-ef143acea30a?tab=attachments","folderName":"DPT-G","folder":"DPT-G","date":"2026-10-14","updatedAt":1791996060553},{"id":"url-1791996065099","type":"link","name":"भूगोल (Geography) - PYQs - Grok","title":"भूगोल (Geography) - PYQs - Grok","url":"https://grok.com/project/5d074e1e-8f0b-4086-8ed3-27f2fe57c230?tab=attachments","folderName":"DPT-G","folder":"DPT-G","date":"2026-10-14","updatedAt":1791996065099},{"id":"url-1791996069885","type":"link","name":"पोलिटी (Polity) - PYQs - Grok","title":"पोलिटी (Polity) - PYQs - Grok","url":"https://grok.com/project/185a6145-93dc-46be-a4ee-1cc942c7db91?tab=conversations","folderName":"DPT-G","folder":"DPT-G","date":"2026-10-14","updatedAt":1791996069885},{"id":"url-1791996153626","type":"link","name":"फ़िज़िक्स (Physics) - PYQs - Grok","title":"फ़िज़िक्स (Physics) - PYQs - Grok","url":"https://grok.com/project/ed6479cd-913c-4ff7-aa95-6c137f8f5c2b?tab=conversations&chat=bbdfe38a-4437-4a1e-9654-5558f5b19d2a","folderName":"DPT-G","folder":"DPT-G","date":"2026-10-14","updatedAt":1791996153626},{"id":"url-1791996174248","type":"link","name":"DPT- तर्कशक्ति (Reasoning) -PYQs - Grok","title":"DPT- तर्कशक्ति (Reasoning) -PYQs - Grok","url":"https://grok.com/project/109deb95-3615-4988-a7ba-c9964d4f8d5b?chat=9e194e31-f075-4369-a829-32b84e4afbbd","folderName":"DPT-G","folder":"DPT-G","date":"2026-10-14","updatedAt":1791996174248},{"id":"url-1791996185438","type":"link","name":"HW - Currents Affairs Daily - Grok","title":"HW - Currents Affairs Daily - Grok","url":"https://grok.com/project/0c53c6f0-4a23-439d-b62f-ce27d43ac650?tab=conversations&chat=e3b83120-065b-4136-9ada-b123ce0f5034","folderName":"DPT-G","folder":"DPT-G","date":"2026-10-14","updatedAt":1791996185438},{"id":"url-1791996169402","type":"link","name":"इतिहास (History) - PYQs - Grok","title":"इतिहास (History) - PYQs - Grok","url":"https://grok.com/project/176053bd-40bc-41e4-9212-4bf5a785ee7c?tab=conversations&chat=a9d23d2a-9f9a-4d61-8df4-bc4b0a53e097","folderName":"DPT-G","folder":"DPT-G","date":"2026-10-14","updatedAt":1791996169402},{"id":"url-1791996179927","type":"link","name":"DPT- Mathematics (गणित) - PYQs - Grok","title":"DPT- Mathematics (गणित) - PYQs - Grok","url":"https://grok.com/project/3187e759-0c71-4f6b-840f-17fbae9bdf8a?tab=conversations&chat=0d007e8c-4fb1-4124-8102-0901712993cf","folderName":"DPT-G","folder":"DPT-G","date":"2026-10-14","updatedAt":1791996179927},{"id":"url-1791996190043","type":"link","name":"✨Daily Current Affairs - Grok","title":"✨Daily Current Affairs - Grok","url":"https://grok.com/project/4ad2f702-e3ef-4abc-b4f8-aa1348b0c1ca?tab=conversations&chat=f1ad6e12-1723-4833-bd91-188654fe9817","folderName":"DPT-G","folder":"DPT-G","date":"2026-10-14","updatedAt":1791996190044},{"id":"url-1791996159293","type":"link","name":"बयोलॉजी (Biology -PYQs) - Grok","title":"बयोलॉजी (Biology -PYQs) - Grok","url":"https://grok.com/project/acb21eb0-1bec-47e6-b5df-d423fbc272c7?tab=conversations&chat=b4709b66-c880-48f7-86dc-223854f981c3","folderName":"DPT-G","folder":"DPT-G","date":"2026-10-14","updatedAt":1791996159293},{"id":"url-1791996164833","type":"link","name":"कैमिस्ट्रि (Chemistry) - PYQs - Grok","title":"कैमिस्ट्रि (Chemistry) - PYQs - Grok","url":"https://grok.com/project/b06bf342-3c00-4f70-b612-7c01a0754192?tab=conversations&chat=acf1abd7-b368-4fc3-b49f-465bf9a2036c","folderName":"DPT-G","folder":"DPT-G","date":"2026-10-14","updatedAt":1791996164833},{"id":"url-1791996194661","type":"link","name":"Govt/Pvt Job Daily🏆 - Grok","title":"Govt/Pvt Job Daily🏆 - Grok","url":"https://grok.com/project/b443ed7c-bace-411f-977a-4f2b11aa9120?tab=conversations&chat=ec682ec6-3a55-482c-9691-c3748be5b878","folderName":"DPT-G","folder":"DPT-G","date":"2026-10-14","updatedAt":1791996194661},{"id":"url-1791996200550","type":"link","name":"Static GK All States✨ - Grok","title":"Static GK All States✨ - Grok","url":"https://grok.com/project/de55d1c6-a06c-47b2-bb2a-515b9cc5abeb?tab=conversations&chat=adc36b5e-0329-4bab-816d-cb0f7fe44c97&rid=6849074c-aef4-42cb-bea3-c62a594bb8f2","folderName":"DPT-G","folder":"DPT-G","date":"2026-10-14","updatedAt":1791996200550},{"id":"url-1792073573384","type":"link","name":"ITI Sarkari Job","title":"ITI Sarkari Job","url":"https://itisarkarijob.com/","folderName":"Job Portals","folder":"Job Portals","date":"2026-10-15","updatedAt":1792073573384},{"id":"url-1792073578982","type":"link","name":"Video DownloadHelper 9.5.0.1 Crx (Latest Version) - Crx4Chrome","title":"Video DownloadHelper 9.5.0.1 Crx (Latest Version) - Crx4Chrome","url":"https://www.crx4chrome.com/crx/51037/","folderName":"Job Portals","folder":"Job Portals","date":"2026-10-15","updatedAt":1792073578982},{"id":"url-1792073584594","type":"link","name":"Sarkari Exam : Sarkari Result 2025, SarkariResult.com.cm, SarkariResult","title":"Sarkari Exam : Sarkari Result 2025, SarkariResult.com.cm, SarkariResult","url":"https://www.sarkariexam.com/","folderName":"Job Portals","folder":"Job Portals","date":"2026-10-15","updatedAt":1792073584594},{"id":"url-1792073598375","type":"link","name":"SarkariResult.com.cm : Sarkari Result 2025 , Sarkari Results Official","title":"SarkariResult.com.cm : Sarkari Result 2025 , Sarkari Results Official","url":"https://sarkariresult.com.cm/","folderName":"Job Portals","folder":"Job Portals","date":"2026-10-15","updatedAt":1792073598375},{"id":"url-1792073603155","type":"link","name":"Sarkari Result – Sarkari Result 2025, Sarkari Exam Updates, SarkariResultCM","title":"Sarkari Result – Sarkari Result 2025, Sarkari Exam Updates, SarkariResultCM","url":"https://sarkariresultcm.in/","folderName":"Job Portals","folder":"Job Portals","date":"2026-10-15","updatedAt":1792073603155},{"id":"url-1791995933344","type":"link","name":"DS helping Forever","title":"DS helping Forever","url":"https://dshelpingforever.co.in/","folderName":"Job Portals","folder":"Job Portals","date":"2026-10-14","updatedAt":1791995933344},{"id":"url-1791965711363","type":"link","name":"Getmodnow","title":"Getmodnow","url":"https://getmodnow.com","folderName":"Bookmarks Bar","folder":"Bookmarks Bar","date":"2026-10-14","updatedAt":1791965711363},{"id":"url-1791995554959","type":"link","name":"🏠Home","title":"🏠Home","url":"https://www.youtube.com/","folderName":"YouTube Classes","folder":"YouTube Classes","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995560531","type":"link","name":"KGS Railway Exams","title":"KGS Railway Exams","url":"https://www.youtube.com/@kgs_railway/streams","folderName":"YouTube Classes","folder":"YouTube Classes","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995565972","type":"link","name":"KGS SSC Exams - Live","title":"KGS SSC Exams - Live","url":"https://www.youtube.com/@ssc_kgs/streams","folderName":"YouTube Classes","folder":"YouTube Classes","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995572036","type":"link","name":"RANKERS GURUKUL","title":"RANKERS GURUKUL","url":"https://www.youtube.com/@rankersgurukullive/streams","folderName":"YouTube Classes","folder":"YouTube Classes","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995576918","type":"link","name":"KGS UP Exams - YouTube","title":"KGS UP Exams - YouTube","url":"https://www.youtube.com/@kgs_UP/streams","folderName":"YouTube Classes","folder":"YouTube Classes","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995582137","type":"link","name":"PHYSICS : RWA Foundation","title":"PHYSICS : RWA Foundation","url":"https://www.youtube.com/playlist?list=PLFbsfiyAdS0LNpX-sIaRbR0X324olQQX5","folderName":"YouTube Classes","folder":"YouTube Classes","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995472458","type":"link","name":"⚡ KGS Direct Maths Forced","title":"⚡ KGS Direct Maths Forced","url":"https://app.khanglobalstudies.com/courses/maths-foundation-2025-by-gaurav-sir?llid=5709&vvid=225774&forceReload=true","folderName":"Khan Global Studies","folder":"Khan Global Studies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995477860","type":"link","name":"⚡KGS Direct My Courses","title":"⚡KGS Direct My Courses","url":"https://app.khanglobalstudies.com/courses?forceReload=true","folderName":"Khan Global Studies","folder":"Khan Global Studies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995482613","type":"link","name":"⚡KGS Direct Live","title":"⚡KGS Direct Live","url":"https://app.khanglobalstudies.com/live?forceReload=true","folderName":"Khan Global Studies","folder":"Khan Global Studies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995488126","type":"link","name":"Rankers gurukul","title":"Rankers gurukul","url":"https://rankersgurukul.com/private/myProfile/detail/MyCourse:29146&parent=","folderName":"Khan Global Studies","folder":"Khan Global Studies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995492757","type":"link","name":"Dashboard","title":"Dashboard","url":"https://app.khanglobalstudies.com/","folderName":"Khan Global Studies","folder":"Khan Global Studies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995530930","type":"link","name":"Reasoning by Kartik Sir","title":"Reasoning by Kartik Sir","url":"https://app.khanglobalstudies.com/courses/ssc-gd-foundation-batch-2025-26?llid=7234&vvid=279337&forceReload=true","folderName":"Direct GD Links","folder":"Direct GD Links","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995534770","type":"link","name":"Physics by Shushant Sir","title":"Physics by Shushant Sir","url":"https://app.khanglobalstudies.com/courses/ssc-gd-foundation-batch-2025-26?llid=7235&vvid=279325&forceReload=true","folderName":"Direct GD Links","folder":"Direct GD Links","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995539754","type":"link","name":"Polity By Prabhu Sir","title":"Polity By Prabhu Sir","url":"https://app.khanglobalstudies.com/courses/ssc-gd-foundation-batch-2025-26?llid=7316&vvid=279332&forceReload=true","folderName":"Direct GD Links","folder":"Direct GD Links","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995544700","type":"link","name":"Maths By Amit Sir","title":"Maths By Amit Sir","url":"https://app.khanglobalstudies.com/courses/ssc-gd-foundation-batch-2025-26?llid=7330&vvid=279315&forceReload=true","folderName":"Direct GD Links","folder":"Direct GD Links","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995549406","type":"link","name":"Hindi By jitu sir","title":"Hindi By jitu sir","url":"https://app.khanglobalstudies.com/courses/ssc-gd-foundation-batch-2025-26?llid=8661&vvid=390895","folderName":"Direct GD Links","folder":"Direct GD Links","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1792073626095","type":"link","name":"Temperory Numbers with OTP","title":"Temperory Numbers with OTP","url":"https://anonymsms.com/","folderName":"Temp Number & Mail","folder":"Temp Number & Mail","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1792073630886","type":"link","name":"Temp Mail - Disposable Temporary Email","title":"Temp Mail - Disposable Temporary Email","url":"https://temp-mail.org/en/view/6816487cc295cb01514f4c60","folderName":"Temp Number & Mail","folder":"Temp Number & Mail","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1792073652656","type":"link","name":"EduMail | Free Edu Mail | EduMail","title":"EduMail | Free Edu Mail | EduMail","url":"https://edumail.biz/","folderName":"Temp Number & Mail","folder":"Temp Number & Mail","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1792073657328","type":"link","name":"ins- TempMail - Free Temp mail - Working TempMail 2025 - Disposable email - Temp Mail | Tempmail","title":"ins- TempMail - Free Temp mail - Working TempMail 2025 - Disposable email - Temp Mail | Tempmail","url":"https://tempmail.com.tr/en","folderName":"Temp Number & Mail","folder":"Temp Number & Mail","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1792073662845","type":"link","name":"Edu Mail - Free Edu Email Generator – Get Student Email Instantly - TempMail | Edu Mail","title":"Edu Mail - Free Edu Email Generator – Get Student Email Instantly - TempMail | Edu Mail","url":"https://edumail.me/","folderName":"Temp Number & Mail","folder":"Temp Number & Mail","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1792073679561","type":"link","name":"इतिहास (History)","title":"इतिहास (History)","url":"https://www.google.com/search?q=%E0%A4%AE%E0%A5%88%E0%A4%82+%E0%A4%9A%E0%A4%BE%E0%A4%B9%E0%A4%A4%E0%A4%BE+%E0%A4%B9%E0%A5%82%E0%A4%81+%E0%A4%95%E0%A4%BF+%E0%A4%86%E0%A4%AA+%E0%A4%87%E0%A4%A4%E0%A4%BF%E0%A4%B9%E0%A4%BE%E0%A4%B8+%E0%A4%B5%E0%A4%BF%E0%A4%B7%E0%A4%AF+%E0%A4%B8%E0%A5%87+%E0%A4%9C%E0%A4%B2%E0%A4%BE%E0%A4%B2%E0%A5%81%E0%A4%A6%E0%A5%8D%E0%A4%A6%E0%A5%80%E0%A4%A8+%E0%A4%AE%E0%A5%8B%E0%A4%B9%E0%A4%AE%E0%A5%8D%E0%A4%AE%E0%A4%A6+%E0%A4%85%E0%A4%95%E0%A4%AC%E0%A4%B0+%E0%A4%AA%E0%A4%B0+%E0%A4%86%E0%A4%A7%E0%A4%BE%E0%A4%B0%E0%A4%BF%E0%A4%A4+20+%E0%A4%AA%E0%A4%BF%E0%A4%9B%E0%A4%B2%E0%A5%87+%E0%A4%B5%E0%A4%B0%E0%A5%8D%E0%A4%B7+%E0%A4%95%E0%A5%87+%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%B6%E0%A5%8D%E0%A4%A8+%28PYQs%29+%E0%A4%A6%E0%A5%87%E0%A4%82%E0%A5%A4%0A%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%B6%E0%A5%8D%E0%A4%A8+%E0%A4%B9%E0%A4%BF%E0%A4%82%E0%A4%A6%E0%A5%80+%E0%A4%AE%E0%A5%87%E0%A4%82+%E0%A4%B9%E0%A5%8B%E0%A4%82+%E0%A4%94%E0%A4%B0+%E0%A4%B9%E0%A4%B0+%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%B6%E0%A5%8D%E0%A4%A8+%E0%A4%95%E0%A5%87+%E0%A4%B8%E0%A4%BE%E0%A4%A5+%E0%A4%9A%E0%A4%BE%E0%A4%B0+%E0%A4%B5%E0%A4%BF%E0%A4%95%E0%A4%B2%E0%A5%8D%E0%A4%AA+%28MCQs%29+%E0%A4%B9%E0%A5%8B%E0%A4%82%E0%A5%A4%0A%E0%A4%AF%E0%A5%87+%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%B6%E0%A5%8D%E0%A4%A8+SSC%2C+%E0%A4%B0%E0%A5%87%E0%A4%B2%E0%A4%B5%E0%A5%87+%E0%A4%94%E0%A4%B0+%E0%A4%B0%E0%A4%BE%E0%A4%9C%E0%A5%8D%E0%A4%AF+%E0%A4%AA%E0%A4%B0%E0%A5%80%E0%A4%95%E0%A5%8D%E0%A4%B7%E0%A4%BE%E0%A4%93%E0%A4%82+%E0%A4%AE%E0%A5%87%E0%A4%82+%E0%A4%AA%E0%A5%82%E0%A4%9B%E0%A5%87+%E0%A4%97%E0%A4%8F+%E0%A4%B9%E0%A5%8B%E0%A4%82%E0%A5%A4%0A%0A%E0%A4%B9%E0%A4%B0+%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%B6%E0%A5%8D%E0%A4%A8+%E0%A4%95%E0%A5%87+%E0%A4%A8%E0%A5%80%E0%A4%9A%E0%A5%87+%E0%A4%AF%E0%A4%B9+%E0%A4%9C%E0%A4%BE%E0%A4%A8%E0%A4%95%E0%A4%BE%E0%A4%B0%E0%A5%80+%E0%A4%A6%E0%A5%87%E0%A4%82%3A%0A%0A%E0%A4%95%E0%A4%BF%E0%A4%B8+%E0%A4%AA%E0%A4%B0%E0%A5%80%E0%A4%95%E0%A5%8D%E0%A4%B7%E0%A4%BE+%E0%A4%AE%E0%A5%87%E0%A4%82+%E0%A4%AA%E0%A5%82%E0%A4%9B%E0%A4%BE+%E0%A4%97%E0%A4%AF%E0%A4%BE+%E0%A4%A5%E0%A4%BE+%28%E0%A4%9C%E0%A5%88%E0%A4%B8%E0%A5%87+SSC+CGL%2C+RRB+NTPC+%E0%A4%86%E0%A4%A6%E0%A4%BF%29%0A%0A%E0%A4%B5%E0%A4%B0%E0%A5%8D%E0%A4%B7+%E0%A4%AF%E0%A4%BE%E0%A4%A4%E0%A4%BE%E0%A4%B0%E0%A5%80%E0%A4%96%2C+%E0%A4%9C%E0%A4%AC+%E0%A4%AA%E0%A5%82%E0%A4%9B%E0%A4%BE+%E0%A4%97%E0%A4%AF%E0%A4%BE+%E0%A4%A5%E0%A4%BE%0A%0A%E0%A4%9C%E0%A4%AC+%E0%A4%AE%E0%A5%88%E0%A4%82+%E0%A4%89%E0%A4%A4%E0%A5%8D%E0%A4%A4%E0%A4%B0+%E0%A4%A6%E0%A5%82%E0%A4%81%2C+%E0%A4%A4%E0%A5%8B+%E0%A4%86%E0%A4%AA+%E0%A4%AE%E0%A5%81%E0%A4%9D%E0%A5%87+%E0%A4%AC%E0%A4%A4%E0%A4%BE%E0%A4%8F%E0%A4%81%3A%0A%0A%E0%A4%AE%E0%A5%87%E0%A4%B0%E0%A4%BE+%E0%A4%95%E0%A5%81%E0%A4%B2+%E0%A4%B8%E0%A5%8D%E0%A4%95%E0%A5%8B%E0%A4%B0+%28%E0%A4%95%E0%A4%BF%E0%A4%A4%E0%A4%A8%E0%A5%87+%E0%A4%B8%E0%A4%B9%E0%A5%80+%E0%A4%94%E0%A4%B0+%E0%A4%97%E0%A4%B2%E0%A4%A4%29%0A%0A%E0%A4%B9%E0%A4%B0+%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%B6%E0%A5%8D%E0%A4%A8+%E0%A4%95%E0%A5%87+%E0%A4%B2%E0%A4%BF%E0%A4%8F+%E0%A4%B8%E0%A4%B9%E0%A5%80+%E0%A4%89%E0%A4%A4%E0%A5%8D%E0%A4%A4%E0%A4%B0+%E0%A4%94%E0%A4%B0+%E0%A4%9B%E0%A5%8B%E0%A4%9F%E0%A4%BE+%E0%A4%B5%E0%A4%BF%E0%A4%B6%E0%A5%8D%E0%A4%B2%E0%A5%87%E0%A4%B7%E0%A4%A3%0A%0A%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%B6%E0%A5%8D%E0%A4%A8+%E0%A4%95%E0%A5%87+%E0%A4%A8%E0%A5%80%E0%A4%9A%E0%A5%87+%E0%A4%AB%E0%A4%BF%E0%A4%B0+%E0%A4%B8%E0%A5%87+%E0%A4%AA%E0%A4%B0%E0%A5%80%E0%A4%95%E0%A5%8D%E0%A4%B7%E0%A4%BE+%E0%A4%95%E0%A4%BE+%E0%A4%A8%E0%A4%BE%E0%A4%AE+%E0%A4%94%E0%A4%B0+%E0%A4%B5%E0%A4%B0%E0%A5%8D%E0%A4%B7+%E0%A4%B2%E0%A4%BF%E0%A4%96%E0%A5%87%E0%A4%82%0A%0A%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%B6%E0%A5%8D%E0%A4%A8+%E0%A4%85%E0%A4%B8%E0%A4%B2%E0%A5%80+PYQs+++%E0%A4%B9%E0%A5%8B%E0%A4%82%2C+%E0%A4%A4%E0%A4%BE%E0%A4%95%E0%A4%BF+%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A5%88%E0%A4%95%E0%A5%8D%E0%A4%9F%E0%A4%BF%E0%A4%B8+%E0%A4%9F%E0%A5%87%E0%A4%B8%E0%A5%8D%E0%A4%9F+%E0%A4%9C%E0%A5%88%E0%A4%B8%E0%A4%BE+%E0%A4%85%E0%A4%A8%E0%A5%81%E0%A4%AD%E0%A4%B5+%E0%A4%AE%E0%A4%BF%E0%A4%B2%E0%A5%87%E0%A5%A4","folderName":"DPT","folder":"DPT","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1792073685706","type":"link","name":"https://www.nobleexamcity.com/p/topic-wise-one-liner-static-gk-previous.html","title":"https://www.nobleexamcity.com/p/topic-wise-one-liner-static-gk-previous.html","url":"https://www.nobleexamcity.com/p/topic-wise-one-liner-static-gk-previous.html","folderName":"DPT","folder":"DPT","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1792073705586","type":"link","name":"अर्थशास्त्र (Economics)","title":"अर्थशास्त्र (Economics)","url":"https://www.google.com/search?q=%E0%A4%AE%E0%A5%88%E0%A4%82+%E0%A4%9A%E0%A4%BE%E0%A4%B9%E0%A4%A4%E0%A4%BE+%E0%A4%B9%E0%A5%82%E0%A4%81+%E0%A4%95%E0%A4%BF+%E0%A4%86%E0%A4%AA+%E0%A4%85%E0%A4%B0%E0%A5%8D%E0%A4%A5%E0%A4%B6%E0%A4%BE%E0%A4%B8%E0%A5%8D%E0%A4%A4%E0%A5%8D%E0%A4%B0+%28Economics%29+%E0%A4%B5%E0%A4%BF%E0%A4%B7%E0%A4%AF+%E0%A4%B8%E0%A5%87+%E0%A4%B6%E0%A5%87%E0%A4%AF%E0%A4%B0+%E0%A4%AC%E0%A4%BE%E0%A4%9C%E0%A4%BC%E0%A4%BE%E0%A4%B0+%28Share+Market%29+%E0%A4%B8%E0%A5%87+%E0%A4%9C%E0%A5%81%E0%A4%A1%E0%A4%BC%E0%A5%87+20+%E0%A4%AA%E0%A4%BF%E0%A4%9B%E0%A4%B2%E0%A5%87+%E0%A4%B5%E0%A4%B0%E0%A5%8D%E0%A4%B7+%E0%A4%95%E0%A5%87+%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%B6%E0%A5%8D%E0%A4%A8+%28PYQs%29+%E0%A4%A6%E0%A5%87%E0%A4%82%E0%A5%A4+%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%B6%E0%A5%8D%E0%A4%A8+%E0%A4%B9%E0%A4%BF%E0%A4%82%E0%A4%A6%E0%A5%80+%E0%A4%AE%E0%A5%87%E0%A4%82+%E0%A4%B9%E0%A5%8B%E0%A4%82+%E0%A4%94%E0%A4%B0+%E0%A4%B9%E0%A4%B0+%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%B6%E0%A5%8D%E0%A4%A8+%E0%A4%95%E0%A5%87+%E0%A4%B8%E0%A4%BE%E0%A4%A5+%E0%A4%9A%E0%A4%BE%E0%A4%B0+%E0%A4%B5%E0%A4%BF%E0%A4%95%E0%A4%B2%E0%A5%8D%E0%A4%AA+%28MCQs%29+%E0%A4%B9%E0%A5%8B%E0%A4%82%E0%A5%A4","folderName":"DPT","folder":"DPT","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1792073710405","type":"link","name":"राजनीति शास्त्र (Polity)","title":"राजनीति शास्त्र (Polity)","url":"https://www.google.com/search?q=%E0%A4%AE%E0%A5%88%E0%A4%82+%E0%A4%9A%E0%A4%BE%E0%A4%B9%E0%A4%A4%E0%A4%BE+%E0%A4%B9%E0%A5%82%E0%A4%81+%E0%A4%95%E0%A4%BF+%E0%A4%86%E0%A4%AA+%E0%A4%B0%E0%A4%BE%E0%A4%9C%E0%A4%A8%E0%A5%80%E0%A4%A4%E0%A4%BF+%E0%A4%B6%E0%A4%BE%E0%A4%B8%E0%A5%8D%E0%A4%A4%E0%A5%8D%E0%A4%B0+%28Polity%29+%E0%A4%B5%E0%A4%BF%E0%A4%B7%E0%A4%AF+%E0%A4%B8%E0%A5%87+%E0%A4%AD%E0%A4%BE%E0%A4%B0%E0%A4%A4+%E0%A4%95%E0%A4%BE+%E0%A4%B8%E0%A4%B0%E0%A5%8D%E0%A4%B5%E0%A5%8B%E0%A4%9A%E0%A5%8D%E0%A4%9A+%E0%A4%A8%E0%A5%8D%E0%A4%AF%E0%A4%BE%E0%A4%AF%E0%A4%BE%E0%A4%B2%E0%A4%AF+%28Supreme+Court+of+India%29+%E0%A4%AA%E0%A4%B0+%E0%A4%86%E0%A4%A7%E0%A4%BE%E0%A4%B0%E0%A4%BF%E0%A4%A4+20+%E0%A4%AA%E0%A4%BF%E0%A4%9B%E0%A4%B2%E0%A5%87+%E0%A4%B5%E0%A4%B0%E0%A5%8D%E0%A4%B7+%E0%A4%95%E0%A5%87+%E0%A4%AA%E0%A5%8D%E0%A4%B0%E0%A4%B6%E0%A5%8D%E0%A4%A8+%28PYQs%29+%E0%A4%A6%E0%A5%87%E0%A4%82%E0%A5%A4","folderName":"DPT","folder":"DPT","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1792073608779","type":"link","name":"SSC GD Constable Mock Test","title":"SSC GD Constable Mock Test","url":"https://www.futurekul.com/free-mock-test/ssc-gd-constable","folderName":"Mock Tests","folder":"Mock Tests","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1792073614802","type":"link","name":"SSC GD Constable Mock Test 2024, Free 20+ Practice Tests","title":"SSC GD Constable Mock Test 2024, Free 20+ Practice Tests","url":"https://cracku.in/ssc-gd-mock-test","folderName":"Mock Tests","folder":"Mock Tests","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1792073620539","type":"link","name":"pyqs competitive for exams ssc railway and staes exams कैमिस्ट्रि चैप्टर mole मोल 20 सवाल देना वही देना जो preious question हो testbook जैसे प्लैटफार्म से as it is सवाल दो जैसे दिया गया है ऑप्शन के साथ साथ ही ये भी बताओ की कौन से exam मे कब पूछा गया है ये सवाल ध्यान रहे जवाब मे दूंगा score तुम बताना अंतिम मे - Google Search","title":"pyqs competitive for exams ssc railway and staes exams कैमिस्ट्रि चैप्टर mole मोल 20 सवाल देना वही देना जो preious question हो testbook जैसे प्लैटफार्म से as it is सवाल दो जैसे दिया गया है ऑप्शन के साथ साथ ही ये भी बताओ की कौन से exam मे कब पूछा गया है ये सवाल ध्यान रहे जवाब मे दूंगा score तुम बताना अंतिम मे - Google Search","url":"https://www.google.com/search?q=pyqs+competitive+for++exams+ssc+railway+and+staes+exams+%E0%A4%95%E0%A5%88%E0%A4%AE%E0%A4%BF%E0%A4%B8%E0%A5%8D%E0%A4%9F%E0%A5%8D%E0%A4%B0%E0%A4%BF+%E0%A4%9A%E0%A5%88%E0%A4%AA%E0%A5%8D%E0%A4%9F%E0%A4%B0+mole+%E0%A4%AE%E0%A5%8B%E0%A4%B2+20+%E0%A4%B8%E0%A4%B5%E0%A4%BE%E0%A4%B2+%E0%A4%A6%E0%A5%87%E0%A4%A8%E0%A4%BE+%E0%A4%B5%E0%A4%B9%E0%A5%80+%E0%A4%A6%E0%A5%87%E0%A4%A8%E0%A4%BE+%E0%A4%9C%E0%A5%8B+preious+question+%E0%A4%B9%E0%A5%8B+testbook+%E0%A4%9C%E0%A5%88%E0%A4%B8%E0%A5%87+%E0%A4%AA%E0%A5%8D%E0%A4%B2%E0%A5%88%E0%A4%9F%E0%A4%AB%E0%A4%BE%E0%A4%B0%E0%A5%8D%E0%A4%AE+%E0%A4%B8%E0%A5%87+as+it+is+%E0%A4%B8%E0%A4%B5%E0%A4%BE%E0%A4%B2+%E0%A4%A6%E0%A5%8B+%E0%A4%9C%E0%A5%88%E0%A4%B8%E0%A5%87+%E0%A4%A6%E0%A4%BF%E0%A4%AF%E0%A4%BE+%E0%A4%97%E0%A4%AF%E0%A4%BE+%E0%A4%B9%E0%A5%88+%E0%A4%91%E0%A4%AA%E0%A5%8D%E0%A4%B6%E0%A4%A8+%E0%A4%95%E0%A5%87+%E0%A4%B8%E0%A4%BE%E0%A4%A5+%E0%A4%B8%E0%A4%BE%E0%A4%A5+%E0%A4%B9%E0%A5%80+%E0%A4%AF%E0%A5%87+%E0%A4%AD%E0%A5%80+%E0%A4%AC%E0%A4%A4%E0%A4%BE%E0%A4%93+%E0%A4%95%E0%A5%80+%E0%A4%95%E0%A5%8C%E0%A4%A8+%E0%A4%B8%E0%A5%87+exam+%E0%A4%AE%E0%A5%87+%E0%A4%95%E0%A4%AC+%E0%A4%AA%E0%A5%82%E0%A4%9B%E0%A4%BE+%E0%A4%97%E0%A4%AF%E0%A4%BE+%E0%A4%B9%E0%A5%88+%E0%A4%AF%E0%A5%87+%E0%A4%B8%E0%A4%B5%E0%A4%BE%E0%A4%B2++%E0%A4%A7%E0%A5%8D%E0%A4%AF%E0%A4%BE%E0%A4%A8+%E0%A4%B0%E0%A4%B9%E0%A5%87+%E0%A4%9C%E0%A4%B5%E0%A4%BE%E0%A4%AC+%E0%A4%AE%E0%A5%87+%E0%A4%A6%E0%A5%82%E0%A4%82%E0%A4%97%E0%A4%BE+score+%E0%A4%A4%E0%A5%81%E0%A4%AE+%E0%A4%AC%E0%A4%A4%E0%A4%BE%E0%A4%A8%E0%A4%BE+%E0%A4%85%E0%A4%82%E0%A4%A4%E0%A4%BF%E0%A4%AE+%E0%A4%AE%E0%A5%87","folderName":"Mock Tests","folder":"Mock Tests","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995498196","type":"link","name":"Aljebra✨","title":"Aljebra✨","url":"https://app.khanglobalstudies.com/courses/maths-foundation-2025-by-gaurav-sir?llid=8504&vvid=390865","folderName":"Maths Foundation","folder":"Maths Foundation","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995503860","type":"link","name":"Trigonometry🍂","title":"Trigonometry🍂","url":"https://app.khanglobalstudies.com/courses/maths-foundation-2025-by-gaurav-sir?llid=10100&vvid=413431","folderName":"Maths Foundation","folder":"Maths Foundation","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1792073668716","type":"link","name":"TikTok For Business","title":"TikTok For Business","url":"https://ads.tiktok.com/business/notfound","folderName":"AI Video Tools","folder":"AI Video Tools","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1792073674486","type":"link","name":"Symphony Creative Studio: AI-Powered Video Creation with Dreamina Seedance 2.0","title":"Symphony Creative Studio: AI-Powered Video Creation with Dreamina Seedance 2.0","url":"https://ads.tiktok.com/creative/creativestudio/home/en","folderName":"AI Video Tools","folder":"AI Video Tools","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995585977","type":"link","name":"Studio","title":"Studio","url":"https://studio.youtube.com/channel/UCaKVo1gLy1LPzWutE2aC7dA/videos/upload?filter=%5B%5D&sort=%7B%22columnType%22%3A%22date%22%2C%22sortOrder%22%3A%22DESCENDING%22%7D","folderName":"Studio and Weather","folder":"Studio and Weather","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995591411","type":"link","name":"पतरघट, बिहार मौसम रेडार मैप | MSN मौसम","title":"पतरघट, बिहार मौसम रेडार मैप | MSN मौसम","url":"https://www.msn.com/hi-in/weather/maps/lightning/in-%E0%A4%AA%E0%A4%A4%E0%A4%B0%E0%A4%98%E0%A4%9F,%E0%A4%AC%E0%A4%BF%E0%A4%B9%E0%A4%BE%E0%A4%B0?loc=eyJsIjoi4KSq4KSk4KSw4KSY4KSfIiwiciI6IuCkrOCkv%2BCkueCkvuCksCIsImMiOiLgpK3gpL7gpLDgpKQiLCJpIjoiSU4iLCJnIjoiaGktaW4iLCJ4IjoiODYuNzk0OTk4MTY4OTQ1MzEiLCJ5IjoiMjUuODIwOTk5MTQ1NTA3ODEyIn0%3D&weadegreetype=C&content=Storm_wxlgtnb&zoom=9","folderName":"Studio and Weather","folder":"Studio and Weather","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995300777","type":"link","name":"KatmovieHD","title":"KatmovieHD","url":"https://katworld.net/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995323723","type":"link","name":"dailymotion","title":"dailymotion","url":"https://www.dailymotion.com/in","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995329339","type":"link","name":"Sora","title":"Sora","url":"https://getmodnow.net/download/sora.html","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995347800","type":"link","name":"katmoviefix","title":"katmoviefix","url":"https://katmoviefix.study/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995358906","type":"link","name":"MoviesBaba - Indian / Bollywood / South Indian - Movies & We","title":"MoviesBaba - Indian / Bollywood / South Indian - Movies & We","url":"https://moviesbaba.lol/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995363618","type":"link","name":"HDHub4u Official – Download HD Movies WebSeries & TV Shows","title":"HDHub4u Official – Download HD Movies WebSeries & TV Shows","url":"https://new5.hdhub4u.cl/?utm=mn1","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995369273","type":"link","name":"Bolly4u | The Official Home of Bolly4u.org Movies","title":"Bolly4u | The Official Home of Bolly4u.org Movies","url":"https://bollyplay.xyz/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995374770","type":"link","name":"BollyFlix | Official Site, Bolly Flix, 300MB Movies, 9xMovie","title":"BollyFlix | Official Site, Bolly Flix, 300MB Movies, 9xMovie","url":"https://bollyflix.af/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995380263","type":"link","name":"Bolly4u | The Official Home of Bolly4u.org Movies","title":"Bolly4u | The Official Home of Bolly4u.org Movies","url":"https://bolly4u.football/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995385193","type":"link","name":"Bolly4u | The Official Home of Bolly4u.org Movies","title":"Bolly4u | The Official Home of Bolly4u.org Movies","url":"https://bolly4ux.lol/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995390679","type":"link","name":"Bolly4u | The Official Home of Bolly4u.org Movies","title":"Bolly4u | The Official Home of Bolly4u.org Movies","url":"https://bolly4ux.net/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995396392","type":"link","name":"Home","title":"Home","url":"https://new.katmoviehd.top/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995402082","type":"link","name":"KatMovieHD","title":"KatMovieHD","url":"https://katmovieshd.net/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995407597","type":"link","name":"BollyFlix | Official Site, Bolly Flix, 300MB Movies, 9xMovie","title":"BollyFlix | Official Site, Bolly Flix, 300MB Movies, 9xMovie","url":"https://new.bollyflix.vote/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995413081","type":"link","name":"HDHub4u Official – Download HD Movies WebSeries & TV Shows","title":"HDHub4u Official – Download HD Movies WebSeries & TV Shows","url":"https://new1.hdhub4u.free/?utm=mn1","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995418478","type":"link","name":"Bolly4u | The Official Home of Bolly4u.org Movies","title":"Bolly4u | The Official Home of Bolly4u.org Movies","url":"https://bolly4uas.com/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995428794","type":"link","name":"BollyFlix | Official Site, Bolly Flix, 300MB Movies, 9xMovie","title":"BollyFlix | Official Site, Bolly Flix, 300MB Movies, 9xMovie","url":"https://bollyflix.photo/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995434678","type":"link","name":"Bolly4u | The Official Home of Bolly4u.org Movies","title":"Bolly4u | The Official Home of Bolly4u.org Movies","url":"https://bolly4uz.lol/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995289557","type":"link","name":"hdhub4u","title":"hdhub4u","url":"https://new1.hdhub4u.limo/?utm=gs","folderName":"Quick Access","folder":"Quick Access","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995295217","type":"link","name":"x","title":"x","url":"https://x.com/home","folderName":"Quick Access","folder":"Quick Access","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995467515","type":"link","name":"Rwa","title":"Rwa","url":"https://rwa.streamfiles.eu.org/index.php#all","folderName":"Free Batch","folder":"Free Batch","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995461788","type":"link","name":"###","title":"###","url":"https://archivegenocide.com/","folderName":"New Folder","folder":"New Folder","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995440143","type":"link","name":"9mob","title":"9mob","url":"https://9mod.com/","folderName":"APK","folder":"APK","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995445805","type":"link","name":"LiteApks","title":"LiteApks","url":"https://liteapks.com/apps/art-design","folderName":"APK","folder":"APK","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995451449","type":"link","name":"Getmodpc","title":"Getmodpc","url":"https://getmodpc.net/","folderName":"APK","folder":"APK","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995456998","type":"link","name":"MOD APK World - Download 100% Working OTT Mod APKs (2026)","title":"MOD APK World - Download 100% Working OTT Mod APKs (2026)","url":"https://modapk.world/","folderName":"APK","folder":"APK","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995306498","type":"link","name":"Flix","title":"Flix","url":"https://bollyflix.free/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995311946","type":"link","name":"B4U","title":"B4U","url":"https://bolly4u.ski/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995317482","type":"link","name":"HDhub4","title":"HDhub4","url":"https://new1.hdhub4u.limo/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995334896","type":"link","name":"moviecounter","title":"moviecounter","url":"https://moviescounter.boston/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995340379","type":"link","name":"worldfree4u","title":"worldfree4u","url":"https://worldfree4u.dog/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995353423","type":"link","name":"Boll4u","title":"Boll4u","url":"https://bolly4ux.co/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000},{"id":"url-1791995423922","type":"link","name":"Filmpire","title":"Filmpire","url":"https://filmpire.sc/","folderName":"Movies","folder":"Movies","date":"2026-10-15","updatedAt":1792073500000}];
 
     // Universal Client Bookmark Reconciler (v2.4.0 — Root-Cause Fix for flat + nested tree + folder+URL deduplication & canonical recovery)
     window.reconcileClientBookmarks = function(targetData) {
@@ -1260,7 +1986,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     localStorage.setItem('studyTrackerLang', targetData.settings.language);
                     localStorage.setItem('studyTrackerLangUpdatedAt', String(sanDataLangTs));
                 }
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
         }
 
         // URLS & FOLDERS RECONCILIATION (Supports both flat urls[] and nested urlsTree[] / children[], folderId first then folderName fallback)
@@ -1911,13 +2637,13 @@ document.addEventListener('DOMContentLoaded', () => {
                         if (window.AndroidSync && typeof window.AndroidSync.pushSnapshotJson === 'function' && stringifiedData) {
                             window.AndroidSync.pushSnapshotJson(stringifiedData);
                         }
-                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                    } catch (_) {}
                     // v2.19.0 Performance: Defer secondary offline/fast-boot mirrors off the hot click frame so scrolling & popups stay 60fps!
                     const runDeferredMirrorsV219 = () => {
                         try {
                             if (typeof window.saveFastBootSnapshotV233 === 'function') window.saveFastBootSnapshotV233(data);
                             if (typeof window.mirrorOfflineStudyDataV273 === 'function') window.mirrorOfflineStudyDataV273(stringifiedData);
-                        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                        } catch (_) {}
                     };
                     if (typeof window.requestIdleCallback === 'function') {
                         window.requestIdleCallback(runDeferredMirrorsV219, { timeout: 600 });
@@ -1940,7 +2666,7 @@ document.addEventListener('DOMContentLoaded', () => {
                                 });
                             }
                         }
-                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                    } catch (_) {}
                     if (typeof navigator !== 'undefined' && navigator.onLine === false) {
                         if (typeof window.queueOfflineMutationV273 === 'function') {
                             window.queueOfflineMutationV273({ reason: 'offline_save', updatedAt: data.updatedAt });
@@ -1964,7 +2690,7 @@ document.addEventListener('DOMContentLoaded', () => {
                             window.__stCloudPushTimerV219 = setTimeout(() => {
                                 window.__stCloudPushTimerV219 = null;
                                 window.__stCloudPushDirtyV219 = false;
-                                try { performCloudSync(true); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                                try { performCloudSync(true); } catch (_) {}
                             }, 2200);
                         }
                     }
@@ -1986,7 +2712,7 @@ document.addEventListener('DOMContentLoaded', () => {
                     window.__stCloudPushTimerV219 = null;
                 }
                 window.__stCloudPushDirtyV219 = false;
-                try { if (typeof performCloudSync === 'function') performCloudSync(true); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                try { if (typeof performCloudSync === 'function') performCloudSync(true); } catch (_) {}
             }
         };
         document.addEventListener('visibilitychange', () => { if (document.hidden) flushPendingCloudPushV219(); });
@@ -2003,14 +2729,14 @@ document.addEventListener('DOMContentLoaded', () => {
                 Object.keys(localStorage).forEach((k) => {
                     if (k.startsWith(FAST_BOOT_PREFIX)) localStorage.removeItem(k);
                 });
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
         };
         const purgeLocalStudyDataArtifacts = (includeFastBoot = false) => {
             try {
                 if (typeof indexedDB !== 'undefined' && typeof indexedDB.deleteDatabase === 'function') {
                     indexedDB.deleteDatabase(OLD_IDB_NAME);
                 }
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
             if (typeof localStorage === 'undefined') return;
             const localStudyDataKeys = [
                 'pravejStudyTracker',
@@ -2023,7 +2749,7 @@ document.addEventListener('DOMContentLoaded', () => {
                 'st_detailed_sync_logs_v305'
             ];
             localStudyDataKeys.forEach((k) => {
-                try { localStorage.removeItem(k); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                try { localStorage.removeItem(k); } catch (_) {}
             });
             if (includeFastBoot) clearFastBootSnapshots();
         };
@@ -2106,10 +2832,10 @@ document.addEventListener('DOMContentLoaded', () => {
         document.querySelectorAll('[data-translate-placeholder]').forEach(el => el.placeholder = _(el.dataset.translatePlaceholder));
         if (typeof window.updateExamSortDropdown === 'function') window.updateExamSortDropdown();
         if (typeof window.syncSettingsLanguageCardsV219 === 'function') {
-            try { window.syncSettingsLanguageCardsV219(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            try { window.syncSettingsLanguageCardsV219(); } catch (_) {}
         }
         if (typeof window.updateAuthUI === 'function') {
-            try { window.updateAuthUI(window.currentUser || null); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            try { window.updateAuthUI(window.currentUser || null); } catch (_) {}
         }
         updateAllUI();
     };
@@ -2151,7 +2877,7 @@ let allCharts = {};
         if (inp) inp.value = '';
         if (window.currentExamSortMode === 'online' || window.currentExamSortMode === 'offline') {
             window.currentExamSortMode = 'nearest_date';
-            try { localStorage.setItem('study_tracker_exam_sort_mode', 'nearest_date'); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            try { localStorage.setItem('study_tracker_exam_sort_mode', 'nearest_date'); } catch (_) {}
             const sel = document.getElementById('exam-sort-select');
             if (sel) sel.value = 'nearest_date';
         }
@@ -2195,15 +2921,18 @@ let allCharts = {};
 
     const pages = document.querySelectorAll('.page');
     const navBtns = document.querySelectorAll('.nav-btn');
+    const themeToggleBtns = [document.getElementById('theme-toggle-btn'), document.getElementById('theme-toggle-btn-mobile')];
     const sidebar = document.getElementById('sidebar');
     const sidebarToggleBtn = document.getElementById('sidebar-toggle-btn');
     const undoToast = document.getElementById('undo-toast');
     const mobileMenuBtn = document.getElementById('mobile-menu-btn');
 
+    const particleCanvas = document.getElementById('particle-canvas'); const ctx = particleCanvas ? particleCanvas.getContext('2d') : null;
+    let backgroundElements = [];
 
     const init = () => {
         window.__stBootHydrating = true;
-        try { if (document.body) document.body.classList.add('st-initial-boot'); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        try { if (document.body) document.body.classList.add('st-initial-boot'); } catch (_) {}
         // Init Logic
         safeInitialize(data.settings, 'theme', 'system');
         
@@ -2219,7 +2948,7 @@ let allCharts = {};
                     const el = document.getElementById(id);
                     if (el && 'value' in el) el.value = '';
                 });
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
         }
 
         // SPLASH SCREEN LOGIC (v2.7.3 Section 4: Instant <50ms open when offline or cached)
@@ -2431,7 +3160,7 @@ let allCharts = {};
                 if (typeof window.initExamStageUpdateBannerV238 === 'function') {
                     window.initExamStageUpdateBannerV238(false);
                 }
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
         }, 350);
 
         // Seed collection hash baseline immediately after initial hydration so the first background sync never diffs against null
@@ -2439,17 +3168,17 @@ let allCharts = {};
             if (!window.__lastCollectionHashesV280 && typeof window.computeCollectionHashesV280 === 'function') {
                 window.__lastCollectionHashesV280 = window.computeCollectionHashesV280(data);
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
 
         // Smoothly reveal hydrated viewport without skeleton flicker, and clear st-initial-boot after first frame
         window.__stBootHydrating = false;
-        try { document.documentElement.classList.remove('st-booting'); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        try { document.documentElement.classList.remove('st-booting'); } catch (_) {}
         if (typeof requestAnimationFrame === 'function') {
             requestAnimationFrame(() => {
-                setTimeout(() => { try { document.body?.classList?.remove('st-initial-boot'); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); } }, 60);
+                setTimeout(() => { try { document.body?.classList?.remove('st-initial-boot'); } catch (_) {} }, 60);
             });
         } else {
-            setTimeout(() => { try { document.body?.classList?.remove('st-initial-boot'); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); } }, 60);
+            setTimeout(() => { try { document.body?.classList?.remove('st-initial-boot'); } catch (_) {} }, 60);
         }
 
         // Round 9 / Tasks 2 + 3: after a refresh, put the page back where it was.
@@ -2561,7 +3290,7 @@ let allCharts = {};
                 checkDateChange(true);
                 scheduleExactMidnightCheckV244();
             }, delayMs);
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
     };
 
     const checkDateChange = (forceCheck = false) => {
@@ -2582,7 +3311,7 @@ let allCharts = {};
             if (document.getElementById('page-home')?.classList.contains('active')) {
                 renderHomePage();
             } else {
-                try { renderCompletedTasksDropdown(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                try { renderCompletedTasksDropdown(); } catch (_) {}
             }
         }
     };
@@ -2595,25 +3324,54 @@ let allCharts = {};
     // local data (Object.assign), which overwrites data.settings.appVersion and used to
     // make the popup re-appear on every open. A separate key is immune to that merge.
     const UPDATE_SEEN_KEY = 'study_tracker_seen_app_version';
+    const UPDATE_SEEN_BUILD_KEY = 'study_tracker_seen_build_v2238';
     window.__stUpdateSeenKey = UPDATE_SEEN_KEY;
 
     const readSeenAppVersion = () => {
         try {
             if (typeof localStorage !== 'undefined' && localStorage) {
-                return localStorage.getItem(UPDATE_SEEN_KEY);
+                const v = localStorage.getItem(UPDATE_SEEN_KEY);
+                if (v) return v;
+            }
+        } catch (_) { /* ignore */ }
+        try {
+            if (typeof sessionStorage !== 'undefined' && sessionStorage) {
+                const sv = sessionStorage.getItem(UPDATE_SEEN_KEY);
+                if (sv) return sv;
+            }
+        } catch (_) { /* ignore */ }
+        try {
+            if (typeof data !== 'undefined' && data && data.settings && data.settings.lastSeenUpdateVersion) {
+                return String(data.settings.lastSeenUpdateVersion);
             }
         } catch (_) { /* ignore */ }
         return null;
     };
 
     const writeSeenAppVersion = (ver) => {
+        const sVer = String(ver || CURRENT_APP_VERSION);
+        let ok = false;
         try {
             if (typeof localStorage !== 'undefined' && localStorage) {
-                localStorage.setItem(UPDATE_SEEN_KEY, String(ver));
-                return true;
+                localStorage.setItem(UPDATE_SEEN_KEY, sVer);
+                localStorage.setItem(UPDATE_SEEN_BUILD_KEY, '1');
+                localStorage.setItem('study_tracker_seen_build_v2122', '1');
+                ok = true;
             }
         } catch (_) { /* ignore */ }
-        return false;
+        try {
+            if (typeof sessionStorage !== 'undefined' && sessionStorage) {
+                sessionStorage.setItem(UPDATE_SEEN_KEY, sVer);
+                sessionStorage.setItem(UPDATE_SEEN_BUILD_KEY, '1');
+            }
+        } catch (_) { /* ignore */ }
+        try {
+            if (typeof data !== 'undefined' && data && data.settings) {
+                data.settings.appVersion = sVer;
+                data.settings.lastSeenUpdateVersion = sVer;
+            }
+        } catch (_) { /* ignore */ }
+        return ok;
     };
 
     let __stStorageUsable = null;
@@ -2637,23 +3395,30 @@ let allCharts = {};
 
     const checkAppUpdate = () => {
         try {
-            // Check dedicated browser seen-version key so a server-side appVersion bump (e.g. 2.12.0)
-            // always shows the What's New popup once per browser!
+            if (window.__stUpdateCheckDoneThisLoad) return;
+            window.__stUpdateCheckDoneThisLoad = true;
             const seenVersion = readSeenAppVersion();
+            let seenBuildFlag = false;
+            try {
+                if (isLocalStorageUsable()) {
+                    seenBuildFlag = localStorage.getItem(UPDATE_SEEN_BUILD_KEY) === '1';
+                }
+            } catch (_) {}
+            try {
+                if (typeof sessionStorage !== 'undefined' && sessionStorage.getItem(UPDATE_SEEN_BUILD_KEY) === '1') {
+                    seenBuildFlag = true;
+                }
+            } catch (_) {}
+            const cloudSeenSame = Boolean(typeof data !== 'undefined' && data && data.settings && String(data.settings.lastSeenUpdateVersion || '') === CURRENT_APP_VERSION);
             try {
                 if (data && data.settings) data.settings.appVersion = CURRENT_APP_VERSION;
             } catch (_) { /* ignore */ }
-            const alreadySeenCurrent = (seenVersion === CURRENT_APP_VERSION);
+            const alreadySeenCurrent = cloudSeenSame || (seenVersion === CURRENT_APP_VERSION && seenBuildFlag);
 
             if (!alreadySeenCurrent) {
                 if (isLocalStorageUsable()) {
-                    showAnimatedUpdatePopup(CURRENT_APP_VERSION);
                     writeSeenAppVersion(CURRENT_APP_VERSION);
-                    try { localStorage.setItem('study_tracker_seen_build_v2122', '1'); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
-                    try { if (data && data.settings) data.settings.appVersion = CURRENT_APP_VERSION; } catch (_) { /* ignore */ }
-                    // CRITICAL FIX: Do NOT call saveData() here at 0ms on version upgrade!
-                    // Calling saveData() sets window.__pendingSave = true for 8s, which blocks performCloudSync(true)
-                    // from pulling fresh server state and instead pushes stale local data to the server.
+                    showAnimatedUpdatePopup(CURRENT_APP_VERSION);
                 } else {
                     window.isUpdatePopupClosed = true;
                 }
@@ -2866,7 +3631,7 @@ let allCharts = {};
                     if (typeof window.safeSetLocalStorageMainDbV212 === 'function') {
                         window.safeSetLocalStorageMainDbV212(DB_KEY, data);
                     }
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                } catch (_) {}
             } else {
                 saveData();
             }
@@ -2906,9 +3671,9 @@ let allCharts = {};
                 (typeof navigator === 'undefined' || navigator.onLine !== false)
             ) {
                 window.__lastNotesSyncPullTs = nowPullTs;
-                setTimeout(() => { try { window.performCloudSync(true); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); } }, 25);
+                setTimeout(() => { try { window.performCloudSync(true); } catch (_) {} }, 25);
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
         
         // 1. Structure Construction with Drawer for BOTH Mobile & PC (Responsive h-auto on Mobile, fixed height panel on Desktop)
         if (!document.getElementById('notes-layout-container')) {
@@ -3319,7 +4084,7 @@ let allCharts = {};
         try {
             const raw = localStorage.getItem(NOTE_LOCK_LEDGER_LS_KEY_V216);
             if (raw) localLedger = JSON.parse(raw) || {};
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
         const settingsLedger = (data && data.settings && data.settings.noteLocksLedger && typeof data.settings.noteLocksLedger === 'object')
             ? data.settings.noteLocksLedger
             : {};
@@ -3372,7 +4137,7 @@ let allCharts = {};
                 data.settings.noteLocksLedger = ledger;
             }
             localStorage.setItem(NOTE_LOCK_LEDGER_LS_KEY_V216, JSON.stringify(ledger));
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
         // v2.17.0: Immediately sync note lock state to dedicated lightweight server endpoint (<80ms) so Mobile & PC stay 100% in sync even on large notes
         try {
             const syncUid = localStorage.getItem('study_tracker_mcp_user_id') || (window.getOrCreateSyncKey ? window.getOrCreateSyncKey() : '');
@@ -3390,7 +4155,7 @@ let allCharts = {};
                     motherCodeHash: window.getStoredMotherCodeHashV215 ? window.getStoredMotherCodeHashV215() : ''
                 })
             }).catch(() => {});
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
     };
     window.applyNoteLockLedgerV216 = (targetObj) => {
         const d = targetObj || data;
@@ -3462,7 +4227,7 @@ let allCharts = {};
             }
             const localHash = localStorage.getItem('study_tracker_mother_code_hash_v215');
             if (localHash) return String(localHash);
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
         return DEFAULT_FALLBACK_MOTHER_CODE_HASH_V215;
     };
     window.hasCustomMotherCodeV215 = () => {
@@ -3827,9 +4592,9 @@ let allCharts = {};
                     window.refreshPersonalNotesViewV215();
                     window.showNoteCopyToast(isHi ? '🔓 नोट अनलॉक हो गया (बाहर निकलते ही या 1 मिनट बाद ऑटो-लॉक)' : '🔓 Note unlocked (auto-locks on exit or 1 min inactivity)');
                     if (typeof onSuccessCallback === 'function') {
-                        setTimeout(() => { try { onSuccessCallback(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); } }, 30);
+                        setTimeout(() => { try { onSuccessCallback(); } catch (_) {} }, 30);
                     } else if (typeof window.openNoteReader === 'function') {
-                        setTimeout(() => { try { window.openNoteReader(index, note.id); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); } }, 30);
+                        setTimeout(() => { try { window.openNoteReader(index, note.id); } catch (_) {} }, 30);
                     }
                 } else if (curMode === 'change') {
                     const curPw = String(document.getElementById('note-lock-cur-pw')?.value || '').trim();
@@ -3903,7 +4668,7 @@ let allCharts = {};
                     closeModal();
                     window.refreshPersonalNotesViewV215();
                     if (!newPw && typeof window.openNoteReader === 'function') {
-                        setTimeout(() => { try { window.openNoteReader(index, note.id); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); } }, 30);
+                        setTimeout(() => { try { window.openNoteReader(index, note.id); } catch (_) {} }, 30);
                     }
                 }
             };
@@ -4522,7 +5287,7 @@ let allCharts = {};
         const sec = String(sectorVal || 'govt').toLowerCase().trim() === 'private' ? 'private' : 'govt';
         window.currentCareerSectorV244 = sec;
         window.__userExplicitEmptyTabClickV219 = false;
-        try { localStorage.setItem('study_tracker_career_sector_v244', sec); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        try { localStorage.setItem('study_tracker_career_sector_v244', sec); } catch (_) {}
         if (typeof window.getCanonicalExamFilterStateV218 === 'function') {
             try {
                 const st = window.getCanonicalExamFilterStateV218(data, getLocalDateString(), sec);
@@ -4536,10 +5301,14 @@ let allCharts = {};
                         try { localStorage.setItem('study_tracker_exam_filter', currentExamFilter); } catch (_e) {}
                     }
                 }
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
         }
         if (window.__tabRenderCacheV280) delete window.__tabRenderCacheV280.exams;
         if (typeof renderExamsPage === 'function') renderExamsPage();
+        const aiPanel = document.getElementById('ai-updates-all-panel');
+        if (aiPanel && !aiPanel.classList.contains('hidden') && typeof window.toggleAIUpdatesAllPanel === 'function') {
+            window.toggleAIUpdatesAllPanel(true);
+        }
     };
 
     window.extractStructuredDetailsFromNotesV244 = (task) => {
@@ -4632,7 +5401,7 @@ let allCharts = {};
     window.isAppHindiModeV306 = () => {
         const lang = (typeof data !== 'undefined' && data?.settings?.language)
             ? data.settings.language
-            : (localStorage.getItem('studyTrackerLang') || 'en');
+            : (localStorage.getItem('study_tracker_lang') || 'en');
         return lang === 'hi';
     };
 
@@ -5055,34 +5824,18 @@ let allCharts = {};
     };
 
     // Auto-sync AI Activity Log whenever the app becomes active/visible or focused
-    window.addEventListener('focus', () => { try { window.syncAiActivityLogOnActiveV215(false); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); } });
+    window.addEventListener('focus', () => { try { window.syncAiActivityLogOnActiveV215(false); } catch (_) {} });
     document.addEventListener('visibilitychange', () => {
         if (document.visibilityState === 'visible') {
-            try { window.syncAiActivityLogOnActiveV215(false); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            try { window.syncAiActivityLogOnActiveV215(false); } catch (_) {}
         }
     });
-    setTimeout(() => { try { window.syncAiActivityLogOnActiveV215(false); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); } }, 500);
+    setTimeout(() => { try { window.syncAiActivityLogOnActiveV215(false); } catch (_) {} }, 500);
 
     window.__isExamsListFullScreen = false;
-    window.buildCareerFullscreenSortSelectHTML = () => {
-        const isHindi = window.isAppHindiModeV306();
-        const mode = window.currentExamSortMode || localStorage.getItem('study_tracker_exam_sort_mode') || 'nearest_date';
-        const opts = [
-            ['nearest_date', isHindi ? '📅 सबसे नजदीकी' : '📅 Nearest Date'],
-            ['most_posts', isHindi ? '👥 सबसे ज़्यादा पद' : '👥 Most Posts'],
-            ['lowest_fee', isHindi ? '💰 कम फीस पहले' : '💰 Lowest Fee'],
-            ['priority', isHindi ? '⭐ प्राथमिकता' : '⭐ Priority'],
-            ['recent_added', isHindi ? '🕒 हालिया जोड़े गए' : '🕒 Recently Added'],
-            ['recently_updated', isHindi ? '🔄 हालिया अपडेट' : '🔄 Recently Updated'],
-            ['alphabetical', isHindi ? '🔤 A-Z नाम' : '🔤 A-Z Name'],
-            ['online', isHindi ? '🌐 ऑनलाइन' : '🌐 Online'],
-            ['offline', isHindi ? '🏢 ऑफलाइन' : '🏢 Offline']
-        ];
-        return `<select aria-label="Sort items" onchange="window.setExamSortMode && window.setExamSortMode(this.value)" class="px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer max-w-[155px] sm:max-w-[190px] shrink-0">${opts.map(([v, t]) => `<option value="${v}" ${mode === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
-    };
     window.toggleExamsListFullScreen = (forceClose = false) => {
         const pageExams = document.getElementById('page-exams');
-        const mainCard = document.getElementById('career-main-card') || (pageExams ? pageExams.querySelector('.flex-grow.flex.flex-col') : null);
+        const mainCard = document.getElementById('career-right-panel') || (pageExams ? pageExams.querySelector('.flex-1.flex.flex-col.min-w-0') : null);
         const targetEl = mainCard || document.getElementById('exams-list-container');
         const btn = document.getElementById('exams-fullscreen-toggle-btn');
         if (!targetEl) return;
@@ -5095,15 +5848,15 @@ let allCharts = {};
 
         const isHindi = window.isAppHindiModeV306();
         if (window.__isExamsListFullScreen) {
-            document.body?.classList?.remove('career-scroll-compact');
+            document.body?.classList?.remove('career-header-collapsed');
             targetEl.setAttribute('data-exams-fullscreen', 'true');
-            targetEl.style.cssText = 'position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100dvh !important; max-height: 100dvh !important; z-index: 9999 !important; background: var(--bg-card-solid, #0f172a) !important; padding: 12px 14px 80px 14px !important; overflow-y: auto !important; margin: 0 !important; border-radius: 0 !important;';
+            targetEl.style.cssText = 'position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100dvh !important; max-height: 100dvh !important; z-index: 9999 !important; background: var(--bg-card-solid, #0f172a) !important; padding: 10px 12px 80px 12px !important; overflow-y: auto !important; margin: 0 !important; border-radius: 0 !important;';
             if (!document.documentElement?.classList?.contains('dark')) {
                 targetEl.style.background = '#f8fafc';
             }
             const listInner = document.getElementById('exams-list-container');
             if (listInner && listInner !== targetEl) {
-                listInner.style.maxHeight = 'calc(100dvh - 140px)';
+                listInner.style.maxHeight = 'calc(100dvh - 150px)';
                 listInner.style.overflowY = 'auto';
             }
             if (btn) {
@@ -5120,7 +5873,7 @@ let allCharts = {};
             }
             if (btn) {
                 btn.innerHTML = `<span class="text-sm leading-none">⛶</span> <span id="exams-fullscreen-toggle-label" class="hidden xs:inline sm:inline">${isHindi ? 'फुल स्क्रीन' : 'Full Screen'}</span>`;
-                btn.className = 'px-3 py-2 rounded-xl text-xs font-extrabold border border-indigo-200 dark:border-indigo-700/80 bg-indigo-50/90 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/70 transition-all flex items-center gap-1.5 shadow-xs shrink-0 cursor-pointer active:scale-95';
+                btn.className = 'px-2.5 sm:px-3 py-1.5 sm:py-2 rounded-xl text-xs font-extrabold border border-indigo-200 dark:border-indigo-700/80 bg-indigo-50/90 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 hover:bg-indigo-100 dark:hover:bg-indigo-900/70 transition-all flex items-center gap-1.5 shadow-xs shrink-0 cursor-pointer active:scale-95';
             }
         }
         if (typeof renderExamsPage === 'function') {
@@ -5128,63 +5881,21 @@ let allCharts = {};
         }
     };
 
-    // v2.19.3: Smooth auto-hide header on Career scroll down (keeps Govt/Private bar visible!)
-    if (!window.__careerScrollCompactBoundV219) {
-        window.__careerScrollCompactBoundV219 = true;
-        let lastListY = 0;
-        let lastWinY = 0;
-        let rafPending = false;
-        const applyCareerScrollState = (curY, prevY, isList) => {
-            const pageExams = document.getElementById('page-exams');
-            if (!pageExams || !pageExams.classList.contains('active') || window.__isExamsListFullScreen) {
-                document.body?.classList?.remove('career-scroll-compact');
-                return;
-            }
-            if (curY <= 16) {
-                document.body?.classList?.remove('career-scroll-compact');
-            } else if (curY > 45 && curY > prevY + 4) {
-                document.body?.classList?.add('career-scroll-compact');
-            } else if (curY < prevY - 12) {
-                document.body?.classList?.remove('career-scroll-compact');
-            }
-            if (isList) lastListY = curY;
-            else lastWinY = curY;
-        };
-        const bindListScroll = () => {
-            const listEl = document.getElementById('exams-list-container');
-            if (listEl && !listEl.__careerCompactScrollAttached) {
-                listEl.__careerCompactScrollAttached = true;
-                listEl.addEventListener('scroll', () => {
-                    if (rafPending) return;
-                    rafPending = true;
-                    requestAnimationFrame(() => {
-                        rafPending = false;
-                        applyCareerScrollState(listEl.scrollTop || 0, lastListY, true);
-                    });
-                }, { passive: true });
-            }
-        };
-        window.addEventListener('scroll', () => {
-            if (rafPending) return;
-            rafPending = true;
-            requestAnimationFrame(() => {
-                rafPending = false;
-                applyCareerScrollState(window.scrollY || document.documentElement?.scrollTop || 0, lastWinY, false);
-            });
-        }, { passive: true });
-        document.addEventListener('click', (ev) => {
-            const navBtn = ev.target && ev.target.closest ? ev.target.closest('[data-page]') : null;
-            if (navBtn && navBtn.getAttribute('data-page') !== 'exams') {
-                document.body?.classList?.remove('career-scroll-compact');
-            } else if (navBtn) {
-                setTimeout(bindListScroll, 80);
-            }
-        });
-        setTimeout(bindListScroll, 400);
-    }
-
     const getExamsFullScreenTopBarHTML = (filterKey) => {
         if (!window.__isExamsListFullScreen) return '';
+        const isHindi = window.isAppHindiModeV306();
+        const curSort = window.currentExamSortMode || localStorage.getItem('study_tracker_exam_sort_mode') || 'nearest_date';
+        const sortOpts = [
+            { value: 'nearest_date', label: isHindi ? '📅 सबसे नजदीकी तारीख पहले' : '📅 Nearest Date First' },
+            { value: 'most_posts', label: isHindi ? '👥 सबसे ज़्यादा पद पहले' : '👥 Most Posts First' },
+            { value: 'lowest_fee', label: isHindi ? '💰 कम फीस पहले' : '💰 Lowest Fee First' },
+            { value: 'priority', label: isHindi ? '⭐ उच्च प्राथमिकता पहले' : '⭐ High Priority First' },
+            { value: 'recent_added', label: isHindi ? '🕒 हाल ही में जोड़े गए' : '🕒 Recently Added' },
+            { value: 'recently_updated', label: isHindi ? '🔄 हाल ही में अपडेट' : '🔄 Recently Updated' },
+            { value: 'alphabetical', label: isHindi ? '🔤 नाम के अनुसार (A-Z)' : '🔤 Alphabetical (A-Z)' },
+            { value: 'online', label: isHindi ? '🌐 ऑनलाइन' : '🌐 Online' },
+            { value: 'offline', label: isHindi ? '🏢 ऑफलाइन' : '🏢 Offline' }
+        ];
         const tabMeta = {
             upcoming_forms: { title: 'Upcoming Recruitment', icon: 'file-signature', color: 'text-rose-600 dark:text-rose-400' },
             selected_recruitments: { title: 'Selected Recruitments', icon: 'bookmark-check', color: 'text-emerald-600 dark:text-emerald-400' },
@@ -5197,17 +5908,18 @@ let allCharts = {};
         }[filterKey] || { title: 'Exams', icon: 'list', color: 'text-indigo-600 dark:text-indigo-400' };
 
         return `
-            <div class="flex items-center justify-between gap-2 mb-3 pb-3 border-b border-gray-100 dark:border-gray-800 flex-wrap">
-                <h2 class="text-lg sm:text-2xl font-bold flex items-center gap-2 ${tabMeta.color} min-w-0 truncate">
+            <div class="sticky top-0 z-30 -mx-2.5 sm:-mx-4 px-2.5 sm:px-4 py-2 mb-3 bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur-sm border-b border-gray-200 dark:border-gray-800 flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
+                <h2 class="text-base sm:text-xl font-bold flex items-center gap-2 ${tabMeta.color} min-w-0 truncate">
                     <i data-lucide="${tabMeta.icon}" class="w-5 h-5 shrink-0"></i>
                     <span class="truncate">${tabMeta.title}</span>
                 </h2>
-                <div class="flex items-center gap-2 shrink-0">
-                    ${window.buildCareerFullscreenSortSelectHTML()}
-                    <button type="button" onclick="window.toggleExamsListFullScreen(true)" class="exams-fs-close-btn px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-rose-600 hover:bg-rose-700 text-white border border-rose-400/50 shadow-md flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-95" title="Close Full Screen">
+                <div class="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-end">
+                    <select id="exam-fullscreen-sort-select" aria-label="Sort Career Items" onchange="window.setExamSortMode(this.value)" class="flex-1 sm:flex-none max-w-[230px] min-h-[38px] px-2.5 py-1.5 text-xs font-bold bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer shadow-xs">
+                        ${sortOpts.map(o => `<option value="${o.value}" ${o.value === curSort ? 'selected' : ''}>${o.label}</option>`).join('')}
+                    </select>
+                    <button type="button" onclick="window.toggleExamsListFullScreen(true)" class="exams-fs-close-btn min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-extrabold bg-rose-600 hover:bg-rose-700 text-white border border-rose-400/50 shadow-sm flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-95" title="Close Full Screen">
                         <i data-lucide="arrow-left" class="w-4 h-4"></i>
                         <span>Close</span>
-                        <span class="text-xs leading-none">✕</span>
                     </button>
                 </div>
             </div>
@@ -5284,6 +5996,10 @@ let allCharts = {};
         const select = document.getElementById('exam-sort-select');
         if (select && select.value !== safeMode) {
             select.value = safeMode;
+        }
+        const fsSelect = document.getElementById('exam-fullscreen-sort-select');
+        if (fsSelect && fsSelect.value !== safeMode) {
+            fsSelect.value = safeMode;
         }
         const basis = document.getElementById('exam-sort-basis');
         if (basis) basis.textContent = window.getSortBasisLabel(safeMode);
@@ -5643,7 +6359,7 @@ let allCharts = {};
                         <i data-lucide="share-2" class="w-3.5 h-3.5"></i> <span class="hidden sm:inline">${isHindi ? 'सभी शेयर करें' : 'Share All'}</span>
                     </button>
                     <button id="add-exam-form-btn-tab" class="px-2.5 sm:px-4 py-1.5 sm:py-2 ${accentBtnCls} text-white text-xs sm:text-sm font-bold rounded-lg shadow-sm transition-transform active:scale-95 whitespace-nowrap shrink-0">${isPrivateSector ? (isHindi ? '+ प्राइवेट जॉब जोड़ें' : '+ Add Private Job') : (isHindi ? '+ नई भर्ती जोड़ें' : '+ Add Recruitment')}</button>
-                    ${window.__isExamsListFullScreen ? `${window.buildCareerFullscreenSortSelectHTML ? window.buildCareerFullscreenSortSelectHTML() : ''}<button type="button" onclick="window.toggleExamsListFullScreen(true)" class="exams-fs-close-btn hidden sm:flex px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-rose-600 hover:bg-rose-700 text-white border border-rose-400/50 shadow-md items-center gap-1.5 shrink-0 cursor-pointer active:scale-95" title="Close Full Screen"><i data-lucide="arrow-left" class="w-4 h-4"></i><span>Close</span><span class="text-xs leading-none">✕</span></button>` : ''}
+                    ${window.__isExamsListFullScreen ? `<button type="button" onclick="window.toggleExamsListFullScreen(true)" class="exams-fs-close-btn hidden sm:flex px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-rose-600 hover:bg-rose-700 text-white border border-rose-400/50 shadow-md items-center gap-1.5 shrink-0 cursor-pointer active:scale-95" title="Close Full Screen"><i data-lucide="arrow-left" class="w-4 h-4"></i><span>Close</span><span class="text-xs leading-none">✕</span></button>` : ''}
                 </div>
             </div>
             <!-- Universal Counter & Last Updated Stats -->
@@ -6715,7 +7431,7 @@ let allCharts = {};
                 removeModal();
                 renderNoticesPage();
             } else {
-                window.__stNotifyAlert("Cannot save an empty note.");
+                alert("Cannot save an empty note.");
             }
         };
         
@@ -7017,12 +7733,12 @@ let allCharts = {};
                     }
                 }
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
         if (!mcpUserId) mcpUserId = localStorage.getItem('study_tracker_mcp_user_id');
         if (!mcpUserId) {
             mcpUserId = generateNewSyncKey();
         }
-        try { localStorage.setItem('study_tracker_mcp_user_id', mcpUserId); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        try { localStorage.setItem('study_tracker_mcp_user_id', mcpUserId); } catch (_) {}
 
         const getPublishedOrigin = () => {
             try {
@@ -7032,7 +7748,7 @@ let allCharts = {};
                         return window.location.origin.replace(/\/$/, '');
                     }
                 }
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
             return 'https://prstudytracker.ai.studio';
         };
 
@@ -7451,7 +8167,7 @@ let allCharts = {};
                                 <i data-lucide="help-circle" class="w-4 h-4"></i> 1. MCP क्या है?
                             </div>
                             <p class="text-xs text-gray-600 dark:text-gray-300 leading-relaxed">
-                                <strong>Model Context Protocol (MCP)</strong> Anthropic द्वारा बनाया गया एक यूनिवर्सल ओपन प्रोटोकॉल है। यह AI मॉडल (जैसे Claude) को बाहरी टूल्स, डेटाबेस और आपके AI स्टडी ट्रैकर से सुरक्षित रूप से डेटा शेयर करने की अनुमति देता है।
+                                <strong>Model Context Protocol (MCP)</strong> Anthropic द्वारा बनाया गया एक यूनिवर्सल ओपन प्रोटोकॉल है। यह AI मॉडल (जैसे Claude) को बाहरी टूल्स, डेटाबेस और आपके स्टडी ट्रैकर से सुरक्षित रूप से डेटा शेयर करने की अनुमति देता है।
                             </p>
                         </div>
 
@@ -7597,7 +8313,7 @@ let allCharts = {};
                         createErrorText.textContent = guestMsg;
                         createErrorBox?.classList?.remove('hidden');
                     } else {
-                        window.__stNotifyAlert(guestMsg);
+                        alert(guestMsg);
                     }
                     const warnBox = document.getElementById('mcp-guest-warning');
                     if (warnBox) warnBox?.classList?.remove('hidden');
@@ -7625,7 +8341,7 @@ let allCharts = {};
                             createErrorText.textContent = errMsg;
                             createErrorBox?.classList?.remove('hidden');
                         } else {
-                            window.__stNotifyAlert(errMsg);
+                            alert(errMsg);
                         }
                     } else {
                         const rawKey = json.rawKey || json.token || json.id;
@@ -7635,13 +8351,13 @@ let allCharts = {};
                                 const savedLabels = JSON.parse(localStorage.getItem('study_tracker_mcp_custom_labels') || '{}') || {};
                                 savedLabels[createdKeyId] = label;
                                 localStorage.setItem('study_tracker_mcp_custom_labels', JSON.stringify(savedLabels));
-                            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                            } catch (_) {}
                         }
                         try {
                             if (window.STSmartNotify && typeof window.STSmartNotify.notifyAiSync === 'function') {
                                 window.STSmartNotify.notifyAiSync(`AI / MCP कनेक्शन "${label || 'AI Assistant'}" सक्रिय हो गया है।`);
                             }
-                        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                        } catch (_) {}
                         const serverOnlyUrl = json.serverUrl || `${currentOrigin}/api/mcp`;
                         const finalConnectorUrl = json.mcpUrl || `${currentOrigin}/api/mcp?key=${encodeURIComponent(rawKey)}`;
                         const rawKeyInp = document.getElementById('mcp-generated-raw-key-input');
@@ -7661,7 +8377,7 @@ let allCharts = {};
                         createErrorText.textContent = errMsg;
                         createErrorBox?.classList?.remove('hidden');
                     } else {
-                        window.__stNotifyAlert(errMsg);
+                        alert(errMsg);
                     }
                 } finally {
                     createConnBtn.disabled = false;
@@ -7718,7 +8434,7 @@ let allCharts = {};
                     btnEl.setAttribute('data-orig-html', origHtml);
                     btnEl.innerHTML = '✅ Copied';
                     setTimeout(() => {
-                        try { btnEl.innerHTML = origHtml; } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                        try { btnEl.innerHTML = origHtml; } catch (_) {}
                     }, 1800);
                 }
                 if (typeof window.showNoteCopyToast === 'function') {
@@ -7738,7 +8454,7 @@ let allCharts = {};
                     ta.select();
                     document.execCommand('copy');
                     document.body.removeChild(ta);
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                } catch (_) {}
                 markCopiedUi();
             };
             try {
@@ -7778,14 +8494,14 @@ let allCharts = {};
                     }
                     if (btnEl) {
                         btnEl.textContent = '✅ Saved';
-                        setTimeout(() => { try { btnEl.textContent = 'Save Name'; } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); } }, 1600);
+                        setTimeout(() => { try { btnEl.textContent = 'Save Name'; } catch (_) {} }, 1600);
                     }
                     if (j.connectedKeyId) {
                         try {
                             const savedLabels = JSON.parse(localStorage.getItem('study_tracker_mcp_custom_labels') || '{}') || {};
                             savedLabels[j.connectedKeyId] = newLabel;
                             localStorage.setItem('study_tracker_mcp_custom_labels', JSON.stringify(savedLabels));
-                        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                        } catch (_) {}
                         loadConnectedDevicesRegistry(true);
                     }
                 }
@@ -7863,7 +8579,7 @@ let allCharts = {};
                 try {
                     const enc = encodeVaultV309(map || {});
                     if (enc) localStorage.setItem(VAULT_STORAGE_KEY_V309, enc);
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                } catch (_) {}
             },
             get(platform) {
                 const all = this.readAll();
@@ -7894,7 +8610,7 @@ let allCharts = {};
                 if (changed) this.writeAll(all);
             },
             purgeAll() {
-                try { localStorage.removeItem(VAULT_STORAGE_KEY_V309); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                try { localStorage.removeItem(VAULT_STORAGE_KEY_V309); } catch (_) {}
             }
         };
 
@@ -8027,7 +8743,7 @@ let allCharts = {};
                         `;
                     }).join('');
                 }
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
         };
 
         window.runMcpTunnelVerifyV309 = async () => {
@@ -8108,7 +8824,7 @@ let allCharts = {};
                     statusBox.innerHTML = `<span>✅ <strong>${escapeHtml(st.label || cur.label)}</strong> सफलतापूर्वक कनेक्ट हो गया है और नीचे Active AI Connections लिस्ट में जोड़ दिया गया है!</span><span class="px-2 py-0.5 rounded-full bg-emerald-600 text-white text-[10px]">Connected</span>`;
                     loadConnectedDevicesRegistry(true);
                 }
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
         };
 
         window.switchSarvamTabV238 = (tabName) => {
@@ -8133,7 +8849,7 @@ let allCharts = {};
         };
 
         window.rotateProviderBearerKeyV238 = async (platform) => {
-            if (!(await window.__stConfirmModal(`क्या आप ${platform.toUpperCase()} के लिए नई Bearer API Key बनाना चाहते हैं? पुरानी Key तुरंत बंद हो जाएगी।`, { title: 'नई Bearer API Key', confirmText: 'हाँ, नई Key बनाएँ', danger: true }))) return;
+            if (!confirm(`क्या आप ${platform.toUpperCase()} के लिए नई Bearer API Key बनाना चाहते हैं? पुरानी Key तुरंत बंद हो जाएगी।`)) return;
             await window.openMcpPlatformPresetDrawerV217(platform, true);
         };
 
@@ -8188,7 +8904,7 @@ let allCharts = {};
                     const draftOut = await window.StudyTrackerAuthProvidersV309.preparePresetDraft(platform, mcpUserId, defaultLabels[platform] || platform);
                     if (draftOut?.data?.oauth) oa = draftOut.data.oauth;
                     if (draftOut?.data) window.__activeMcpPresetDraftV217 = draftOut.data;
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                } catch (_) {}
 
                 const serverUrl = kd.serverUrl || `${currentOrigin}/api/mcp`;
                 const bearerKey = kd.bearerKey || kd.rawKey || '';
@@ -8247,11 +8963,11 @@ let allCharts = {};
                         <div id="sarvam-tab-panel-mcp" class="space-y-2.5">
                             <div class="p-2.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/40 border border-emerald-200 dark:border-emerald-800/80 text-[11px] text-emerald-900 dark:text-emerald-200 font-semibold space-y-1">
                                 <div>✅ <strong>Sarvam AI Custom MCP सेटअप:</strong> Authentication में <code>OAuth</code> (पॉपअप में नीचे की Bearer API Key डालें) या <code>API key • Each person adds their own key</code> चुनें (⚠️ <em>"one shared key for everyone"</em> न चुनें)।</div>
-                                <div class="text-[10px] opacity-90">⏳ <strong>कनेक्ट होते ही लिस्ट में दिखेगा:</strong> सिर्फ यहाँ क्लिक करने से Connected List में नहीं जुड़ता। (नोट: यदि Sarvam खुद अपने वर्कस्पेस में किसी नए डोमेन को Team/Reviewer approval पर रोकता है, तो वह Sarvam के एडमिन रिव्यू की नीति होती है — AI Study Tracker का OAuth 2.1 व MCP मेटाडेटा 100% मानक-अनुरूप है।)</div>
+                                <div class="text-[10px] opacity-90">⏳ <strong>कनेक्ट होते ही लिस्ट में दिखेगा:</strong> सिर्फ यहाँ क्लिक करने से Connected List में नहीं जुड़ता। (नोट: यदि Sarvam खुद अपने वर्कस्पेस में किसी नए डोमेन को Team/Reviewer approval पर रोकता है, तो वह Sarvam के एडमिन रिव्यू की नीति होती है — Study Tracker का OAuth 2.1 व MCP मेटाडेटा 100% मानक-अनुरूप है।)</div>
                             </div>
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                                ${mkFieldRow('1. Name', 'Mandatory', 'req', 'AI Study Tracker', 'Sarvam "Add custom MCP server" के Name बॉक्स में डालें।')}
-                                ${mkFieldRow('2. Description', 'Optional', 'opt', 'Live AI Study Tracker MCP — subjects, daily plan, exams & stage updates', 'Description बॉक्स में पेस्ट करें।')}
+                                ${mkFieldRow('1. Name', 'Mandatory', 'req', 'Study Tracker', 'Sarvam "Add custom MCP server" के Name बॉक्स में डालें।')}
+                                ${mkFieldRow('2. Description', 'Optional', 'opt', 'Live Study Tracker MCP — subjects, daily plan, exams & stage updates', 'Description बॉक्स में पेस्ट करें।')}
                                 ${mkFieldRow('3. Server URL', 'Mandatory', 'req', serverUrl, 'Server URL में यही साफ URL डालें।')}
                                 ${mkFieldRow('4. Bearer API Key (Header / API key)', 'Primary Auth', 'req', bearerKey, 'Authorization: Bearer या API Key बॉक्स में पेस्ट करें (हमेशा सक्रिय रहेगी)।')}
                                 ${mkFieldRow('5. Direct Full Link (?key= सहित)', '1-Click Alt', 'opt', directUrl, 'यदि बिना Auth वाला डायरेक्ट लिंक चाहिए तो इसे Server URL में डालें।')}
@@ -8264,8 +8980,8 @@ let allCharts = {};
                                 🔌 <strong>Sarvam "Add Custom API" सेटअप:</strong> Authentication में <code>Bearer Token (Authorisation - Bearer)</code> चुनें।
                             </div>
                             <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                                ${mkFieldRow('1. Name', 'Mandatory', 'req', 'AI Study Tracker API', 'Custom API Name')}
-                                ${mkFieldRow('2. Description', 'Optional', 'opt', 'Direct REST API for AI Study Tracker daily tasks, exams & MCP tools', 'Custom API Description')}
+                                ${mkFieldRow('1. Name', 'Mandatory', 'req', 'Study Tracker API', 'Custom API Name')}
+                                ${mkFieldRow('2. Description', 'Optional', 'opt', 'Direct REST API for Study Tracker daily tasks, exams & MCP tools', 'Custom API Description')}
                                 ${mkFieldRow('3. API host (बिना https:// के)', 'Mandatory', 'req', apiHost, 'Sarvam "API host" बॉक्स में यही होस्टनेम पेस्ट करें।')}
                                 ${mkFieldRow('4. Token (Bearer Token)', 'Mandatory', 'req', bearerKey, 'Authentication: Bearer Token में यह Key पेस्ट करें।')}
                                 ${mkFieldRow('5. OpenAPI 3.1 Spec URL', 'Auto-Import', 'opt', openapiUrl, 'यदि OpenAPI schema import करना हो तो यह URL दें।')}
@@ -8321,7 +9037,7 @@ let allCharts = {};
                 const map = JSON.parse(localStorage.getItem('study_tracker_mcp_custom_labels') || '{}') || {};
                 map[kid] = label;
                 localStorage.setItem('study_tracker_mcp_custom_labels', JSON.stringify(map));
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
             try {
                 const reg = window.__mcpTopBannerRegistryV218;
                 if (reg && reg.has(kid)) {
@@ -8337,7 +9053,7 @@ let allCharts = {};
                 if (typeof window.updateAiCoachHeaderLiveBadgeV217 === 'function') {
                     window.updateAiCoachHeaderLiveBadgeV217();
                 }
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
         };
 
         // Load AI Connections List
@@ -8394,7 +9110,7 @@ let allCharts = {};
                     if (!fq || typeof fq !== 'object') return;
                     try {
                         localStorage.setItem('study_tracker_last_quota_v217', JSON.stringify(fq));
-                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                    } catch (_) {}
                     const rVal = document.getElementById('mcp-quota-reads-val');
                     const rRem = document.getElementById('mcp-quota-reads-rem');
                     const wVal = document.getElementById('mcp-quota-writes-val');
@@ -8458,7 +9174,7 @@ let allCharts = {};
                 try {
                     const storedLabels = JSON.parse(localStorage.getItem('study_tracker_mcp_custom_labels') || '{}') || {};
                     localCustomLabels = Object.assign({}, localCustomLabels, storedLabels);
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                } catch (_) {}
                 // S2: Sort Connected models strictly at the top (most recently active / connected first)
                 const nowRenderMs = Date.now();
                 const serverNowMs = Number(regData.serverNowMs || 0) > 1577836800000 ? Number(regData.serverNowMs) : nowRenderMs;
@@ -8533,7 +9249,7 @@ let allCharts = {};
                             if (typeof loadConnectedDevicesRegistry === 'function') {
                                 loadConnectedDevicesRegistry(true);
                             }
-                        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                        } catch (_) {}
                     }, 2700);
                 }
 
@@ -8616,7 +9332,7 @@ let allCharts = {};
                     } else if (regData && Array.isArray(regData.connections) && regData.connections.length === 0) {
                         localStorage.removeItem(cacheKeyV238);
                     }
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                } catch (_) {}
 
                 // v2.18.38 Compact Permanent Rows (Mobile & PC unified flat rows, ≥44px touch targets, tabular-nums, 1-tap Copy Bearer Key)
                 const renderStatusBadge = buildLiveMcpBadgeHtmlV217;
@@ -8731,7 +9447,7 @@ let allCharts = {};
                                         const map = JSON.parse(localStorage.getItem('study_tracker_mcp_custom_labels') || '{}') || {};
                                         map[connId] = finalLabel;
                                         localStorage.setItem('study_tracker_mcp_custom_labels', JSON.stringify(map));
-                                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                                    } catch (_) {}
                                 }
                                 if (typeof window.showToast === 'function') {
                                     window.showToast(`✅ नाम "${finalLabel}" स्थायी रूप से सेव हो गया!`, 'success');
@@ -8759,7 +9475,7 @@ let allCharts = {};
                     btn.onclick = async () => {
                         const connId = btn.getAttribute('data-id');
                         const connLabel = btn.getAttribute('data-label') || 'Connection';
-                        if (!(await window.__stConfirmModal(`क्या आप Connection "${connLabel}" (${connId}) को Terminate करना चाहते हैं?`, { title: 'AI Connection बंद करें', confirmText: 'हाँ, Terminate करें', danger: true }))) return;
+                        if (!confirm(`क्या आप Connection "${connLabel}" (${connId}) को Terminate करना चाहते हैं?`)) return;
 
                         // Fix Prompt #5 Problem 1: Immediately mark card Disconnected & freeze request count that very second (0ms), then remove from active list!
                         const rowOrCard = btn.closest('[data-mcp-card-id]') || btn.closest('tr');
@@ -8785,7 +9501,7 @@ let allCharts = {};
                                 if (window.StudyTrackerSecureVaultV309) {
                                     window.StudyTrackerSecureVaultV309.purgeById(connId);
                                 }
-                                window.__stNotifyAlert("✅ Terminate हो गया!");
+                                alert("✅ Terminate हो गया!");
                                 loadConnectedDevicesRegistry();
                             } else {
                                 const errMsg = json.error || 'Terminate करने में समस्या आई।';
@@ -8793,7 +9509,7 @@ let allCharts = {};
                                     terminateErrorText.textContent = errMsg;
                                     terminateErrorBox?.classList?.remove('hidden');
                                 }
-                                window.__stNotifyAlert("❌ एरर: " + errMsg);
+                                alert("❌ एरर: " + errMsg);
                             }
                         } catch(e) {
                             const errMsg = e?.message || 'नेटवर्क समस्या: Terminate पूरा नहीं हो सका।';
@@ -8801,7 +9517,7 @@ let allCharts = {};
                                 terminateErrorText.textContent = errMsg;
                                 terminateErrorBox?.classList?.remove('hidden');
                             }
-                            window.__stNotifyAlert("❌ एरर: " + errMsg);
+                            alert("❌ एरर: " + errMsg);
                         } finally {
                             btn.disabled = false;
                             btn.innerHTML = orig;
@@ -8822,7 +9538,7 @@ let allCharts = {};
         // Terminate All Connections handler
         if (terminateAllBtn) {
             terminateAllBtn.onclick = async () => {
-                if (!(await window.__stConfirmModal("क्या आप वाकई सभी AI Connections को Terminate करना चाहते हैं?\n\n(सभी एक्टिव टोकन रद्द हो जाएंगे)", { title: '⚠️ सभी AI Connections बंद करें', confirmText: 'हाँ, सभी बंद करें', danger: true }))) return;
+                if (!confirm("⚠️ क्या आप वाकई सभी AI Connections को Terminate करना चाहते हैं?\n\n(सभी एक्टिव टोकन रद्द हो जाएंगे)")) return;
 
                 if (terminateErrorBox) terminateErrorBox?.classList?.add('hidden');
                 terminateAllBtn.disabled = true;
@@ -8842,7 +9558,7 @@ let allCharts = {};
                         if (window.StudyTrackerSecureVaultV309) {
                             window.StudyTrackerSecureVaultV309.purgeAll();
                         }
-                        window.__stNotifyAlert("✅ सभी Connections Terminate हो गए!");
+                        alert("✅ सभी Connections Terminate हो गए!");
                         loadConnectedDevicesRegistry();
                     } else {
                         const errMsg = json.error || 'सभी Connections Terminate करने में समस्या आई।';
@@ -8850,7 +9566,7 @@ let allCharts = {};
                             terminateErrorText.textContent = errMsg;
                             terminateErrorBox?.classList?.remove('hidden');
                         }
-                        window.__stNotifyAlert("❌ एरर: " + errMsg);
+                        alert("❌ एरर: " + errMsg);
                     }
                 } catch(e) {
                     const errMsg = e?.message || 'नेटवर्क समस्या: Terminate नहीं हो सका।';
@@ -8858,7 +9574,7 @@ let allCharts = {};
                         terminateErrorText.textContent = errMsg;
                         terminateErrorBox?.classList?.remove('hidden');
                     }
-                    window.__stNotifyAlert("❌ एरर: " + errMsg);
+                    alert("❌ एरर: " + errMsg);
                 } finally {
                     terminateAllBtn.disabled = false;
                     terminateAllBtn.innerHTML = orig;
@@ -8886,10 +9602,10 @@ let allCharts = {};
         if (changeKeyBtn) {
             changeKeyBtn.onclick = async () => {
                 const currentKey = localStorage.getItem('study_tracker_mcp_user_id') || mcpUserId;
-                const newKey = await window.__stPromptModal("अपने दूसरे डिवाइस (मोबाइल या लैपटॉप) का Sync Key दर्ज करें:", { title: 'Sync Key बदलें / जोड़ें', placeholder: 'user_...' });
+                const newKey = prompt("अपने दूसरे डिवाइस (मोबाइल या लैपटॉप) का Sync Key दर्ज करें:", "");
                 if (newKey && newKey.trim() && newKey.trim() !== currentKey) {
                     const cleanKey = newKey.trim();
-                    const confirmed = await window.__stConfirmModal(`क्या आप वाकई अपनी वर्तमान Sync ID को बदलकर "${cleanKey.slice(0, 10)}..." से जोड़ना चाहते हैं?`, { title: '⚠️ Sync ID सुरक्षा पुष्टि', confirmText: 'हाँ, जोड़ें' });
+                    const confirmed = confirm(`⚠️ सुरक्षा पुष्टि:\nक्या आप वाकई अपनी वर्तमान Sync ID को बदलकर "${cleanKey.slice(0, 10)}..." से जोड़ना चाहते हैं?`);
                     if (!confirmed) return;
                     localStorage.setItem('study_tracker_mcp_user_id', cleanKey);
                     mcpUserId = cleanKey;
@@ -8908,7 +9624,7 @@ let allCharts = {};
                         console.warn("Could not load initial cloud data for key:", e);
                     }
 
-                    window.__stNotifyAlert("✅ Device Linked Successfully! आपका डेटा अब सभी डिवाइसों पर सिंक होगा।");
+                    alert("✅ Device Linked Successfully! आपका डेटा अब सभी डिवाइसों पर सिंक होगा।");
                     renderMcpPage();
                     if (typeof window.refreshCurrentView === 'function') {
                         window.refreshCurrentView();
@@ -8949,7 +9665,7 @@ let allCharts = {};
             if (cachedQ && typeof window.applyLiveQuotaDomUpdateV217 === 'function') {
                 window.applyLiveQuotaDomUpdateV217(cachedQ);
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
 
         // Initial fetch of Claude connections, live quota & handshake diagnostics summary
         loadConnectedDevicesRegistry();
@@ -8973,16 +9689,16 @@ let allCharts = {};
                         }
                     })
                     .catch(() => {});
-                if (_mcpTickCounter % 2 === 0) {
+                if (_mcpTickCounter % 3 === 0) {
                     loadConnectedDevicesRegistry(true);
                 }
             }
-        }, 10000, { pauseWhenHidden: true });
+        }, 3000);
     };
 
     // --- DEDICATED PWA INSTALL PAGE ---
     const renderInstallPage = () => {
-        const pageContainer = document.getElementById('settings-panel-install');
+        const pageContainer = document.getElementById('settings-panel-install') || document.getElementById('page-install');
         if (!pageContainer) return;
         
         const currentUrl = window.location.href;
@@ -8996,9 +9712,9 @@ let allCharts = {};
                             <div class="inline-flex items-center gap-2 px-3 py-1 rounded-full bg-white/15 border border-white/20 text-xs font-black uppercase tracking-wider backdrop-blur-sm">
                                 <i data-lucide="smartphone" class="w-4 h-4 text-emerald-200"></i> App Install Center
                             </div>
-                            <h1 class="text-2xl sm:text-3xl font-black tracking-tight">Install AI Study Tracker Native App</h1>
+                            <h1 class="text-2xl sm:text-3xl font-black tracking-tight">Install Study Tracker Native App</h1>
                             <p class="text-emerald-100 text-sm max-w-2xl leading-relaxed">
-                                अपने मोबाइल फोन, टैबलेट या पीसी पर AI Study Tracker को सीधे इंस्टॉल करें — <strong>100% Offline Ready</strong>, <strong>Zero Lag</strong>, और बिना किसी नए टैब की झंझट के नेटिव ऐप अनुभव!
+                                अपने मोबाइल फोन, टैबलेट या पीसी पर Study Tracker को सीधे इंस्टॉल करें — <strong>100% Offline Ready</strong>, <strong>Zero Lag</strong>, और बिना किसी नए टैब की झंझट के नेटिव ऐप अनुभव!
                             </p>
                         </div>
                         <div class="flex flex-col sm:flex-row gap-3 w-full md:w-auto shrink-0">
@@ -9145,7 +9861,7 @@ let allCharts = {};
                             </div>
                             <ol class="list-decimal list-inside text-xs text-gray-600 dark:text-gray-300 space-y-2 leading-relaxed">
                                 <li>Chrome / Edge में एड्रेस बार के दाईं ओर <b>Install आइकॉन (⊕)</b> देखें।</li>
-                                <li><b>"Install AI Study Tracker"</b> पर क्लिक करें।</li>
+                                <li><b>"Install Study Tracker"</b> पर क्लिक करें।</li>
                                 <li>यह डेस्कटॉप पर अलग ऐप विंडो में तुरंत खुल जाएगा।</li>
                             </ol>
                         </div>
@@ -9256,85 +9972,62 @@ let allCharts = {};
         const isCurrentlyHidden = panel?.classList?.contains('hidden');
         const shouldShow = typeof forceState === 'boolean' ? forceState : isCurrentlyHidden;
 
-        const escHtml = (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
-
         if (shouldShow) {
-            const isHi = (typeof window.isAppHindiModeV306 === 'function') ? window.isAppHindiModeV306() : false;
-            const normSec = (it) => (typeof window.normalizeJobSectorClientV244 === 'function')
-                ? window.normalizeJobSectorClientV244(it?.sector || it?.jobSector || it?.category)
-                : (String(it?.sector || it?.jobSector || '').toLowerCase() === 'private' ? 'private' : 'govt');
-            const careerItems = [];
-            const pushGroup = (arr, filterKey, groupLabel) => {
-                if (!Array.isArray(arr)) return;
-                arr.forEach(item => {
-                    if (!item || typeof item !== 'object') return;
-                    const updates = Array.isArray(item.aiUpdates) ? item.aiUpdates.filter(Boolean) : [];
-                    const latest = item.latestAiUpdate || updates[0] || null;
-                    const ts = Number(
-                        (latest && (latest.addedAt ? Date.parse(latest.addedAt) : (latest.timestamp || 0))) ||
-                        item.updatedAt || item.createdAt || 0
-                    ) || 0;
-                    careerItems.push({
-                        id: String(item.id || ''),
-                        name: String(item.name || item.title || item.examName || 'Career Item'),
-                        status: String(item.status || groupLabel),
-                        dateStr: String(item.examDate || item.lastDate || item.deadline || 'N/A'),
-                        sector: normSec(item),
-                        filterKey,
-                        groupLabel,
-                        latest,
-                        updateCount: updates.length,
-                        sortTs: ts,
-                        hasUpdate: Boolean(latest)
-                    });
-                });
-            };
-            pushGroup(data.exams, 'all', 'Exam');
-            pushGroup((data.otherTasks || []).filter(t => t && (t.isExamForm || t.taskType === 'exam_form' || t.category === 'recruitment' || t.isRecruitment || t.sector || t.jobSector)), 'upcoming_forms', 'Recruitment');
-            pushGroup(data.selectedRecruitments, 'selected_recruitments', 'Selected');
-            pushGroup(data.rejectedRecruitments, 'rejected_recruitments', 'Rejected');
+            const normSec = (typeof window.normalizeJobSectorClientV244 === 'function')
+                ? window.normalizeJobSectorClientV244
+                : (v => String(v || '').toLowerCase().trim() === 'private' ? 'private' : 'govt');
+            const activeSector = normSec(window.currentCareerSectorV244 || 'govt');
+            const escFn = (typeof escapeHtml === 'function') ? escapeHtml : (s => String(s ?? '').replace(/[&<>"']/g, m => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[m])));
 
-            careerItems.sort((a, b) => {
-                if (a.hasUpdate !== b.hasUpdate) return a.hasUpdate ? -1 : 1;
-                return b.sortTs - a.sortTs;
+            const combined = [];
+            (Array.isArray(data.exams) ? data.exams : []).forEach(e => {
+                if (!e || e.deleted || e.status === 'Deleted') return;
+                if (normSec(e.jobSector || e.sector) !== activeSector) return;
+                combined.push({ kind: 'exam', id: String(e.id || ''), name: e.name || 'Exam', status: e.status || 'Applied', date: e.examDate || 'N/A', updates: Array.isArray(e.aiUpdates) ? e.aiUpdates : [], latest: e.latestAiUpdate || null });
+            });
+            (Array.isArray(data.otherTasks) ? data.otherTasks : []).forEach(t => {
+                if (!t || !t.isExamForm || t.deleted || t.isExpired || t.status === 'Deleted' || t.status === 'Completed') return;
+                if (normSec(t.jobSector || t.sector) !== activeSector) return;
+                const ups = Array.isArray(t.aiUpdates) ? t.aiUpdates : [];
+                if (ups.length > 0 || t.latestAiUpdate) {
+                    combined.push({ kind: 'recruitment', id: String(t.id || ''), name: t.name || t.title || t.description || 'Recruitment', status: 'Upcoming Recruitment', date: t.formEndDate || t.endDate || t.lastDate || 'N/A', updates: ups, latest: t.latestAiUpdate || null });
+                }
+            });
+            (Array.isArray(data.selectedRecruitments) ? data.selectedRecruitments : []).forEach(s => {
+                if (!s || s.deleted || s.status === 'Deleted') return;
+                if (normSec(s.jobSector || s.sector) !== activeSector) return;
+                const ups = Array.isArray(s.aiUpdates) ? s.aiUpdates : [];
+                if (ups.length > 0 || s.latestAiUpdate) {
+                    combined.push({ kind: 'selected', id: String(s.id || ''), name: s.name || s.title || 'Selected Recruitment', status: 'Selected', date: s.formEndDate || s.endDate || s.lastDate || 'N/A', updates: ups, latest: s.latestAiUpdate || null });
+                }
             });
 
-            if (careerItems.length === 0) {
-                content.innerHTML = `<div class="col-span-full p-6 text-center bg-white dark:bg-slate-900 rounded-xl border border-dashed border-indigo-200 dark:border-indigo-800"><i data-lucide="info" class="w-8 h-8 text-indigo-400 mx-auto mb-2"></i><p class="text-xs font-bold text-slate-700 dark:text-slate-300">${isHi ? 'अभी कोई करियर आइटम या भर्ती नहीं जुड़ी है।' : 'No career items or recruitments added yet.'}</p></div>`;
+            const timerText = document.getElementById('timer-text-all');
+            if (timerText) timerText.textContent = (activeSector === 'private' ? 'Private Jobs' : 'Govt Jobs') + ' • ' + combined.length;
+
+            if (combined.length === 0) {
+                content.innerHTML = `<div class="col-span-full p-6 text-center bg-white dark:bg-slate-900 rounded-xl border border-dashed border-indigo-200 dark:border-indigo-800"><i data-lucide="info" class="w-8 h-8 text-indigo-400 mx-auto mb-2"></i><p class="text-xs font-bold text-slate-700 dark:text-slate-300">No ${activeSector === 'private' ? 'Private' : 'Government'} career items with AI updates found.</p><p class="text-[11px] text-slate-500 mt-1">Add exams/recruitments or ask connected AI to post updates.</p></div>`;
             } else {
-                const shown = careerItems.slice(0, 40);
-                content.innerHTML = shown.map(item => {
-                    const secBadge = item.sector === 'private'
-                        ? '<span class="px-1.5 py-0.5 rounded bg-teal-100 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 text-[9px] font-extrabold">Private</span>'
-                        : '<span class="px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-[9px] font-extrabold">Govt</span>';
-                    const safeUrl = (item.latest && /^https?:\/\//i.test(String(item.latest.officialUrl || item.latest.url || '')))
-                        ? String(item.latest.officialUrl || item.latest.url)
-                        : '';
-                    const latestHtml = item.latest
-                        ? `<div class="p-2 bg-indigo-50/60 dark:bg-indigo-950/35 rounded-lg space-y-1">
-                                <div class="flex items-center justify-between gap-2 text-[11px] font-bold text-slate-800 dark:text-slate-200">
-                                    <span class="truncate">${escHtml(item.latest.title || 'Latest Update')}</span>
-                                    <span class="text-[10px] text-slate-400 font-normal shrink-0">${escHtml(item.latest.date || '')}</span>
-                                </div>
-                                <p class="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed break-words">${escHtml(item.latest.content || item.latest.summary || '')}</p>
-                                ${safeUrl ? `<a href="${escHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" class="inline-block text-[10px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline">🔗 Official Link</a>` : ''}
-                           </div>`
-                        : `<p class="text-[11px] text-slate-500 italic p-2 bg-slate-50 dark:bg-slate-800/40 rounded-lg">${isHi ? 'अभी कोई AI अपडेट नहीं मिला है। AI/MCP से अपडेट चेक करें।' : 'No AI updates yet. Ask your connected AI to check updates.'}</p>`;
-                    const safeId = escHtml(item.id).replace(/'/g, '&#39;');
-                    const openAction = item.filterKey === 'all'
-                        ? `window.setCareerSectorV244 && window.setCareerSectorV244('${item.sector}'); window.setExamFilter && window.setExamFilter('all'); setTimeout(() => window.toggleExamAIUpdateDropdown && window.toggleExamAIUpdateDropdown('${safeId}', true), 160);`
-                        : `window.setCareerSectorV244 && window.setCareerSectorV244('${item.sector}'); window.setExamFilter && window.setExamFilter('${item.filterKey}'); window.toggleAIUpdatesAllPanel(false);`;
-                    return `<div class="p-3.5 bg-white dark:bg-slate-900 rounded-xl border border-indigo-100 dark:border-indigo-900/40 shadow-sm space-y-2 min-w-0">
-                        <div class="flex items-start justify-between gap-2">
-                            <span class="font-black text-xs text-indigo-950 dark:text-indigo-100 flex items-center gap-1.5 min-w-0"><i data-lucide="bookmark" class="w-3.5 h-3.5 text-indigo-500 shrink-0"></i><span class="truncate">${escHtml(item.name)}</span></span>
-                            <div class="flex items-center gap-1 shrink-0">${secBadge}<span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">${escHtml(item.status)}</span></div>
-                        </div>
-                        ${latestHtml}
-                        <div class="flex items-center justify-between pt-1 gap-2">
-                            <span class="text-[10px] text-slate-400 font-medium truncate">${item.updateCount > 0 ? `${item.updateCount} AI note(s) • ` : ''}Date: ${escHtml(item.dateStr)}</span>
-                            <button type="button" onclick="${openAction}" class="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1 cursor-pointer shrink-0">Open <i data-lucide="arrow-right" class="w-3 h-3"></i></button>
-                        </div>
-                    </div>`;
+                content.innerHTML = combined.map(item => {
+                    const latest = item.latest || item.updates[0];
+                    const safeId = escFn(item.id);
+                    const safeName = escFn(item.name);
+                    const safeStatus = escFn(item.status);
+                    const safeDate = escFn(item.date);
+                    return '<div class="p-3.5 bg-white dark:bg-slate-900 rounded-xl border border-indigo-100 dark:border-indigo-900/40 shadow-sm space-y-2">' +
+                        '<div class="flex items-center justify-between gap-2">' +
+                            '<span class="font-black text-xs text-indigo-950 dark:text-indigo-100 flex items-center gap-1.5 min-w-0 truncate"><i data-lucide="bookmark" class="w-3.5 h-3.5 text-indigo-500 shrink-0"></i><span class="truncate">' + safeName + '</span></span>' +
+                            '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 shrink-0">' + safeStatus + '</span>' +
+                        '</div>' +
+                        (latest
+                            ? '<div class="p-2 bg-indigo-50/50 dark:bg-indigo-950/30 rounded-lg space-y-1"><div class="flex items-center justify-between gap-2 text-[11px] font-bold text-slate-800 dark:text-slate-200"><span class="truncate">' + escFn(latest.title || 'Latest Update') + '</span><span class="text-[10px] text-slate-400 font-normal shrink-0">' + escFn(latest.date || '') + '</span></div><p class="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed break-words">' + escFn(latest.content || '') + '</p></div>'
+                            : '<p class="text-[11px] text-slate-500 italic p-2 bg-slate-50 dark:bg-slate-800/40 rounded-lg">No AI updates fetched yet for ' + safeName + '.</p>') +
+                        '<div class="flex items-center justify-between pt-1"><span class="text-[10px] text-slate-400 font-medium">Date: ' + safeDate + '</span>' +
+                        (item.kind === 'exam'
+                            ? '<button type="button" onclick="window.navigateTo(\'exams\'); setTimeout(() => window.toggleExamAIUpdateDropdown && window.toggleExamAIUpdateDropdown(\'' + safeId + '\', true), 150)" class="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1 cursor-pointer">Open Card <i data-lucide="arrow-right" class="w-3 h-3"></i></button>'
+                            : '<span class="text-[10px] font-semibold text-teal-600 dark:text-teal-400">' + (item.kind === 'selected' ? 'Selected Tab' : 'Upcoming Tab') + '</span>') +
+                        '</div>' +
+                    '</div>';
                 }).join('');
             }
 
@@ -9343,26 +10036,8 @@ let allCharts = {};
             if (window.aiUpdatesAllTimer) {
                 clearInterval(window.aiUpdatesAllTimer.interval);
                 clearTimeout(window.aiUpdatesAllTimer.timeout);
+                window.aiUpdatesAllTimer = null;
             }
-
-            let secondsLeft = 60;
-            const timerText = document.getElementById('timer-text-all');
-            if (timerText) timerText.textContent = 'Closing in ' + secondsLeft + 's';
-
-            const interval = setInterval(() => {
-                secondsLeft--;
-                const el = document.getElementById('timer-text-all');
-                if (el) {
-                    el.textContent = secondsLeft > 0 ? ('Closing in ' + secondsLeft + 's') : 'Closing...';
-                }
-            }, 1000);
-
-            const timeout = setTimeout(() => {
-                clearInterval(interval);
-                window.toggleAIUpdatesAllPanel(false);
-            }, 60000);
-
-            window.aiUpdatesAllTimer = { interval, timeout };
         } else {
             panel?.classList?.add('hidden');
             if (window.aiUpdatesAllTimer) {
@@ -9476,6 +10151,14 @@ let allCharts = {};
             setTimeout(() => {
                 window.toggleAIUpdatesAllPanel(true);
             }, 150);
+        }
+    };
+
+    window.openCreatorModal = () => {
+        if (typeof navigateTo === 'function') {
+            navigateTo('developer');
+        } else if (typeof window.navigateTo === 'function') {
+            window.navigateTo('developer');
         }
     };
 
@@ -9631,14 +10314,6 @@ let allCharts = {};
 
     const renderUpdatesPage = () => {
         const container = document.getElementById('updates-content-list');
-        if (typeof __fullChangelogLoaded !== 'undefined' && !__fullChangelogLoaded && typeof ensureFullChangelogLoaded === 'function') {
-            ensureFullChangelogLoaded().then((loaded) => {
-                if (__fullChangelogLoaded && loaded && document.getElementById('updates-content-list')) {
-                    const upPage = document.getElementById('page-updates');
-                    if (upPage && upPage.classList.contains('active')) renderUpdatesPage();
-                }
-            });
-        }
         
         let html = `
         <div class="mb-10 flex justify-center animate-fadeIn">
@@ -9811,11 +10486,11 @@ let allCharts = {};
                 btn.classList.toggle('ring-2', isAct);
                 btn.classList.toggle('ring-indigo-500/40', isAct);
             });
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
 
         applyCustomTheme(effectiveTheme);
         applyBackgroundStyle();
-        if (document.getElementById('page-settings')?.classList.contains('active') && !document.getElementById('settings-panel-analytics')?.classList.contains('hidden')) renderAnalyticsPage();
+        if (document.getElementById('page-analytics')?.classList.contains('active') || (document.getElementById('page-settings')?.classList.contains('active') && !document.getElementById('settings-panel-analytics')?.classList.contains('hidden'))) renderAnalyticsPage();
     };
 
     window.setAppThemeModeV219 = (mode) => {
@@ -9828,7 +10503,7 @@ let allCharts = {};
         try {
             localStorage.setItem('study_tracker_theme', next);
             localStorage.setItem('theme', next);
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
         saveData();
         applyTheme(next);
     };
@@ -9843,7 +10518,7 @@ let allCharts = {};
             if (!isNaN(dt.getTime())) {
                 return dt.toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' });
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
         return s;
     };
 
@@ -9933,7 +10608,7 @@ let allCharts = {};
             if (typeof window.syncSettingsAccountLoginPanelV223 === 'function') {
                 window.syncSettingsAccountLoginPanelV223();
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
     };
 
     window.handleSettingsPhotoFileChangeV219 = async (event) => {
@@ -9945,7 +10620,7 @@ let allCharts = {};
                     window.showToast('✅ प्रोफ़ाइल फ़ोटो अपडेट हो गई!', 'success');
                 }
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
     };
 
     window.removeSettingsProfilePhotoV219 = async () => {
@@ -9959,7 +10634,7 @@ let allCharts = {};
             }
             window.syncSettingsProfileCardV219();
             if (typeof window.showToast === 'function') window.showToast('प्रोफ़ाइल फ़ोटो हटा दी गई।', 'info');
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
     };
 
     window.saveSettingsEditProfileV219 = async () => {
@@ -9999,7 +10674,7 @@ let allCharts = {};
             if (typeof window.showToast === 'function') {
                 window.showToast('✅ प्रोफ़ाइल सफलतापूर्वक सेव हो गई!', 'success');
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
     };
 
     window.syncSettingsLanguageCardsV219 = () => {
@@ -10031,7 +10706,7 @@ let allCharts = {};
             localStorage.setItem('studyTrackerLang', nextLang);
             localStorage.setItem('studyTrackerLangExplicitV236', nextLang);
             localStorage.setItem('studyTrackerLangUpdatedAt', String(langTs));
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
         const langSel = document.getElementById('language-select');
         if (langSel) langSel.value = nextLang;
         if (typeof window.saveFastBootSnapshotV233 === 'function') window.saveFastBootSnapshotV233(data);
@@ -10149,7 +10824,7 @@ let allCharts = {};
             } else if (typeof window.handleLocalLogout === 'function') {
                 window.handleLocalLogout();
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
     };
 
     window.openSettingsSubpageV219 = (panelKey, titleText, options = {}) => {
@@ -10230,7 +10905,7 @@ let allCharts = {};
                     setTimeout(() => {
                         try {
                             Object.values(charts || {}).forEach(ch => { if (ch && typeof ch.resize === 'function') ch.resize(); });
-                        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                        } catch (_) {}
                     }, 80);
                 });
             }
@@ -10242,7 +10917,7 @@ let allCharts = {};
                 const mainEl = document.querySelector('main');
                 if (mainEl) mainEl.scrollTop = 0;
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
     };
 
     window.closeSettingsSubpageV219 = () => {
@@ -10258,7 +10933,7 @@ let allCharts = {};
             window.syncSettingsProfileCardV219();
             const mainEl = document.querySelector('main');
             if (mainEl) mainEl.scrollTop = 0;
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
     };
     
     const applyManualColors = () => {
@@ -10433,7 +11108,7 @@ let allCharts = {};
         window.activePageId = pageId;
         // v2.18.40: Clear any stale external-link resume snapshot on manual navigation so minimizing/returning NEVER jumps back to Exams!
         if (!window.__restoringExternalLinkScrollV303) {
-            try { sessionStorage.removeItem('study_tracker_external_link_resume_v303'); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            try { sessionStorage.removeItem('study_tracker_external_link_resume_v303'); } catch (_) {}
         }
         Object.values(dynamicDisplayIntervals).forEach(clearInterval);
         
@@ -10493,7 +11168,7 @@ let allCharts = {};
             if (typeof window.positionMcpFloatingBannerStackV219 === 'function') {
                 requestAnimationFrame(() => window.positionMcpFloatingBannerStackV219());
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
 
         // v2.7.1 Section 2: Always reset scroll position to the very top (0, 0) on every tab/page switch (zero forced sync reflow)
         window.navigateTo = navigateTo;
@@ -10599,7 +11274,7 @@ let allCharts = {};
                 const h = activePageEl.offsetHeight;
                 if (h > 0) activePageEl.style.minHeight = h + 'px';
                 document.body?.classList?.add('st-silent-sync');
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
         }
 
         const renderFunctions = {
@@ -10628,7 +11303,7 @@ let allCharts = {};
                     try {
                         if (activePageEl) activePageEl.style.minHeight = prevMinH;
                         document.body?.classList?.remove('st-silent-sync');
-                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                    } catch (_) {}
                 };
                 if (typeof requestAnimationFrame === 'function') {
                     requestAnimationFrame(() => setTimeout(cleanupLock, 32));
@@ -10674,7 +11349,7 @@ let allCharts = {};
         data.activityLog.unshift({ timestamp: new Date().toISOString(), icon, description });
         if (data.activityLog.length > 100) data.activityLog.pop();
         saveData();
-        if (document.getElementById('page-settings')?.classList.contains('active') && !document.getElementById('settings-panel-report')?.classList.contains('hidden')) renderReportPage();
+        if (document.getElementById('page-report')?.classList.contains('active') || (document.getElementById('page-settings')?.classList.contains('active') && !document.getElementById('settings-panel-report')?.classList.contains('hidden'))) renderReportPage();
     };
     const renderHomePage = () => {
         const homePageEl = document.getElementById('page-home');
@@ -10762,7 +11437,7 @@ let allCharts = {};
             if (studyDayEl) studyDayEl.textContent = `Day ${studyDay}`;
             if (typeof window.runStartupSlideInCardsV214 === 'function' && !window.__stStartupCardsTriggeredV231) {
                 window.__stStartupCardsTriggeredV231 = true;
-                setTimeout(() => { try { window.runStartupSlideInCardsV214(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); } }, 200);
+                setTimeout(() => { try { window.runStartupSlideInCardsV214(); } catch (_) {} }, 200);
             }
 
             Object.values(dynamicDisplayIntervals).forEach(clearInterval);
@@ -10810,10 +11485,10 @@ let allCharts = {};
                 }
                 if (lockedHomeHeight && homePageEl) {
                     requestAnimationFrame(() => {
-                        try { homePageEl.style.minHeight = prevHomeMinH; } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                        try { homePageEl.style.minHeight = prevHomeMinH; } catch (_) {}
                     });
                 }
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
         }
     };
     
@@ -10837,7 +11512,7 @@ let allCharts = {};
                 const curH = container.offsetHeight;
                 const prevMin = parseInt(container.style.minHeight || '0', 10) || 0;
                 if (curH > prevMin) container.style.minHeight = curH + 'px';
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
             container.innerHTML = `<div class="dynamic-content-item active">${renderFunction(item)}</div>`;
             currentIndex = (currentIndex + 1) % items.length;
             if (typeof lucide !== 'undefined' && lucide.createIcons) lucide.createIcons({ root: container });
@@ -10958,8 +11633,8 @@ let allCharts = {};
                     ? `🔄 Revision mode active — steady repetition locks long-term memory.`
                     : `🔄 रिवीजन मोड सक्रिय! नियमित दोहराव से याददाश्त पक्की होती है।`;
                 else if (latestLog.icon === 'upload') reaction = isEn
-                    ? `📂 Data import complete! Your AI Study Tracker is up to date.`
-                    : `📂 डेटा इंपोर्ट सफल! आपका AI स्टडी ट्रैकर अपडेट हो गया है।`;
+                    ? `📂 Data import complete! Your Study Tracker is up to date.`
+                    : `📂 डेटा इंपोर्ट सफल! आपका स्टडी ट्रैकर अपडेट हो गया है।`;
                 else if (latestLog.icon === 'folder-plus') reaction = isEn
                     ? `📁 Created folder <strong>"${esc((desc.split(': ')[1] || '').replace(/"/g, ''))}"</strong>.`
                     : `📁 नया फोल्डर <strong>"${esc((desc.split(': ')[1] || '').replace(/"/g, ''))}"</strong> तैयार हो गया।`;
@@ -10999,7 +11674,7 @@ let allCharts = {};
                     ? `🚀 <strong>MCP Hub Ready:</strong> Connect ChatGPT, Claude, Vibe, Grok & <strong>Sarvam AI</strong> in 1 click.`
                     : `🚀 <strong>MCP हब तैयार:</strong> अब ChatGPT, Claude, Vibe, Grok व नए <strong>Sarvam AI</strong> को 1-क्लिक प्रीसेट से जोड़ें।`);
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
 
         // --- 3. TODAY'S PLAN LIVE PROGRESS (Chapters + Custom Tag Other Tasks + Future Queue) ---
         try {
@@ -11019,7 +11694,7 @@ let allCharts = {};
                     ? `🗓️ <strong>Future Queue:</strong> <strong>${futureQueueCount}</strong> upcoming tasks scheduled.`
                     : `🗓️ <strong>Future Queue:</strong> आपके <strong>${futureQueueCount}</strong> आगामी टास्क कतार में सुरक्षित हैं।`);
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
 
         // --- 4. UPCOMING RECRUITMENTS LAST-DATE & EXAM COUNTDOWNS ---
         try {
@@ -11047,7 +11722,7 @@ let allCharts = {};
                 else if (diffDays <= 7) insights.push(isEn ? `⚠️ Exam Countdown: Only <strong>${diffDays} days</strong> left for <strong>${esc(nearest.name)}</strong>${rangeHint}.` : `⚠️ परीक्षा काउंटडाउन: <strong>${esc(nearest.name)}</strong>${rangeHint} में केवल <strong>${diffDays} दिन</strong> बचे हैं।`);
                 else insights.push(isEn ? `🗓️ Next Exam: <strong>${esc(nearest.name)}</strong> (${diffDays} days left${pInfo.isRange && pInfo.rangeLabel ? ', ' + esc(pInfo.rangeLabel) : ''})` : `🗓️ आगामी परीक्षा: <strong>${esc(nearest.name)}</strong> (${diffDays} दिन शेष${pInfo.isRange && pInfo.rangeLabel ? ', ' + esc(pInfo.rangeLabel) : ''})`);
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
 
         // --- 5. CLASSMATE REMINDERS, REVISIONS, NOTES & STREAK ---
         try {
@@ -11068,7 +11743,7 @@ let allCharts = {};
             while (history.has(getLocalDateString(d))) { streak++; d.setDate(d.getDate() - 1); }
             if (streak > 2) insights.push(isEn ? `🔥 Streak Active: <strong>${streak} days</strong> in a row! Keep the momentum.` : `🔥 स्ट्रीक ऑन: लगातार <strong>${streak} दिन</strong>! इस लय को बनाए रखें।`);
             else if (studyDay % 7 === 0) insights.push(isEn ? `🎉 <strong>${Math.floor(studyDay / 7)} weeks</strong> completed! (Day ${studyDay})` : `🎉 <strong>${Math.floor(studyDay / 7)} सप्ताह</strong> पूरे! (Day ${studyDay})`);
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
 
         // --- 6. TIME-AWARE GREETING ---
         if (hour < 6) insights.push(isEn ? `🦉 Late-night study mode — stay hydrated and rest your eyes.` : `🦉 देर रात की पढ़ाई जारी है — पानी पीते रहें और आँखों को आराम दें।`);
@@ -11124,7 +11799,7 @@ let allCharts = {};
             : (rawConnStatus && typeof rawConnStatus === 'object' ? Object.values(rawConnStatus) : []);
 
         let storedCustomLabelsCoach = {};
-        try { storedCustomLabelsCoach = JSON.parse(localStorage.getItem('study_tracker_mcp_custom_labels') || '{}') || {}; } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        try { storedCustomLabelsCoach = JSON.parse(localStorage.getItem('study_tracker_mcp_custom_labels') || '{}') || {}; } catch (_) {}
         const resolveDisplayCoachName = (obj, fallback = 'AI Model') => {
             if (!obj) return fallback;
             const cLabel = (obj.keyId && storedCustomLabelsCoach[obj.keyId]) || (obj.id && storedCustomLabelsCoach[obj.id]) || obj.customLabel || '';
@@ -11193,7 +11868,7 @@ let allCharts = {};
                         try {
                             window.__mcpActiveWorkingStateV217 = { isWorkingNow: false, updatedAt: Date.now() };
                             window.updateAiCoachHeaderLiveBadgeV217();
-                        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                        } catch (_) {}
                     }, 2800);
                 }
             }
@@ -11257,7 +11932,7 @@ let allCharts = {};
             stack.style.setProperty('--mcp-banner-top', topPx + 'px');
             stack.style.setProperty('--mcp-banner-left', leftPx + 'px');
             stack.style.setProperty('--mcp-banner-width', widthPx + 'px');
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
     };
 
     window.ensureMcpCoachBannerStyleV218 = () => {
@@ -11299,7 +11974,7 @@ let allCharts = {};
                 .mcp-banner-theme-5{--mcp-b-border:rgba(6,182,212,.48);--mcp-b-border-dark:rgba(34,211,238,.55);--mcp-b-solid-light:#ecfeff;--mcp-b-solid-dark:#164e63;--mcp-b-fg-light:#155e75;--mcp-b-fg-dark:#cffafe;--mcp-b-accent:#0891b2;--mcp-b-accent-dark:#67e8f9}
             `;
             document.head && document.head.appendChild(styleEl);
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
     };
 
     window.resolveMcpTopBannerModelNameV218 = (payload) => {
@@ -11323,7 +11998,7 @@ let allCharts = {};
             } catch (_) { return ''; }
         };
         let customMap = {};
-        try { customMap = JSON.parse(localStorage.getItem('study_tracker_mcp_custom_labels') || '{}') || {}; } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        try { customMap = JSON.parse(localStorage.getItem('study_tracker_mcp_custom_labels') || '{}') || {}; } catch (_) {}
         const keyId = String(payload?.keyId || '').trim();
         const customLbl = keyId && customMap[keyId] ? String(customMap[keyId]).trim() : '';
         if (customLbl && !isBareGoogleLbl(customLbl)) return customLbl;
@@ -11376,7 +12051,7 @@ let allCharts = {};
             const hasLive = stack.children && stack.children.length > 0;
             stack.classList.toggle('has-banners', Boolean(hasLive));
             window.positionMcpFloatingBannerStackV219();
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
     };
 
     window.ensureMcpTopBannerStackV218 = () => {
@@ -11384,7 +12059,7 @@ let allCharts = {};
         try {
             const legacyTop = document.getElementById('mcp-live-top-banner-stack');
             if (legacyTop && legacyTop.parentNode) legacyTop.parentNode.removeChild(legacyTop);
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
 
         let stack = document.getElementById('mcp-live-coach-banner-stack');
         if (!stack && document.body) {
@@ -11407,7 +12082,7 @@ let allCharts = {};
             try {
                 window.ensureMcpTopBannerStackV218();
                 window.positionMcpFloatingBannerStackV219();
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
         };
         if (document.readyState === 'loading') {
             document.addEventListener('DOMContentLoaded', initFloatBanner, { once: true });
@@ -11421,7 +12096,7 @@ let allCharts = {};
                 else window.positionMcpFloatingBannerStackV219();
             }, { passive: true });
         }
-    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+    } catch (_) {}
 
     window.clearMcpBannerRotateTimersV220 = (entry) => {
         if (!entry) return;
@@ -11451,9 +12126,9 @@ let allCharts = {};
                         s.textContent = cleanText;
                         s.classList.remove('is-swapping');
                     }
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                } catch (_) {}
             }, 180);
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
     };
 
     window.startMcpBannerStatusRotationV220 = (entry) => {
@@ -11484,7 +12159,7 @@ let allCharts = {};
                 }
                 entry.showingDetail = !entry.showingDetail;
                 window.applyMcpBannerStatusTextV220(entry, entry.showingDetail ? curDetail : curVerb, true);
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
         }, 2600);
     };
 
@@ -11514,17 +12189,17 @@ let allCharts = {};
                 cur.collapseTimer = setTimeout(() => {
                     try {
                         if (cur.el) cur.el.classList.add('is-collapsing');
-                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                    } catch (_) {}
                 }, 280);
                 cur.removeTimer = setTimeout(() => {
                     try {
                         window.clearMcpBannerRotateTimersV220(cur);
                         if (cur.el && cur.el.parentNode) cur.el.parentNode.removeChild(cur.el);
-                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                    } catch (_) {}
                     if (reg.get(bannerKey) === cur) reg.delete(bannerKey);
                     window.syncMcpCoachBannerStackSpacingV218();
                 }, 460);
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
         }, delay);
     };
 
@@ -11670,7 +12345,7 @@ let allCharts = {};
                     window.notifyMcpTopBannerV218({ keyId: k, modelLabel: entry.modelName, isWorkingNow: false, activityState: 'ready' });
                 }
             });
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
     };
 
     const renderAIInsights = () => {
@@ -11806,7 +12481,7 @@ let allCharts = {};
                 if (!key || key === 'fill-form') return;
                 keys.add(key);
             });
-        } catch (e) { try { window.__reportError && window.__reportError('routine-scope', e); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); } }
+        } catch (e) { try { window.__reportError && window.__reportError('routine-scope', e); } catch (_) {} }
         return keys;
     };
 
@@ -11836,7 +12511,7 @@ let allCharts = {};
             });
         });
         if (removed > 0) {
-            try { console.info(`[routine-scope] removed ${removed} task slot(s) not in ${effectiveMode} routine for ${dateStr}`); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            try { console.info(`[routine-scope] removed ${removed} task slot(s) not in ${effectiveMode} routine for ${dateStr}`); } catch (_) {}
         }
         return removed;
     };
@@ -11894,7 +12569,7 @@ let allCharts = {};
         }
         
         showModal('postpone-chapter-modal');
-        if (textarea) setTimeout(() => { try { textarea.focus(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); } }, 60);
+        if (textarea) setTimeout(() => { try { textarea.focus(); } catch (_) {} }, 60);
     };
 
     const savePostponement = (e) => {
@@ -12448,7 +13123,7 @@ let allCharts = {};
             }).join('|') + '||' + (p.completedSubjects || []).slice().sort().join(',');
         };
         let _coreSigBefore = '';
-        try { _coreSigBefore = _corePlanSig(JSON.parse(_planSigBefore)); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        try { _coreSigBefore = _corePlanSig(JSON.parse(_planSigBefore)); } catch (_) {}
         if (isTodayPlan && _coreSigBefore !== _corePlanSig(plan)) {
             saveData();
         }
@@ -14116,7 +14791,7 @@ let allCharts = {};
             try {
                 const raw = localStorage.getItem(DURABLE_PREFS_LS_KEY_V211);
                 if (raw) existing = JSON.parse(raw) || {};
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
             const controlToggles = existing.controlToggles && typeof existing.controlToggles === 'object' ? existing.controlToggles : {};
             const stCtrlSeq = Number(studyData.settings?.controlPanelTogglesSeq || 0);
             const exCtrlSeq = Number(existing.controlPanelTogglesSeq || 0);
@@ -14187,7 +14862,7 @@ let allCharts = {};
                 completedChaptersLedger
             };
             localStorage.setItem(DURABLE_PREFS_LS_KEY_V211, JSON.stringify(payload));
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
     };
 
     const ALL_15_SUBJECT_IDS_LOCAL_V2122 = [
@@ -14236,7 +14911,7 @@ let allCharts = {};
             localStorage.setItem('st_subject_toggles_healed_v2122', '1');
             localStorage.setItem('st_subject_toggles_healed_v215', '1');
             localStorage.setItem('st_subject_toggles_healed_v215_v3', '1');
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
     };
 
     window.applyDurableUserPrefsLocalV211 = (studyData = data) => {
@@ -14250,7 +14925,7 @@ let allCharts = {};
             // v2.18.27: NEVER re-apply stale pre-reset durable prefs (completedChaptersLedger / old toggles) over an intentionally reset state!
             const resetAtTs = Number(studyData.intentionallyResetAt || 0);
             if (resetAtTs > 0 && Number(prefs.updatedAt || 0) <= resetAtTs) {
-                try { localStorage.removeItem(DURABLE_PREFS_LS_KEY_V211); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                try { localStorage.removeItem(DURABLE_PREFS_LS_KEY_V211); } catch (_) {}
                 return studyData;
             }
             if (!studyData.settings || typeof studyData.settings !== 'object') studyData.settings = {};
@@ -14329,7 +15004,7 @@ let allCharts = {};
                     });
                 }
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
         return studyData;
     };
 
@@ -14641,7 +15316,7 @@ let allCharts = {};
             return;
         }
         if (typeof populateDefaults === 'function') {
-            try { populateDefaults(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            try { populateDefaults(); } catch (_) {}
         }
         if (typeof window.applyDurableUserPrefsLocalV211 === 'function') {
             window.applyDurableUserPrefsLocalV211(data);
@@ -14653,7 +15328,7 @@ let allCharts = {};
                 const parsedOpen = JSON.parse(savedOpenRaw);
                 if (Array.isArray(parsedOpen)) parsedOpen.forEach(sid => { if (sid) openChapterSubjects.add(sid); });
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
         if (container && container.querySelectorAll('details[data-subject-id]').length > 0) {
             container.querySelectorAll('details[data-subject-id]').forEach(det => {
                 const sid = det.getAttribute('data-subject-id');
@@ -14663,7 +15338,7 @@ let allCharts = {};
         const persistOpenSubjectsV211 = () => {
             try {
                 sessionStorage.setItem('study_tracker_open_subjects_v211', JSON.stringify(Array.from(openChapterSubjects)));
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
         };
         persistOpenSubjectsV211();
         const canonicalStats = typeof window.getCanonicalCompletedCountV211 === 'function'
@@ -14883,7 +15558,7 @@ let allCharts = {};
             try {
                 localStorage.setItem('studyTracker_cachedPlanMode', nextMode);
                 localStorage.setItem('studyTracker_cachedPlanModeUpdatedAt', String(nowTs));
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
             if (nextMode === 'custom_cycle') {
                 const cp = data.settings.customCyclePlan;
                 if (!Array.isArray(cp) || cp.length !== 14) {
@@ -15232,7 +15907,7 @@ let allCharts = {};
             window.syncSettingsLanguageCardsV219();
         }
         if (window.STSmartNotify && typeof window.STSmartNotify.renderCenterCard === 'function') {
-            try { window.STSmartNotify.renderCenterCard(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            try { window.STSmartNotify.renderCenterCard(); } catch (_) {}
         }
 
         // Unified Widget Settings handler (Control Panel bottom card + Install App + hidden legacy button)
@@ -15248,12 +15923,12 @@ let allCharts = {};
                 const hint = document.getElementById('control-panel-widget-browser-hint');
                 if (hint) {
                     hint.classList.remove('hidden');
-                    try { hint.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                    try { hint.scrollIntoView({ behavior: 'smooth', block: 'nearest' }); } catch (_) {}
                 }
                 if (typeof showUndoToast === 'function') {
                     showUndoToast('📱 Widget Settings (8 Widgets incl. Clock + 60%–180% Text Size) Android APK ऐप के अंदर सीधे खुलती हैं।', () => {});
                 }
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
             return false;
         };
         try {
@@ -15261,7 +15936,7 @@ let allCharts = {};
             if (widgetSettingsBtn) widgetSettingsBtn.onclick = window.openAndroidWidgetSettingsV245;
             const cpWidgetBtn = document.getElementById('control-panel-widget-settings-btn');
             if (cpWidgetBtn) cpWidgetBtn.onclick = window.openAndroidWidgetSettingsV245;
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
 
         const curTheme = data.settings.theme || 'system';
         const appValEl = document.getElementById('settings-appearance-value');
@@ -15330,7 +16005,7 @@ let allCharts = {};
                 try {
                     localStorage.setItem('studyTracker_cachedPlanMode', 'custom_cycle');
                     localStorage.setItem('studyTracker_cachedPlanModeUpdatedAt', String(nowTs));
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                } catch (_) {}
                 const todayStr = getLocalDateString();
                 const tomorrow = new Date(); tomorrow.setDate(tomorrow.getDate() + 1);
                 const tomorrowStr = getLocalDateString(tomorrow);
@@ -15457,9 +16132,29 @@ const getStatusClass = (status) => ({ 'Completed': 'bg-green-500/20 text-green-7
     window.showModal = showModal;
     window.hideModal = hideModal;
 
+    // OPTIMIZED ANIMATION (Fixes Heating)
+    function initConstellationEffect() {
+        initCanvas();
+        // Super Light Logic: Only 6-10 nodes to prevent heating
+        const width = window.innerWidth;
+        let numberOfNodes = width < 768 ? 6 : 10; 
+
+        for (let i = 0; i < numberOfNodes; i++) {
+            backgroundElements.push({
+                x: Math.random() * particleCanvas.width,
+                y: Math.random() * particleCanvas.height,
+                vx: (Math.random() - 0.5) * 0.1, // Slow movement
+                vy: (Math.random() - 0.5) * 0.1, 
+                radius: Math.random() * 1.5 + 0.5
+            });
+        }
+        if (animationFrameId) cancelAnimationFrame(animationFrameId);
+        animateConstellation();
+    }
+
     // =========================================================================
     // 🚀 UNIFIED AI UPDATES POPUP + LIVE UPDATES AUTO-PROMPT + AUTO-RECORD ENGINE (v2.5.0)
-    // Covers Sections 2, 3, 4, 5, 6, 7, 8 of AI Study Tracker Feature Prompt v6
+    // Covers Sections 2, 3, 4, 5, 6, 7, 8 of Study Tracker Feature Prompt v6
     // =========================================================================
     window.__currentAiUpdatesPopupCtx = null;
 
@@ -16101,7 +16796,7 @@ const getStatusClass = (status) => ({ 'Completed': 'bg-green-500/20 text-green-7
         const sourcesRaw = document.getElementById('ai-update-edit-sources')?.value || '';
         const parsedSources = sourcesRaw.split(/[\n,]+/).map(s => s.trim()).filter(Boolean);
         if (!contentVal) {
-            window.__stNotifyAlert('कृपया अपडेट का विवरण (content) लिखें।');
+            alert('कृपया अपडेट का विवरण (content) लिखें।');
             return;
         }
 
@@ -16168,8 +16863,8 @@ const getStatusClass = (status) => ({ 'Completed': 'bg-green-500/20 text-green-7
                 `क्या आप केवल इस अपडेट ("${targetUpd.title}") को हटाना चाहते हैं? बाक़ी सभी updates सुरक्षित रहेंगे।`,
                 doDelete
             );
-        } else {
-            window.__stConfirmModal(`क्या आप केवल इस अपडेट ("${targetUpd.title}") को हटाना चाहते हैं?`, { title: 'अपडेट हटाएँ', confirmText: 'हाँ, हटाएँ', danger: true }).then((ok) => { if (ok) doDelete(); });
+        } else if (confirm(`क्या आप केवल इस अपडेट ("${targetUpd.title}") को हटाना चाहते हैं?`)) {
+            doDelete();
         }
     };
 
@@ -16184,7 +16879,7 @@ const getStatusClass = (status) => ({ 'Completed': 'bg-green-500/20 text-green-7
         const ta = document.getElementById('ai-update-live-capture-textarea');
         const rawText = ta ? ta.value.trim() : '';
         if (!rawText) {
-            window.__stNotifyAlert('कृपया पहले जवाब पेस्ट करें।');
+            alert('कृपया पहले जवाब पेस्ट करें।');
             return;
         }
         await window.autoRecordLiveUpdateResponse(ctx.entryId, ctx.isForm, rawText, [], {
@@ -16400,24 +17095,11 @@ const getStatusClass = (status) => ({ 'Completed': 'bg-green-500/20 text-green-7
             setBadge('badge-count-upcoming', st.counts.upcoming || 0);
             setBadge('badge-count-in-process', st.counts.in_process || 0);
             setBadge('badge-count-history', st.counts.history || 0);
-            if (st.sectorTotals) {
-                const todayIsoBadge = getLocalDateString();
-                const activeFilterKey = (typeof currentExamFilter === 'string' && currentExamFilter) ? currentExamFilter : 'upcoming_forms';
-                const fnCanon = (typeof window.getCanonicalExamFilterStateV218 === 'function') ? window.getCanonicalExamFilterStateV218 : null;
-                const govtSt = (liveSector === 'govt') ? st : (fnCanon ? fnCanon(data, todayIsoBadge, 'govt') : null);
-                const privSt = (liveSector === 'private') ? st : (fnCanon ? fnCanon(data, todayIsoBadge, 'private') : null);
-                const govtTabCnt = (govtSt && govtSt.counts && typeof govtSt.counts[activeFilterKey] === 'number')
-                    ? govtSt.counts[activeFilterKey]
-                    : (st.sectorTotals.govt || 0);
-                const privTabCnt = (privSt && privSt.counts && typeof privSt.counts[activeFilterKey] === 'number')
-                    ? privSt.counts[activeFilterKey]
-                    : (st.sectorTotals.private || 0);
-                setBadge('career-sector-count-govt', govtTabCnt);
-                setBadge('career-sector-count-private', privTabCnt);
-                const gBtn = document.getElementById('career-sector-btn-govt');
-                const pBtn = document.getElementById('career-sector-btn-private');
-                if (gBtn) gBtn.title = `Government Jobs: ${govtTabCnt} (Total: ${st.sectorTotals.govt || 0})`;
-                if (pBtn) pBtn.title = `Private Jobs: ${privTabCnt} (Total: ${st.sectorTotals.private || 0})`;
+            const activeTabKey = (typeof currentExamFilter === 'string' && currentExamFilter) ? currentExamFilter : (window.currentExamFilter || 'all');
+            const tabCountsObj = (st.tabSectorCounts && st.tabSectorCounts[activeTabKey]) ? st.tabSectorCounts[activeTabKey] : st.sectorTotals;
+            if (tabCountsObj) {
+                setBadge('career-sector-count-govt', tabCountsObj.govt || 0);
+                setBadge('career-sector-count-private', tabCountsObj.private || 0);
             }
             return st;
         };
@@ -16443,6 +17125,13 @@ const getStatusClass = (status) => ({ 'Completed': 'bg-green-500/20 text-green-7
                             btn?.classList?.add('bg-gray-200', 'dark:bg-gray-700');
                         }
                     });
+                    if (canonicalExamState.tabSectorCounts && canonicalExamState.tabSectorCounts[currentExamFilter]) {
+                        const tc = canonicalExamState.tabSectorCounts[currentExamFilter];
+                        const gv = document.getElementById('career-sector-count-govt');
+                        const pv = document.getElementById('career-sector-count-private');
+                        if (gv) gv.textContent = String(tc.govt || 0);
+                        if (pv) pv.textContent = String(tc.private || 0);
+                    }
                     if (typeof window.updateExamPageLastAiStripV306 === 'function') {
                         window.updateExamPageLastAiStripV306(currentExamFilter);
                     }
@@ -17063,7 +17752,7 @@ const getStatusClass = (status) => ({ 'Completed': 'bg-green-500/20 text-green-7
             saveData();
             renderExamsPage();
             renderHomePage();
-            window.__stNotifyAlert('सफलतापूर्वक डुप्लीकेट परीक्षाएं मर्ज कर दी गई हैं!');
+            alert('सफलतापूर्वक डुप्लीकेट परीक्षाएं मर्ज कर दी गई हैं!');
         });
     };
 
@@ -17164,7 +17853,7 @@ const getStatusClass = (status) => ({ 'Completed': 'bg-green-500/20 text-green-7
         };
         
         if (!examData.name) {
-            window.__stNotifyAlert('कृपया परीक्षा का नाम (Exam Name) भरें।');
+            alert('कृपया परीक्षा का नाम (Exam Name) भरें।');
             return;
         }
         examData.updatedAt = Date.now();
@@ -17228,7 +17917,7 @@ const getStatusClass = (status) => ({ 'Completed': 'bg-green-500/20 text-green-7
                 if (window.STSmartNotify && typeof window.STSmartNotify.notifyJobAdded === 'function') {
                     window.STSmartNotify.notifyJobAdded(examData.name, examData.category || 'Govt/Private');
                 }
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
         }
 
         // Mark sourceTaskId and all matching Upcoming Recruitment entries as Completed/Filled & tombstone them so they immediately leave Upcoming Recruitment
@@ -17413,7 +18102,7 @@ const getStatusClass = (status) => ({ 'Completed': 'bg-green-500/20 text-green-7
         const editId = document.getElementById('editing-exam-form-id').value;
 
         if (!name) {
-            window.__stNotifyAlert('कृपया भर्ती / जॉब का नाम भरें।');
+            alert('कृपया भर्ती / जॉब का नाम भरें।');
             return;
         }
 
@@ -17549,12 +18238,12 @@ const getStatusClass = (status) => ({ 'Completed': 'bg-green-500/20 text-green-7
                 if (window.STSmartNotify && typeof window.STSmartNotify.notifyJobAdded === 'function') {
                     window.STSmartNotify.notifyJobAdded(name, jobSector === 'private' ? 'Private Job' : 'Govt Recruitment');
                 }
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
         }
 
         // Switch active Career sector to the saved item's sector so it is immediately visible
         window.currentCareerSectorV244 = jobSector;
-        try { localStorage.setItem('study_tracker_career_sector_v244', jobSector); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        try { localStorage.setItem('study_tracker_career_sector_v244', jobSector); } catch (_) {}
 
         // Ensure active filters/search don't hide the newly added/updated recruitment
         const searchInput = document.getElementById('exam-search-input');
@@ -17659,10 +18348,10 @@ ${examText}`;
                     document.execCommand('copy');
                     document.body.removeChild(textArea);
                 }
-                window.__stNotifyAlert("Prompt copied to clipboard! Paste it to AI.\n\n" + title);
+                alert("Prompt copied to clipboard! Paste it to AI.\n\n" + title);
             } catch (err) {
                 console.error("Clipboard error:", err);
-                window.__stNotifyAlert("Could not copy to clipboard. Please copy manually:\n\n" + text);
+                alert("Could not copy to clipboard. Please copy manually:\n\n" + text);
             }
         };
 
@@ -17932,7 +18621,7 @@ ${examText}`;
                     notesTa.value = chapterObj.postponeNote;
                 }
                 if (shouldFocus) {
-                    setTimeout(() => { try { notesTa.focus(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); } }, 40);
+                    setTimeout(() => { try { notesTa.focus(); } catch (_) {} }, 40);
                 }
             } else {
                 notesTa.placeholder = _('study_notes_placeholder') || 'Enter critical study data here...';
@@ -17950,7 +18639,7 @@ ${examText}`;
             openChapterSubjects.add(subjectId);
             try {
                 sessionStorage.setItem('study_tracker_open_subjects_v211', JSON.stringify(Array.from(openChapterSubjects)));
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
         }
         document.getElementById('chapter-modal-title').textContent = chapter.name;
         document.querySelectorAll('#chapter-status-buttons button').forEach(btn => {
@@ -17976,7 +18665,7 @@ ${examText}`;
             openChapterSubjects.add(subjectId);
             try {
                 sessionStorage.setItem('study_tracker_open_subjects_v211', JSON.stringify(Array.from(openChapterSubjects)));
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
         }
         document.getElementById('add-chapter-form').reset();
         document.getElementById('add-chapter-subject-id').value = subjectId;
@@ -18027,7 +18716,7 @@ ${examText}`;
             openChapterSubjects.add(subjectId);
             try {
                 sessionStorage.setItem('study_tracker_open_subjects_v211', JSON.stringify(Array.from(openChapterSubjects)));
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
         }
         const now = nextMonotonicToggleTsV218(chapter.updatedAt, chapter.completedAt, chapter.explicitlyUndoneAt, data.updatedAt);
         const oldStatus = chapter.status;
@@ -18429,9 +19118,9 @@ const resetApp = () => {
     const errEl = document.getElementById('st-reset-confirm-err-v221');
     const cancelBtn = document.getElementById('st-reset-cancel-btn-v221');
     const submitBtn = document.getElementById('st-reset-submit-btn-v221');
-    setTimeout(() => { try { inputEl && inputEl.focus(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); } }, 50);
+    setTimeout(() => { try { inputEl && inputEl.focus(); } catch (_) {} }, 50);
 
-    const closeModal = () => { try { overlay.remove(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); } };
+    const closeModal = () => { try { overlay.remove(); } catch (_) {} };
     cancelBtn && cancelBtn.addEventListener('click', closeModal);
     overlay.addEventListener('click', (ev) => { if (ev.target === overlay) closeModal(); });
 
@@ -18464,7 +19153,7 @@ const resetApp = () => {
 
         // Resolve the true active account sync key (prefer verified logged-in account over drifted guest_local_* key!)
         let parsedAuthForReset = null;
-        try { parsedAuthForReset = JSON.parse(localStorage.getItem('study_tracker_auth_user') || 'null'); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        try { parsedAuthForReset = JSON.parse(localStorage.getItem('study_tracker_auth_user') || 'null'); } catch (_) {}
         const isGuestResetKey = (k) => !k || k === 'default_user' || k === 'anonymous' || String(k).startsWith('guest_local_');
         const candidateResetKeys = [
             window.currentUser && window.currentUser.syncKey,
@@ -18483,7 +19172,7 @@ const resetApp = () => {
             try {
                 const cleanUserId = encodeURIComponent(rawKey);
                 const resetController = typeof AbortController !== 'undefined' ? new AbortController() : null;
-                const resetTimer = resetController ? setTimeout(() => { try { resetController.abort(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); } }, 15000) : null;
+                const resetTimer = resetController ? setTimeout(() => { try { resetController.abort(); } catch (_) {} }, 15000) : null;
                 const resetRes = await fetch(`/api/user-data/${cleanUserId}/reset`, {
                     method: 'POST',
                     headers: { 'Content-Type': 'application/json' },
@@ -18556,10 +19245,10 @@ const resetApp = () => {
             cleanFresh.intentionallyResetAt = Number(cleanFresh.intentionallyResetAt || Date.now());
             cleanFresh.backupRestoredAt = 0;
             if (typeof data === 'object' && data) {
-                Object.keys(data).forEach((k) => { try { delete data[k]; } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); } });
+                Object.keys(data).forEach((k) => { try { delete data[k]; } catch (_) {} });
                 Object.assign(data, cleanFresh);
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
 
         // v2.18.24: Run server logout + Firebase signOut + Firebase IndexedDB delete + client storage/cache/Android wipe IN PARALLEL
         const savedToken = localStorage.getItem('study_tracker_session_token') || '';
@@ -18606,14 +19295,14 @@ const resetApp = () => {
                             localStorage.clear();
                             localStorage.setItem('study_tracker_force_login', 'true');
                         }
-                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
-                    try { sessionStorage.clear(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                    } catch (_) {}
+                    try { sessionStorage.clear(); } catch (_) {}
                     try {
                         if (typeof caches !== 'undefined' && caches.keys) {
                             const cNames = await caches.keys();
                             await Promise.all(cNames.map((cn) => caches.delete(cn)));
                         }
-                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                    } catch (_) {}
                 })(),
                 2500
             )
@@ -18624,7 +19313,7 @@ const resetApp = () => {
             if (window.AndroidSync && typeof window.AndroidSync.clearForReset === 'function') {
                 window.AndroidSync.clearForReset();
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+        } catch (_) {}
 
         closeModal();
         try {
@@ -18648,7 +19337,7 @@ const restorePreResetBackup = async () => {
         if (typeof showConfirmationModal === 'function') {
             showConfirmationModal(title, message, () => {});
         } else if (typeof alert === 'function') {
-            window.__stNotifyAlert(title + '\n\n' + message);
+            alert(title + '\n\n' + message);
         }
     };
 
@@ -18861,7 +19550,7 @@ window.restorePreResetBackup = restorePreResetBackup;
              const file = event.target.files[0];
              
              if (!file) return;
-             if (!importType) { window.__stNotifyAlert("System Error: Import type missing."); return; }
+             if (!importType) { alert("System Error: Import type missing."); return; }
 
              const reader = new FileReader();
              reader.onload = (e) => {
@@ -18882,14 +19571,14 @@ window.restorePreResetBackup = restorePreResetBackup;
                          importUrls(importedData);
                      }
                  } catch (error) {
-                     window.__stNotifyAlert("❌ Error: Invalid Backup File. Please check the file.");
+                     alert("❌ Error: Invalid Backup File. Please check the file.");
                      console.error("Import Error:", error);
                  } finally {
                      // Always reset input so same file can be selected again
                      event.target.value = ''; 
                  }
              };
-             reader.onerror = () => window.__stNotifyAlert("❌ Failed to read file.");
+             reader.onerror = () => alert("❌ Failed to read file.");
              reader.readAsText(file);
         };
 
@@ -18899,28 +19588,28 @@ window.restorePreResetBackup = restorePreResetBackup;
                     const uk = String(window.currentUser.syncKey || window.currentUser.userId || window.currentUser.uid || '').trim();
                     if (uk && !uk.startsWith('guest_local_') && uk !== 'default_user') return uk;
                 }
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
             try {
-                const rawAuth = localStorage.getItem('study_tracker_auth_user');
+                const rawAuth = localStorage.getItem('study_tracker_user_auth');
                 if (rawAuth) {
                     const parsedAuth = JSON.parse(rawAuth);
                     const ak = String(parsedAuth?.syncKey || parsedAuth?.userId || parsedAuth?.uid || '').trim();
                     if (ak && !ak.startsWith('guest_local_') && ak !== 'default_user') return ak;
                 }
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
             try {
                 const lockedUid = String(localStorage.getItem('study_tracker_logged_in_uid_v213') || '').trim();
                 if (lockedUid && !lockedUid.startsWith('guest_local_') && lockedUid !== 'default_user') return lockedUid;
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
             try {
                 if (typeof mcpUserId !== 'undefined' && mcpUserId && !String(mcpUserId).startsWith('guest_local_') && mcpUserId !== 'default_user') {
                     return String(mcpUserId).trim();
                 }
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
             try {
                 const lsUid = String(localStorage.getItem('study_tracker_mcp_user_id') || '').trim();
                 if (lsUid && !lsUid.startsWith('guest_local_') && lsUid !== 'default_user') return lsUid;
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
             return '';
         };
         window.resolveAuthenticatedSyncKeyV247 = resolveAuthenticatedSyncKeyV247;
@@ -18950,7 +19639,7 @@ window.restorePreResetBackup = restorePreResetBackup;
                 })
             });
             let json = null;
-            try { json = await res.json(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            try { json = await res.json(); } catch (_) {}
             if (!res.ok || !json || !json.success) {
                 return { ok: false, syncKey, error: (json && json.error) || `HTTP ${res.status}` };
             }
@@ -18961,13 +19650,13 @@ window.restorePreResetBackup = restorePreResetBackup;
                     localStorage.setItem(DB_KEY, JSON.stringify(payloadData));
                 }
                 localStorage.setItem('study_tracker_mcp_user_id', syncKey);
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
             try {
                 if (window.AndroidSync && typeof window.AndroidSync.onUserDataSaved === 'function') {
                     window.AndroidSync.onUserDataSaved(syncKey);
                 }
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
-            try { if (typeof window.fetchAndRenderMcpDevices === 'function') window.fetchAndRenderMcpDevices(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
+            try { if (typeof window.fetchAndRenderMcpDevices === 'function') window.fetchAndRenderMcpDevices(); } catch (_) {}
             return { ok: true, syncKey, json };
         };
 
@@ -19019,7 +19708,7 @@ window.restorePreResetBackup = restorePreResetBackup;
         const importFullBackup = (importedData, rawString) => {
             // Strong Validation
             if (!importedData || typeof importedData !== 'object' || !Array.isArray(importedData.subjects)) {
-                window.__stNotifyAlert("❌ Invalid Backup File: This does not look like a AI Study Tracker backup.");
+                alert("❌ Invalid Backup File: This does not look like a Study Tracker backup.");
                 return;
             }
 
@@ -19047,16 +19736,16 @@ window.restorePreResetBackup = restorePreResetBackup;
                     // Push immediately with isBackupRestore: true to supersede any prior reset lock in Cloud & MCP!
                     const cloudOut = await pushBackupPayloadToCloudV247(importedData, 'full_backup_import');
                     if (cloudOut.notSignedIn) {
-                        window.__stNotifyAlert('✅ Backup लोकल फोन में Restore हो गया!\n\n⚠️ अभी आप Email से Login नहीं हैं — Login करने के बाद Settings → Import/Export में "Push Local Data to Cloud & MCP" दबाएँ।');
+                        alert('✅ Backup लोकल फोन में Restore हो गया!\n\n⚠️ अभी आप Email से Login नहीं हैं — Login करने के बाद Settings → Import/Export में "Push Local Data to Cloud & MCP" दबाएँ।');
                     } else if (!cloudOut.ok) {
-                        window.__stNotifyAlert('⚠️ Backup लोकल फोन में Restore हो गया, लेकिन Cloud सिंक में त्रुटि आई: ' + (cloudOut.error || 'Network error') + '\n\nकृपया इंटरनेट ऑन करके "Push Local Data to Cloud & MCP" बटन दबाएँ।');
+                        alert('⚠️ Backup लोकल फोन में Restore हो गया, लेकिन Cloud सिंक में त्रुटि आई: ' + (cloudOut.error || 'Network error') + '\n\nकृपया इंटरनेट ऑन करके "Push Local Data to Cloud & MCP" बटन दबाएँ।');
                     } else {
                         const c = cloudOut.json?.canonicalCounts || {};
-                        window.__stNotifyAlert(`✅ Backup Restored & Synced to Cloud + MCP AI Models!\n\n(${c.subjects || 0} Subjects • ${c.exams || 0} Exams • ${c.upcomingRecruitments || 0} Jobs • ${c.notes || 0} Notes)`);
+                        alert(`✅ Backup Restored & Synced to Cloud + MCP AI Models!\n\n(${c.subjects || 0} Subjects • ${c.exams || 0} Exams • ${c.upcomingRecruitments || 0} Jobs • ${c.notes || 0} Notes)`);
                     }
                     window.location.reload();
                 } catch (error) {
-                     window.__stNotifyAlert('❌ Import Failed: Storage might be full.');
+                     alert('❌ Import Failed: Storage might be full.');
                 }
             });
         };
@@ -19194,19 +19883,19 @@ window.restorePreResetBackup = restorePreResetBackup;
                         window.showToast('✅ Selective import Cloud Firestore & MCP में सेव हो गया!', 'success');
                     }
                 }
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
         };
 
         const importAllChapters = (importedData) => {
             const res = window.importCustomSubjectsJson(importedData);
             logActivity('upload', `Imported ${res.chaptersAdded} chapters and ${res.subjectsAdded} new subjects.`);
             void syncSelectiveImportToCloudV247('chapters');
-            window.__stNotifyAlert(`Import successful!\n\nNew Subjects Added: ${res.subjectsAdded}\nNew Chapters Added: ${res.chaptersAdded}${res.chaptersUpdated ? '\nChapters Updated: ' + res.chaptersUpdated : ''}`);
+            alert(`Import successful!\n\nNew Subjects Added: ${res.subjectsAdded}\nNew Chapters Added: ${res.chaptersAdded}${res.chaptersUpdated ? '\nChapters Updated: ' + res.chaptersUpdated : ''}`);
         };
 
         const importRoutine = (importedData) => {
             if (!Array.isArray(importedData) || importedData.length !== 14) {
-                window.__stNotifyAlert('Invalid routine file. It must be an array with 14 days of data.');
+                alert('Invalid routine file. It must be an array with 14 days of data.');
                 return;
             }
             const nowTs = Date.now();
@@ -19220,7 +19909,7 @@ window.restorePreResetBackup = restorePreResetBackup;
             try {
                 localStorage.setItem('studyTracker_cachedPlanMode', 'custom_cycle');
                 localStorage.setItem('studyTracker_cachedPlanModeUpdatedAt', String(nowTs));
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
             data.dailyPlan = {}; // Reset daily plan to use the new routine
             data.todayPlan = {};
             saveData(true);
@@ -19229,7 +19918,7 @@ window.restorePreResetBackup = restorePreResetBackup;
             if (typeof showUndoToast === 'function') {
                 showUndoToast('✅ 14-Day Routine Imported & Custom Cycle Activated!', () => {});
             } else {
-                window.__stNotifyAlert('Study routine imported successfully! The plan mode has been set to "Custom Cycle".');
+                alert('Study routine imported successfully! The plan mode has been set to "Custom Cycle".');
             }
             renderSettingsPage({ keepCurrentPanel: true });
             renderHomePage();
@@ -19237,12 +19926,12 @@ window.restorePreResetBackup = restorePreResetBackup;
 
         const importExams = (importedData) => {
             if (!Array.isArray(importedData)) {
-                window.__stNotifyAlert('Invalid exams file. It must be an array of exam objects.');
+                alert('Invalid exams file. It must be an array of exam objects.');
                 return;
             }
             const isValid = importedData.every(exam => exam.name && exam.id);
             if (!isValid) {
-                 window.__stNotifyAlert('Exam data is malformed. Each exam must have at least a "name" and "id".');
+                 alert('Exam data is malformed. Each exam must have at least a "name" and "id".');
                  return;
             }
             const nowTs = Date.now();
@@ -19253,14 +19942,14 @@ window.restorePreResetBackup = restorePreResetBackup;
             saveData(true);
             void syncSelectiveImportToCloudV247('exams');
             logActivity('upload', `Imported ${importedData.length} exams.`);
-            window.__stNotifyAlert(`${importedData.length} exams imported successfully!`);
+            alert(`${importedData.length} exams imported successfully!`);
             renderExamsPage();
             renderHomePage();
         };
 
         const importUrls = (importedData) => {
             if (!Array.isArray(importedData)) {
-                window.__stNotifyAlert('Invalid URLs file. It must be an array of folder/link objects.');
+                alert('Invalid URLs file. It must be an array of folder/link objects.');
                 return;
             }
             const nowTs = Date.now();
@@ -19271,7 +19960,7 @@ window.restorePreResetBackup = restorePreResetBackup;
             saveData(true);
             void syncSelectiveImportToCloudV247('urls');
             logActivity('upload', `Imported ${importedData.length} root folders/links.`);
-            window.__stNotifyAlert(`URL data imported successfully!`);
+            alert(`URL data imported successfully!`);
             renderUrlPage();
         };
         
@@ -19376,6 +20065,7 @@ window.restorePreResetBackup = restorePreResetBackup;
             document.body?.classList?.remove('constellation-active');
             document.body?.classList?.remove('custom-bg-active'); 
             document.body.style.backgroundImage = '';
+            if (particleCanvas) particleCanvas.style.display = 'none';
             // NOTE: a will-change:transform on <body> makes the body a containing block for
             // position:fixed descendants, which pushes every modal overlay (and the bottom nav)
             // to the bottom of the whole document instead of the visible screen. Keep it 'auto'
@@ -19392,6 +20082,7 @@ window.restorePreResetBackup = restorePreResetBackup;
             
             // Constellation Only (Optimized)
             if (style === 'constellation') { 
+                if (particleCanvas) particleCanvas.style.display = 'block';
                 document.body?.classList?.add('constellation-active'); 
                 initConstellationEffect(); 
             }
@@ -19406,7 +20097,12 @@ window.restorePreResetBackup = restorePreResetBackup;
 
         const stopAllBackgroundAnimations = () => { if (animationFrameId) { cancelAnimationFrame(animationFrameId); animationFrameId = null; } };
         // --- ULTIMATE HEATING FIX ---
-        function initCanvas() {}
+        // Canvas को बार-बार क्लियर नहीं करेंगे, और Nodes बहुत कम रखेंगे।
+        function initCanvas() { 
+            particleCanvas.width = window.innerWidth; 
+            particleCanvas.height = window.innerHeight; 
+            backgroundElements = []; 
+        }
         
         // Animation functions removed for performance
         function initConstellationEffect() {}
@@ -19478,14 +20174,14 @@ window.restorePreResetBackup = restorePreResetBackup;
         function saveManualTask() {
             const type = document.getElementById('manual-add-modal').dataset.type;
             const subjectId = document.getElementById('manual-add-subject-select').value;
-            if (!subjectId) { window.__stNotifyAlert('Please select a subject.'); return; }
+            if (!subjectId) { alert('Please select a subject.'); return; }
 
             if (type === 'chapter') {
                 const selectedChapterId = document.getElementById('manual-add-chapter-select')?.value || '';
                 const customChapterName = document.getElementById('manual-add-chapter-name')?.value.trim() || '';
                 const selectedDate = document.getElementById('manual-add-date').value || getLocalDateString();
                 if (!selectedChapterId && !customChapterName) {
-                    window.__stNotifyAlert('कृपया लिस्ट से कोई चैप्टर चुनें या नया चैप्टर नाम लिखें।');
+                    alert('कृपया लिस्ट से कोई चैप्टर चुनें या नया चैप्टर नाम लिखें।');
                     return;
                 }
                 
@@ -19520,7 +20216,7 @@ window.restorePreResetBackup = restorePreResetBackup;
                 }
 
                 if (!targetChapter) {
-                    window.__stNotifyAlert('Selected chapter not found.');
+                    alert('Selected chapter not found.');
                     return;
                 }
                 targetChapter.selected = true;
@@ -19890,34 +20586,24 @@ window.restorePreResetBackup = restorePreResetBackup;
             if (typeof window.measureVirtualizedListScrollV280 === 'function') {
                 window.measureVirtualizedListScrollV280('url', currentItems.length);
             }
-            if (currentItems.length > 0) {
-                const mountSortable = () => {
-                    if (typeof Sortable === 'undefined' || !listData.isConnected) return;
-                    new Sortable(listData, {
-                        animation: 150,
-                        delay: 220,
-                        delayOnTouchOnly: true,
-                        filter: 'a, button, .url-instant-link, .enter-subfolder-pill',
-                        preventOnFilter: false,
-                        ghostClass: 'bg-blue-50/50',
-                        onEnd: function (evt) {
-                            const oldIndex = evt.oldIndex;
-                            const newIndex = evt.newIndex;
-                            if (oldIndex !== newIndex) {
-                                const movedItem = currentItems.splice(oldIndex, 1)[0];
-                                currentItems.splice(newIndex, 0, movedItem);
-                                saveData();
-                            }
-                        },
-                    });
-                };
-                if (typeof Sortable !== 'undefined') {
-                    mountSortable();
-                } else if (typeof window.__stLoadScriptOnce === 'function') {
-                    window.__stLoadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js').then((ok) => {
-                        if (ok) mountSortable();
-                    });
-                }
+            if (currentItems.length > 0 && typeof Sortable !== 'undefined') {
+                new Sortable(listData, {
+                    animation: 150,
+                    delay: 220, 
+                    delayOnTouchOnly: true,
+                    filter: 'a, button, .url-instant-link, .enter-subfolder-pill',
+                    preventOnFilter: false,
+                    ghostClass: 'bg-blue-50/50',
+                    onEnd: function (evt) {
+                        const oldIndex = evt.oldIndex;
+                        const newIndex = evt.newIndex;
+                        if (oldIndex !== newIndex) {
+                            const movedItem = currentItems.splice(oldIndex, 1)[0];
+                            currentItems.splice(newIndex, 0, movedItem);
+                            saveData(); 
+                        }
+                    },
+                });
             }
 
             // Round 9 / Task 3: only build icons inside this page's own container instead
@@ -20503,7 +21189,7 @@ window.restorePreResetBackup = restorePreResetBackup;
                     try {
                         localStorage.setItem('studyTracker_cachedPlanMode', nextMode);
                         localStorage.setItem('studyTracker_cachedPlanModeUpdatedAt', String(switchTs));
-                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                    } catch (_) {}
                     // When switching to a different routine for the first time, activate all routine subjects by default
                     if (prevMode && nextMode && prevMode !== nextMode) {
                         const nowTs = Date.now();
@@ -20544,10 +21230,12 @@ window.restorePreResetBackup = restorePreResetBackup;
             });
 
             navBtns.forEach(btn => btn?.addEventListener('click', () => { if (window.closePwaInstallModal) window.closePwaInstallModal(); navigateTo(btn.dataset.page); }));
+            themeToggleBtns.forEach(btn => btn?.addEventListener('click', toggleTheme));
             sidebarToggleBtn?.addEventListener('click', () => {
                 toggleSidebar();
                 setTimeout(() => { if (typeof window.positionMcpFloatingBannerStackV219 === 'function') window.positionMcpFloatingBannerStackV219(); }, 260);
             });
+            document.getElementById('view-updates-btn-sidebar')?.addEventListener('click', () => navigateTo('updates'));
 
             document.getElementById('search-input').addEventListener('input', renderSubjectsPage);
             document.getElementById('exam-search-input')?.addEventListener('input', renderExamsPage);
@@ -20563,7 +21251,7 @@ window.restorePreResetBackup = restorePreResetBackup;
                     localStorage.setItem('studyTrackerLang', nextLang);
                     localStorage.setItem('studyTrackerLangExplicitV236', nextLang);
                     localStorage.setItem('studyTrackerLangUpdatedAt', String(langTs));
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                } catch (_) {}
                 if (typeof window.saveFastBootSnapshotV233 === 'function') window.saveFastBootSnapshotV233(data);
                 saveData(true);
                 applyTranslations();
@@ -20673,11 +21361,11 @@ window.restorePreResetBackup = restorePreResetBackup;
                 const mode = modal.dataset.mode;
                 const subjectId = document.getElementById('date-completion-subject-select').value;
 
-                if (!subjectId) { window.__stNotifyAlert('Please select a subject.'); return; }
+                if (!subjectId) { alert('Please select a subject.'); return; }
 
                 if (mode === 'chapter') {
                     const selectedCheckboxes = document.querySelectorAll('.date-comp-item-checkbox:checked');
-                    if (selectedCheckboxes.length === 0) { window.__stNotifyAlert('Select at least one chapter.'); return; }
+                    if (selectedCheckboxes.length === 0) { alert('Select at least one chapter.'); return; }
                     
                     selectedCheckboxes.forEach(cb => {
                         updateChapterStatus(subjectId, cb.value, 'Completed', false, completionDate);
@@ -20690,8 +21378,8 @@ window.restorePreResetBackup = restorePreResetBackup;
                     const selectedRadio = document.querySelector('input[name="date-comp-lecture-radio"]:checked');
                     const chapterName = document.getElementById('date-lecture-chapter-name').value.trim();
                     
-                    if (!selectedRadio) { window.__stNotifyAlert('Please select a lecture.'); return; }
-                    if (!chapterName) { window.__stNotifyAlert('Please enter the chapter name you studied.'); return; }
+                    if (!selectedRadio) { alert('Please select a lecture.'); return; }
+                    if (!chapterName) { alert('Please enter the chapter name you studied.'); return; }
                     
                     const subject = getSubjectById(subjectId);
                     const lecId = selectedRadio.value;
@@ -20780,7 +21468,7 @@ window.restorePreResetBackup = restorePreResetBackup;
                     }
                     try {
                         window.safeSetLocalStorageMainDbV212(DB_KEY, data);
-                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                    } catch (_) {}
                     getOrGenerateDailyPlan(todayStr);
                     saveData(true);
                     renderHomePage(); // Update dashboard
@@ -20802,7 +21490,7 @@ window.restorePreResetBackup = restorePreResetBackup;
             // Download chapters JSON (custom chapters backup)
             document.getElementById('export-selective-btn')?.addEventListener('click', () => {
                 const payload = {
-                    app: "AI Study Tracker Pro",
+                    app: "Study Tracker Pro",
                     type: "selective_chapters",
                     exportedAt: new Date().toISOString(),
                     subjects: (data.subjects || []).map(s => ({
@@ -20861,7 +21549,7 @@ window.restorePreResetBackup = restorePreResetBackup;
                             showUndoToast(`✅ JSON Imported (${res.subjectsAdded} new subjects, ${res.chaptersAdded} new chapters, ${res.chaptersUpdated} updated)!`, () => {});
                         } catch (err) {
                             console.error("Custom JSON import error:", err);
-                            window.__stNotifyAlert("Invalid JSON file. Please provide a valid Subject/Chapter JSON file.");
+                            alert("Invalid JSON file. Please provide a valid Subject/Chapter JSON file.");
                         }
                     };
                     reader.readAsText(file);
@@ -20938,7 +21626,7 @@ window.restorePreResetBackup = restorePreResetBackup;
             // Exams Sidebar Toggle Actions
             document.getElementById('exams-sidebar-trigger')?.addEventListener('click', () => {
                 if (typeof window.syncExamFilterBadgesV218 === 'function') {
-                    try { window.syncExamFilterBadgesV218(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                    try { window.syncExamFilterBadgesV218(); } catch (_) {}
                 }
                 document.getElementById('exams-sidebar')?.classList.remove('-translate-x-full');
                 document.getElementById('exams-sidebar-overlay')?.classList.remove('hidden');
@@ -21443,7 +22131,7 @@ window.restorePreResetBackup = restorePreResetBackup;
                         days.push(parseInt(btn.dataset.day));
                     }
                 });
-                if (days.length === 0) { window.__stNotifyAlert('Please select at least one day (Mon-Sun).'); return; }
+                if (days.length === 0) { alert('Please select at least one day (Mon-Sun).'); return; }
                 let subjectId, name;
                 if (!input?.classList?.contains('hidden') && input.value.trim()) {
                     name = input.value.trim();
@@ -21452,7 +22140,7 @@ window.restorePreResetBackup = restorePreResetBackup;
                     subjectId = select.value;
                     name = select.options[select.selectedIndex].text;
                 } else {
-                    window.__stNotifyAlert('Please select a subject from the list or type a custom name.');
+                    alert('Please select a subject from the list or type a custom name.');
                     return;
                 }
                 data.settings.customSubjectRoutine = data.settings.customSubjectRoutine || [];
@@ -21469,7 +22157,7 @@ window.restorePreResetBackup = restorePreResetBackup;
                 saveData();
                 renderAdvancedRoutineUI();
                 renderHomePage();
-                window.__stNotifyAlert("Routine added successfully! Check Today's Plan.");
+                alert("Routine added successfully! Check Today's Plan.");
             });
 
             document.getElementById('adv-routine-list')?.addEventListener('click', (e) => {
@@ -21799,7 +22487,7 @@ window.restorePreResetBackup = restorePreResetBackup;
             const subjectName = document.getElementById('new-subject-name').value.trim();
             if (subjectName) {
                 const subjectId = subjectName.toLowerCase().replace(/\s+/g, '-');
-                if ((data.subjects || []).some(s => s.id === subjectId)) { window.__stNotifyAlert(_('subject_exists')); return; }
+                if ((data.subjects || []).some(s => s.id === subjectId)) { alert(_('subject_exists')); return; }
                 const newSubject = { id: subjectId, name: subjectName, chapters: [], completionCount: 0 };
                 data.subjects.push(newSubject);
                 if (!translations.en[subjectId]) { translations.en[subjectId] = subjectName; translations.hi[subjectId] = subjectName; }
@@ -21815,7 +22503,7 @@ window.restorePreResetBackup = restorePreResetBackup;
             showConfirmationModal( _('delete_all') + '?', 'Are you sure you want to delete ALL chapters for ALL subjects? This cannot be undone.', () => {
                     (data.subjects || []).forEach(subject => { subject.chapters = []; });
                     logActivity('trash-2', `Deleted all chapters.`);
-                    saveData(); window.__stNotifyAlert(`All chapters have been deleted.`);
+                    saveData(); alert(`All chapters have been deleted.`);
                    if (document.getElementById('page-subjects')?.classList.contains('active')) { renderSubjectsPage(); }
                 }
             );
@@ -21850,7 +22538,7 @@ window.restorePreResetBackup = restorePreResetBackup;
         }
 
         function addManualRevision(subjectId, chapterId, sourceType, date) {
-            if (!date) { window.__stNotifyAlert('Please select a date for the revision.'); return; }
+            if (!date) { alert('Please select a date for the revision.'); return; }
             const chapter = getChapterByIds(subjectId, chapterId);
             if (chapter) {
                 chapter.revisions.push({ date, status: 'Pending', type: 'manual' });
@@ -21903,47 +22591,33 @@ window.restorePreResetBackup = restorePreResetBackup;
                     URL.revokeObjectURL(url);
                 }, 100);
             } else if (format === 'pdf') {
-                const runPdfExport = () => {
-                    if (!window.jspdf || !window.jspdf.jsPDF) {
-                        if (window.showToast) window.showToast('⚠️ PDF लाइब्रेरी लोड नहीं हो सकी (इंटरनेट जांचें)।', 'error');
-                        return;
+                const { jsPDF } = window.jspdf;
+                const pdf = new jsPDF();
+                pdf.setFont('helvetica', 'bold');
+                pdf.text("14-Day Study Routine", 105, 15, null, null, 'center');
+                pdf.setFont('helvetica', 'normal');
+                let y = 30;
+                Object.entries(routineData).forEach(([day, subjects]) => {
+                    if (y > 280) {
+                        pdf.addPage();
+                        y = 15;
                     }
-                    const { jsPDF } = window.jspdf;
-                    const pdf = new jsPDF();
                     pdf.setFont('helvetica', 'bold');
-                    pdf.text("14-Day Study Routine", 105, 15, null, null, 'center');
+                    pdf.text(day, 14, y);
+                    y += 7;
                     pdf.setFont('helvetica', 'normal');
-                    let y = 30;
-                    Object.entries(routineData).forEach(([day, subjects]) => {
-                        if (y > 280) {
-                            pdf.addPage();
-                            y = 15;
-                        }
-                        pdf.setFont('helvetica', 'bold');
-                        pdf.text(day, 14, y);
-                        y += 7;
-                        pdf.setFont('helvetica', 'normal');
-                        if (subjects.length > 0) {
-                            subjects.forEach(subject => {
-                                pdf.text(`- ${subject}`, 20, y);
-                                y += 6;
-                            });
-                        } else {
-                            pdf.text("- Rest Day -", 20, y);
+                    if(subjects.length > 0) {
+                        subjects.forEach(subject => {
+                            pdf.text(`- ${subject}`, 20, y);
                             y += 6;
-                        }
-                        y += 4;
-                    });
-                    pdf.save(`study_routine_${getLocalDateString()}.pdf`);
-                };
-                if (window.jspdf && window.jspdf.jsPDF) {
-                    runPdfExport();
-                } else if (typeof window.__stLoadScriptOnce === 'function') {
-                    window.__stLoadScriptOnce('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js').then((ok) => {
-                        if (ok) runPdfExport();
-                        else if (window.showToast) window.showToast('⚠️ PDF लाइब्रेरी लोड नहीं हो सकी (इंटरनेट जांचें)।', 'error');
-                    });
-                }
+                        });
+                    } else {
+                        pdf.text("- Rest Day -", 20, y);
+                        y+=6;
+                    }
+                    y += 4;
+                });
+                pdf.save(`study_routine_${getLocalDateString()}.pdf`);
             }
         }
 
@@ -22001,11 +22675,11 @@ window.restorePreResetBackup = restorePreResetBackup;
             try {
                 const fromSettings = Array.isArray(data?.settings?.recentOtherTaskTags) ? data.settings.recentOtherTaskTags : [];
                 fromSettings.forEach(pushUnique);
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
             try {
                 const saved = JSON.parse(localStorage.getItem(RECENT_OTHER_TAGS_STORAGE_KEY_V231) || '[]');
                 if (Array.isArray(saved)) saved.forEach(pushUnique);
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
             // Backfill from most recently updated existing Other Tasks if < 3 tags recorded yet
             try {
                 if (out.length < 3 && Array.isArray(data?.otherTasks)) {
@@ -22014,7 +22688,7 @@ window.restorePreResetBackup = restorePreResetBackup;
                         .sort((a, b) => Number(b.updatedAt || 0) - Number(a.updatedAt || 0));
                     sortedTasks.forEach(t => pushUnique(t.tag));
                 }
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
             return out.slice(0, 3);
         }
         window.getRecentOtherTaskTagsV231 = getRecentOtherTaskTagsV231;
@@ -22026,12 +22700,12 @@ window.restorePreResetBackup = restorePreResetBackup;
             const next = [clean, ...prev].slice(0, 3);
             try {
                 localStorage.setItem(RECENT_OTHER_TAGS_STORAGE_KEY_V231, JSON.stringify(next));
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
             try {
                 if (data && data.settings) {
                     data.settings.recentOtherTaskTags = next;
                 }
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
         }
         window.recordRecentOtherTaskTagV231 = recordRecentOtherTaskTagV231;
 
@@ -22264,7 +22938,7 @@ window.restorePreResetBackup = restorePreResetBackup;
             const isHighPriority = document.getElementById('other-task-priority').checked;
             
             if (!description || !dateString) {
-                window.__stNotifyAlert('कृपया टास्क का नाम और तारीख दर्ज करें।');
+                alert('कृपया टास्क का नाम और तारीख दर्ज करें।');
                 return;
             }
 
@@ -22285,7 +22959,7 @@ window.restorePreResetBackup = restorePreResetBackup;
                 }
                 const pickedCount = selectedRepeatMode === 'cycle14' ? selectedCycleDays.length : selectedRepeatDays.length;
                 if (pickedCount === 0) {
-                    window.__stNotifyAlert('कृपया दोहराने के लिए कम से कम एक दिन चुनें।');
+                    alert('कृपया दोहराने के लिए कम से कम एक दिन चुनें।');
                     return;
                 }
                 if (selectedRepeatMode === 'cycle14') {
@@ -22337,7 +23011,7 @@ window.restorePreResetBackup = restorePreResetBackup;
                     return false;
                 });
                 if (existingDupTask) {
-                    window.__stNotifyAlert(`⚠️ यह टास्क ("${existingDupTask.description}") पहले से मौजूद है!`);
+                    alert(`⚠️ यह टास्क ("${existingDupTask.description}") पहले से मौजूद है!`);
                     return;
                 }
 
@@ -22720,14 +23394,14 @@ window.restorePreResetBackup = restorePreResetBackup;
                 try {
                     localStorage.setItem('studyTracker_cachedStartDate', todayIso);
                     localStorage.setItem('studyTracker_startDateExplicitResetAt', String(resetTs));
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                } catch (_) {}
                 logActivity('calendar-x', 'Study start date was reset to today.');
                 saveData();
                 if (typeof window.forceCloudSync === 'function') {
                     window.forceCloudSync(true);
                 }
                 renderHomePage();
-                window.__stNotifyAlert('Study start date has been reset to Day 1!');
+                alert('Study start date has been reset to Day 1!');
             });
         }
 
@@ -22946,7 +23620,7 @@ window.restorePreResetBackup = restorePreResetBackup;
             const cleanUrl = String(url).trim();
             const copyToastMsg = "🔗 लिंक कॉपी हो गया";
             const doToast = (skipIfNative) => {
-                try { if (navigator.vibrate) navigator.vibrate(20); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                try { if (navigator.vibrate) navigator.vibrate(20); } catch (_) {}
                 if (skipIfNative) return;
                 if (typeof window.showNoteCopyToast === 'function') {
                     window.showNoteCopyToast(copyToastMsg);
@@ -22966,7 +23640,7 @@ window.restorePreResetBackup = restorePreResetBackup;
                     document.body.appendChild(ta);
                     try { ta.focus({ preventScroll: true }); } catch (_) { try { ta.focus(); } catch (_e) {} }
                     ta.select();
-                    try { ta.setSelectionRange(0, text.length); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                    try { ta.setSelectionRange(0, text.length); } catch (_) {}
                     const ok = document.execCommand('copy');
                     document.body.removeChild(ta);
                     return Boolean(ok);
@@ -22981,7 +23655,7 @@ window.restorePreResetBackup = restorePreResetBackup;
                     doToast(true);
                     return;
                 }
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
 
             if (fallbackCopy(cleanUrl)) {
                 doToast(false);
@@ -23016,7 +23690,7 @@ window.restorePreResetBackup = restorePreResetBackup;
                 const desiredFilter = (targetExam && ['Applied', 'Admit Card Out'].includes(String(targetExam.status || ''))) ? 'applied' : 'all';
                 if (typeof currentExamFilter !== 'undefined') {
                     currentExamFilter = desiredFilter;
-                    try { localStorage.setItem('study_tracker_exam_filter', desiredFilter); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                    try { localStorage.setItem('study_tracker_exam_filter', desiredFilter); } catch (_) {}
                 }
                 if (typeof renderExamsPage === 'function') {
                     renderExamsPage();
@@ -23040,9 +23714,9 @@ window.restorePreResetBackup = restorePreResetBackup;
                                 cardEl.classList.remove('ring-2', 'ring-indigo-500', 'ring-offset-2', 'dark:ring-offset-slate-900');
                             }, 2800);
                         }
-                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                    } catch (_) {}
                 }, 140);
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
         };
 
         window.markAllExamStageUpdatesSeenV238 = async function (idsToMark = []) {
@@ -23065,7 +23739,7 @@ window.restorePreResetBackup = restorePreResetBackup;
                         } else {
                             localStorage.setItem('pravejStudyTracker', savedStr);
                         }
-                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                    } catch (_) {}
                     const uid = (typeof mcpUserId !== 'undefined' && mcpUserId) || localStorage.getItem('study_tracker_mcp_user_id') || '';
                     if (uid && !String(uid).startsWith('guest_local_') && navigator.onLine !== false) {
                         fetch(`/api/user-data/${encodeURIComponent(uid)}/stage-updates/seen`, {
@@ -23080,7 +23754,7 @@ window.restorePreResetBackup = restorePreResetBackup;
                 window.renderExamStageSidebarDockV238();
                 const drawer = document.getElementById('exam-stage-drawer');
                 if (drawer) window.openExamStageUpdatesDrawerV238();
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
         };
 
         window.EXAM_STAGE_LOG_TTL_MS_V245 = 20 * 24 * 60 * 60 * 1000;
@@ -23108,7 +23782,7 @@ window.restorePreResetBackup = restorePreResetBackup;
                         } else {
                             localStorage.setItem('pravejStudyTracker', savedStr);
                         }
-                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+                    } catch (_) {}
                 }
                 return fresh;
             } catch (_) {
@@ -23201,7 +23875,7 @@ window.restorePreResetBackup = restorePreResetBackup;
                 drawer.querySelectorAll('button[data-jump-exam-id]').forEach(btn => {
                     btn.onclick = () => window.jumpToAppliedExamCardV238(btn.getAttribute('data-jump-exam-id'), btn.getAttribute('data-jump-exam-name'));
                 });
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
         };
 
         window.renderExamStageSidebarDockV238 = function () {
@@ -23231,7 +23905,7 @@ window.restorePreResetBackup = restorePreResetBackup;
                         ? `<span class="text-[10px] font-black leading-none tabular-nums bg-amber-400 text-slate-950 rounded px-1 py-0.5">${unseenCount > 9 ? '9+' : unseenCount}</span>`
                         : `<span class="text-[9px] font-bold leading-none tabular-nums opacity-85">${updates.length}</span>`}
                 `;
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
         };
 
         window.initExamStageUpdateBannerV238 = function (forceShowBanner = false) {
@@ -23317,8 +23991,95 @@ window.restorePreResetBackup = restorePreResetBackup;
 
                 // Exact 10-second auto-dock into Right-Edge Sidebar Dock
                 window.__examStageBannerTimerV238 = setTimeout(dockBannerSmoothly, 10000);
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); }
+            } catch (_) {}
         };
+
+        // v2.19.1: Smooth rAF-throttled Career Scroll-Collapse Header (PC + Mobile)
+        // Hides #app-top-header and #career-page-heading-row on scroll down while keeping Govt/Private + Search/Sort/Fullscreen sticky!
+        (function initCareerScrollCollapseV2191() {
+            if (window.__careerScrollCollapseWiredV2191) return;
+            window.__careerScrollCollapseWiredV2191 = true;
+            let lastListY = 0;
+            let lastMainY = 0;
+            let rafPending = false;
+            const applyCollapse = (shouldCollapse) => {
+                if (window.__isExamsListFullScreen) {
+                    document.body?.classList?.remove('career-header-collapsed');
+                    return;
+                }
+                const careerActive = document.getElementById('page-exams')?.classList?.contains('active');
+                if (!careerActive) {
+                    document.body?.classList?.remove('career-header-collapsed');
+                    return;
+                }
+                document.body?.classList?.toggle('career-header-collapsed', Boolean(shouldCollapse));
+            };
+            const handleScroll = (curY, prevY) => {
+                const careerActive = document.getElementById('page-exams')?.classList?.contains('active');
+                if (!careerActive || window.__isExamsListFullScreen) {
+                    applyCollapse(false);
+                    return;
+                }
+                if (curY <= 24) {
+                    applyCollapse(false);
+                } else if (curY > prevY + 10 && curY > 64) {
+                    applyCollapse(true);
+                } else if (curY < prevY - 14) {
+                    applyCollapse(false);
+                }
+            };
+            const bindListeners = () => {
+                const listEl = document.getElementById('exams-list-container');
+                const mainEl = document.querySelector('main');
+                if (listEl && !listEl.dataset.scrollCollapseBoundV2191) {
+                    listEl.dataset.scrollCollapseBoundV2191 = '1';
+                    listEl.addEventListener('scroll', () => {
+                        if (rafPending) return;
+                        rafPending = true;
+                        requestAnimationFrame(() => {
+                            rafPending = false;
+                            const y = listEl.scrollTop || 0;
+                            handleScroll(y, lastListY);
+                            lastListY = y;
+                        });
+                    }, { passive: true });
+                }
+                if (mainEl && !mainEl.dataset.scrollCollapseBoundV2191) {
+                    mainEl.dataset.scrollCollapseBoundV2191 = '1';
+                    mainEl.addEventListener('scroll', () => {
+                        if (rafPending) return;
+                        rafPending = true;
+                        requestAnimationFrame(() => {
+                            rafPending = false;
+                            const y = mainEl.scrollTop || 0;
+                            handleScroll(y, lastMainY);
+                            lastMainY = y;
+                        });
+                    }, { passive: true });
+                }
+            };
+            bindListeners();
+            document.addEventListener('click', (e) => {
+                const navBtn = e.target?.closest?.('[data-page]');
+                if (navBtn && navBtn.getAttribute('data-page') !== 'exams') {
+                    applyCollapse(false);
+                    lastListY = 0;
+                    lastMainY = 0;
+                } else if (navBtn && navBtn.getAttribute('data-page') === 'exams') {
+                    setTimeout(bindListeners, 100);
+                }
+            }, { passive: true });
+            window.addEventListener('scroll', () => {
+                if (rafPending) return;
+                rafPending = true;
+                requestAnimationFrame(() => {
+                    rafPending = false;
+                    const y = window.scrollY || 0;
+                    handleScroll(y, lastMainY);
+                    lastMainY = y;
+                });
+            }, { passive: true });
+        })();
 
         init();
         // Call tour after init

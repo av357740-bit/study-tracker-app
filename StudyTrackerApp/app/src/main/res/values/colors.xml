@@ -4,8 +4,10 @@
     <color name="nav_bar_color">#FFFFFF</color>
     <color name="splash_bg">#FFFFFF</color>
     <color name="brand">#0EA5E9</color>
-    <color name="alarm_bg">#05041A</color>
+    <color name="alarm_bg">#070712</color>
     <color name="alarm_text">#FFFFFF</color>
     <color name="alarm_text_dim">#9FB0CC</color>
-    <color name="alarm_accent">#0EA5E9</color>
+    <color name="alarm_accent">#38BDF8</color>
+    <color name="alarm_snooze_accent">#A5B4FC</color>
+    <color name="alarm_dismiss_accent">#FCA5A5</color>
 </resources>

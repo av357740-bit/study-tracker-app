@@ -26,7 +26,7 @@ var escapeHtml = window.escapeHtml;
                         const el = document.getElementById(id);
                         if (el && 'value' in el) el.value = '';
                     });
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
+                } catch (_) {}
             };
             if (typeof document !== 'undefined') {
                 if (document.readyState === 'loading') {
@@ -36,7 +36,7 @@ var escapeHtml = window.escapeHtml;
                 }
             }
         }
-    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
+    } catch (_) {}
 })();
 
 window.maskEmailAddressV300 = function(rawEmail) {
@@ -87,7 +87,7 @@ window.isUserLoggedInAndVerifiedV300 = function() {
             var parsed = JSON.parse(savedStr);
             if (parsed && (parsed.uid || parsed.userId) && parsed.emailVerified === true) return true;
         }
-    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
+    } catch (_) {}
     return false;
 };
 
@@ -118,7 +118,7 @@ window.data = window.data || {
     postponedChapters: [],
     tombstones: {},
     gamification: { xp: 0, level: 1, streak: 0, badges: [], completedHistory: [] },
-    settings: { studentName: 'Student', dailyTargetHours: 8, planMode: (typeof localStorage !== 'undefined' && ['foundation_cycle', 'railway_cycle', 'custom_cycle'].includes(String(localStorage.getItem('studyTracker_cachedPlanMode') || '').trim())) ? String(localStorage.getItem('studyTracker_cachedPlanMode')).trim() : 'foundation_cycle', language: (typeof localStorage !== 'undefined' && (localStorage.getItem('studyTrackerLangExplicitV236') || localStorage.getItem('studyTrackerLang')) === 'en') ? 'en' : 'hi', theme: 'system', appVersion: (window.ST_APP_VERSION || '2.19.0') },
+    settings: { studentName: 'Student', dailyTargetHours: 8, planMode: (typeof localStorage !== 'undefined' && ['foundation_cycle', 'railway_cycle', 'custom_cycle'].includes(String(localStorage.getItem('studyTracker_cachedPlanMode') || '').trim())) ? String(localStorage.getItem('studyTracker_cachedPlanMode')).trim() : 'foundation_cycle', language: (typeof localStorage !== 'undefined' && (localStorage.getItem('studyTrackerLangExplicitV236') || localStorage.getItem('studyTrackerLang')) === 'en') ? 'en' : 'hi', theme: 'system', appVersion: (window.ST_APP_VERSION || '2.19.1') },
     updatedAt: 0,
     version: 1
 };
@@ -153,7 +153,7 @@ window.stStartupPopupPacerV241 = (function () {
     function getTodayIso() {
         try {
             if (typeof window.getLocalDateString === 'function') return window.getLocalDateString();
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
+        } catch (_) {}
         return new Date(Date.now() + 5.5 * 3600000).toISOString().slice(0, 10);
     }
     function daysBetween(isoA, isoB) {
@@ -175,13 +175,13 @@ window.stStartupPopupPacerV241 = (function () {
                     return parsed;
                 }
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
+        } catch (_) {}
         var init = { firstOpenDate: today, shownTodayDate: '', shownTodayCount: 0, byId: {} };
-        try { if (typeof localStorage !== 'undefined') localStorage.setItem(STORAGE_KEY, JSON.stringify(init)); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
+        try { if (typeof localStorage !== 'undefined') localStorage.setItem(STORAGE_KEY, JSON.stringify(init)); } catch (_) {}
         return init;
     }
     function writeState(st) {
-        try { if (typeof localStorage !== 'undefined') localStorage.setItem(STORAGE_KEY, JSON.stringify(st)); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
+        try { if (typeof localStorage !== 'undefined') localStorage.setItem(STORAGE_KEY, JSON.stringify(st)); } catch (_) {}
     }
     return {
         canShow: function (popupId, opts) {
@@ -233,7 +233,7 @@ window.stStartupPopupPacerV241 = (function () {
                 var prevMonthCount = prev.monthKey === monthKey ? Number(prev.monthCount || 0) : 0;
                 st.byId[popupId] = { lastDate: today, lastTs: Date.now(), monthKey: monthKey, monthCount: prevMonthCount + 1 };
                 writeState(st);
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
+            } catch (_) {}
         },
         getState: readState
     };
@@ -252,268 +252,6 @@ window.devModeHub = window.devModeHub || {
 if (!window.lucide) {
     window.lucide = { createIcons: function() {} };
 }
-
-// Wave 5: Safe one-time migration + cleanup of duplicate/obsolete localStorage keys (zero data loss!)
-(function pruneObsoleteLocalStorageKeys() {
-    try {
-        if (typeof localStorage === 'undefined') return;
-        const migrateIfMissing = function (oldKey, newKey) {
-            try {
-                const oldVal = localStorage.getItem(oldKey);
-                if (oldVal !== null && oldVal !== '') {
-                    const curVal = localStorage.getItem(newKey);
-                    if (curVal === null || curVal === '') {
-                        localStorage.setItem(newKey, oldVal);
-                    }
-                    localStorage.removeItem(oldKey);
-                }
-            } catch (_) { /* ignore quota error on migration */ }
-        };
-        migrateIfMissing('studyTrackerData', 'pravejStudyTracker');
-        migrateIfMissing('study_tracker_data', 'pravejStudyTracker');
-        migrateIfMissing('study_tracker_lang', 'studyTrackerLang');
-        migrateIfMissing('study_tracker_user_auth', 'study_tracker_auth_user');
-        const staleKeys = [
-            'study_tracker_dev_custom_pin',
-            'st_subject_toggles_healed_v2122',
-            'st_subject_toggles_healed_v215'
-        ];
-        for (let i = 0; i < staleKeys.length; i++) {
-            localStorage.removeItem(staleKeys[i]);
-        }
-    } catch (_) { /* storage unavailable */ }
-})();
-
-// Wave 5: Lightweight async IndexedDB store for large offline backups/snapshots (zero 5MB localStorage stall!)
-window.stBackupIDB = (function () {
-    const DB_NAME = 'study_tracker_idb_v1';
-    const STORE = 'kv';
-    let dbPromise = null;
-    const open = function () {
-        if (dbPromise) return dbPromise;
-        dbPromise = new Promise(function (resolve) {
-            try {
-                if (typeof indexedDB === 'undefined') return resolve(null);
-                const req = indexedDB.open(DB_NAME, 1);
-                req.onupgradeneeded = function () {
-                    const db = req.result;
-                    if (!db.objectStoreNames.contains(STORE)) db.createObjectStore(STORE);
-                };
-                req.onsuccess = function () { resolve(req.result); };
-                req.onerror = function () { resolve(null); };
-            } catch (_) { resolve(null); }
-        });
-        return dbPromise;
-    };
-    return {
-        put: function (key, val) {
-            return open().then(function (db) {
-                if (!db) return false;
-                return new Promise(function (resolve) {
-                    try {
-                        const tx = db.transaction(STORE, 'readwrite');
-                        tx.objectStore(STORE).put(val, String(key));
-                        tx.oncomplete = function () { resolve(true); };
-                        tx.onerror = function () { resolve(false); };
-                    } catch (_) { resolve(false); }
-                });
-            });
-        },
-        get: function (key) {
-            return open().then(function (db) {
-                if (!db) return null;
-                return new Promise(function (resolve) {
-                    try {
-                        const tx = db.transaction(STORE, 'readonly');
-                        const req = tx.objectStore(STORE).get(String(key));
-                        req.onsuccess = function () { resolve(req.result === undefined ? null : req.result); };
-                        req.onerror = function () { resolve(null); };
-                    } catch (_) { resolve(null); }
-                });
-            });
-        },
-        del: function (key) {
-            return open().then(function (db) {
-                if (!db) return false;
-                return new Promise(function (resolve) {
-                    try {
-                        const tx = db.transaction(STORE, 'readwrite');
-                        tx.objectStore(STORE).delete(String(key));
-                        tx.oncomplete = function () { resolve(true); };
-                        tx.onerror = function () { resolve(false); };
-                    } catch (_) { resolve(false); }
-                });
-            });
-        }
-    };
-})();
-
-window.__stStorageReport = function () {
-    const items = [];
-    let totalBytes = 0;
-    try {
-        for (let i = 0; i < localStorage.length; i++) {
-            const k = localStorage.key(i);
-            const v = k ? (localStorage.getItem(k) || '') : '';
-            const bytes = (k ? k.length : 0) + v.length;
-            totalBytes += bytes;
-            items.push({ key: k, kb: Number((bytes / 1024).toFixed(2)) });
-        }
-    } catch (_) { /* storage unavailable */ }
-    items.sort(function (a, b) { return b.kb - a.kb; });
-    return { keyCount: items.length, totalKB: Number((totalBytes / 1024).toFixed(2)), topKeys: items.slice(0, 12) };
-};
-
-// Non-blocking toast replacement for legacy browser alert() dialogs (smooth on Android WebView & PC!)
-window.__stNotifyAlert = function (message) {
-    try {
-        const text = String(message ?? '').trim();
-        if (!text) return;
-        const lower = text.toLowerCase();
-        const type = /(error|fail|invalid|cannot|blocked|unable|त्रुटि|गलत|अमान्य|बंद|खराब|❌|⚠️)/i.test(text + ' ' + lower)
-            ? 'error'
-            : (/(success|saved|restored|deleted|copied|sent|updated|सफलता|सेव|बदल|✅)/i.test(text + ' ' + lower) ? 'success' : 'info');
-        if (typeof window.showToast === 'function') {
-            window.showToast(text, type);
-            return;
-        }
-        if (typeof document !== 'undefined' && document.body) {
-            const box = document.createElement('div');
-            box.setAttribute('role', 'status');
-            box.textContent = text;
-            box.style.cssText = 'position:fixed;bottom:84px;left:50%;transform:translateX(-50%);z-index:2147483000;max-width:90vw;padding:10px 16px;border-radius:12px;font-size:13px;font-weight:600;color:#fff;box-shadow:0 8px 24px rgba(0,0,0,.35);background:' + (type === 'error' ? '#dc2626' : (type === 'success' ? '#059669' : '#334155')) + ';';
-            document.body.appendChild(box);
-            setTimeout(function () { try { box.remove(); } catch (_) { /* already detached */ } }, 3800);
-            return;
-        }
-    } catch (_) { /* fallback below */ }
-    try { console.info('[AI Study Tracker]', message); } catch (_) { /* ignore */ }
-};
-
-// Wave 6: Non-blocking, Android-WebView-friendly in-app Confirm & Prompt modals (with real password masking!)
-window.__stConfirmModal = function (message, opts) {
-    opts = opts || {};
-    return new Promise(function (resolve) {
-        try {
-            if (typeof document === 'undefined' || !document.body) return resolve(false);
-            const isDark = document.documentElement.classList.contains('dark');
-            const overlay = document.createElement('div');
-            overlay.setAttribute('role', 'dialog');
-            overlay.setAttribute('aria-modal', 'true');
-            overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483100;background:rgba(2,6,23,.68);display:flex;align-items:center;justify-content:center;padding:16px;';
-            const card = document.createElement('div');
-            card.style.cssText = 'width:100%;max-width:400px;border-radius:18px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.45);font-family:system-ui,-apple-system,sans-serif;' + (isDark ? 'background:#0f172a;color:#f1f5f9;border:1px solid #334155;' : 'background:#ffffff;color:#0f172a;border:1px solid #cbd5e1;');
-            const title = document.createElement('div');
-            title.textContent = opts.title || 'पुष्टि करें (Confirm)';
-            title.style.cssText = 'font-size:15px;font-weight:800;margin-bottom:8px;';
-            const body = document.createElement('div');
-            body.textContent = String(message || '');
-            body.style.cssText = 'font-size:13px;line-height:1.5;white-space:pre-line;margin-bottom:18px;opacity:.92;';
-            const row = document.createElement('div');
-            row.style.cssText = 'display:flex;justify-content:flex-end;gap:10px;';
-            const cancelBtn = document.createElement('button');
-            cancelBtn.type = 'button';
-            cancelBtn.textContent = opts.cancelText || 'रद्द करें';
-            cancelBtn.style.cssText = 'padding:9px 16px;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;' + (isDark ? 'background:#1e293b;color:#e2e8f0;border:1px solid #475569;' : 'background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;');
-            const okBtn = document.createElement('button');
-            okBtn.type = 'button';
-            okBtn.textContent = opts.confirmText || 'हाँ, जारी रखें';
-            okBtn.style.cssText = 'padding:9px 16px;border-radius:10px;font-size:13px;font-weight:800;cursor:pointer;border:none;color:#ffffff;background:' + (opts.danger ? '#dc2626' : '#0284c7') + ';';
-            let done = false;
-            const finish = function (val) {
-                if (done) return;
-                done = true;
-                document.removeEventListener('keydown', onKey);
-                try { overlay.remove(); } catch (_) { /* detached */ }
-                resolve(val);
-            };
-            const onKey = function (e) {
-                if (e.key === 'Escape') finish(false);
-            };
-            document.addEventListener('keydown', onKey);
-            overlay.addEventListener('click', function (e) { if (e.target === overlay) finish(false); });
-            cancelBtn.addEventListener('click', function () { finish(false); });
-            okBtn.addEventListener('click', function () { finish(true); });
-            row.appendChild(cancelBtn);
-            row.appendChild(okBtn);
-            card.appendChild(title);
-            card.appendChild(body);
-            card.appendChild(row);
-            overlay.appendChild(card);
-            document.body.appendChild(overlay);
-            okBtn.focus();
-        } catch (_) {
-            resolve(false);
-        }
-    });
-};
-
-window.__stPromptModal = function (message, opts) {
-    opts = opts || {};
-    return new Promise(function (resolve) {
-        try {
-            if (typeof document === 'undefined' || !document.body) return resolve(null);
-            const isDark = document.documentElement.classList.contains('dark');
-            const overlay = document.createElement('div');
-            overlay.setAttribute('role', 'dialog');
-            overlay.setAttribute('aria-modal', 'true');
-            overlay.style.cssText = 'position:fixed;inset:0;z-index:2147483100;background:rgba(2,6,23,.68);display:flex;align-items:center;justify-content:center;padding:16px;';
-            const card = document.createElement('div');
-            card.style.cssText = 'width:100%;max-width:420px;border-radius:18px;padding:20px;box-shadow:0 20px 50px rgba(0,0,0,.45);font-family:system-ui,-apple-system,sans-serif;' + (isDark ? 'background:#0f172a;color:#f1f5f9;border:1px solid #334155;' : 'background:#ffffff;color:#0f172a;border:1px solid #cbd5e1;');
-            const title = document.createElement('div');
-            title.textContent = opts.title || 'AI Study Tracker';
-            title.style.cssText = 'font-size:15px;font-weight:800;margin-bottom:8px;';
-            const body = document.createElement('div');
-            body.textContent = String(message || '');
-            body.style.cssText = 'font-size:13px;line-height:1.5;white-space:pre-line;margin-bottom:12px;opacity:.92;';
-            const input = document.createElement('input');
-            input.type = opts.type || 'text';
-            input.value = opts.defaultValue != null ? String(opts.defaultValue) : '';
-            input.placeholder = opts.placeholder || '';
-            input.autocomplete = opts.type === 'password' ? 'current-password' : (opts.type === 'email' ? 'email' : 'off');
-            input.style.cssText = 'width:100%;box-sizing:border-box;padding:10px 12px;border-radius:10px;font-size:14px;margin-bottom:16px;outline:none;' + (isDark ? 'background:#1e293b;color:#f8fafc;border:1px solid #475569;' : 'background:#f8fafc;color:#0f172a;border:1px solid #94a3b8;');
-            const row = document.createElement('div');
-            row.style.cssText = 'display:flex;justify-content:flex-end;gap:10px;';
-            const cancelBtn = document.createElement('button');
-            cancelBtn.type = 'button';
-            cancelBtn.textContent = opts.cancelText || 'रद्द करें';
-            cancelBtn.style.cssText = 'padding:9px 16px;border-radius:10px;font-size:13px;font-weight:700;cursor:pointer;' + (isDark ? 'background:#1e293b;color:#e2e8f0;border:1px solid #475569;' : 'background:#f1f5f9;color:#334155;border:1px solid #cbd5e1;');
-            const okBtn = document.createElement('button');
-            okBtn.type = 'button';
-            okBtn.textContent = opts.confirmText || 'ठीक है';
-            okBtn.style.cssText = 'padding:9px 16px;border-radius:10px;font-size:13px;font-weight:800;cursor:pointer;border:none;color:#ffffff;background:#0284c7;';
-            let done = false;
-            const finish = function (val) {
-                if (done) return;
-                done = true;
-                document.removeEventListener('keydown', onKey);
-                try { overlay.remove(); } catch (_) { /* detached */ }
-                resolve(val);
-            };
-            const onKey = function (e) {
-                if (e.key === 'Escape') finish(null);
-            };
-            input.addEventListener('keydown', function (e) {
-                if (e.key === 'Enter') { e.preventDefault(); finish(input.value); }
-            });
-            document.addEventListener('keydown', onKey);
-            overlay.addEventListener('click', function (e) { if (e.target === overlay) finish(null); });
-            cancelBtn.addEventListener('click', function () { finish(null); });
-            okBtn.addEventListener('click', function () { finish(input.value); });
-            row.appendChild(cancelBtn);
-            row.appendChild(okBtn);
-            card.appendChild(title);
-            card.appendChild(body);
-            card.appendChild(input);
-            card.appendChild(row);
-            overlay.appendChild(card);
-            document.body.appendChild(overlay);
-            input.focus();
-        } catch (_) {
-            resolve(null);
-        }
-    });
-};
 // --- B7: single source of truth for the sync key (no hard-coded user id) ---
 // --- B2: cryptographically-strong sync key (>= 24 chars) + key masking for logs ---
 window.__generateSyncKey = window.__generateSyncKey || function () {
@@ -549,19 +287,7 @@ window.__reportError = window.__reportError || function (scope, err) {
         console.warn('[' + scope + ']', err);
         window.__errors.push({ t: Date.now(), scope: scope, message: msg });
         if (window.__errors.length > 100) window.__errors.shift();
-    } catch (_err) { /* nested logger guard */ }
-};
-// Wave 7: Lightweight, zero-spam tracker for formerly-empty catch blocks (inspect via window.__stSoftErrors or enable window.__ST_DEBUG_ERRORS__ = true)
-window.__stSilencedErrCount = window.__stSilencedErrCount || 0;
-window.__stSoftErrors = window.__stSoftErrors || [];
-window.__stLogSoftErr = window.__stLogSoftErr || function (scope, err) {
-    window.__stSilencedErrCount = (window.__stSilencedErrCount || 0) + 1;
-    const msg = (err && err.message) ? String(err.message).slice(0, 120) : String(err || '').slice(0, 120);
-    if (window.__stSoftErrors.length >= 25) window.__stSoftErrors.shift();
-    window.__stSoftErrors.push({ t: Date.now(), s: scope, m: msg });
-    if (window.__ST_DEBUG_ERRORS__) {
-        try { console.debug('[AI Study Tracker][' + scope + ']', msg); } catch (_dbg) { /* console blocked */ }
-    }
+    } catch (e) { /* ignore */ }
 };
 // --- C2: one place for chapter status values (server writes 'Postpone') ---
 window.STATUS = window.STATUS || { PENDING: 'Pending', COMPLETED: 'Completed', POSTPONED: 'Postpone' };
@@ -912,7 +638,7 @@ window.prewarmOfflinePwaCacheV273 = async function () {
     try {
         if (typeof caches === 'undefined' || !caches.open) return false;
         if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
-        const cache = await caches.open('study-tracker-shell-v2.19.0-b2246');
+        const cache = await caches.open('study-tracker-shell-v2.19.1-b2238');
         const coreUrls = [
             '/',
             '/index.html',
@@ -920,12 +646,12 @@ window.prewarmOfflinePwaCacheV273 = async function () {
             '/icon-192.png',
             '/icon-512.png',
             '/apple-touch-icon.png',
-            '/app-1.js?v=2.19.0&b=2246',
-            '/app-2.js?v=2.19.0&b=2246',
-            '/app-3.js?v=2.19.0&b=2246',
-            '/app-4.js?v=2.19.0&b=2246',
-            '/clock-notify-engine.js?v=2.19.0&b=2246',
-            '/firebase-boot.js?v=2.19.0&b=2246'
+            '/app-1.js?v=2.19.1&b=2238',
+            '/app-2.js?v=2.19.1&b=2238',
+            '/app-3.js?v=2.19.1&b=2238',
+            '/app-4.js?v=2.19.1&b=2238',
+            '/clock-notify-engine.js?v=2.19.1&b=2238',
+            '/firebase-boot.js?v=2.19.1&b=2238'
         ];
         await Promise.allSettled(coreUrls.map(function (u) {
             return fetch(u, { cache: 'no-cache' }).then(function (resp) {
@@ -935,9 +661,11 @@ window.prewarmOfflinePwaCacheV273 = async function () {
             }).catch(function () { /* ignore offline fetch */ });
         }));
         const cdnUrls = [
+            'https://cdn.tailwindcss.com',
             'https://cdn.jsdelivr.net/npm/chart.js@4.5.1/dist/chart.umd.min.js',
             'https://cdn.jsdelivr.net/npm/lucide@1.50.0/dist/umd/lucide.min.js',
             'https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js',
+            'https://cdnjs.cloudflare.com/ajax/libs/html2canvas/1.4.1/html2canvas.min.js',
             'https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js',
             'https://cdn.jsdelivr.net/npm/marked@15.0.7/marked.min.js'
         ];
@@ -952,31 +680,6 @@ window.prewarmOfflinePwaCacheV273 = async function () {
     } catch (_) {
         return false;
     }
-};
-
-// Deduplicated on-demand lazy loader for heavy optional libraries (Sortable, jsPDF, html2canvas, marked)
-window.__stLazyScriptCache = window.__stLazyScriptCache || {};
-window.__stLoadScriptOnce = function (src) {
-    if (!src || typeof document === 'undefined') return Promise.resolve(false);
-    if (window.__stLazyScriptCache[src]) return window.__stLazyScriptCache[src];
-    const p = new Promise(function (resolve) {
-        const existing = document.querySelector('script[src="' + src + '"]');
-        if (existing) {
-            resolve(true);
-            return;
-        }
-        const s = document.createElement('script');
-        s.src = src;
-        s.async = true;
-        s.onload = function () { resolve(true); };
-        s.onerror = function () {
-            delete window.__stLazyScriptCache[src];
-            resolve(false);
-        };
-        (document.head || document.body || document.documentElement).appendChild(s);
-    });
-    window.__stLazyScriptCache[src] = p;
-    return p;
 };
 
 // Section 4: Offline Data Mirror, Instant Boot (<2s), Durable Queue & Auto-Sync on Reconnect
@@ -1145,7 +848,7 @@ if (typeof document !== 'undefined') {
 
 
 // ==============================================================================
-// 🛠️ AI STUDY TRACKER v2.7.4 — CLIENT SELF-HEALING DAEMON (Section 2),
+// 🛠️ STUDY TRACKER v2.7.4 — CLIENT SELF-HEALING DAEMON (Section 2),
 //    COMPLETION PERMANENCE GUARD (W1), & EXPIRED RECRUITMENT AUTO-MOVE (Section 13)
 // ==============================================================================
 window.formatDdMmYyyyClientV274 = function (isoStr) {
@@ -1264,14 +967,14 @@ window.enforceCompletionPermanenceClientV274 = function (targetData) {
                                 }
                             });
                         }
-                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
+                    } catch (_) {}
                 };
                 if (typeof requestAnimationFrame === 'function') {
                     rafHandle = requestAnimationFrame(flush);
                 } else {
                     rafHandle = setTimeout(flush, 16);
                 }
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
+            } catch (_) {}
         };
         fastCreateIcons.__stFastBatchedV231 = true;
         fastCreateIcons.__orig = origCreateIcons;
@@ -2016,16 +1719,56 @@ window.getCanonicalExamFilterStateV218 = function (srcData, referenceDateStr, se
         return false;
     };
 
-    const appliedExams = canonicalExams.filter(function (e) { return e.status === 'Applied' || e.status === 'Admit Card Out'; });
+    const isAppliedExam = function (e) { return e && (e.status === 'Applied' || e.status === 'Admit Card Out'); };
+    const isInProcessExam = function (e) { return e && ['Exam Done', 'Result Out', 'Selected', 'Next Stage'].includes(e.status); };
+    const isCompletedHistoryExam = function (e) { return e && (e.status === 'Recruitment Completed' || e.status === 'Not Qualified'); };
+
+    const tabSectorCounts = {
+        upcoming_forms: {
+            govt: allActiveUpcomingForms.filter(isGovt).length,
+            private: allActiveUpcomingForms.filter(isPriv).length
+        },
+        selected_recruitments: {
+            govt: allSelectedRecruitments.filter(isGovt).length,
+            private: allSelectedRecruitments.filter(isPriv).length
+        },
+        rejected_recruitments: {
+            govt: allRejectedRecruitments.filter(isGovt).length,
+            private: allRejectedRecruitments.filter(isPriv).length
+        },
+        all: {
+            govt: allCanonicalExams.filter(isGovt).length,
+            private: allCanonicalExams.filter(isPriv).length
+        },
+        applied: {
+            govt: allCanonicalExams.filter(function (e) { return isGovt(e) && isAppliedExam(e); }).length,
+            private: allCanonicalExams.filter(function (e) { return isPriv(e) && isAppliedExam(e); }).length
+        },
+        upcoming: {
+            govt: allCanonicalExams.filter(function (e) { return isGovt(e) && isUpcomingScheduledExam(e); }).length,
+            private: allCanonicalExams.filter(function (e) { return isPriv(e) && isUpcomingScheduledExam(e); }).length
+        },
+        in_process: {
+            govt: allCanonicalExams.filter(function (e) { return isGovt(e) && isInProcessExam(e); }).length,
+            private: allCanonicalExams.filter(function (e) { return isPriv(e) && isInProcessExam(e); }).length
+        },
+        history: {
+            govt: Math.min(15, allCanonicalExams.filter(function (e) { return isGovt(e) && isCompletedHistoryExam(e); }).length + allMissedRecruitments.filter(isGovt).length),
+            private: Math.min(15, allCanonicalExams.filter(function (e) { return isPriv(e) && isCompletedHistoryExam(e); }).length + allMissedRecruitments.filter(isPriv).length)
+        }
+    };
+
+    const appliedExams = canonicalExams.filter(isAppliedExam);
     const upcomingExams = canonicalExams.filter(isUpcomingScheduledExam);
-    const inProcessExams = canonicalExams.filter(function (e) { return ['Exam Done', 'Result Out', 'Selected', 'Next Stage'].includes(e.status); });
-    const completedHistoryExams = canonicalExams.filter(function (e) { return e.status === 'Recruitment Completed' || e.status === 'Not Qualified'; });
+    const inProcessExams = canonicalExams.filter(isInProcessExam);
+    const completedHistoryExams = canonicalExams.filter(isCompletedHistoryExam);
     const historyCount = Math.min(15, completedHistoryExams.length + missedRecruitments.length);
 
     return {
         todayStr: todayStr,
         activeSector: resolvedSector,
         sectorTotals: sectorTotals,
+        tabSectorCounts: tabSectorCounts,
         expMoveState: expMoveState,
         activeUpcomingForms: activeUpcomingForms,
         selectedRecruitments: selectedRecruitments,
@@ -2131,7 +1874,7 @@ window.pruneExamHistoryToLast15ClientV310 = function (srcData) {
             if (item && item.ref && item.ref.id) {
                 try {
                     window.recordTombstone(item.kind === 'exam' ? 'exams' : 'otherTasks', String(item.ref.id));
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
+                } catch (_) {}
             }
         });
     }
@@ -2261,7 +2004,7 @@ window.runSelfHealCheckV274 = function (cloudData, localBeforeCounts, sourceLabe
 
 
 // ==============================================================================
-// ⚡ AI STUDY TRACKER v2.8.0 — PHASE 1 PERFORMANCE INSTRUMENTATION (PRIORITY 0),
+// ⚡ STUDY TRACKER v2.8.0 — PHASE 1 PERFORMANCE INSTRUMENTATION (PRIORITY 0),
 //    SILENT DIFF-BASED BACKGROUND SYNC, 60FPS VIRTUALIZED LIST RECYCLER,
 //    TAB CACHE (STALE-WHILE-REVALIDATE), & <100MS INSTANT LINK LAUNCHER
 // ==============================================================================
@@ -2565,7 +2308,7 @@ window.runSelfHealCheckV274 = function (cloudData, localBeforeCounts, sourceLabe
             if (typeof localStorage !== 'undefined') {
                 localStorage.setItem('study_tracker_active_tab', pageId);
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
+        } catch (_) {}
     };
 
     window.restoreStateAfterExternalBrowserBackV303 = function () {
@@ -2628,7 +2371,7 @@ window.runSelfHealCheckV274 = function (cloudData, localBeforeCounts, sourceLabe
         // Suppress accidental link open right after a long-press copy gesture
         if (window.__stLongPressSuppressClickUntilV230 && Date.now() < window.__stLongPressSuppressClickUntilV230) {
             if (evt) {
-                try { evt.preventDefault(); evt.stopPropagation(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
+                try { evt.preventDefault(); evt.stopPropagation(); } catch (_) {}
             }
             return false;
         }
@@ -2642,10 +2385,10 @@ window.runSelfHealCheckV274 = function (cloudData, localBeforeCounts, sourceLabe
 
         if (evt) {
             if (typeof evt.preventDefault === 'function') {
-                try { evt.preventDefault(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
+                try { evt.preventDefault(); } catch (_) {}
             }
             if (typeof evt.stopPropagation === 'function') {
-                try { evt.stopPropagation(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
+                try { evt.stopPropagation(); } catch (_) {}
             }
         }
 
@@ -2698,7 +2441,7 @@ window.runSelfHealCheckV274 = function (cloudData, localBeforeCounts, sourceLabe
                     const fallbackTimer = setTimeout(() => {
                         if (!navigated) {
                             navigated = true;
-                            try { window.location.href = targetUrl; } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
+                            try { window.location.href = targetUrl; } catch (_) {}
                         }
                     }, 750);
                     fetch('/api/portal/sign', {
@@ -2718,7 +2461,7 @@ window.runSelfHealCheckV274 = function (cloudData, localBeforeCounts, sourceLabe
                         if (navigated) return;
                         clearTimeout(fallbackTimer);
                         navigated = true;
-                        try { window.location.href = targetUrl; } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
+                        try { window.location.href = targetUrl; } catch (_) {}
                     });
                 } else {
                     window.location.href = targetUrl;
@@ -2808,7 +2551,7 @@ window.runSelfHealCheckV274 = function (cloudData, localBeforeCounts, sourceLabe
                     window.openExternalLinkInstantV280(null, s, { screen: window.activePageId || 'url' });
                     return null;
                 }
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
+            } catch (_) {}
             return __nativeWindowOpenV230(url, target, features);
         };
     }
@@ -3262,7 +3005,7 @@ window.renderDevPerfReportPanelV280 = async function() {
                 const res = await fetch("/api/perf-telemetry");
                 if (res && res.ok) serverPerf = await res.json();
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
+        } catch (_) {}
         const pw = (serverPerf && serverPerf.pendingWrites) || { count: 0, oldestPendingAgeSeconds: 0, lastFlushAt: new Date().toISOString() };
         const rowsHtml = ((rep && rep.rows) || []).map(function(r) {
             return "<tr class=\"border-t border-slate-800\">" +
@@ -3286,7 +3029,7 @@ window.renderDevPerfReportPanelV280 = async function() {
 
 
 // ==============================================================================
-// 🏛️ AI STUDY TRACKER v2.9.0 — PHASE 2: DATA ARCHITECTURE, SINGLE-STORE RECRUITMENT
+// 🏛️ STUDY TRACKER v2.9.0 — PHASE 2: DATA ARCHITECTURE, SINGLE-STORE RECRUITMENT
 //    VIEWS (SECTION 2), SUB-COLLECTION HYDRATION (SECTION 3), INCREMENTAL DELTA
 //    SYNC (<50KB) & LOCAL-FIRST CACHE (SECTION 4)
 // ==============================================================================
@@ -3787,11 +3530,11 @@ window.stMcpToolCountLabel = function() {
                     // Never trigger a loop if URL already loaded with this version token
                     try {
                         if (window.location.search && window.location.search.indexOf('v=' + encodeURIComponent(reloadToken)) !== -1) return;
-                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
+                    } catch (_) {}
                     try {
                         if (sessionStorage.getItem('study_tracker_stale_reload_v2100') === reloadToken) return;
                         sessionStorage.setItem('study_tracker_stale_reload_v2100', reloadToken);
-                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
+                    } catch (_) {}
                     var performSafeUpgradeReload = function() {
                         try {
                             if (typeof caches !== 'undefined' && caches.keys) {
@@ -3803,7 +3546,7 @@ window.stMcpToolCountLabel = function() {
                                 });
                                 return;
                             }
-                        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
+                        } catch (_) {}
                         var url = window.location.pathname + '?v=' + encodeURIComponent(reloadToken) + (window.location.hash || '');
                         window.location.replace(url);
                     };
@@ -3819,7 +3562,7 @@ window.stMcpToolCountLabel = function() {
                 }
             })
             .catch(function() { /* offline: keep the local build, never block the UI */ });
-    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
+    } catch (_) {}
 })();
 
 // ==============================================================================
@@ -3836,7 +3579,7 @@ window.stMcpToolCountLabel = function() {
             const syncText = document.getElementById('sync-status-text');
             if (syncDot) syncDot.className = 'w-2 h-2 rounded-full bg-amber-500';
             if (syncText) syncText.textContent = 'Offline (Local Saved)';
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
+        } catch (_) {}
     });
 
     window.addEventListener('online', function () {
@@ -3849,7 +3592,7 @@ window.stMcpToolCountLabel = function() {
             if (typeof window.checkServerMcpAutoSyncFlagV305 === 'function') {
                 setTimeout(function () { window.checkServerMcpAutoSyncFlagV305('network_online'); }, 350);
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
+        } catch (_) {}
     });
 })();
 
@@ -3947,7 +3690,7 @@ window.pruneAiUpdatesToMax5ClientV219 = function (srcData) {
                     return;
                 }
                 origCreateIcons();
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
+            } catch (_) {}
         };
 
         const smartCreateIcons = function (options) {
@@ -3962,7 +3705,7 @@ window.pruneAiUpdatesToMax5ClientV219 = function (srcData) {
             if (typeof requestAnimationFrame === 'function') {
                 pendingRaf = requestAnimationFrame(flushUnscoped);
             } else {
-                try { origCreateIcons(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
+                try { origCreateIcons(); } catch (_) {}
             }
         };
         smartCreateIcons.__stCoalescedV219 = true;
@@ -4007,7 +3750,7 @@ window.ensureNoStuckOverlaysV220 = function () {
                 if (panelHidden) ov.classList.add('hidden');
             }
         });
-    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a1', _e); }
+    } catch (_) {}
 };
 if (typeof document !== 'undefined' && document.addEventListener && !window.__stOverlayEscapeGuardV220) {
     window.__stOverlayEscapeGuardV220 = true;
@@ -4047,7 +3790,7 @@ if (typeof document !== 'undefined' && document.addEventListener && !window.__st
         return Math.ceil((((d - yearStart) / 86400000) + 1) / 7);
     }
 
-    // Returns 0..13 (exact parity with AI Study Tracker's 14-day routine cycle):
+    // Returns 0..13 (exact parity with Study Tracker's 14-day routine cycle):
     // Week 1 (odd ISO week): 0=Sun..6=Sat | Week 2 (even ISO week): 7=Sun..13=Sat
     function getCycleDayIndex(dateInput) {
         const d = toSafeLocalDate(dateInput);
@@ -4097,8 +3840,6 @@ if (typeof document !== 'undefined' && document.addEventListener && !window.__st
         }
         const wDays = sanitizeWeeklyDays(item.repeatDays || item.days || item.customDays);
         if (wDays.length === 0 || wDays.length === 7) return isHi ? 'रोज़ाना' : 'Daily';
-        if (wDays.length === 5 && [1, 2, 3, 4, 5].every(x => wDays.includes(x))) return isHi ? 'सोम–शुक्र' : 'Weekdays';
-        if (wDays.length === 6 && !wDays.includes(0)) return isHi ? 'सोम–शनि' : 'Mon–Sat';
         return wDays.map(d => labels[d]).join(', ');
     }
 

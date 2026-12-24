@@ -13,142 +13,104 @@ import androidx.core.app.NotificationCompat
 import androidx.core.app.NotificationManagerCompat
 
 /**
- * Builds and posts AI Study Tracker notifications with strict separation between:
- *  - ALARMS (channel: classmate_reminders): loops like a real phone alarm (FLAG_INSISTENT,
- *    ongoing, full-screen over lock screen, stopped by Dismiss / Snooze / Volume / Power button).
- *  - REMINDERS (channel: study_reminder_oneshot): rings/chimes ONLY ONCE (no FLAG_INSISTENT,
- *    auto-cancel, single crisp message).
- *  - CUSTOM TONE (channel: study_custom_tone_silent): silent notification channel so when
- *    AlarmAudioPlayer plays a user MP3/ringtone, two sounds NEVER overlap!
+ * Builds and shows the ClassMate alarm notification.
+ *
+ * The notification is high priority and uses a full-screen intent, so on a phone
+ * that allows it the alarm screen appears over the lock screen with the app
+ * closed. Snooze (5 / 10 / 15 / 30 minutes) and Dismiss are always available as
+ * notification actions, even when the full-screen screen is not allowed.
  */
 object AlarmNotifier {
 
     const val CHANNEL_ID = "classmate_reminders"
-    const val CHANNEL_NAME = "Alarms (Looping)"
-    const val CHANNEL_DESC = "Rings like a phone alarm until dismissed, snoozed, or side button is pressed."
+    const val CHANNEL_NAME = "ClassMate reminders"
+    const val CHANNEL_DESC = "Rings for your ClassMate reminders, even when the app is closed."
 
-    const val REMINDER_CHANNEL_ID = "study_reminder_oneshot"
-    const val REMINDER_CHANNEL_NAME = "Reminders (One-Time)"
-    const val REMINDER_CHANNEL_DESC = "Plays once as a crisp reminder notification without looping."
+    const val PRE_ALARM_CHANNEL_ID = "clock_pre_alarm_silent"
+    const val PRE_ALARM_CHANNEL_NAME = "Upcoming alarm countdown"
+    const val PRE_ALARM_CHANNEL_DESC = "Silent countdown notification shown 20 minutes before an alarm rings."
 
-    const val SILENT_CHANNEL_ID = "study_custom_tone_silent"
-    const val SILENT_CHANNEL_NAME = "Custom Tone Alerts"
-    const val SILENT_CHANNEL_DESC = "Visual alert used when a custom MP3 or ringtone plays directly."
-
-    const val PRE_ALARM_CHANNEL_ID = "study_pre_alarm_live"
-    const val PRE_ALARM_CHANNEL_NAME = "Upcoming Alarm Countdown"
-    const val PRE_ALARM_CHANNEL_DESC = "Shows a quiet live countdown 20 minutes before an alarm rings."
-
-    /** Creates all notification channels safely. Safe to call any number of times. */
+    /** Creates the notification channel. Safe to call any number of times. */
     fun ensureChannel(ctx: Context) {
         try {
             if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
             val mgr = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
-
-            // 1. Alarm channel (looping alarm stream)
-            if (mgr.getNotificationChannel(CHANNEL_ID) == null) {
-                val alarmCh = NotificationChannel(
-                    CHANNEL_ID,
-                    CHANNEL_NAME,
-                    NotificationManager.IMPORTANCE_HIGH
-                ).apply {
-                    description = CHANNEL_DESC
-                    enableVibration(true)
-                    vibrationPattern = longArrayOf(0, 600, 400, 600, 400, 600)
-                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-                    setShowBadge(true)
-                    try {
-                        val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-                            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-                        if (sound != null) {
-                            val attrs = AudioAttributes.Builder()
-                                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                                .setUsage(AudioAttributes.USAGE_ALARM)
-                                .build()
-                            setSound(sound, attrs)
-                        }
-                    } catch (_e: Exception) { SafeLog.w("AlarmNotifier", _e) }
+            if (mgr.getNotificationChannel(CHANNEL_ID) != null) return
+            val channel = NotificationChannel(
+                CHANNEL_ID,
+                CHANNEL_NAME,
+                NotificationManager.IMPORTANCE_HIGH
+            )
+            channel.description = CHANNEL_DESC
+            channel.enableVibration(true)
+            channel.vibrationPattern = longArrayOf(0, 600, 400, 600, 400, 600)
+            channel.lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            channel.setShowBadge(true)
+            try {
+                val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
+                    ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
+                if (sound != null) {
+                    val attrs = AudioAttributes.Builder()
+                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
+                        .setUsage(AudioAttributes.USAGE_ALARM)
+                        .build()
+                    channel.setSound(sound, attrs)
                 }
-                mgr.createNotificationChannel(alarmCh)
+            } catch (e: Exception) {
+                // no ringtone available - the channel keeps the system default
             }
-
-            // 2. One-shot Reminder channel (plays ONLY ONCE on notification stream)
-            if (mgr.getNotificationChannel(REMINDER_CHANNEL_ID) == null) {
-                val remCh = NotificationChannel(
-                    REMINDER_CHANNEL_ID,
-                    REMINDER_CHANNEL_NAME,
-                    NotificationManager.IMPORTANCE_HIGH
-                ).apply {
-                    description = REMINDER_CHANNEL_DESC
-                    enableVibration(true)
-                    vibrationPattern = longArrayOf(0, 220, 140, 220)
-                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-                    setShowBadge(true)
-                    try {
-                        val sound = RingtoneManager.getDefaultUri(RingtoneManager.TYPE_NOTIFICATION)
-                        if (sound != null) {
-                            val attrs = AudioAttributes.Builder()
-                                .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                                .setUsage(AudioAttributes.USAGE_NOTIFICATION)
-                                .build()
-                            setSound(sound, attrs)
-                        }
-                    } catch (_e: Exception) { SafeLog.w("AlarmNotifier", _e) }
-                }
-                mgr.createNotificationChannel(remCh)
-            }
-
-            // 3. Silent visual channel (used when AlarmAudioPlayer handles custom audio — zero double-sound!)
-            if (mgr.getNotificationChannel(SILENT_CHANNEL_ID) == null) {
-                val silentCh = NotificationChannel(
-                    SILENT_CHANNEL_ID,
-                    SILENT_CHANNEL_NAME,
-                    NotificationManager.IMPORTANCE_HIGH
-                ).apply {
-                    description = SILENT_CHANNEL_DESC
-                    enableVibration(true)
-                    vibrationPattern = longArrayOf(0, 400, 250, 400)
-                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-                    setShowBadge(true)
-                    setSound(null, null)
-                }
-                mgr.createNotificationChannel(silentCh)
-            }
-
-            // 4. Silent Pre-Alarm live countdown channel (20 minutes before alarm rings)
-            if (mgr.getNotificationChannel(PRE_ALARM_CHANNEL_ID) == null) {
-                val preCh = NotificationChannel(
-                    PRE_ALARM_CHANNEL_ID,
-                    PRE_ALARM_CHANNEL_NAME,
-                    NotificationManager.IMPORTANCE_LOW
-                ).apply {
-                    description = PRE_ALARM_CHANNEL_DESC
-                    enableVibration(false)
-                    setSound(null, null)
-                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-                    setShowBadge(false)
-                }
-                mgr.createNotificationChannel(preCh)
-            }
-        } catch (_: Exception) {
+            mgr.createNotificationChannel(channel)
+            ensurePreAlarmChannel(ctx)
+        } catch (e: Exception) {
             // never crash because a channel could not be created
         }
     }
 
-    /** A stable notification id for one reminder/alarm. */
+    /** Creates the silent low-importance channel for 20-minute pre-alarm countdowns. */
+    fun ensurePreAlarmChannel(ctx: Context) {
+        try {
+            if (Build.VERSION.SDK_INT < Build.VERSION_CODES.O) return
+            val mgr = ctx.getSystemService(Context.NOTIFICATION_SERVICE) as NotificationManager
+            if (mgr.getNotificationChannel(PRE_ALARM_CHANNEL_ID) != null) return
+            val ch = NotificationChannel(
+                PRE_ALARM_CHANNEL_ID,
+                PRE_ALARM_CHANNEL_NAME,
+                NotificationManager.IMPORTANCE_LOW
+            ).apply {
+                description = PRE_ALARM_CHANNEL_DESC
+                setSound(null, null)
+                enableVibration(false)
+                enableLights(false)
+                setShowBadge(false)
+                lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+            }
+            mgr.createNotificationChannel(ch)
+        } catch (_: Exception) {
+        }
+    }
+
+    /** A stable notification id for one reminder. */
     fun notificationId(id: String): Int {
         return try {
             val h = id.hashCode() and 0x0FFFFFFF
             if (h == 0) 4201 else h
-        } catch (_: Exception) {
+        } catch (e: Exception) {
             4201
         }
     }
 
+    /** A distinct stable notification id for an alarm's silent 20-min countdown. */
+    fun preAlarmNotificationId(id: String): Int {
+        return try {
+            val h = ("pre_" + id).hashCode() and 0x0FFFFFFF
+            if (h == 0) 5201 else (h + 0x10000000)
+        } catch (_: Exception) {
+            5201
+        }
+    }
+
     /**
-     * Posts either a looping Alarm (when [isAlarm] = true) or a one-shot Reminder
-     * (when [isAlarm] = false). When [muteChannelSound] = true, the silent channel is
-     * used so AlarmAudioPlayer can play a custom tone without double overlapping audio.
+     * Shows the alarm. Returns true when the notification was posted.
      */
     fun show(
         ctx: Context,
@@ -160,20 +122,14 @@ object AlarmNotifier {
         snoozeDefault: Int,
         toneUri: String = "",
         toneSource: String = "builtin",
-        isAlarm: Boolean = (level >= 3 || id.startsWith("clock_alarm_") || id.startsWith("clk_alarm_") || id.startsWith("tmr_") || id == ReminderScheduler.TIMER_ID || id == ReminderScheduler.TEST_ID),
-        muteChannelSound: Boolean = false
+        snoozeEnabled: Boolean = true,
+        snoozeCount: Int = 3
     ): Boolean {
         return try {
             ensureChannel(ctx)
             val app = ctx.applicationContext
 
-            val channelId = when {
-                muteChannelSound -> SILENT_CHANNEL_ID
-                isAlarm -> CHANNEL_ID
-                else -> REMINDER_CHANNEL_ID
-            }
-
-            // Full-screen alarm screen intent (used for alarms; regular tap opens it or app for reminders)
+            // Where a tap on the notification goes: the full alarm screen.
             val fullIntent = Intent(app, AlarmActivity::class.java).apply {
                 addFlags(
                     Intent.FLAG_ACTIVITY_NEW_TASK or
@@ -186,6 +142,9 @@ object AlarmNotifier {
                 putExtra(ReminderScheduler.EXTRA_NOTES, notes)
                 putExtra(ReminderScheduler.EXTRA_LEVEL, level)
                 putExtra(ReminderScheduler.EXTRA_MINUTES, snoozeDefault)
+                putExtra(ReminderScheduler.EXTRA_SNOOZE_MIN, snoozeDefault)
+                putExtra(ReminderScheduler.EXTRA_SNOOZE_ENABLED, snoozeEnabled)
+                putExtra(ReminderScheduler.EXTRA_SNOOZE_COUNT, snoozeCount)
                 putExtra(ReminderScheduler.EXTRA_TONE_URI, toneUri)
                 putExtra(ReminderScheduler.EXTRA_TONE_SOURCE, toneSource)
             }
@@ -193,136 +152,126 @@ object AlarmNotifier {
                 app, notificationId(id), fullIntent, piFlags()
             )
 
-            val builder = NotificationCompat.Builder(app, channelId)
+            val builder = NotificationCompat.Builder(app, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_ring_on)
                 .setContentTitle(title)
-                .setContentText(bodyText(time, notes, isAlarm))
-                .setStyle(NotificationCompat.BigTextStyle().bigText(bodyText(time, notes, isAlarm)))
+                .setContentText(bodyText(time, notes))
+                .setStyle(NotificationCompat.BigTextStyle().bigText(bodyText(time, notes)))
                 .setPriority(NotificationCompat.PRIORITY_MAX)
-                .setCategory(if (isAlarm) NotificationCompat.CATEGORY_ALARM else NotificationCompat.CATEGORY_REMINDER)
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
                 .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                .setAutoCancel(!isAlarm)
-                .setOngoing(isAlarm)
+                .setAutoCancel(false)
+                .setOngoing(true)
                 .setWhen(System.currentTimeMillis())
                 .setShowWhen(true)
-                .setOnlyAlertOnce(!isAlarm)
+                .setOnlyAlertOnce(false)
                 .setContentIntent(fullPi)
+                .setFullScreenIntent(fullPi, true)
 
-            if (isAlarm) {
-                builder.setFullScreenIntent(fullPi, true)
+            // Snooze choices: 5 / 10 / 15 / 30 minutes (only when snooze is enabled), plus Dismiss.
+            if (snoozeEnabled && snoozeCount > 0) {
                 for (minutes in intArrayOf(5, 10, 15, 30)) {
                     builder.addAction(
                         0,
                         "Snooze $minutes min",
-                        actionPendingIntent(app, ReminderScheduler.ACTION_SNOOZE, id, title, time, notes, level, minutes, toneUri, toneSource)
+                        actionPendingIntent(app, ReminderScheduler.ACTION_SNOOZE, id, title, time, notes, level, minutes, toneUri, toneSource, true, snoozeCount)
                     )
                 }
-                builder.addAction(
-                    0,
-                    "Dismiss",
-                    actionPendingIntent(app, ReminderScheduler.ACTION_DISMISS, id, title, time, notes, level, 0, toneUri, toneSource)
-                )
-            } else {
-                // One-shot reminder: clean single Snooze + Done actions
-                builder.addAction(
-                    0,
-                    "Snooze ${snoozeDefault.coerceIn(5, 60)} min",
-                    actionPendingIntent(app, ReminderScheduler.ACTION_SNOOZE, id, title, time, notes, level, snoozeDefault.coerceIn(5, 60), toneUri, toneSource)
-                )
-                builder.addAction(
-                    0,
-                    "Done",
-                    actionPendingIntent(app, ReminderScheduler.ACTION_DISMISS, id, title, time, notes, level, 0, toneUri, toneSource)
-                )
             }
+            builder.addAction(
+                0,
+                "Dismiss",
+                actionPendingIntent(app, ReminderScheduler.ACTION_DISMISS, id, title, time, notes, level, 0, toneUri, toneSource, false, 0)
+            )
 
             val notification = builder.build()
-            if (isAlarm && !muteChannelSound) {
-                // Only true alarms loop insistently until dismissed/snoozed/side-button pressed!
-                notification.flags = notification.flags or Notification.FLAG_INSISTENT
-            }
+            notification.flags = notification.flags or Notification.FLAG_INSISTENT
 
             val mgr = NotificationManagerCompat.from(app)
             if (!mgr.areNotificationsEnabled()) return false
             mgr.notify(notificationId(id), notification)
+            true
+        } catch (e: Exception) {
+            // a notification problem must never crash the app
+            false
+        }
+    }
+
+    /** Shows a silent countdown notification 20 minutes before an alarm rings. */
+    fun showPreAlarm(
+        ctx: Context,
+        id: String,
+        title: String,
+        triggerMs: Long,
+        timeLabel: String
+    ): Boolean {
+        return try {
+            if (id.isBlank()) return false
+            val app = ctx.applicationContext
+            if (triggerMs <= System.currentTimeMillis() + 5_000L) return false
+            ensurePreAlarmChannel(app)
+            val mgr = NotificationManagerCompat.from(app)
+            if (!mgr.areNotificationsEnabled()) return false
+
+            val openIntent = Intent(app, WebAppActivity::class.java).apply {
+                flags = Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP
+                putExtra(WebAppActivity.EXTRA_TAB, "clock")
+            }
+            val openPi = PendingIntent.getActivity(
+                app, preAlarmNotificationId(id), openIntent, piFlags()
+            )
+            val safeTitle = title.ifBlank { "Upcoming Alarm" }
+            val content = if (timeLabel.isBlank()) "Alarm coming up soon" else "Rings at $timeLabel"
+
+            val builder = NotificationCompat.Builder(app, PRE_ALARM_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_ring_on)
+                .setContentTitle("⏰ $safeTitle")
+                .setContentText(content)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setCategory(NotificationCompat.CATEGORY_REMINDER)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setSilent(true)
+                .setOnlyAlertOnce(true)
+                .setAutoCancel(true)
+                .setOngoing(false)
+                .setWhen(triggerMs)
+                .setShowWhen(true)
+                .setContentIntent(openPi)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                builder.setUsesChronometer(true)
+                builder.setChronometerCountDown(true)
+            }
+
+            mgr.notify(preAlarmNotificationId(id), builder.build())
             true
         } catch (_: Exception) {
             false
         }
     }
 
-    /** Removes the alarm/reminder notification (used by Dismiss / Snooze / side button). */
+    /** Removes the silent 20-minute pre-alarm countdown notification for [id]. */
+    fun cancelPreAlarm(ctx: Context, id: String) {
+        try {
+            if (id.isBlank()) return
+            val mgr = NotificationManagerCompat.from(ctx.applicationContext)
+            mgr.cancel(preAlarmNotificationId(id))
+        } catch (_: Exception) {
+        }
+    }
+
+    /** Removes the alarm notification (used by Dismiss / Snooze). */
     fun cancel(ctx: Context, id: String) {
         try {
             val mgr = NotificationManagerCompat.from(ctx.applicationContext)
             mgr.cancel(notificationId(id))
-        } catch (_e: Exception) { SafeLog.w("AlarmNotifier", _e) }
-    }
-
-    private fun preAlarmNotifId(id: String): Int = (notificationId(id) xor 0x00400000)
-
-    /** Shows a quiet live countdown notification 20 minutes before an alarm rings (PDF Page 7). */
-    fun showPreAlarm(ctx: Context, id: String, title: String, timeLabel: String, triggerAtMs: Long): Boolean {
-        return try {
-            ensureChannel(ctx)
-            val app = ctx.applicationContext
-            val openIntent = Intent(app, WebAppActivity::class.java)
-                .putExtra(WebAppActivity.EXTRA_TAB, "clock")
-                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
-            val openPi = PendingIntent.getActivity(app, preAlarmNotifId(id), openIntent, piFlags())
-            val dismissIntent = Intent(app, AlarmActionReceiver::class.java).apply {
-                action = ReminderScheduler.ACTION_PRE_ALARM_DISMISS
-                putExtra(ReminderScheduler.EXTRA_ID, id)
-                putExtra(ReminderScheduler.EXTRA_TITLE, title)
-                putExtra(ReminderScheduler.EXTRA_TIME, timeLabel)
-            }
-            val dismissPi = PendingIntent.getBroadcast(app, ("predis_" + id).hashCode() and 0x7FFFFFFF, dismissIntent, piFlags())
-
-            val cleanTitle = title.ifBlank { "Alarm" }
-            val sub = if (timeLabel.isBlank()) "Upcoming alarm" else "बजेगा $timeLabel बजे"
-            val builder = NotificationCompat.Builder(app, PRE_ALARM_CHANNEL_ID)
-                .setSmallIcon(R.drawable.ic_ring_on)
-                .setContentTitle("⏰ $cleanTitle")
-                .setContentText(sub)
-                .setSubText("Upcoming")
-                .setCategory(NotificationCompat.CATEGORY_ALARM)
-                .setPriority(NotificationCompat.PRIORITY_LOW)
-                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
-                .setOngoing(true)
-                .setOnlyAlertOnce(true)
-                .setShowWhen(true)
-                .setWhen(triggerAtMs)
-                .setUsesChronometer(true)
-                .setContentIntent(openPi)
-                .addAction(0, "अभी बंद करें", dismissPi)
-
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
-                builder.setChronometerCountDown(true)
-            }
-            val mgr = NotificationManagerCompat.from(app)
-            if (!mgr.areNotificationsEnabled()) return false
-            mgr.notify(preAlarmNotifId(id), builder.build())
-            true
-        } catch (_e: Exception) {
-            SafeLog.w("AlarmNotifier", _e)
-            false
+            mgr.cancel(preAlarmNotificationId(id))
+        } catch (e: Exception) {
         }
     }
 
-    /** Cancels the 20-minute pre-alarm live countdown notification. */
-    fun cancelPreAlarm(ctx: Context, id: String) {
-        try {
-            NotificationManagerCompat.from(ctx.applicationContext).cancel(preAlarmNotifId(id))
-        } catch (_e: Exception) { SafeLog.w("AlarmNotifier", _e) }
-    }
-
-    private fun bodyText(time: String, notes: String, isAlarm: Boolean): String {
-        if (!isAlarm) {
-            // Concise minimal-word reminder notification (user requirement!)
-            return if (notes.isNotBlank()) notes.take(90) else if (time.isNotBlank()) time else "Reminder"
-        }
-        val head = if (time.isBlank()) "Alarm" else "Alarm at $time"
-        return if (notes.isBlank() || notes == "Official Clock Alarm") head else "$head\n$notes"
+    private fun bodyText(time: String, notes: String): String {
+        val head = if (time.isBlank()) "Time to study" else "Reminder at $time"
+        return if (notes.isBlank()) head else "$head\n$notes"
     }
 
     private fun piFlags(): Int {
@@ -343,7 +292,9 @@ object AlarmNotifier {
         level: Int,
         minutes: Int,
         toneUri: String = "",
-        toneSource: String = "builtin"
+        toneSource: String = "builtin",
+        snoozeEnabled: Boolean = true,
+        snoozeCount: Int = 3
     ): PendingIntent {
         val intent = Intent(app, AlarmActionReceiver::class.java).apply {
             this.action = action
@@ -355,6 +306,8 @@ object AlarmNotifier {
             putExtra(ReminderScheduler.EXTRA_MINUTES, minutes)
             putExtra(ReminderScheduler.EXTRA_TONE_URI, toneUri)
             putExtra(ReminderScheduler.EXTRA_TONE_SOURCE, toneSource)
+            putExtra(ReminderScheduler.EXTRA_SNOOZE_ENABLED, snoozeEnabled && snoozeCount > 0)
+            putExtra(ReminderScheduler.EXTRA_SNOOZE_COUNT, snoozeCount.coerceIn(0, 10))
         }
         val code = (action + "|" + id + "|" + minutes).hashCode() and 0x3FFFFFFF
         return PendingIntent.getBroadcast(app, code, intent, piFlags())

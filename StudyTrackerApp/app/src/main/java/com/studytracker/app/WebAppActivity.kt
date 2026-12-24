@@ -92,7 +92,8 @@ class WebAppActivity : AppCompatActivity() {
         }
         try {
             contentResolver.takePersistableUriPermission(uri, Intent.FLAG_GRANT_READ_URI_PERMISSION)
-        } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
+        } catch (_: Exception) {
+        }
         val name = queryDisplayName(uri).ifBlank { "Custom Audio.mp3" }
         deliverTonePickToWeb(cbId, "android_mp3", uri.toString(), name)
     }
@@ -139,7 +140,8 @@ class WebAppActivity : AppCompatActivity() {
                     org.json.JSONObject.quote(uri) + "," +
                     org.json.JSONObject.quote(name) + ");"
                 web.evaluateJavascript(js, null)
-            } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
+            } catch (_: Exception) {
+            }
         }
     }
 
@@ -181,27 +183,22 @@ class WebAppActivity : AppCompatActivity() {
             builtInZoomControls = false
             displayZoomControls = false
             mediaPlaybackRequiresUserGesture = false
-            mixedContentMode = WebSettings.MIXED_CONTENT_NEVER_ALLOW
-            allowFileAccess = false
-            @Suppress("DEPRECATION")
-            allowFileAccessFromFileURLs = false
-            @Suppress("DEPRECATION")
-            allowUniversalAccessFromFileURLs = false
-            setGeolocationEnabled(false)
+            mixedContentMode = WebSettings.MIXED_CONTENT_COMPATIBILITY_MODE
             // offline: with no connection, serve the last cached copy instead of an error
             cacheMode =
                 if (isOnline()) WebSettings.LOAD_DEFAULT else WebSettings.LOAD_CACHE_ELSE_NETWORK
         }
 
-        // Use default window-level hardware acceleration (avoids excessive offscreen GPU texture memory on WebView)
-        web.setLayerType(View.LAYER_TYPE_NONE, null)
+        // Smooth hardware-accelerated WebView layer for fast launch & zero scroll jank
+        web.setLayerType(View.LAYER_TYPE_HARDWARE, null)
 
         // v2.18.30: Permanently persist HttpOnly login session cookies across app restarts
         try {
             val cm = CookieManager.getInstance()
             cm.setAcceptCookie(true)
             cm.setAcceptThirdPartyCookies(web, true)
-        } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
+        } catch (_: Exception) {
+        }
 
         // lets the page hand a backup file to Android to save in Downloads
         web.addJavascriptInterface(Saver(), "AndroidSaver")
@@ -234,7 +231,8 @@ class WebAppActivity : AppCompatActivity() {
                     view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS)
                     return@setOnLongClickListener true
                 }
-            } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
+            } catch (_: Exception) {
+            }
             false
         }
 
@@ -312,11 +310,7 @@ class WebAppActivity : AppCompatActivity() {
                 fileCallback?.onReceiveValue(null)
                 fileCallback = callback
                 return try {
-                    val chooserIntent = params?.createIntent() ?: run {
-                        fileCallback = null
-                        return false
-                    }
-                    pickFile.launch(chooserIntent)
+                    pickFile.launch(params!!.createIntent())
                     true
                 } catch (e: Exception) {
                     fileCallback = null
@@ -329,7 +323,8 @@ class WebAppActivity : AppCompatActivity() {
             if (url != null && !url.startsWith("blob:")) {
                 try {
                     startActivity(Intent(Intent.ACTION_VIEW, Uri.parse(url)))
-                } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
+                } catch (_: Exception) {
+                }
             }
         }
 
@@ -363,20 +358,24 @@ class WebAppActivity : AppCompatActivity() {
         // therefore obeys the same routing rules (no invisible popup windows).
         try {
             web.settings.setSupportMultipleWindows(false)
-        } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
+        } catch (e: Exception) {
+        }
 
         // TASK 3: create the alarm channel and mirror the reminders into native
         // alarms. Both are fully guarded.
         try {
             AlarmNotifier.ensureChannel(this)
-        } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
+        } catch (e: Exception) {
+        }
         try {
             Thread {
                 try {
                     ReminderScheduler.reschedule(applicationContext)
-                } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
+                } catch (e: Exception) {
+                }
             }.start()
-        } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
+        } catch (e: Exception) {
+        }
 
         // TASK 3: ask once for POST_NOTIFICATIONS (Android 13+). If it is denied
         // the app keeps working and the settings screen explains what to allow.
@@ -385,7 +384,8 @@ class WebAppActivity : AppCompatActivity() {
                 markNotificationsAsked()
                 AlarmGuidance.requestNotifications(this)
             }
-        } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
+        } catch (e: Exception) {
+        }
 
         // v2.18.47: Clean Back Button handler:
         // 1) Close open popup/modal/drawer or navigate straight from any non-Home page to Home.
@@ -412,7 +412,8 @@ class WebAppActivity : AppCompatActivity() {
                             handleNativeDoubleBackExit()
                         }
                         return
-                    } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
+                    } catch (_: Exception) {
+                    }
                 }
                 handleNativeDoubleBackExit()
             }
@@ -515,18 +516,33 @@ class WebAppActivity : AppCompatActivity() {
         else -> emptyList()
     }
 
+    override fun onResume() {
+        super.onResume()
+        try {
+            if (this::web.isInitialized && isOnline()) {
+                web.evaluateJavascript(
+                    "try{if(typeof window.__stCheckLiveDeltaOnceV248==='function'){window.__stCheckLiveDeltaOnceV248('android_resume');}}catch(e){}",
+                    null
+                )
+            }
+        } catch (_: Exception) {
+        }
+    }
+
     override fun onPause() {
         super.onPause()
         try {
             CookieManager.getInstance().flush()
-        } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
+        } catch (_: Exception) {
+        }
     }
 
     override fun onStop() {
         super.onStop()
         try {
             CookieManager.getInstance().flush()
-        } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
+        } catch (_: Exception) {
+        }
         // A change made inside the app must reach the widgets straight away, so the
         // widgets are re-fetched when the user leaves the app. Throttled, and fully
         // guarded, so it can never crash the app.
@@ -537,9 +553,11 @@ class WebAppActivity : AppCompatActivity() {
             Thread {
                 try {
                     WidgetData.refreshAndUpdate(applicationContext)
-                } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
+                } catch (e: Exception) {
+                }
             }.start()
-        } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
+        } catch (e: Exception) {
+        }
     }
 
     /** True once we have already shown the Android 13 notification question. */
@@ -554,7 +572,8 @@ class WebAppActivity : AppCompatActivity() {
     private fun markNotificationsAsked() {
         try {
             WidgetData.prefs(this).edit().putBoolean(KEY_NOTIF_ASKED, true).apply()
-        } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
+        } catch (e: Exception) {
+        }
     }
 
     private fun isOnline(): Boolean {
@@ -626,11 +645,13 @@ class WebAppActivity : AppCompatActivity() {
                 Thread {
                     try {
                         WidgetData.refreshAndUpdate(this@WebAppActivity.applicationContext)
-                    } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
+                    } catch (e: Exception) {
+                    }
                     // TASK 3: a saved reminder must be mirrored into a native alarm
                     try {
                         ReminderScheduler.reschedule(this@WebAppActivity.applicationContext)
-                    } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
+                    } catch (e: Exception) {
+                    }
                 }.start()
             } catch (e: Exception) {
                 // a value from the page must never crash the app
@@ -653,9 +674,11 @@ class WebAppActivity : AppCompatActivity() {
                 Thread {
                     try {
                         WidgetData.saveLocalSnapshotJson(this@WebAppActivity.applicationContext, payload)
-                    } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
+                    } catch (_: Exception) {
+                    }
                 }.start()
-            } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
+            } catch (_: Exception) {
+            }
         }
 
         @JavascriptInterface
@@ -667,7 +690,8 @@ class WebAppActivity : AppCompatActivity() {
                 }
                 lastWidgetPush = 0L
                 dataSaved()
-            } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
+            } catch (_: Exception) {
+            }
         }
 
         @JavascriptInterface
@@ -681,7 +705,8 @@ class WebAppActivity : AppCompatActivity() {
                 Thread {
                     try {
                         WidgetData.refreshAndUpdate(this@WebAppActivity.applicationContext)
-                    } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
+                    } catch (e: Exception) {
+                    }
                 }.start()
             } catch (e: Exception) {
                 // never let a value from the page crash the app
@@ -699,21 +724,25 @@ class WebAppActivity : AppCompatActivity() {
                 Thread {
                     try {
                         WidgetData.clearForReset(this@WebAppActivity.applicationContext)
-                    } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
+                    } catch (_: Exception) {
+                    }
                 }.start()
                 runOnUiThread {
                     try {
                         if (this@WebAppActivity::web.isInitialized) {
                             web.clearCache(true)
                         }
-                    } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
+                    } catch (_: Exception) {
+                    }
                     try {
                         val cm = CookieManager.getInstance()
                         cm.removeAllCookies(null)
                         cm.flush()
-                    } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
+                    } catch (_: Exception) {
+                    }
                 }
-            } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
+            } catch (_: Exception) {
+            }
         }
     }
 
@@ -722,13 +751,15 @@ class WebAppActivity : AppCompatActivity() {
             val clean = rawText.trim().take(2048)
             if (clean.isEmpty()) return
             val cm = getSystemService(Context.CLIPBOARD_SERVICE) as? ClipboardManager ?: return
-            cm.setPrimaryClip(ClipData.newPlainText("AI Study Tracker Link", clean))
+            cm.setPrimaryClip(ClipData.newPlainText("Study Tracker Link", clean))
             runOnUiThread {
                 try {
                     Toast.makeText(this@WebAppActivity, "लिंक कॉपी हो गया", Toast.LENGTH_SHORT).show()
-                } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
+                } catch (_: Exception) {
+                }
             }
-        } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
+        } catch (_: Exception) {
+        }
     }
 
     /** v2.18.23: Direct clipboard bridge so long-pressing any link in JS copies cleanly on Android. */
@@ -767,9 +798,11 @@ class WebAppActivity : AppCompatActivity() {
                             else getString(R.string.toast_test_alarm_failed),
                             Toast.LENGTH_LONG
                         ).show()
-                    } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
+                    } catch (e: Exception) {
+                    }
                 }
-            } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
+            } catch (e: Exception) {
+            }
         }
 
         @JavascriptInterface
@@ -778,9 +811,11 @@ class WebAppActivity : AppCompatActivity() {
                 Thread {
                     try {
                         ReminderScheduler.reschedule(this@WebAppActivity.applicationContext)
-                    } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
+                    } catch (e: Exception) {
+                    }
                 }.start()
-            } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
+            } catch (e: Exception) {
+            }
         }
 
         @JavascriptInterface
@@ -846,7 +881,8 @@ class WebAppActivity : AppCompatActivity() {
                 try {
                     SmartNotificationEngine.ensureChannels(this@WebAppActivity.applicationContext)
                     SmartNotificationEngine.saveSyncedPayload(this@WebAppActivity.applicationContext, payload)
-                } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
+                } catch (_: Exception) {
+                }
             }.start()
         }
 
@@ -856,7 +892,8 @@ class WebAppActivity : AppCompatActivity() {
             if (raw.isEmpty()) return
             try {
                 SmartNotificationEngine.saveTimerTone(this@WebAppActivity.applicationContext, raw)
-            } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
+            } catch (_: Exception) {
+            }
         }
 
         @JavascriptInterface
@@ -865,7 +902,7 @@ class WebAppActivity : AppCompatActivity() {
                 SmartNotificationEngine.sendSmartNotification(
                     this@WebAppActivity.applicationContext,
                     category.orEmpty().ifBlank { "morningPlan" },
-                    title.orEmpty().ifBlank { "AI Study Tracker" },
+                    title.orEmpty().ifBlank { "Study Tracker" },
                     body.orEmpty(),
                     tab.orEmpty().ifBlank { "home" },
                     bypassLimits = true
@@ -888,7 +925,8 @@ class WebAppActivity : AppCompatActivity() {
                             else "Notification permission पहले allow करें।",
                             Toast.LENGTH_LONG
                         ).show()
-                    } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
+                    } catch (_: Exception) {
+                    }
                 }
                 ok
             } catch (_: Exception) {
@@ -939,14 +977,16 @@ class WebAppActivity : AppCompatActivity() {
         fun previewRingtone(uri: String?, source: String?, loop: Boolean) {
             try {
                 AlarmAudioPlayer.play(this@WebAppActivity.applicationContext, uri, source, loop)
-            } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
+            } catch (_: Exception) {
+            }
         }
 
         @JavascriptInterface
         fun stopPreview() {
             try {
                 AlarmAudioPlayer.stop()
-            } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
+            } catch (_: Exception) {
+            }
         }
 
         @JavascriptInterface
@@ -967,7 +1007,8 @@ class WebAppActivity : AppCompatActivity() {
                             Toast.LENGTH_SHORT
                         ).show()
                     }
-                } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
+                } catch (_: Exception) {
+                }
             }
         }
     }
@@ -999,7 +1040,8 @@ class WebAppActivity : AppCompatActivity() {
                         "ऐप बंद करने के लिए 1 बार और Back दबाएँ",
                         Toast.LENGTH_SHORT
                     ).show()
-                } catch (_e: Exception) { SafeLog.w("WebAppActivity", _e) }
+                } catch (_: Exception) {
+                }
             }
         }
     }
@@ -1279,7 +1321,7 @@ class WebAppActivity : AppCompatActivity() {
             padding:12px 24px;font-size:15px}
         </style></head><body><div class="box">
           <h1>You are offline</h1>
-          <p>AI Study Tracker could not reach the internet. Reconnect and tap Retry.
+          <p>Study Tracker could not reach the internet. Reconnect and tap Retry.
              If you have opened the app before, your last saved copy will load from the cache.</p>
           <button onclick="if(window.AndroidReloader){AndroidReloader.retry();}">Retry</button>
         </div></body></html>

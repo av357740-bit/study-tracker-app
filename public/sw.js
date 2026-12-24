@@ -1,20 +1,21 @@
-// Service worker for AI Study Tracker PWA v2.19.0 (Instant Cache-First Versioned JS + SWR CDN/Firebase Cache + Fresh HTML Priority + Live Cloud API + Desktop Notification Deep-Link)
-const CACHE_NAME = 'study-tracker-shell-v2.19.0-b2246';
+// Service worker for Study Tracker PWA v2.19.1 (Instant Cache-First Versioned JS + SWR CDN/Firebase Cache + Fresh HTML Priority + Live Cloud API + Desktop Notification Deep-Link)
+const CACHE_NAME = 'study-tracker-shell-v2.19.1-b2238';
 const SHELL_ASSETS = [
   '/',
   '/manifest.json',
   '/icon-192.png',
   '/icon-512.png',
   '/favicon.png',
-  '/app-1.js?v=2.19.0&b=2246',
-  '/app-2.js?v=2.19.0&b=2246',
-  '/app-3.js?v=2.19.0&b=2246',
-  '/app-4.js?v=2.19.0&b=2246',
-  '/clock-notify-engine.js?v=2.19.0&b=2246',
-  '/firebase-boot.js?v=2.19.0&b=2246'
+  '/app-1.js?v=2.19.1&b=2238',
+  '/app-2.js?v=2.19.1&b=2238',
+  '/app-3.js?v=2.19.1&b=2238',
+  '/app-4.js?v=2.19.1&b=2238',
+  '/clock-notify-engine.js?v=2.19.1&b=2238',
+  '/firebase-boot.js?v=2.19.1&b=2238'
 ];
 
 const TRUSTED_CDN_HOSTS = new Set([
+  'cdn.tailwindcss.com',
   'cdn.jsdelivr.net',
   'cdnjs.cloudflare.com',
   'fonts.googleapis.com',
@@ -48,12 +49,13 @@ self.addEventListener('message', event => {
     return;
   }
   if (msg.type === 'SHOW_NOTIFICATION' && self.registration && typeof self.registration.showNotification === 'function') {
-    const title = String(msg.title || 'AI Study Tracker');
+    const title = String(msg.title || 'Study Tracker');
     const options = {
       body: String(msg.body || ''),
       icon: msg.icon || '/icon-192.png',
       badge: msg.badge || '/icon-192.png',
       tag: msg.tag || ('st_' + Date.now()),
+      silent: Boolean(msg.silent),
       renotify: Boolean(msg.renotify),
       requireInteraction: Boolean(msg.requireInteraction),
       data: {
@@ -86,7 +88,7 @@ self.addEventListener('notificationclick', event => {
         if (client && client.url && client.url.startsWith(self.location.origin)) {
           try {
             client.postMessage({ type: 'st_deep_link', tab, subTab, itemId });
-          } catch (_e) { if (self.__stDebugSw) console.warn('[sw]', _e); }
+          } catch (_) {}
           if (typeof client.focus === 'function') {
             return client.focus();
           }

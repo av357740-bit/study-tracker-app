@@ -27,8 +27,6 @@ object ReminderScheduler {
     const val ACTION_FIRE = "com.studytracker.app.ACTION_REMINDER_FIRE"
     const val ACTION_SNOOZE = "com.studytracker.app.ACTION_REMINDER_SNOOZE"
     const val ACTION_DISMISS = "com.studytracker.app.ACTION_REMINDER_DISMISS"
-    const val ACTION_PRE_ALARM = "com.studytracker.app.ACTION_PRE_ALARM"
-    const val ACTION_PRE_ALARM_DISMISS = "com.studytracker.app.ACTION_PRE_ALARM_DISMISS"
 
     const val EXTRA_ID = "cm_id"
     const val EXTRA_TITLE = "cm_title"
@@ -39,10 +37,12 @@ object ReminderScheduler {
     const val EXTRA_DATE = "cm_date"
     const val EXTRA_DAYS = "cm_days"
     const val EXTRA_MINUTES = "cm_snooze_minutes"
+    const val EXTRA_SNOOZE_ENABLED = "cm_snooze_enabled"
+    const val EXTRA_SNOOZE_COUNT = "cm_snooze_count"
+    const val EXTRA_SNOOZE_MIN = "cm_snooze_min"
     const val EXTRA_TEST = "cm_test"
     const val EXTRA_TONE_URI = "cm_tone_uri"
     const val EXTRA_TONE_SOURCE = "cm_tone_source"
-    const val EXTRA_TRIGGER_MS = "cm_trigger_ms"
 
     /** Id used by the "ring a test alarm now" bridge call. */
     const val TEST_ID = "__classmate_test__"
@@ -134,7 +134,7 @@ object ReminderScheduler {
                 putExtra(EXTRA_TONE_SOURCE, r.toneSource)
             }
             val pi = pendingIntent(ctx, intent, requestCode(r.id), true) ?: return false
-            setAlarmRaw(ctx, at, pi, useAlarmClock = true)
+            setAlarmRaw(ctx, at, pi, useAlarmClock = (r.level >= 3))
         } catch (e: Exception) {
             false
         }
@@ -150,7 +150,9 @@ object ReminderScheduler {
         level: Int,
         minutes: Int,
         toneUri: String = "",
-        toneSource: String = "builtin"
+        toneSource: String = "builtin",
+        snoozeEnabled: Boolean = true,
+        snoozeCount: Int = 3
     ) {
         try {
             val app = ctx.applicationContext
@@ -164,11 +166,14 @@ object ReminderScheduler {
                 putExtra(EXTRA_NOTES, notes)
                 putExtra(EXTRA_LEVEL, level)
                 putExtra(EXTRA_MINUTES, mins)
+                putExtra(EXTRA_SNOOZE_MIN, mins)
+                putExtra(EXTRA_SNOOZE_ENABLED, snoozeEnabled && snoozeCount > 0)
+                putExtra(EXTRA_SNOOZE_COUNT, snoozeCount.coerceAtLeast(0))
                 putExtra(EXTRA_TONE_URI, toneUri)
                 putExtra(EXTRA_TONE_SOURCE, toneSource)
             }
             val pi = pendingIntent(app, intent, requestCode(id + "_snooze_" + mins), true) ?: return
-            setAlarmRaw(app, at, pi, useAlarmClock = true)
+            setAlarmRaw(app, at, pi)
         } catch (e: Exception) {
             // ignore
         }
@@ -348,10 +353,12 @@ object ReminderScheduler {
                         am?.cancel(pi)
                         pi.cancel()
                     }
-                } catch (_e: Exception) { SafeLog.w("ReminderScheduler", _e) }
+                } catch (e: Exception) {
+                }
             }
             prefs(ctx).edit().putStringSet(KEY_IDS, emptySet<String>()).apply()
-        } catch (_e: Exception) { SafeLog.w("ReminderScheduler", _e) }
+        } catch (e: Exception) {
+        }
     }
 
     /**
@@ -372,7 +379,8 @@ object ReminderScheduler {
                     am?.cancel(testPi)
                     testPi.cancel()
                 }
-            } catch (_e: Exception) { SafeLog.w("ReminderScheduler", _e) }
+            } catch (_: Exception) {
+            }
             prefs(app).edit()
                 .putStringSet(KEY_IDS, emptySet<String>())
                 .putInt(KEY_LAST_COUNT, 0)
@@ -382,8 +390,10 @@ object ReminderScheduler {
             try {
                 val nm = app.getSystemService(Context.NOTIFICATION_SERVICE) as? android.app.NotificationManager
                 nm?.cancelAll()
-            } catch (_e: Exception) { SafeLog.w("ReminderScheduler", _e) }
-        } catch (_e: Exception) { SafeLog.w("ReminderScheduler", _e) }
+            } catch (_: Exception) {
+            }
+        } catch (_: Exception) {
+        }
     }
 
     // ---------------------------------------------------------------- next time

@@ -34,32 +34,27 @@ class AlarmActionReceiver : BroadcastReceiver() {
             // the ringing notification and custom ringtone stop in both cases
             try {
                 AlarmAudioPlayer.stop()
-            } catch (_e: Exception) { SafeLog.w("AlarmActionReceiver", _e) }
+            } catch (_: Exception) {
+            }
             try {
                 AlarmNotifier.cancel(app, id)
                 AlarmNotifier.cancelPreAlarm(app, id)
-            } catch (_e: Exception) { SafeLog.w("AlarmActionReceiver", _e) }
-
-            if (action == ReminderScheduler.ACTION_PRE_ALARM_DISMISS) {
-                try {
-                    val am = app.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
-                    val cancelIntent = Intent(app, ReminderReceiver::class.java).setAction(ReminderScheduler.ACTION_FIRE)
-                    val reqCode = ("clk_" + id).hashCode() and 0x7FFFFFFF
-                    val flags = android.app.PendingIntent.FLAG_NO_CREATE or
-                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) android.app.PendingIntent.FLAG_IMMUTABLE else 0
-                    val pi = android.app.PendingIntent.getBroadcast(app, reqCode, cancelIntent, flags)
-                    if (pi != null) {
-                        am.cancel(pi)
-                        pi.cancel()
-                    }
-                } catch (_e: Exception) { SafeLog.w("AlarmActionReceiver", _e) }
-                return
+            } catch (e: Exception) {
             }
 
             if (action == ReminderScheduler.ACTION_SNOOZE) {
                 try {
-                    ReminderScheduler.snooze(app, id, title, time, notes, level, minutes, toneUri, toneSource)
-                } catch (_e: Exception) { SafeLog.w("AlarmActionReceiver", _e) }
+                    val snoozeEnabled = intent?.getBooleanExtra(ReminderScheduler.EXTRA_SNOOZE_ENABLED, true) ?: true
+                    val snoozeCount = (intent?.getIntExtra(ReminderScheduler.EXTRA_SNOOZE_COUNT, 3) ?: 3).coerceIn(0, 10)
+                    if (snoozeEnabled && snoozeCount > 0) {
+                        val nextCount = (snoozeCount - 1).coerceAtLeast(0)
+                        ReminderScheduler.snooze(
+                            app, id, title, time, notes, level, minutes, toneUri, toneSource,
+                            snoozeEnabled = nextCount > 0, snoozeCount = nextCount
+                        )
+                    }
+                } catch (e: Exception) {
+                }
             }
         } catch (e: Exception) {
             // never crash the app

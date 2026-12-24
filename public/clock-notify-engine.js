@@ -1,5 +1,5 @@
 /**
- * AI Study Tracker v2.18.47 — Official Clock Tab (Alarms, Reminders, Timer, Stopwatch, Settings), Universal Per-Item Custom Ringtone Engine,
+ * Study Tracker v2.18.47 — Official Clock Tab (Alarms, Reminders, Timer, Stopwatch, Settings), Universal Per-Item Custom Ringtone Engine,
  * and Smart Android/Web Notification Center Engine.
  *
  * Modules exposed cleanly on `window`:
@@ -23,6 +23,8 @@
 
     const DEFAULT_TONE = { source: 'builtin', id: 'classic_bell', name: 'Classic Alarm', uri: '' };
 
+    const DEFAULT_REMINDER_TONE = { source: 'builtin', id: 'gentle_chime', name: 'Gentle Chime', uri: '' };
+
     const DEFAULT_CLOCK_DATA = () => ({
         alarms: [],
         reminders: [],
@@ -31,9 +33,11 @@
         settings: {
             format24h: false,
             defaultSnooze: 10,
+            defaultSnoozeCount: 3,
             vibration: true,
             gradualVolume: true,
-            defaultTone: Object.assign({}, DEFAULT_TONE)
+            defaultTone: Object.assign({}, DEFAULT_TONE),
+            defaultReminderTone: Object.assign({}, DEFAULT_REMINDER_TONE)
         }
     });
 
@@ -86,7 +90,7 @@
                 window.showUndoToast(msg, function () {});
                 return;
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+        } catch (_) {}
     };
 
     const saveAppData = () => {
@@ -94,7 +98,7 @@
             if (typeof window.saveData === 'function') {
                 window.saveData(true);
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+        } catch (_) {}
         syncAllToAndroid();
     };
 
@@ -204,22 +208,22 @@
             activeLoopTimer = null;
         }
         if (activeAudioEl) {
-            try { activeAudioEl.pause(); activeAudioEl.currentTime = 0; } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+            try { activeAudioEl.pause(); activeAudioEl.currentTime = 0; } catch (_) {}
             activeAudioEl = null;
         }
         if (activeAudioUrl) {
-            try { URL.revokeObjectURL(activeAudioUrl); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+            try { URL.revokeObjectURL(activeAudioUrl); } catch (_) {}
             activeAudioUrl = null;
         }
         if (activeWebAudioCtx) {
-            try { activeWebAudioCtx.close(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+            try { activeWebAudioCtx.close(); } catch (_) {}
             activeWebAudioCtx = null;
         }
         try {
             if (hasAndroidBridge() && typeof window.AndroidAlarm.stopPreview === 'function') {
                 window.AndroidAlarm.stopPreview();
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+        } catch (_) {}
     };
 
     const playBuiltinOnce = (toneId) => {
@@ -267,7 +271,7 @@
                 try {
                     window.AndroidAlarm.previewRingtone(tone.uri, tone.source, Boolean(loop));
                     return true;
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+                } catch (_) {}
             }
             // Fallback on web browser if synced from phone
             playBuiltinOnce('classic_bell');
@@ -301,7 +305,7 @@
             try {
                 window.AndroidAlarm.previewRingtone(tone.id, 'builtin', true);
                 return true;
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+            } catch (_) {}
         }
         playBuiltinOnce(tone.id);
         if (loop) {
@@ -380,16 +384,13 @@
         }
         toast(
             isHindi()
-                ? '📱 फोन की सिस्टम रिंगटोन AI Study Tracker Android APK में सीधे खुलती है। PC/ब्राउज़र पर "Own MP3" या Built-in टोन चुनें।'
-                : '📱 Phone system ringtones open inside the AI Study Tracker Android APK. On PC/Web, pick your own MP3 or a built-in tone.',
+                ? '📱 फोन की सिस्टम रिंगटोन Study Tracker Android APK में सीधे खुलती है। PC/ब्राउज़र पर "Own MP3" या Built-in टोन चुनें।'
+                : '📱 Phone system ringtones open inside the Study Tracker Android APK. On PC/Web, pick your own MP3 or a built-in tone.',
             'info'
         );
     };
 
     const toneBadgeLabel = (rawTone) => {
-        if (!rawTone || rawTone.source === 'default' || rawTone.id === 'use_default') {
-            return isHindi() ? '🎵 डिफ़ॉल्ट टोन' : '🎵 Default tone';
-        }
         const t = normalizeTone(rawTone);
         if (t.source === 'android_mp3' || t.source === 'web_mp3') return `🎵 MP3: ${t.name}`;
         if (t.source === 'android_ringtone') return `📱 ${t.name}`;
@@ -447,7 +448,7 @@
         if (sel && t.source === 'builtin') sel.value = t.id;
         // Fire optional hook if registered for auto-save (e.g. Clock Settings or ClassMate Timer)
         if (window.STRingtoneEngine._pickerChangeHooks && window.STRingtoneEngine._pickerChangeHooks[prefix]) {
-            try { window.STRingtoneEngine._pickerChangeHooks[prefix](t); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+            try { window.STRingtoneEngine._pickerChangeHooks[prefix](t); } catch (_) {}
         }
     };
 
@@ -491,7 +492,7 @@
         window.data = window.data || {};
         if (!window.data.clockData || typeof window.data.clockData !== 'object') {
             let localSaved = null;
-            try { localSaved = JSON.parse(localStorage.getItem('st_clock_data_v1') || 'null'); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+            try { localSaved = JSON.parse(localStorage.getItem('st_clock_data_v1') || 'null'); } catch (_) {}
             window.data.clockData = localSaved && typeof localSaved === 'object' ? localSaved : DEFAULT_CLOCK_DATA();
         }
         const cd = window.data.clockData;
@@ -501,18 +502,17 @@
         if (!Array.isArray(cd.deletedIds)) cd.deletedIds = [];
         if (!cd.settings || typeof cd.settings !== 'object') cd.settings = DEFAULT_CLOCK_DATA().settings;
         cd.settings.defaultTone = normalizeTone(cd.settings.defaultTone);
-        cd.settings.defaultAlarmTone = cd.settings.defaultAlarmTone ? normalizeTone(cd.settings.defaultAlarmTone) : normalizeTone(cd.settings.defaultTone);
-        cd.settings.defaultReminderTone = cd.settings.defaultReminderTone ? normalizeTone(cd.settings.defaultReminderTone) : { source: 'builtin', id: 'gentle_chime', name: 'Gentle Chime', uri: '' };
-        if (typeof cd.settings.preAlarmEnabled !== 'boolean') cd.settings.preAlarmEnabled = true;
-        if (!cd.settings.preAlarmMinutes || cd.settings.preAlarmMinutes < 5) cd.settings.preAlarmMinutes = 20;
-        if (!cd.settings.defaultSnoozeCount || cd.settings.defaultSnoozeCount < 1) cd.settings.defaultSnoozeCount = 5;
+        cd.settings.defaultReminderTone = cd.settings.defaultReminderTone
+            ? normalizeTone(cd.settings.defaultReminderTone)
+            : Object.assign({}, DEFAULT_REMINDER_TONE);
+        if (!cd.settings.defaultSnoozeCount) cd.settings.defaultSnoozeCount = 3;
         return cd;
     };
 
     const persistClockLocal = () => {
         try {
             localStorage.setItem('st_clock_data_v1', JSON.stringify(ensureClockData()));
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+        } catch (_) {}
     };
 
     const ensureSmartNotifPrefs = () => {
@@ -520,7 +520,7 @@
         window.data.settings = window.data.settings || {};
         if (!window.data.settings.smartNotifications || typeof window.data.settings.smartNotifications !== 'object') {
             let localSaved = null;
-            try { localSaved = JSON.parse(localStorage.getItem('st_smart_notif_v1') || 'null'); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+            try { localSaved = JSON.parse(localStorage.getItem('st_smart_notif_v1') || 'null'); } catch (_) {}
             window.data.settings.smartNotifications = Object.assign(DEFAULT_SMART_NOTIF(), localSaved || {});
         }
         const sn = window.data.settings.smartNotifications;
@@ -536,7 +536,7 @@
     const persistSmartNotifLocal = () => {
         try {
             localStorage.setItem('st_smart_notif_v1', JSON.stringify(ensureSmartNotifPrefs()));
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+        } catch (_) {}
     };
 
     function syncAllToAndroid() {
@@ -558,7 +558,7 @@
             } else if (hasAndroidBridge() && typeof window.AndroidAlarm.reschedule === 'function') {
                 window.AndroidAlarm.reschedule();
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+        } catch (_) {}
     }
 
     // =========================================================================
@@ -573,7 +573,8 @@
             const subTab = String(opts.subTab || '');
             const itemId = String(opts.itemId || '');
             const tag = String(opts.tag || ('st_pwa_' + tab + '_' + Math.floor(Date.now() / 5000)));
-            const safeTitle = String(title || 'AI Study Tracker');
+            const silent = Boolean(opts.silent);
+            const safeTitle = String(title || 'Study Tracker');
             const safeBody = String(body || '');
 
             // Prefer active Service Worker showNotification so clicking focuses/opens the PC PWA cleanly
@@ -584,27 +585,29 @@
                         title: safeTitle,
                         body: safeBody,
                         tag,
+                        silent,
                         tab,
                         subTab,
                         itemId
                     });
                     return true;
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+                } catch (_) {}
             }
             const n = new Notification(safeTitle, {
                 body: safeBody,
                 icon: '/icon-192.png',
                 badge: '/icon-192.png',
-                tag
+                tag,
+                silent
             });
             n.onclick = function () {
-                try { window.focus(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+                try { window.focus(); } catch (_) {}
                 try {
                     if (typeof window.__stOpenDeepLinkV248 === 'function') {
                         window.__stOpenDeepLinkV248(tab, subTab, itemId);
                     }
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
-                try { n.close(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+                } catch (_) {}
+                try { n.close(); } catch (_) {}
             };
             return true;
         } catch (_) {
@@ -619,14 +622,14 @@
         const nav = (pageId) => {
             try {
                 if (typeof window.navigateTo === 'function') window.navigateTo(pageId);
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+            } catch (_) {}
         };
         const clickFirstMatching = (selectors) => {
             for (let i = 0; i < selectors.length; i++) {
                 try {
                     const el = document.querySelector(selectors[i]);
                     if (el) { el.click(); return true; }
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+                } catch (_) {}
             }
             return false;
         };
@@ -639,7 +642,7 @@
                     if (window.STClockEngine && typeof window.STClockEngine.setTab === 'function') {
                         window.STClockEngine.setTab(targetSub);
                     }
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+                } catch (_) {}
             }, 90);
             return true;
         }
@@ -652,7 +655,7 @@
             setTimeout(() => {
                 try {
                     if (typeof window.setCareerSectorV244 === 'function') window.setCareerSectorV244('govt');
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+                } catch (_) {}
                 if (!clickFirstMatching([
                     '.exam-filter-btn[data-filter="selected_recruitments"]',
                     '[data-filter="selected_recruitments"]',
@@ -664,7 +667,7 @@
                 ])) {
                     try {
                         if (typeof window.switchExamsTab === 'function') window.switchExamsTab('selected_recruitments');
-                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+                    } catch (_) {}
                 }
             }, 140);
             return true;
@@ -682,7 +685,7 @@
                 ])) {
                     try {
                         if (typeof window.switchExamsTab === 'function') window.switchExamsTab('upcoming_recruitments');
-                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+                    } catch (_) {}
                 }
             }, 140);
             return true;
@@ -709,7 +712,7 @@
             setTimeout(() => {
                 try {
                     if (typeof window.openSettingsSubpageV219 === 'function') window.openSettingsSubpageV219('analytics');
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+                } catch (_) {}
             }, 140);
             return true;
         }
@@ -731,7 +734,7 @@
                 setTimeout(() => {
                     try {
                         if (typeof window.openSettingsSubpageV219 === 'function') window.openSettingsSubpageV219(subTab);
-                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+                    } catch (_) {}
                 }, 140);
             }
             return true;
@@ -743,7 +746,7 @@
                 try {
                     const target = document.querySelector(`[data-task-id="${itemId}"], [data-id="${itemId}"]`);
                     if (target && typeof target.scrollIntoView === 'function') target.scrollIntoView({ behavior: 'smooth', block: 'center' });
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+                } catch (_) {}
             }, 220);
         }
         return true;
@@ -754,49 +757,6 @@
     // =========================================================================
     const DAY_LABELS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
     let clockSubTab = 'alarms';
-    let alarmEditMode = false;
-    let remEditMode = false;
-    let clockMenuOpen = false;
-    const formatClockSplitParts = (hhmm, is24h) => {
-        const parts = String(hhmm || '06:00').split(':');
-        let h = parseInt(parts[0], 10); if (isNaN(h)) h = 6;
-        let m = parseInt(parts[1], 10); if (isNaN(m)) m = 0;
-        if (is24h) return { main: `${String(h).padStart(2, '0')}:${String(m).padStart(2, '0')}`, mer: '' };
-        const mer = h >= 12 ? 'PM' : 'AM';
-        const h12 = h % 12 === 0 ? 12 : h % 12;
-        return { main: `${h12}:${String(m).padStart(2, '0')}`, mer };
-    };
-    const formatStopwatchSplitHtml = (ms) => {
-        const full = formatStopwatch(ms);
-        const dotIdx = full.lastIndexOf('.');
-        if (dotIdx < 0) return esc(full);
-        const head = full.slice(0, dotIdx);
-        const tail = full.slice(dotIdx + 1);
-        const isZero = ms === 0;
-        return `<span class="${isZero ? 'text-[#B4ABAC] dark:text-slate-600' : 'text-slate-900 dark:text-white'}">${head}</span><span class="text-[#5D5F9C] dark:text-indigo-400">.</span><span class="${isZero ? 'text-slate-900 dark:text-white' : 'text-[#5D5F9C] dark:text-indigo-300'}">${tail}</span>`;
-    };
-    const pdfHeaderHtml = (titleText, showEditItem, isEditing, toggleFn, hi) => `
-        <div class="relative flex items-center justify-between px-1 pt-1 pb-2">
-            <h3 class="text-[26px] sm:text-[28px] font-bold tracking-tight text-[#1A1C24] dark:text-white leading-none">${esc(titleText)}</h3>
-            <div class="flex items-center gap-1">
-                ${isEditing ? `<button type="button" onclick="${toggleFn}" class="px-3 py-1 rounded-full bg-[#5D5F9C] text-white text-xs font-bold cursor-pointer">${hi ? 'पूर्ण' : 'Done'}</button>` : ''}
-                <button type="button" onclick="window.STClockEngine.toggleMoreMenu()" aria-label="More options" class="w-10 h-10 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-[#1A1C24] dark:text-slate-100 flex items-center justify-center cursor-pointer text-xl font-bold">⋮</button>
-            </div>
-            ${clockMenuOpen ? `
-                <div class="absolute right-1 top-12 z-30 w-44 rounded-2xl bg-white dark:bg-slate-800 shadow-xl border border-slate-200/80 dark:border-slate-700 overflow-hidden py-1">
-                    ${showEditItem ? `<button type="button" onclick="window.STClockEngine.toggleMoreMenu();${toggleFn}" class="w-full px-4 py-3 text-left text-sm font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer">${isEditing ? (hi ? 'एडिट बंद करें' : 'Done editing') : (hi ? 'एडिट करें (Edit)' : 'Edit')}</button><div class="h-px bg-slate-100 dark:bg-slate-700 mx-3"></div>` : ''}
-                    <button type="button" onclick="window.STClockEngine.toggleMoreMenu();window.STClockEngine.setTab('settings')" class="w-full px-4 py-3 text-left text-sm font-semibold text-slate-800 dark:text-slate-100 hover:bg-slate-100 dark:hover:bg-slate-700 cursor-pointer">${hi ? 'सेटिंग्स (Settings)' : 'Settings'}</button>
-                </div>
-            ` : ''}
-        </div>
-    `;
-    const pdfToggleHtml = (checked, onchangeAttr) => `
-        <label class="relative inline-flex items-center cursor-pointer shrink-0" onclick="event.stopPropagation()">
-            <input type="checkbox" ${checked ? 'checked' : ''} onchange="${onchangeAttr}" class="sr-only peer">
-            <div class="w-[48px] h-[26px] rounded-full bg-transparent border-[1.8px] border-[#C5C7D4] dark:border-slate-600 peer-checked:border-[#5D5F9C] peer-checked:bg-[#5D5F9C]/15 transition-colors"></div>
-            <div class="absolute left-[3px] top-[3px] w-[20px] h-[20px] rounded-full bg-white dark:bg-slate-900 border-[2px] border-[#C5C7D4] dark:border-slate-500 peer-checked:border-[#5D5F9C] peer-checked:translate-x-[22px] transition-transform"></div>
-        </label>
-    `;
     let clockLiveInterval = null;
     let swRunning = false;
     let swStartEpoch = 0;
@@ -805,7 +765,9 @@
     let swRafId = 0;
     let clockTickInterval = null;
     let activeRingingItem = null;
+    let clockModalNeedsRerenderOnClose = false;
     const firedMinuteKeys = new Set();
+    const firedPreAlarmKeys = new Set();
 
     const formatStopwatch = (ms) => {
         const totalCs = Math.floor(Math.max(0, ms) / 10);
@@ -870,6 +832,30 @@
             }
         }
 
+        if (!isReminder && item.date && /^\d{4}-\d{2}-\d{2}$/.test(String(item.date).trim())) {
+            const dp = String(item.date).trim().split('-').map(Number);
+            const datedDt = new Date(dp[0], dp[1] - 1, dp[2], hh, mm, 0, 0);
+            const hasRepeat = isCycle14 || (Array.isArray(item.days) && item.days.length > 0);
+            if (!hasRepeat) {
+                if (datedDt.getTime() > now.getTime() && !skippedSet.has(toLocalIso(datedDt))) {
+                    return datedDt.getTime();
+                }
+                return null;
+            }
+            // Repeating alarm with explicit start date: start searching from max(today, startDate)
+            if (datedDt.getTime() > now.getTime()) {
+                const horizonStart = Math.max(0, Math.floor((new Date(dp[0], dp[1] - 1, dp[2]).getTime() - new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime()) / 86400000));
+                const endHorizon = horizonStart + (isCycle14 ? 28 : 14);
+                for (let add = horizonStart; add <= endHorizon; add++) {
+                    const cand = new Date(now.getFullYear(), now.getMonth(), now.getDate() + add, hh, mm, 0, 0);
+                    if (cand.getTime() <= now.getTime()) continue;
+                    if (skippedSet.has(toLocalIso(cand))) continue;
+                    if (matchesCycleOrWeek(cand)) return cand.getTime();
+                }
+                return null;
+            }
+        }
+
         const horizon = isCycle14 ? 28 : 14;
         for (let add = 0; add <= horizon; add++) {
             const cand = new Date(now.getFullYear(), now.getMonth(), now.getDate() + add, hh, mm, 0, 0);
@@ -894,34 +880,6 @@
         return best;
     };
 
-    const resolveEffectiveTone = (item, kind) => {
-        const cd = ensureClockData();
-        const raw = item && item.tone;
-        if (!raw || raw.source === 'default' || raw.id === 'use_default') {
-            return kind === 'reminder' ? normalizeTone(cd.settings.defaultReminderTone) : normalizeTone(cd.settings.defaultAlarmTone);
-        }
-        return normalizeTone(raw);
-    };
-
-    const formatCountdownLong = (targetMs, hi) => {
-        const diffMin = Math.max(1, Math.round((targetMs - Date.now()) / 60000));
-        const d = Math.floor(diffMin / 1440);
-        const h = Math.floor((diffMin % 1440) / 60);
-        const m = diffMin % 60;
-        if (hi) {
-            const parts = [];
-            if (d > 0) parts.push(`${d} दिन`);
-            if (h > 0) parts.push(`${h} घंटे`);
-            if (m > 0 || parts.length === 0) parts.push(`${m} मिनट`);
-            return `${parts.join(' ')} में बजेगा`;
-        }
-        const parts = [];
-        if (d > 0) parts.push(`${d} day${d > 1 ? 's' : ''}`);
-        if (h > 0) parts.push(`${h} hour${h > 1 ? 's' : ''}`);
-        if (m > 0 || parts.length === 0) parts.push(`${m} minute${m > 1 ? 's' : ''}`);
-        return `Ring in ${parts.join(' ')}`;
-    };
-
     const formatCountdownShort = (targetMs) => {
         const diffMin = Math.max(1, Math.round((targetMs - Date.now()) / 60000));
         const d = Math.floor(diffMin / 1440);
@@ -937,7 +895,6 @@
         if (!Array.isArray(days) || days.length === 0) return hi ? 'एक बार (Once)' : 'Once';
         if (days.length === 7) return hi ? 'रोज़ (Daily)' : 'Daily';
         if (days.length === 5 && [1, 2, 3, 4, 5].every(x => days.includes(x))) return hi ? 'सोम–शुक्र (Weekdays)' : 'Weekdays';
-        if (days.length === 6 && !days.includes(0)) return hi ? 'सोम–शनि' : 'Mon–Sat';
         return days.slice().sort((a, b) => a - b).map(i => DAY_LABELS[i] || '').join(', ');
     };
 
@@ -966,113 +923,117 @@
 
     const renderAlarmsTab = (cd, hi) => {
         const list = cd.alarms || [];
-        const nextAlarmOnly = (() => {
-            let best = null;
-            list.forEach(a => {
-                const ts = computeNextTriggerMs(a, false);
-                if (ts && (!best || ts < best.ts)) best = { ts, item: a };
-            });
-            return best;
-        })();
-        const ringHeading = nextAlarmOnly
-            ? formatCountdownLong(nextAlarmOnly.ts, hi)
-            : (hi ? 'कोई सक्रिय अलार्म नहीं' : 'All alarms off');
-
         const cards = list.length === 0
-            ? `<div class="px-5 py-10 text-center rounded-[22px] bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 space-y-2 shadow-xs">
-                    <div class="text-3xl opacity-80">⏰</div>
-                    <p class="font-bold text-sm text-slate-800 dark:text-slate-100">${hi ? 'अभी कोई अलार्म नहीं लगा है' : 'No alarms set'}</p>
-                    <p class="text-xs text-slate-500 dark:text-slate-400">${hi ? 'नीचे + बटन दबाकर नया अलार्म जोड़ें' : 'Tap + below to add an alarm'}</p>
+            ? `<div class="p-8 text-center rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-dashed border-slate-300 dark:border-slate-700 space-y-2">
+                    <div class="text-3xl">⏰</div>
+                    <p class="font-extrabold text-sm text-slate-800 dark:text-slate-100">${hi ? 'अभी कोई अलार्म नहीं लगा है' : 'No alarms set yet'}</p>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">${hi ? 'पढ़ाई, रिवीजन या सुबह उठने के लिए कस्टम रिंगटोन वाला अलार्म जोड़ें।' : 'Add an alarm with custom MP3 or phone ringtone for study and wake-up.'}</p>
                </div>`
             : list.map(a => {
-                const sp = formatClockSplitParts(a.time, cd.settings.format24h);
+                const nextMs = computeNextTriggerMs(a, false);
                 const repBadge = (window.stRoutineCycleV219 && (a.repeatMode === 'cycle14' || (Array.isArray(a.days) && a.days.length > 0)))
                     ? window.stRoutineCycleV219.formatRepeatBadge(a, hi)
                     : repeatDaysText(a.days);
                 const todayIsoA = getTodayISO();
                 const activeSkipsA = Array.isArray(a.skippedDates) ? a.skippedDates.filter(d => String(d) >= todayIsoA) : [];
-                const subtitle = a.label ? `${a.label}, ${repBadge}` : repBadge;
                 return `
-                <div class="px-5 py-4 rounded-[22px] bg-white dark:bg-slate-900 shadow-[0_2px_10px_rgba(30,41,59,0.04)] border border-white dark:border-slate-800 transition ${a.enabled ? '' : 'opacity-70'}">
-                    <div class="flex items-center justify-between gap-3">
-                        <button type="button" onclick="window.STClockEngine.openAlarmModal('${esc(a.id)}')" class="min-w-0 flex-1 text-left cursor-pointer">
-                            <div class="flex items-baseline gap-1.5">
-                                <span class="text-[31px] sm:text-[34px] font-medium tracking-tight tabular-nums leading-none ${a.enabled ? 'text-[#111318] dark:text-white' : 'text-[#9DA1AB] dark:text-slate-500'}">${esc(sp.main)}</span>
-                                ${sp.mer ? `<span class="text-[13px] font-semibold uppercase ${a.enabled ? 'text-[#111318] dark:text-slate-200' : 'text-[#9DA1AB] dark:text-slate-500'}">${esc(sp.mer)}</span>` : ''}
-                            </div>
-                            <div class="mt-1.5 text-[12px] sm:text-[13px] font-normal ${a.enabled ? 'text-[#7A7E89] dark:text-slate-400' : 'text-[#A6AAB5] dark:text-slate-500'} truncate">
-                                ${esc(subtitle)}${activeSkipsA.length > 0 ? ` • ⏭️ ${esc(activeSkipsA[0])}` : ''}
-                            </div>
-                        </button>
-                        ${alarmEditMode
-                            ? `<div class="flex items-center gap-1.5 shrink-0">
-                                    <button type="button" onclick="window.STClockEngine.previewItemTone('alarm','${esc(a.id)}')" title="Preview" class="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 text-sm cursor-pointer">🔊</button>
-                                    <button type="button" onclick="window.STClockEngine.deleteAlarm('${esc(a.id)}')" title="Delete" class="w-9 h-9 rounded-full bg-rose-50 dark:bg-rose-950/60 text-rose-600 text-sm cursor-pointer">🗑️</button>
-                               </div>`
-                            : pdfToggleHtml(a.enabled, `window.STClockEngine.toggleAlarm('${esc(a.id)}', this.checked)`)}
+                <div class="st-clock-oneui-card p-4 sm:px-5 sm:py-4 transition ${a.enabled ? 'ring-1 ring-indigo-200/80 dark:ring-indigo-800/70' : 'opacity-70'} flex items-center justify-between gap-3">
+                    <div class="min-w-0 flex-1 space-y-1 cursor-pointer" onclick="window.STClockEngine.openAlarmModal('${esc(a.id)}')">
+                        <div class="flex items-baseline gap-2.5 flex-wrap">
+                            <span class="text-[28px] sm:text-3xl font-extrabold tracking-tight tabular-nums leading-none text-slate-900 dark:text-white">${esc(formatClockTime(a.time, cd.settings.format24h))}</span>
+                            ${a.enabled && nextMs ? `<span class="text-xs font-bold text-indigo-600 dark:text-indigo-400 tabular-nums whitespace-nowrap">${hi ? 'बजेगा' : 'in'} ${esc(formatCountdownShort(nextMs))}</span>` : ''}
+                        </div>
+                        <div class="text-[13px] font-semibold text-slate-700 dark:text-slate-200 truncate">${esc(a.label || (hi ? 'अलार्म' : 'Alarm'))}</div>
+                        <div class="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
+                            <span>${esc(repBadge)}</span>
+                            <span>•</span>
+                            <span class="truncate max-w-[160px]">${esc(a.toneMode === 'global' ? (hi ? 'ग्लोबल टोन' : 'Default tone') : toneBadgeLabel(a.tone))}</span>
+                            ${a.deleteAfterOff ? `<span>• ${hi ? 'बंद होने पर हटेगा' : 'Auto-delete'}</span>` : ''}
+                        </div>
+                        ${activeSkipsA.length > 0 ? `<button type="button" onclick="event.stopPropagation(); window.STClockEngine.undoSkipAlarm('${esc(a.id)}')" class="mt-1 text-[11px] font-bold text-amber-700 dark:text-amber-300 underline underline-offset-2 cursor-pointer">⏭️ ${hi ? 'स्किप: ' + activeSkipsA[0] + ' (Undo)' : 'Skipped ' + activeSkipsA[0] + ' (Undo)'}</button>` : ''}
                     </div>
-                    ${activeSkipsA.length > 0 && alarmEditMode ? `<div class="mt-2 pt-2 border-t border-slate-100 dark:border-slate-800"><button type="button" onclick="window.STClockEngine.undoSkipAlarm('${esc(a.id)}')" class="text-[11px] font-bold text-amber-700 dark:text-amber-300 cursor-pointer">↩ ${hi ? 'स्किप हटाएँ' : 'Undo skip'}</button></div>` : ''}
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button type="button" onclick="window.STClockEngine.deleteAlarm('${esc(a.id)}')" title="${hi ? 'हटाएं' : 'Delete'}" aria-label="Delete alarm" class="min-h-[44px] min-w-[38px] px-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-sm cursor-pointer transition">🗑️</button>
+                        <label class="relative inline-flex items-center cursor-pointer min-h-[44px] px-0.5">
+                            <input type="checkbox" ${a.enabled ? 'checked' : ''} onchange="window.STClockEngine.toggleAlarm('${esc(a.id)}', this.checked, this)" class="sr-only peer" aria-label="Toggle alarm">
+                            <div class="w-12 h-7 bg-slate-300 dark:bg-slate-700 rounded-full peer peer-checked:bg-indigo-600 after:content-[''] after:absolute after:top-[11px] after:left-[5px] after:bg-white after:rounded-full after:h-[22px] after:w-[22px] after:shadow-sm after:transition-all peer-checked:after:translate-x-5"></div>
+                        </label>
+                    </div>
                 </div>`;
             }).join('');
 
         return `
-            <div class="space-y-3">
-                ${pdfHeaderHtml(hi ? 'अलार्म' : 'Alarm', list.length > 0, alarmEditMode, 'window.STClockEngine.toggleAlarmEditMode()', hi)}
-                <div class="text-center text-[15px] sm:text-[16px] font-semibold text-[#181A22] dark:text-slate-200 pb-1 tracking-tight">${esc(ringHeading)}</div>
-                <div class="space-y-3">${cards}</div>
-                <div class="pt-5 pb-2 flex justify-center">
-                    <button type="button" onclick="window.STClockEngine.openAlarmModal()" aria-label="${hi ? 'नया अलार्म जोड़ें' : 'Add Alarm'}" class="w-14 h-14 rounded-full bg-[#5D5F9C] hover:bg-[#4e5088] text-white text-[32px] font-light leading-none shadow-lg shadow-[#5D5F9C]/35 flex items-center justify-center cursor-pointer active:scale-95 transition">+</button>
+            <div class="flex items-center justify-between gap-2 mb-3 px-0.5">
+                <h3 class="font-extrabold text-sm sm:text-base text-slate-800 dark:text-slate-100">${hi ? 'अलार्म (Alarms)' : 'Alarms'} <span class="text-xs font-bold text-slate-400 tabular-nums">(${list.length})</span></h3>
+                <div class="flex items-center gap-1.5 relative">
+                    <button type="button" onclick="window.STClockEngine.openAlarmModal()" class="min-h-[40px] px-3.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-sm cursor-pointer active:scale-95 transition">
+                        + ${hi ? 'नया अलार्म' : 'Add'}
+                    </button>
+                    <button type="button" onclick="window.STClockEngine.toggleOverflowMenu('alarms', event)" aria-label="Alarm menu" class="min-h-[40px] min-w-[40px] rounded-full hover:bg-slate-200/70 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-black text-lg leading-none cursor-pointer flex items-center justify-center">⋮</button>
+                    <div id="st-clock-menu-alarms" class="hidden absolute right-0 top-11 z-40 w-44 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl py-1.5 text-xs font-bold">
+                        <button type="button" onclick="window.STClockEngine.closeMenus(); window.STClockEngine.openAlarmModal('${esc(list[0]?.id || '')}')" class="w-full text-left px-4 py-2.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer">${list.length > 0 ? (hi ? '✏️ अलार्म एडिट करें' : 'Edit alarm') : (hi ? '+ नया अलार्म जोड़ें' : '+ Add alarm')}</button>
+                        <button type="button" onclick="window.STClockEngine.closeMenus(); window.STClockEngine.setTab('settings')" class="w-full text-left px-4 py-2.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer">${hi ? '⚙️ सेटिंग्स' : 'Settings'}</button>
+                    </div>
                 </div>
             </div>
+            <div class="space-y-2.5 pb-16">${cards}</div>
+            <button type="button" onclick="window.STClockEngine.openAlarmModal()" aria-label="Add Alarm" class="fixed right-5 bottom-[78px] md:bottom-7 z-[45] w-14 h-14 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-3xl font-light shadow-lg shadow-indigo-500/30 flex items-center justify-center cursor-pointer active:scale-95 transition">+</button>
         `;
     };
 
     const renderRemindersTab = (cd, hi) => {
         const list = cd.reminders || [];
+        const prioDot = {
+            urgent: 'bg-rose-500',
+            important: 'bg-amber-500',
+            normal: 'bg-sky-500'
+        };
         const todayIsoR = getTodayISO();
         const cards = list.length === 0
-            ? `<div class="px-5 py-10 text-center rounded-[22px] bg-white dark:bg-slate-900 border border-slate-200/70 dark:border-slate-800 space-y-2 shadow-xs">
-                    <div class="text-3xl opacity-80">🔔</div>
-                    <p class="font-bold text-sm text-slate-800 dark:text-slate-100">${hi ? 'कोई रिमाइंडर नहीं लगा है' : 'No reminders set'}</p>
-                    <p class="text-xs text-slate-500 dark:text-slate-400">${hi ? 'नीचे + दबाकर 1 बार बजने वाला रिमाइंडर जोड़ें' : 'Tap + below for a one-time reminder'}</p>
+            ? `<div class="st-clock-oneui-card p-8 text-center border-dashed space-y-2">
+                    <div class="text-3xl">🔔</div>
+                    <p class="font-extrabold text-sm text-slate-800 dark:text-slate-100">${hi ? 'कोई रिमाइंडर सेव नहीं है' : 'No clock reminders yet'}</p>
+                    <p class="text-xs text-slate-500 dark:text-slate-400">${hi ? 'एक बार बजने वाला या दोहराने वाला रिमाइंडर जोड़ें — ग्लोबल या अपनी कस्टम टोन के साथ।' : 'Add a single-ring or repeating reminder with global or custom tone.'}</p>
                </div>`
             : list.map(r => {
-                const sp = formatClockSplitParts(r.time, cd.settings.format24h);
                 const remRepLabel = (r.repeatMode === 'cycle14' && window.stRoutineCycleV219)
                     ? window.stRoutineCycleV219.formatRepeatBadge(r, hi)
-                    : (r.repeat === 'custom' && window.stRoutineCycleV219 ? window.stRoutineCycleV219.formatRepeatBadge(r, hi) : (r.repeat || 'once'));
+                    : (r.repeat === 'custom' && window.stRoutineCycleV219 ? window.stRoutineCycleV219.formatRepeatBadge(r, hi) : (r.repeat === 'once' || !r.repeat ? (hi ? 'एक बार' : 'Once') : r.repeat));
                 const activeSkipsR = Array.isArray(r.skippedDates) ? r.skippedDates.filter(d => String(d) >= todayIsoR) : [];
+                const effectiveTone = r.toneMode === 'global' ? cd.settings.defaultReminderTone : (r.tone || cd.settings.defaultReminderTone);
                 return `
-                <div class="px-5 py-4 rounded-[22px] bg-white dark:bg-slate-900 shadow-[0_2px_10px_rgba(30,41,59,0.04)] border border-white dark:border-slate-800 transition ${r.enabled ? '' : 'opacity-70'}">
-                    <div class="flex items-center justify-between gap-3">
-                        <button type="button" onclick="window.STClockEngine.openReminderModal('${esc(r.id)}')" class="min-w-0 flex-1 text-left cursor-pointer">
-                            <div class="flex items-baseline gap-1.5">
-                                <span class="text-[28px] sm:text-[31px] font-medium tracking-tight tabular-nums leading-none ${r.enabled ? 'text-[#111318] dark:text-white' : 'text-[#9DA1AB] dark:text-slate-500'}">${esc(sp.main)}</span>
-                                ${sp.mer ? `<span class="text-[12px] font-semibold uppercase ${r.enabled ? 'text-[#111318] dark:text-slate-200' : 'text-[#9DA1AB] dark:text-slate-500'}">${esc(sp.mer)}</span>` : ''}
-                                <span class="ml-1 text-[10px] font-bold px-1.5 py-0.5 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300">1×</span>
-                            </div>
-                            <div class="mt-1.5 text-[13px] font-semibold ${r.enabled ? 'text-[#2C2F3A] dark:text-slate-200' : 'text-[#A6AAB5] dark:text-slate-500'} truncate">${esc(r.title || (hi ? 'रिमाइंडर' : 'Reminder'))}</div>
-                            <div class="mt-0.5 text-[11px] font-normal text-[#7A7E89] dark:text-slate-400 truncate">${esc(r.date || todayIsoR)} • ${esc(remRepLabel)}${activeSkipsR.length > 0 ? ` • ⏭️ ${esc(activeSkipsR[0])}` : ''}</div>
-                        </button>
-                        ${remEditMode
-                            ? `<div class="flex items-center gap-1.5 shrink-0">
-                                    <button type="button" onclick="window.STClockEngine.previewItemTone('reminder','${esc(r.id)}')" title="Preview" class="w-9 h-9 rounded-full bg-slate-100 dark:bg-slate-800 text-sm cursor-pointer">🔊</button>
-                                    <button type="button" onclick="window.STClockEngine.deleteReminder('${esc(r.id)}')" title="Delete" class="w-9 h-9 rounded-full bg-rose-50 dark:bg-rose-950/60 text-rose-600 text-sm cursor-pointer">🗑️</button>
-                               </div>`
-                            : pdfToggleHtml(r.enabled, `window.STClockEngine.toggleReminder('${esc(r.id)}', this.checked)`)}
+                <div class="st-clock-oneui-card p-4 sm:px-5 transition ${r.enabled ? 'ring-1 ring-emerald-200/80 dark:ring-emerald-800/70' : 'opacity-70'} flex items-center justify-between gap-3">
+                    <div class="min-w-0 flex-1 space-y-1 cursor-pointer" onclick="window.STClockEngine.openReminderModal('${esc(r.id)}')">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="w-2 h-2 rounded-full shrink-0 ${prioDot[r.priority] || prioDot.normal}"></span>
+                            <span class="font-extrabold text-sm sm:text-[15px] text-slate-900 dark:text-white truncate">${esc(r.title || 'Reminder')}</span>
+                        </div>
+                        <div class="text-xs font-bold text-indigo-600 dark:text-indigo-400 tabular-nums">
+                            ${esc(r.date || todayIsoR)} • ${esc(formatClockTime(r.time, cd.settings.format24h))} • ${esc(remRepLabel)}
+                        </div>
+                        ${r.notes ? `<p class="text-xs text-slate-600 dark:text-slate-400 truncate">${esc(r.notes)}</p>` : ''}
+                        <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">♪ ${esc(r.toneMode === 'global' ? (hi ? 'ग्लोबल रिमाइंडर टोन' : 'Global reminder tone') : toneBadgeLabel(effectiveTone))}</div>
+                        ${activeSkipsR.length > 0 ? `<button type="button" onclick="event.stopPropagation(); window.STClockEngine.undoSkipReminder('${esc(r.id)}')" class="text-[11px] font-bold text-amber-700 dark:text-amber-300 underline underline-offset-2 cursor-pointer">⏭️ ${hi ? 'स्किप: ' + activeSkipsR[0] + ' (Undo)' : 'Skipped ' + activeSkipsR[0] + ' (Undo)'}</button>` : ''}
+                    </div>
+                    <div class="flex items-center gap-2 shrink-0">
+                        <button type="button" onclick="window.STClockEngine.deleteReminder('${esc(r.id)}')" aria-label="Delete reminder" class="min-h-[44px] min-w-[38px] px-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-sm cursor-pointer transition">🗑️</button>
+                        <label class="relative inline-flex items-center cursor-pointer min-h-[44px] px-0.5">
+                            <input type="checkbox" ${r.enabled ? 'checked' : ''} onchange="window.STClockEngine.toggleReminder('${esc(r.id)}', this.checked)" class="sr-only peer" aria-label="Toggle reminder">
+                            <div class="w-12 h-7 bg-slate-300 dark:bg-slate-700 rounded-full peer peer-checked:bg-emerald-600 after:content-[''] after:absolute after:top-[11px] after:left-[5px] after:bg-white after:rounded-full after:h-[22px] after:w-[22px] after:shadow-sm after:transition-all peer-checked:after:translate-x-5"></div>
+                        </label>
                     </div>
                 </div>`;
             }).join('');
 
         return `
-            <div class="space-y-3">
-                ${pdfHeaderHtml(hi ? 'रिमाइंडर' : 'Reminders', list.length > 0, remEditMode, 'window.STClockEngine.toggleRemEditMode()', hi)}
-                <div class="text-center text-xs font-medium text-[#7A7E89] dark:text-slate-400 pb-1">${hi ? 'ठीक समय पर केवल 1 बार छोटा नोटिफिकेशन बजेगा' : 'Rings once at exact time with a short alert'}</div>
-                <div class="space-y-3">${cards}</div>
-                <div class="pt-5 pb-2 flex justify-center">
-                    <button type="button" onclick="window.STClockEngine.openReminderModal()" aria-label="${hi ? 'नया रिमाइंडर जोड़ें' : 'Add Reminder'}" class="w-14 h-14 rounded-full bg-[#5D5F9C] hover:bg-[#4e5088] text-white text-[32px] font-light leading-none shadow-lg shadow-[#5D5F9C]/35 flex items-center justify-center cursor-pointer active:scale-95 transition">+</button>
-                </div>
+            <div class="flex items-center justify-between gap-2 mb-3 px-0.5">
+                <h3 class="font-extrabold text-sm sm:text-base text-slate-800 dark:text-slate-100">${hi ? 'रिमाइंडर्स (Reminders)' : 'Reminders'} <span class="text-xs font-bold text-slate-400 tabular-nums">(${list.length})</span></h3>
+                <button type="button" onclick="window.STClockEngine.openReminderModal()" class="min-h-[40px] px-3.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm cursor-pointer active:scale-95 transition">
+                    + ${hi ? 'नया रिमाइंडर' : 'Add'}
+                </button>
             </div>
+            <div class="space-y-2.5 pb-16">${cards}</div>
+            <button type="button" onclick="window.STClockEngine.openReminderModal()" aria-label="Add Reminder" class="fixed right-5 bottom-[78px] md:bottom-7 z-[45] w-14 h-14 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-3xl font-light shadow-lg shadow-emerald-500/30 flex items-center justify-center cursor-pointer active:scale-95 transition">+</button>
         `;
     };
 
@@ -1080,34 +1041,71 @@
 
     const renderStopwatchTab = (hi) => {
         const curMs = getStopwatchCurrentMs();
+        let fastestIdx = -1;
+        let slowestIdx = -1;
+        if (swLaps.length >= 2) {
+            let minV = Infinity, maxV = -1;
+            swLaps.forEach((l, idx) => {
+                if (l.lapMs < minV) { minV = l.lapMs; fastestIdx = idx; }
+                if (l.lapMs > maxV) { maxV = l.lapMs; slowestIdx = idx; }
+            });
+        }
         const lapsHtml = swLaps.length === 0
-            ? ''
-            : `<div class="mt-4 rounded-[20px] bg-white dark:bg-slate-900 shadow-xs border border-white dark:border-slate-800 divide-y divide-slate-100 dark:divide-slate-800 max-h-56 overflow-y-auto">
-                ${swLaps.map(l => `
-                    <div class="flex items-center justify-between py-2.5 px-4 text-xs sm:text-sm tabular-nums">
-                        <span class="font-semibold text-slate-600 dark:text-slate-300">Lap ${l.num}</span>
-                        <span class="font-semibold text-[#5D5F9C] dark:text-indigo-300">+${formatStopwatch(l.lapMs)}</span>
-                        <span class="font-semibold text-slate-900 dark:text-white">${formatStopwatch(l.totalMs)}</span>
+            ? `<p class="text-xs text-center text-slate-500 dark:text-slate-400 py-5">${hi ? 'लैप रिकॉर्ड करने के लिए स्टॉपवॉच शुरू करें और "Lap" दबाएं।' : 'Start the stopwatch and tap "Lap" to record split times.'}</p>`
+            : `<div class="divide-y divide-slate-100 dark:divide-slate-800 max-h-72 overflow-y-auto">
+                ${swLaps.map((l, idx) => `
+                    <div class="flex items-center justify-between py-2.5 px-3 text-xs sm:text-sm tabular-nums">
+                        <span class="font-extrabold text-slate-700 dark:text-slate-200">
+                            Lap #${l.num}
+                            ${idx === fastestIdx ? `<span class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-emerald-100 dark:bg-emerald-950/70 text-emerald-700 dark:text-emerald-300 font-bold">Fastest</span>` : ''}
+                            ${idx === slowestIdx ? `<span class="ml-1.5 text-[10px] px-1.5 py-0.5 rounded bg-rose-100 dark:bg-rose-950/70 text-rose-700 dark:text-rose-300 font-bold">Slowest</span>` : ''}
+                        </span>
+                        <span class="font-bold text-indigo-600 dark:text-indigo-400">+${formatStopwatch(l.lapMs)}</span>
+                        <span class="font-semibold text-slate-600 dark:text-slate-300">${formatStopwatch(l.totalMs)}</span>
                     </div>
                 `).join('')}
-               </div>
-               <div class="mt-2.5 flex items-center justify-center gap-2">
-                   <button type="button" onclick="window.STClockEngine.swCopyLaps()" class="px-3 py-1.5 rounded-full bg-white dark:bg-slate-900 text-xs font-semibold text-slate-700 dark:text-slate-200 shadow-xs cursor-pointer">📋 ${hi ? 'कॉपी' : 'Copy'}</button>
-                   <button type="button" onclick="window.STClockEngine.swSaveToNotes()" class="px-3 py-1.5 rounded-full bg-white dark:bg-slate-900 text-xs font-semibold text-emerald-700 dark:text-emerald-300 shadow-xs cursor-pointer">📝 ${hi ? 'नोट्स में सेव' : 'Save Notes'}</button>
                </div>`;
 
         return `
-            <div class="space-y-4">
-                ${pdfHeaderHtml(hi ? 'स्टॉपवॉच' : 'Stopwatch', false, false, '', hi)}
-                <div class="py-12 sm:py-16 text-center">
-                    <div id="st-stopwatch-display" class="text-[52px] sm:text-[68px] font-normal tracking-tight tabular-nums leading-none select-none">${formatStopwatchSplitHtml(curMs)}</div>
+            <div class="max-w-xl mx-auto st-clock-oneui-card p-5 sm:p-6 text-center space-y-5 relative">
+                <div class="flex items-center justify-between">
+                    <span class="w-10"></span>
+                    <div class="text-xs font-extrabold uppercase tracking-widest text-indigo-600 dark:text-indigo-400">${hi ? 'स्टॉपवॉच (Stopwatch)' : 'Stopwatch'}</div>
+                    <div class="relative">
+                        <button type="button" onclick="window.STClockEngine.toggleOverflowMenu('stopwatch', event)" aria-label="Stopwatch menu" class="min-h-[40px] min-w-[40px] rounded-full hover:bg-slate-200/70 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-black text-lg leading-none cursor-pointer flex items-center justify-center">⋮</button>
+                        <div id="st-clock-menu-stopwatch" class="hidden absolute right-0 top-11 z-40 w-40 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl py-1.5 text-xs font-bold text-left">
+                            <button type="button" onclick="window.STClockEngine.closeMenus(); window.STClockEngine.setTab('settings')" class="w-full text-left px-4 py-2.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer">${hi ? '⚙️ सेटिंग्स' : 'Settings'}</button>
+                        </div>
+                    </div>
                 </div>
-                <div class="pt-4 pb-2 flex items-center justify-center gap-6">
-                    ${curMs > 0 || swRunning ? `<button type="button" onclick="window.STClockEngine.swReset()" aria-label="Reset" class="w-12 h-12 rounded-full bg-white dark:bg-slate-900 text-slate-700 dark:text-slate-200 shadow-md flex items-center justify-center text-lg cursor-pointer active:scale-95 transition">↺</button>` : ''}
-                    <button type="button" onclick="window.STClockEngine.swToggle()" aria-label="${swRunning ? 'Pause' : 'Start'}" class="w-16 h-16 rounded-full bg-[#5D5F9C] hover:bg-[#4e5088] text-white shadow-lg shadow-[#5D5F9C]/35 flex items-center justify-center text-2xl cursor-pointer active:scale-95 transition">${swRunning ? '⏸' : '▶'}</button>
-                    ${swRunning ? `<button type="button" onclick="window.STClockEngine.swLap()" aria-label="Lap" class="w-12 h-12 rounded-full bg-white dark:bg-slate-900 text-[#5D5F9C] dark:text-indigo-300 shadow-md flex items-center justify-center text-lg font-bold cursor-pointer active:scale-95 transition">🏁</button>` : ''}
+                <div id="st-stopwatch-display" class="text-5xl sm:text-6xl font-black tracking-tight tabular-nums text-slate-900 dark:text-white select-none">
+                    ${formatStopwatch(curMs)}
                 </div>
-                ${lapsHtml}
+                <div class="grid grid-cols-3 gap-2.5">
+                    <button type="button" onclick="window.STClockEngine.swToggle()" class="min-h-[48px] rounded-2xl font-extrabold text-sm text-white shadow-sm cursor-pointer active:scale-95 transition ${swRunning ? 'bg-amber-500 hover:bg-amber-600' : 'bg-indigo-600 hover:bg-indigo-700'}">
+                        ${swRunning ? (hi ? '⏸ रोकें' : '⏸ Pause') : (curMs > 0 ? (hi ? '▶ जारी रखें' : '▶ Resume') : (hi ? '▶ शुरू करें' : '▶ Start'))}
+                    </button>
+                    <button type="button" onclick="window.STClockEngine.swLap()" ${swRunning ? '' : 'disabled'} class="min-h-[48px] rounded-2xl font-extrabold text-sm border border-indigo-300 dark:border-indigo-700 bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 disabled:opacity-40 cursor-pointer active:scale-95 transition">
+                        🏁 ${hi ? 'लैप' : 'Lap'}
+                    </button>
+                    <button type="button" onclick="window.STClockEngine.swReset()" class="min-h-[48px] rounded-2xl font-extrabold text-sm border border-slate-300 dark:border-slate-700 bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer active:scale-95 transition">
+                        ↺ ${hi ? 'रीसेट' : 'Reset'}
+                    </button>
+                </div>
+                <div class="flex items-center justify-center gap-2 flex-wrap">
+                    <button type="button" onclick="window.STClockEngine.swCopyLaps()" ${curMs > 0 || swLaps.length > 0 ? '' : 'disabled'} class="min-h-[40px] px-3.5 rounded-xl text-xs font-extrabold border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 disabled:opacity-40 cursor-pointer">
+                        📋 ${hi ? 'लैप कॉपी करें' : 'Copy Laps'}
+                    </button>
+                    <button type="button" onclick="window.STClockEngine.swSaveToNotes()" ${curMs > 0 ? '' : 'disabled'} class="min-h-[40px] px-3.5 rounded-xl text-xs font-extrabold border border-emerald-200 dark:border-emerald-800 bg-emerald-50 dark:bg-emerald-950/50 text-emerald-700 dark:text-emerald-300 disabled:opacity-40 cursor-pointer">
+                        📝 ${hi ? 'स्टडी नोट्स में सेव करें' : 'Save to Study Notes'}
+                    </button>
+                </div>
+                <div class="rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200/80 dark:border-slate-700/80 text-left overflow-hidden">
+                    <div class="flex items-center justify-between px-3 py-2 text-[11px] font-extrabold uppercase text-slate-500 dark:text-slate-400 border-b border-slate-200/70 dark:border-slate-700/70">
+                        <span>Lap</span><span>Split</span><span>Total</span>
+                    </div>
+                    ${lapsHtml}
+                </div>
             </div>
         `;
     };
@@ -1149,7 +1147,7 @@
 
     const clampCustomMins = (v) => Math.max(1, Math.min(720, parseInt(v, 10) || 1));
     const saveTimerState = () => {
-        try { localStorage.setItem(TIMER_STORAGE_KEY, JSON.stringify(timerState)); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+        try { localStorage.setItem(TIMER_STORAGE_KEY, JSON.stringify(timerState)); } catch (_) {}
     };
     const loadTimerState = () => {
         try {
@@ -1174,7 +1172,7 @@
                     }
                 }
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+        } catch (_) {}
     };
     const formatTimerMMSS = (sec) => {
         const s = Math.max(0, Math.floor(Number(sec) || 0));
@@ -1188,7 +1186,7 @@
         try {
             const parsed = JSON.parse(localStorage.getItem(TIMER_TONE_KEY) || 'null');
             if (parsed) return normalizeTone(parsed);
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+        } catch (_) {}
         return normalizeTone(ensureClockData().settings.defaultTone);
     };
     const playTimerRingtone = (forcePlay) => {
@@ -1215,7 +1213,7 @@
                     window.ClassMateAlarm.scheduleTimer(timerState.remainingSeconds, label, body);
                 }
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+        } catch (_) {}
     };
     const syncFloatingTimerPill = () => {
         try {
@@ -1242,7 +1240,7 @@
             }
             const prefix = timerState.mode === 'pomodoro' && timerState.phase === 'break' ? '☕' : '⏲️';
             pill.textContent = `${prefix} ${formatTimerMMSS(timerState.remainingSeconds)}`;
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+        } catch (_) {}
     };
     const updateTimerLiveDomOnly = () => {
         const timeEl = document.getElementById('clk-timer-display');
@@ -1250,11 +1248,7 @@
         const statusEl = document.getElementById('clk-timer-status-text');
         const toggleBtn = document.getElementById('clk-timer-start-pause');
         const hi = isHindi();
-        if (timeEl) {
-            const _s = Math.max(0, Math.floor(Number(timerState.remainingSeconds) || 0));
-            const _p = n => String(n).padStart(2, '0');
-            timeEl.textContent = `${_p(Math.floor(_s / 3600))}:${_p(Math.floor((_s % 3600) / 60))}:${_p(_s % 60)}`;
-        }
+        if (timeEl) timeEl.textContent = formatTimerMMSS(timerState.remainingSeconds);
         if (barEl) {
             const pct = timerState.totalSeconds > 0
                 ? Math.max(0, Math.min(100, Math.round(((timerState.totalSeconds - timerState.remainingSeconds) / timerState.totalSeconds) * 100)))
@@ -1273,7 +1267,11 @@
             }
         }
         if (toggleBtn) {
-            toggleBtn.textContent = timerState.running ? '❚❚' : '▶';
+            toggleBtn.textContent = timerState.running
+                ? (hi ? '⏸ रोकें' : '⏸ Pause')
+                : (timerState.remainingSeconds < timerState.totalSeconds && timerState.remainingSeconds > 0
+                    ? (hi ? '▶ जारी रखें' : '▶ Resume')
+                    : (hi ? '▶ शुरू करें' : '▶ Start'));
         }
         syncFloatingTimerPill();
     };
@@ -1287,7 +1285,7 @@
             timerState.completedSessions = (Number(timerState.completedSessions) || 0) + 1;
         }
         playTimerRingtone(false);
-        try { if (navigator.vibrate) navigator.vibrate([260, 120, 260, 120, 320]); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+        try { if (navigator.vibrate) navigator.vibrate([260, 120, 260, 120, 320]); } catch (_) {}
 
         const notifTitle = timerState.mode === 'custom'
             ? `⏲️ ${timerState.customLabel.trim() || (hi ? 'स्टडी टाइमर पूरा!' : 'Study Timer Done!')}`
@@ -1305,12 +1303,12 @@
             } else if (typeof Notification !== 'undefined' && Notification.permission === 'granted') {
                 new Notification(notifTitle, { body: notifBody, icon: '/icon-192.png', tag: 'st-clock-study-timer' });
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+        } catch (_) {}
         try {
             if (typeof window.__stSendDesktopNotifV248 === 'function') {
                 window.__stSendDesktopNotifV248(notifTitle, isHindi() ? 'आपका स्टडी टाइमर सेशन पूरा हो गया!' : 'Your study timer session finished!', { tab: 'clock', subTab: 'timer', tag: 'st_timer_done_' + Date.now() });
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+        } catch (_) {}
         toast(notifTitle, 'success');
 
         if (timerState.mode === 'pomodoro') {
@@ -1422,7 +1420,7 @@
                         if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
                             Notification.requestPermission().catch(() => {});
                         }
-                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+                    } catch (_) {}
                     timerState.running = true;
                     timerState.endTimeMs = Date.now() + timerState.remainingSeconds * 1000;
                     syncAndroidNativeTimer(true);
@@ -1447,7 +1445,7 @@
                 if (timerState.soundEnabled) playTimerRingtone(true);
             } else if (act === 'testAlert') {
                 playTimerRingtone(true);
-                try { if (navigator.vibrate) navigator.vibrate([140, 80, 140]); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+                try { if (navigator.vibrate) navigator.vibrate([140, 80, 140]); } catch (_) {}
                 toast(hi ? '🔔 टाइमर टेस्ट अलर्ट बजाया गया!' : '🔔 Timer test alert played!', 'success');
                 return;
             }
@@ -1458,151 +1456,226 @@
     };
 
     const renderTimerTab = (hi) => {
-        const savedTimers = (ensureClockData().timers || []).filter(t => t && !t.deleted);
-        const freqDefaults = [
-            { mins: 30, label: hi ? 'स्टडी स्प्रिंट 💤' : 'Sleep / Deep Rest', id: '' },
-            { mins: 25, label: hi ? 'Pomodoro फोकस' : 'Pomodoro Focus', id: '' },
-            { mins: 5, label: hi ? 'ध्यान / ब्रेक' : 'Meditation / Break', id: '' },
-            { mins: 60, label: hi ? 'मॉक टेस्ट (1 घंटा)' : 'Mock Test (1 hr)', id: '' }
-        ];
-        const freqList = savedTimers.map(tm => ({
-            mins: Math.max(1, Math.round(Number(tm.durationMinutes || (tm.durationSeconds ? tm.durationSeconds / 60 : 25)))),
-            label: tm.label || 'Study Timer',
-            id: tm.id
-        })).concat(freqDefaults);
-        const formatPresetHMS = (mins) => {
-            const totalS = Math.max(1, Math.round(mins * 60));
-            const h = Math.floor(totalS / 3600);
-            const m = Math.floor((totalS % 3600) / 60);
-            const s = totalS % 60;
-            const p = n => String(n).padStart(2, '0');
-            return `${p(h)}:${p(m)}:${p(s)}`;
-        };
-        const showRunning = timerState.running || (timerState.remainingSeconds > 0 && timerState.remainingSeconds < timerState.totalSeconds);
-        const activeLabel = timerState.mode === 'custom'
-            ? (timerState.customLabel || `${Math.round((timerState.totalSeconds || 1500) / 60)}m`)
-            : `${Math.round((timerState.totalSeconds || 1500) / 60)}m`;
+        const pct = timerState.totalSeconds > 0
+            ? Math.max(0, Math.min(100, Math.round(((timerState.totalSeconds - timerState.remainingSeconds) / timerState.totalSeconds) * 100)))
+            : 0;
+        const isAndroidNative = Boolean(window.ClassMateAlarm && typeof window.ClassMateAlarm.scheduleTimer === 'function');
+        const isWindowsDesktop = Boolean(window.StudyTrackerDesktop);
+        const alertChannelLabel = isAndroidNative
+            ? (hi ? 'Android बैकग्राउंड अलार्म सक्रिय' : 'Android background alarm active')
+            : (isWindowsDesktop
+                ? (hi ? 'Windows डेस्कटॉप अलर्ट सक्रिय' : 'Windows desktop alert active')
+                : (hi ? 'साउंड + ब्राउज़र नोटिफिकेशन' : 'Sound + browser notification'));
+
+        const curCustomMins = clampCustomMins(timerState.customMinutes || 30);
+        const customHrsVal = Math.floor(curCustomMins / 60);
+        const customMinsVal = curCustomMins % 60;
+        const savedTimerTone = getSavedTimerTone();
+
+        window.STRingtoneEngine.registerChangeHook('clock-timer', (t) => {
+            try { localStorage.setItem(TIMER_TONE_KEY, JSON.stringify(t)); } catch (_) {}
+            if (hasAndroidBridge() && typeof window.AndroidAlarm.setTimerTone === 'function') {
+                try { window.AndroidAlarm.setTimerTone(JSON.stringify(t)); } catch (_) {}
+            }
+        });
 
         return `
-            <div class="space-y-4">
-                ${pdfHeaderHtml(hi ? 'टाइमर' : 'Timer', false, false, '', hi)}
-
-                <div class="flex items-center justify-between px-1">
-                    <span class="text-[13px] font-semibold text-[#3C3F4B] dark:text-slate-300">${hi ? 'चल रहा है (Running)' : 'Running'}</span>
-                    <button type="button" onclick="window.STClockEngine.openCustomTimerModal()" class="text-[13px] font-semibold text-[#5D5F9C] dark:text-indigo-300 cursor-pointer">${hi ? 'जोड़ें (Add)' : 'Add'}</button>
-                </div>
-
-                ${showRunning ? `
-                    <div class="px-5 py-4 rounded-[22px] bg-white dark:bg-slate-900 shadow-[0_2px_10px_rgba(30,41,59,0.04)] flex items-center justify-between gap-3">
-                        <div class="min-w-0">
-                            <div id="clk-timer-display" class="text-[32px] font-medium tracking-tight tabular-nums text-[#111318] dark:text-white leading-none">${formatPresetHMS(timerState.remainingSeconds / 60)}</div>
-                            <div id="clk-timer-status-text" class="mt-1.5 text-[12px] text-[#7A7E89] dark:text-slate-400 truncate">${esc(activeLabel)}</div>
+            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm space-y-4">
+                <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
+                    <div class="min-w-0 flex-1 space-y-3">
+                        <div class="flex flex-wrap items-center justify-between gap-2">
+                            <div class="min-w-0">
+                                <h3 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white tracking-tight">
+                                    ⏲️ ${hi ? 'स्टडी टाइमर (Pomodoro + Custom)' : 'Study Timer (Pomodoro + Custom)'}
+                                </h3>
+                                <p id="clk-timer-status-text" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+                                    ${timerState.running
+                                        ? (timerState.mode === 'custom'
+                                            ? (esc(timerState.customLabel) || (hi ? 'कस्टम टाइमर चल रहा है...' : 'Custom timer running...'))
+                                            : (timerState.phase === 'focus' ? (hi ? 'फोकस सेशन चल रहा है' : 'Focus session running') : (hi ? 'ब्रेक टाइम चल रहा है' : 'Break time running')))
+                                        : (timerState.mode === 'custom'
+                                            ? (esc(timerState.customLabel) || (hi ? 'कस्टम स्टडी टाइमर तैयार' : 'Custom study timer ready'))
+                                            : (timerState.phase === 'focus' ? (hi ? 'फोकस के लिए तैयार' : 'Ready to focus') : (hi ? 'ब्रेक के लिए तैयार' : 'Ready for break')))}
+                                </p>
+                            </div>
+                            <div class="flex items-center gap-1.5 shrink-0">
+                                <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400 tabular-nums mr-1">
+                                    ${hi ? 'आज पूर्ण:' : 'Today:'} ${timerState.completedSessions}
+                                </span>
+                                <button type="button" onclick="window.STClockTimer.action('testAlert')" class="min-h-[42px] px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer">
+                                    🔔 ${hi ? 'टेस्ट' : 'Test'}
+                                </button>
+                                <button type="button" onclick="window.STClockTimer.action('sound')" aria-label="Toggle Sound" class="min-h-[42px] min-w-[42px] px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer">
+                                    ${timerState.soundEnabled ? '🔊' : '🔇'}
+                                </button>
+                            </div>
                         </div>
-                        <div class="flex items-center gap-2.5 shrink-0">
-                            <button type="button" onclick="window.STClockTimer.action('reset')" aria-label="Cancel timer" class="w-11 h-11 rounded-full border border-[#D4D6E2] dark:border-slate-700 text-[#454856] dark:text-slate-200 flex items-center justify-center text-lg cursor-pointer">✕</button>
-                            <button id="clk-timer-start-pause" type="button" onclick="window.STClockTimer.action('toggle')" aria-label="Pause or resume" class="w-11 h-11 rounded-full border-2 border-[#5D5F9C] text-[#5D5F9C] dark:text-indigo-300 flex items-center justify-center text-sm font-black cursor-pointer">${timerState.running ? '❚❚' : '▶'}</button>
+
+                        <div class="grid grid-cols-2 gap-2">
+                            <button type="button" onclick="window.STClockTimer.action('mode','pomodoro')" class="min-h-[44px] px-3 rounded-xl text-xs font-extrabold border transition cursor-pointer ${timerState.mode === 'pomodoro' ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'}">
+                                🍅 Pomodoro
+                            </button>
+                            <button type="button" onclick="window.STClockTimer.action('mode','custom')" class="min-h-[44px] px-3 rounded-xl text-xs font-extrabold border transition cursor-pointer ${timerState.mode === 'custom' ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'}">
+                                ⚙️ ${hi ? 'कस्टम टाइमर' : 'Custom Timer'}
+                            </button>
+                        </div>
+
+                        ${timerState.mode === 'pomodoro' ? `
+                            <div class="flex flex-wrap items-center gap-2">
+                                ${TIMER_PRESETS.map(p => `
+                                    <button type="button" onclick="window.STClockTimer.action('preset','${p.id}')" class="min-h-[42px] px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${timerState.presetId === p.id ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-400 dark:border-indigo-700' : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'}">
+                                        ${hi ? p.labelHi : p.labelEn}
+                                    </button>
+                                `).join('')}
+                                <div class="flex items-center gap-1.5 sm:ml-auto">
+                                    <button type="button" onclick="window.STClockTimer.action('phase','focus')" class="min-h-[42px] px-3 rounded-xl text-xs font-bold border cursor-pointer ${timerState.phase === 'focus' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'}">${hi ? 'फोकस' : 'Focus'}</button>
+                                    <button type="button" onclick="window.STClockTimer.action('phase','break')" class="min-h-[42px] px-3 rounded-xl text-xs font-bold border cursor-pointer ${timerState.phase === 'break' ? 'bg-amber-500 text-slate-950 border-amber-500' : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'}">${hi ? 'ब्रेक' : 'Break'}</button>
+                                </div>
+                            </div>
+                        ` : `
+                            <div class="space-y-2.5">
+                                <div class="grid grid-cols-2 sm:grid-cols-12 gap-2">
+                                    <div class="sm:col-span-3 flex items-center gap-1.5">
+                                        <input id="clk-timer-custom-hrs" type="number" min="0" max="12" value="${customHrsVal}" onchange="window.STClockTimer.action('customHM')" aria-label="Hours" class="w-full min-h-[44px] px-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm font-bold tabular-nums" />
+                                        <span class="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">${hi ? 'घंटा' : 'hr'}</span>
+                                    </div>
+                                    <div class="sm:col-span-3 flex items-center gap-1.5">
+                                        <input id="clk-timer-custom-mins" type="number" min="0" max="59" value="${customMinsVal}" onchange="window.STClockTimer.action('customHM')" aria-label="Minutes" class="w-full min-h-[44px] px-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm font-bold tabular-nums" />
+                                        <span class="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">${hi ? 'मिनट' : 'min'}</span>
+                                    </div>
+                                    <div class="col-span-2 sm:col-span-6">
+                                        <input type="text" maxlength="60" value="${esc(timerState.customLabel)}" placeholder="${hi ? 'सेशन का नाम (जैसे Physics Revision)' : 'Session label (e.g. Physics Revision)'}" onchange="window.STClockTimer.action('customLabel', this.value)" class="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs sm:text-sm" />
+                                    </div>
+                                </div>
+                                <div class="flex flex-wrap items-center gap-1.5">
+                                    ${TIMER_CHIPS.map(c => `
+                                        <button type="button" onclick="window.STClockTimer.action('customMinutes', ${c.mins})" class="min-h-[36px] px-2.5 rounded-lg text-xs font-bold border transition cursor-pointer ${curCustomMins === c.mins ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'}">
+                                            ${c.label}
+                                        </button>
+                                    `).join('')}
+                                </div>
+                            </div>
+                        `}
+                    </div>
+
+                    <div class="lg:w-[270px] shrink-0 flex flex-col items-center justify-center p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80">
+                        <div id="clk-timer-display" class="text-4xl sm:text-5xl font-black tracking-tight text-slate-900 dark:text-white tabular-nums leading-none">
+                            ${formatTimerMMSS(timerState.remainingSeconds)}
+                        </div>
+                        <div class="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden mt-3 mb-3">
+                            <div id="clk-timer-progress-bar" class="h-full bg-indigo-600 dark:bg-indigo-400 transition-all duration-300" style="width:${pct}%"></div>
+                        </div>
+                        <div class="w-full grid grid-cols-2 gap-2">
+                            <button id="clk-timer-start-pause" type="button" onclick="window.STClockTimer.action('toggle')" class="min-h-[44px] px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-extrabold shadow-sm transition active:scale-95 cursor-pointer">
+                                ${timerState.running
+                                    ? (hi ? '⏸ रोकें' : '⏸ Pause')
+                                    : (timerState.remainingSeconds < timerState.totalSeconds && timerState.remainingSeconds > 0
+                                        ? (hi ? '▶ जारी रखें' : '▶ Resume')
+                                        : (hi ? '▶ शुरू करें' : '▶ Start'))}
+                            </button>
+                            <button type="button" onclick="window.STClockTimer.action('reset')" class="min-h-[44px] px-3 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 text-xs sm:text-sm font-bold transition active:scale-95 cursor-pointer">
+                                ↺ ${hi ? 'रीसेट' : 'Reset'}
+                            </button>
+                        </div>
+                        <div class="mt-2 text-[11px] text-slate-500 dark:text-slate-400 text-center">
+                            🔔 ${alertChannelLabel}
                         </div>
                     </div>
-                ` : `
-                    <div class="px-5 py-4 rounded-[22px] bg-white/80 dark:bg-slate-900/70 text-center text-xs text-[#7A7E89] dark:text-slate-400">${hi ? 'अभी कोई टाइमर नहीं चल रहा — नीचे किसी प्रीसेट पर ▶ दबाएं' : 'No running timer — tap ▶ on a timer below'}</div>
-                `}
-
-                <div class="flex items-center justify-between px-1 pt-2">
-                    <span class="text-[13px] font-semibold text-[#3C3F4B] dark:text-slate-300">${hi ? 'अक्सर इस्तेमाल होने वाले टाइमर' : 'Frequently used timers'}</span>
-                    <button type="button" onclick="window.STClockEngine.openCustomTimerModal()" class="text-[13px] font-semibold text-[#5D5F9C] dark:text-indigo-300 cursor-pointer">${hi ? 'कस्टम' : 'Add'}</button>
                 </div>
-
-                <div class="space-y-3">
-                    ${freqList.map(tm => `
-                        <div class="px-5 py-4 rounded-[22px] bg-white dark:bg-slate-900 shadow-[0_2px_10px_rgba(30,41,59,0.04)] flex items-center justify-between gap-3">
-                            <div class="min-w-0">
-                                <div class="text-[30px] sm:text-[32px] font-medium tracking-tight tabular-nums text-[#111318] dark:text-white leading-none">${formatPresetHMS(tm.mins)}</div>
-                                <div class="mt-1.5 text-[12px] sm:text-[13px] text-[#7A7E89] dark:text-slate-400 truncate">${esc(tm.label)}</div>
+                <div class="pt-3 border-t border-slate-200/70 dark:border-slate-700/70">
+                    ${renderTonePickerBlock('clock-timer', savedTimerTone)}
+                </div>
+                ${(() => {
+                    const savedTimers = (ensureClockData().timers || []).filter(t => t && !t.deleted);
+                    if (!savedTimers.length) return '';
+                    return `
+                        <div class="pt-3 border-t border-slate-200/70 dark:border-slate-700/70 space-y-2">
+                            <div class="flex items-center justify-between">
+                                <h4 class="text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100">🤖 ${hi ? 'सेव्ड / AI स्टडी टाइमर्स' : 'Saved / AI Study Timers'} (${savedTimers.length})</h4>
                             </div>
-                            <div class="flex items-center gap-2 shrink-0">
-                                ${tm.id ? `<button type="button" onclick="window.STClockEngine.deleteSavedTimer('${esc(tm.id)}')" title="Delete" class="w-9 h-9 rounded-full bg-rose-50 dark:bg-rose-950/40 text-rose-500 text-xs cursor-pointer">🗑️</button>` : ''}
-                                <button type="button" onclick="${tm.id ? `window.STClockEngine.runSavedTimer('${esc(tm.id)}')` : `window.STClockEngine.quickStartPresetTimer(${tm.mins}, '${esc(tm.label)}')`}" aria-label="Start timer" class="w-11 h-11 rounded-full border border-[#D4D6E2] dark:border-slate-700 hover:border-[#5D5F9C] text-[#1A1C24] dark:text-white flex items-center justify-center text-sm cursor-pointer active:scale-95 transition">▶</button>
+                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                                ${savedTimers.map(tm => {
+                                    const minsVal = Math.max(1, Math.round(Number(tm.durationMinutes || (tm.durationSeconds ? tm.durationSeconds / 60 : 25))));
+                                    return `
+                                        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
+                                            <div class="min-w-0">
+                                                <div class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white truncate">${esc(tm.label || 'Study Timer')}</div>
+                                                <div class="text-[11px] font-bold text-indigo-600 dark:text-indigo-300 tabular-nums">${minsVal} ${hi ? 'मिनट' : 'min'}${tm.status === 'running' ? ' • ▶ Running' : ''}</div>
+                                            </div>
+                                            <div class="flex items-center gap-1.5 shrink-0">
+                                                <button type="button" onclick="window.STClockEngine.runSavedTimer('${esc(tm.id)}')" class="min-h-[36px] px-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold cursor-pointer">▶ ${hi ? 'चलाएं' : 'Start'}</button>
+                                                <button type="button" onclick="window.STClockEngine.deleteSavedTimer('${esc(tm.id)}')" class="min-h-[36px] px-2 rounded-lg bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 text-rose-600 dark:text-rose-300 text-xs font-bold cursor-pointer" title="Delete">🗑️</button>
+                                            </div>
+                                        </div>
+                                    `;
+                                }).join('')}
                             </div>
                         </div>
-                    `).join('')}
-                </div>
+                    `;
+                })()}
             </div>
         `;
     };
 
     const renderClockSettingsTab = (cd, hi) => {
         const st = cd.settings;
-        window.STRingtoneEngine.registerChangeHook('clock-default-alarm', (tone) => {
-            const s = ensureClockData().settings;
-            s.defaultAlarmTone = normalizeTone(tone);
-            s.defaultTone = s.defaultAlarmTone;
+        window.STRingtoneEngine.registerChangeHook('clock-default', (tone) => {
+            ensureClockData().settings.defaultTone = normalizeTone(tone);
             saveAppData();
         });
-        window.STRingtoneEngine.registerChangeHook('clock-default-reminder', (tone) => {
+        window.STRingtoneEngine.registerChangeHook('clock-rem-default', (tone) => {
             ensureClockData().settings.defaultReminderTone = normalizeTone(tone);
             saveAppData();
         });
         return `
             <div class="max-w-2xl mx-auto space-y-4">
-                <div class="p-4 sm:p-5 rounded-[22px] bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
-                    <h3 class="font-black text-base sm:text-lg text-slate-900 dark:text-white">⚙️ ${hi ? 'क्लॉक सेटिंग्स' : 'Clock Settings'}</h3>
-                    <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+                <div class="st-clock-oneui-card p-4 sm:p-5 space-y-3.5">
+                    <h3 class="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white">⚙️ ${hi ? 'क्लॉक सेटिंग्स (Clock Settings)' : 'Clock Settings'}</h3>
+                    <div class="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60">
                         <div>
                             <div class="text-sm font-bold text-slate-900 dark:text-white">${hi ? '24-घंटे का समय' : '24-Hour Time Format'}</div>
                             <div class="text-xs text-slate-500 dark:text-slate-400">${hi ? 'AM/PM की जगह 00:00–23:59 दिखाएं' : 'Display 00:00–23:59 instead of AM/PM'}</div>
                         </div>
-                        <input type="checkbox" ${st.format24h ? 'checked' : ''} onchange="window.STClockEngine.updateSetting('format24h', this.checked)" class="w-5 h-5 accent-[#5D5F9C] cursor-pointer">
+                        <input type="checkbox" ${st.format24h ? 'checked' : ''} onchange="window.STClockEngine.updateSetting('format24h', this.checked)" class="w-5 h-5 accent-indigo-600 cursor-pointer">
                     </div>
-                    <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+                    <div class="flex items-center justify-between p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60">
                         <div>
                             <div class="text-sm font-bold text-slate-900 dark:text-white">${hi ? 'अलार्म वाइब्रेशन' : 'Alarm Vibration'}</div>
-                            <div class="text-xs text-slate-500 dark:text-slate-400">${hi ? 'अलार्म बजते समय फ़ोन वाइब्रेट करे' : 'Vibrate device while alarm rings'}</div>
+                            <div class="text-xs text-slate-500 dark:text-slate-400">${hi ? 'अलार्म बजते समय फोन वाइब्रेट करे' : 'Vibrate device while alarm rings'}</div>
                         </div>
-                        <input type="checkbox" ${st.vibration !== false ? 'checked' : ''} onchange="window.STClockEngine.updateSetting('vibration', this.checked)" class="w-5 h-5 accent-[#5D5F9C] cursor-pointer">
-                    </div>
-                    <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
-                        <div>
-                            <div class="text-sm font-bold text-slate-900 dark:text-white">⏳ ${hi ? '20 मिनट पहले नोटिफिकेशन बार काउंटडाउन' : 'Pre-Alarm Live Countdown'}</div>
-                            <div class="text-xs text-slate-500 dark:text-slate-400">${hi ? 'अलार्म बजने से पहले ऊपर लाइव टाइमर व बंद करें बटन' : 'Quiet countdown bar before alarm rings'}</div>
-                        </div>
-                        <div class="flex items-center gap-2 shrink-0">
-                            <select onchange="window.STClockEngine.updateSetting('preAlarmMinutes', Number(this.value))" class="min-h-[38px] px-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-bold">
-                                ${[10, 15, 20, 30].map(m => `<option value="${m}" ${Number(st.preAlarmMinutes || 20) === m ? 'selected' : ''}>${m}m</option>`).join('')}
-                            </select>
-                            <input type="checkbox" ${st.preAlarmEnabled !== false ? 'checked' : ''} onchange="window.STClockEngine.updateSetting('preAlarmEnabled', this.checked)" class="w-5 h-5 accent-[#5D5F9C] cursor-pointer">
-                        </div>
+                        <input type="checkbox" ${st.vibration !== false ? 'checked' : ''} onchange="window.STClockEngine.updateSetting('vibration', this.checked)" class="w-5 h-5 accent-indigo-600 cursor-pointer">
                     </div>
                     <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-                        <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
-                            <div class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">${hi ? 'डिफ़ॉल्ट स्नूज़ समय' : 'Snooze Interval'}</div>
-                            <select onchange="window.STClockEngine.updateSetting('defaultSnooze', Number(this.value))" class="min-h-[38px] px-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-bold">
-                                ${[1, 2, 3, 4, 5, 6, 7, 10, 15, 20, 30].map(m => `<option value="${m}" ${Number(st.defaultSnooze || 5) === m ? 'selected' : ''}>${m} min</option>`).join('')}
+                        <div class="flex items-center justify-between gap-2 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60">
+                            <div class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">${hi ? 'डिफ़ॉल्ट स्नूज़ समय' : 'Default Snooze'}</div>
+                            <select onchange="window.STClockEngine.updateSetting('defaultSnooze', Number(this.value))" class="min-h-[40px] px-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100">
+                                ${[1, 3, 5, 10, 15, 20, 30].map(m => `<option value="${m}" ${Number(st.defaultSnooze) === m ? 'selected' : ''}>${m} min</option>`).join('')}
                             </select>
                         </div>
-                        <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
-                            <div class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">${hi ? 'स्नूज़ दोहराव' : 'Snooze Times'}</div>
-                            <select onchange="window.STClockEngine.updateSetting('defaultSnoozeCount', Number(this.value))" class="min-h-[38px] px-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-bold">
-                                ${[2, 3, 5, 10].map(n => `<option value="${n}" ${Number(st.defaultSnoozeCount || 5) === n ? 'selected' : ''}>${n}×</option>`).join('')}
+                        <div class="flex items-center justify-between gap-2 p-3 rounded-2xl bg-slate-50 dark:bg-slate-800/60">
+                            <div class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">${hi ? 'डिफ़ॉल्ट स्नूज़ बार' : 'Snooze Repeat'}</div>
+                            <select onchange="window.STClockEngine.updateSetting('defaultSnoozeCount', Number(this.value))" class="min-h-[40px] px-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100">
+                                ${[2, 3, 5, 10].map(c => `<option value="${c}" ${Number(st.defaultSnoozeCount || 3) === c ? 'selected' : ''}>${c}x</option>`).join('')}
                             </select>
                         </div>
                     </div>
-                    <div class="pt-1 space-y-2">
-                        <div class="text-xs font-extrabold uppercase tracking-wider text-[#5D5F9C] dark:text-indigo-300">⏰ ${hi ? 'सभी अलार्म के लिए डिफ़ॉल्ट रिंगटोन' : 'Default Ringtone for All Alarms'}</div>
-                        ${renderTonePickerBlock('clock-default-alarm', st.defaultAlarmTone)}
+                    <div class="pt-1 space-y-1.5">
+                        <div class="text-xs font-extrabold text-indigo-700 dark:text-indigo-300">⏰ ${hi ? 'ग्लोबल डिफ़ॉल्ट अलार्म टोन' : 'Global Default Alarm Ringtone'}</div>
+                        ${renderTonePickerBlock('clock-default', st.defaultTone)}
                     </div>
-                    <div class="pt-1 space-y-2">
-                        <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">🔔 ${hi ? 'सभी रिमाइंडर के लिए डिफ़ॉल्ट टोन (1 बार बजेगा)' : 'Default Tone for All Reminders (One-Time)'}</div>
-                        ${renderTonePickerBlock('clock-default-reminder', st.defaultReminderTone)}
+                    <div class="pt-2 border-t border-slate-200/70 dark:border-slate-800 space-y-1.5">
+                        <div class="text-xs font-extrabold text-emerald-700 dark:text-emerald-300">🔔 ${hi ? 'ग्लोबल डिफ़ॉल्ट रिमाइंडर टोन' : 'Global Default Reminder Tone'}</div>
+                        ${renderTonePickerBlock('clock-rem-default', st.defaultReminderTone || DEFAULT_REMINDER_TONE)}
                     </div>
                 </div>
 
-                <div class="p-4 sm:p-5 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+                <div class="st-clock-oneui-card p-4 sm:p-5 bg-indigo-50/50 dark:bg-indigo-950/30 border-indigo-200/80 dark:border-indigo-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
                     <div>
                         <div class="text-sm font-extrabold text-indigo-900 dark:text-indigo-200">🔔 ${hi ? 'Android नोटिफिकेशन व अलार्म परमिशन' : 'Android Notification & Alarm Permissions'}</div>
-                        <div class="text-xs text-indigo-700/80 dark:text-indigo-300/80 mt-0.5">${hi ? 'सभी 6 स्मार्ट नोटिफिकेशन, Quiet Hours (10 PM–6 AM) और टेस्ट अलर्ट यहाँ से कंट्रोल करें।' : 'Manage all 6 smart notifications, Quiet Hours (10 PM–6 AM), and test alerts.'}</div>
+                        <div class="text-xs text-indigo-700/80 dark:text-indigo-300/80 mt-0.5">${hi ? '20-मिनट शांत प्री-अलार्म काउंटडाउन, स्मार्ट नोटिफिकेशन और टेस्ट अलर्ट।' : 'Manage 20-min silent pre-alarm countdown, smart alerts, and test alarms.'}</div>
                     </div>
                     <button type="button" onclick="window.STSmartNotify.openFromClock()" class="min-h-[44px] px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shrink-0 cursor-pointer">
-                        ${hi ? 'Notification Center खोलें' : 'Open Notification Center'}
+                        ${hi ? 'Notification Center' : 'Open Notification Center'}
                     </button>
                 </div>
             </div>
@@ -1615,29 +1688,66 @@
             m.id = 'st-clock-editor-modal';
             m.className = 'fixed inset-0 z-[100040] hidden items-center justify-center p-3 sm:p-4 bg-black/60 backdrop-blur-sm';
             m.onclick = (e) => { if (e.target === m) window.STClockEngine.closeModal(); };
-            m.innerHTML = `<div id="st-clock-editor-card" class="w-full max-w-lg rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-4 sm:p-6 max-h-[92dvh] overflow-y-auto"></div>`;
+            m.innerHTML = `<div id="st-clock-editor-card" class="w-full max-w-lg rounded-3xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-4 sm:p-6 max-h-[92dvh] overflow-y-auto"></div>`;
             document.body.appendChild(m);
         }
         if (!document.getElementById('st-clock-ringing-overlay')) {
             const ov = document.createElement('div');
             ov.id = 'st-clock-ringing-overlay';
-            ov.className = 'fixed inset-0 z-[200050] hidden flex-col items-center justify-between p-6 bg-gradient-to-b from-slate-950 via-indigo-950 to-slate-900 text-white';
+            ov.className = 'fixed inset-0 z-[200050] hidden flex-col items-center justify-between p-6 bg-gradient-to-b from-[#070712] via-[#111329] to-[#070712] text-white select-none';
             ov.innerHTML = `
-                <div class="text-center pt-6 space-y-2">
-                    <div id="st-ring-badge" class="inline-block px-3.5 py-1 rounded-full bg-indigo-500/20 border border-indigo-400/40 text-indigo-200 text-xs font-extrabold uppercase tracking-wider">⏰ AI Study Tracker Clock</div>
-                    <div id="st-ring-time" class="text-6xl font-black tabular-nums tracking-tight">07:00 AM</div>
+                <div class="text-center pt-10 space-y-2 w-full max-w-sm">
+                    <div id="st-ring-badge" class="text-xs font-bold uppercase tracking-[0.2em] text-indigo-300/90">Alarm</div>
+                    <div id="st-ring-time" class="text-6xl sm:text-7xl font-light tabular-nums tracking-tight">07:00</div>
+                    <div id="st-ring-date" class="text-xs sm:text-sm text-slate-300 font-medium"></div>
+                    <h2 id="st-ring-title" class="text-xl sm:text-2xl font-bold pt-4 break-words">Alarm</h2>
+                    <p id="st-ring-sub" class="text-xs text-indigo-200/80 truncate"></p>
                 </div>
-                <div class="w-full max-w-md p-6 rounded-3xl bg-white/10 border border-white/20 text-center space-y-2">
-                    <div class="text-4xl animate-bounce">🔔</div>
-                    <h2 id="st-ring-title" class="text-2xl font-black">Alarm</h2>
-                    <p id="st-ring-sub" class="text-sm text-indigo-200"></p>
-                </div>
-                <div class="w-full max-w-md grid grid-cols-2 gap-3 pb-4">
-                    <button type="button" onclick="window.STClockEngine.snoozeRinging()" class="min-h-[52px] rounded-2xl bg-amber-500 hover:bg-amber-600 text-slate-950 font-black text-sm cursor-pointer">💤 Snooze</button>
-                    <button type="button" aria-label="Close alarm" onclick="window.STClockEngine.dismissRinging()" class="min-h-[52px] rounded-2xl bg-rose-600 hover:bg-rose-700 text-white font-black text-sm cursor-pointer">✅ Dismiss</button>
+                <div class="w-full max-w-sm flex flex-col items-center gap-6 pb-8">
+                    <div class="w-full flex items-center justify-between gap-2 px-1">
+                        <button id="st-ring-snooze-btn" type="button" onclick="window.STClockEngine.snoozeRinging()" class="text-xs font-bold text-indigo-200 bg-white/10 hover:bg-white/20 px-4 py-2.5 rounded-full cursor-pointer">← Zzz Snooze</button>
+                        <div id="st-ring-swipe-handle" title="Swipe left to Snooze, right to Dismiss" class="w-20 h-20 rounded-full bg-indigo-500/25 border-2 border-indigo-300/80 flex items-center justify-center shadow-[0_0_32px_rgba(99,102,241,0.55)] animate-pulse cursor-grab active:cursor-grabbing touch-none">
+                            <span class="text-3xl">⏰</span>
+                        </div>
+                        <button type="button" aria-label="Close alarm" onclick="window.STClockEngine.dismissRinging()" class="text-xs font-bold text-rose-100 bg-rose-600/80 hover:bg-rose-600 px-4 py-2.5 rounded-full cursor-pointer">Dismiss →</button>
+                    </div>
+                    <p id="st-ring-swipe-hint" class="text-[11px] text-slate-400">बाएँ स्वाइप: Snooze (Zzz) &nbsp;•&nbsp; दाएँ स्वाइप: Dismiss</p>
                 </div>
             `;
             document.body.appendChild(ov);
+            // Smooth touch/pointer swipe on the pulsing center handle
+            const handle = ov.querySelector('#st-ring-swipe-handle');
+            if (handle) {
+                let startX = 0;
+                let dragging = false;
+                const canSnoozeNow = () => {
+                    if (!activeRingingItem) return true;
+                    const it = activeRingingItem.item || {};
+                    if (it.snoozeEnabled === false) return false;
+                    return (activeRingingItem.snoozeLeft ?? 1) > 0;
+                };
+                handle.addEventListener('pointerdown', (e) => {
+                    dragging = true;
+                    startX = e.clientX;
+                    handle.setPointerCapture && handle.setPointerCapture(e.pointerId);
+                });
+                handle.addEventListener('pointermove', (e) => {
+                    if (!dragging) return;
+                    const minDx = canSnoozeNow() ? -120 : 0;
+                    const dx = Math.max(minDx, Math.min(120, e.clientX - startX));
+                    handle.style.transform = `translateX(${dx}px)`;
+                });
+                const endDrag = (e) => {
+                    if (!dragging) return;
+                    dragging = false;
+                    const dx = (e.clientX || startX) - startX;
+                    handle.style.transform = '';
+                    if (dx <= -70 && canSnoozeNow()) window.STClockEngine.snoozeRinging();
+                    else if (dx >= 70) window.STClockEngine.dismissRinging();
+                };
+                handle.addEventListener('pointerup', endDrag);
+                handle.addEventListener('pointercancel', endDrag);
+            }
         }
     };
 
@@ -1648,23 +1758,24 @@
         const cd = ensureClockData();
         const hi = isHindi();
         const nextUp = getNextUpcomingClockSummary();
+        const nextLabelRaw = nextUp ? (nextUp.item.label || nextUp.item.title || '') : '';
+        const nextLabelShort = nextLabelRaw.length > 22 ? nextLabelRaw.slice(0, 21) + '…' : nextLabelRaw;
 
-        const nextBanner = nextUp
-            ? `<div class="mt-2 inline-flex items-center justify-center gap-1.5 px-3 py-1 rounded-full bg-white/12 border border-white/15 max-w-full">
-                    <span class="text-[11px] font-semibold text-emerald-300 shrink-0">⏰</span>
-                    <span class="text-[11px] font-bold text-white whitespace-nowrap">${esc(formatClockTime(nextUp.item.time, cd.settings.format24h))}</span>
-                    <span class="text-[11px] text-indigo-100/90 truncate max-w-[130px] sm:max-w-[200px]">${esc(nextUp.item.label || nextUp.item.title || '')}</span>
-                    <span class="text-[10px] font-semibold text-emerald-300 whitespace-nowrap">(${esc(formatCountdownShort(nextUp.ts))})</span>
+        const nextLineHtml = nextUp
+            ? `<div class="mt-1.5 flex items-center justify-center sm:justify-start gap-1.5 text-[11px] sm:text-xs font-semibold text-indigo-100/95 min-w-0">
+                    <span class="shrink-0">⏰</span>
+                    <span class="truncate">${hi ? 'अगला:' : 'Next:'} <strong class="tabular-nums text-white">${esc(formatClockTime(nextUp.item.time, cd.settings.format24h))}</strong>${nextLabelShort ? ` · ${esc(nextLabelShort)}` : ''} · <span class="text-emerald-300 tabular-nums">${esc(formatCountdownShort(nextUp.ts))}</span></span>
                </div>`
-            : `<div class="mt-2 inline-flex items-center gap-1 px-3 py-1 rounded-full bg-white/10 text-[11px] font-medium text-indigo-200/85">${hi ? 'कोई सक्रिय अलार्म नहीं' : 'No active alarm'}</div>`;
+            : `<div class="mt-1.5 text-[11px] sm:text-xs font-medium text-indigo-200/80">${hi ? 'कोई सक्रिय अलार्म सेट नहीं है' : 'No active alarm scheduled'}</div>`;
 
         const tabs = [
-            { id: 'alarms', icon: '⏰', label: hi ? 'अलार्म' : 'Alarms', mobileLabel: hi ? 'अलार्म' : 'Alarms', count: cd.alarms.filter(a => a.enabled).length },
-            { id: 'reminders', icon: '🔔', label: hi ? 'रिमाइंडर' : 'Reminders', mobileLabel: hi ? 'रिमाइंडर' : 'Remind', count: cd.reminders.filter(r => r.enabled).length },
-            { id: 'timer', icon: '⏲️', label: hi ? 'टाइमर' : 'Timer', mobileLabel: hi ? 'टाइमर' : 'Timer', count: timerState.running ? 1 : 0 },
-            { id: 'stopwatch', icon: '⏱️', label: hi ? 'स्टॉपवॉच' : 'Stopwatch', mobileLabel: hi ? 'स्टॉपवॉच' : 'Watch', count: 0 },
-            { id: 'settings', icon: '⚙️', label: hi ? 'सेटिंग्स' : 'Settings', mobileLabel: hi ? 'सेटिंग' : 'Settings', count: 0 }
+            { id: 'alarms', icon: '⏰', label: hi ? 'अलार्म' : 'Alarm', count: cd.alarms.filter(a => a.enabled).length },
+            { id: 'reminders', icon: '🔔', label: hi ? 'रिमाइंडर' : 'Reminder', count: cd.reminders.filter(r => r.enabled).length },
+            { id: 'timer', icon: '⏲️', label: hi ? 'टाइमर' : 'Timer', count: timerState.running ? 1 : 0 },
+            { id: 'stopwatch', icon: '⏱️', label: hi ? 'स्टॉपवॉच' : 'Stopwatch', count: 0 },
+            { id: 'settings', icon: '⚙️', label: hi ? 'सेटिंग्स' : 'Settings', count: 0 }
         ];
+        const activeTabObj = tabs.find(t => t.id === clockSubTab) || tabs[0];
 
         const bodyHtml = clockSubTab === 'alarms'
             ? renderAlarmsTab(cd, hi)
@@ -1677,94 +1788,143 @@
                         : renderClockSettingsTab(cd, hi);
 
         root.innerHTML = `
-            <div class="max-w-xl sm:max-w-2xl lg:max-w-3xl mx-auto rounded-[28px] bg-[#F0F1F8] dark:bg-[#0B0E1A] p-3.5 sm:p-5 space-y-3.5 shadow-inner border border-slate-200/60 dark:border-slate-800/80">
-                <!-- Compact Live Digital Clock Card (small crisp text, zero squished Next Alarm pill!) -->
-                <div class="px-4 py-3.5 sm:py-4 rounded-[22px] bg-gradient-to-br from-[#14162E] via-[#1B1D42] to-[#12142B] text-white shadow-md text-center">
-                    <div class="text-[9px] font-bold uppercase tracking-[0.18em] text-indigo-300/90">AI Study Tracker Clock</div>
-                    <div id="st-clock-live-time" class="mt-0.5 text-[28px] sm:text-[34px] font-extrabold tracking-tight tabular-nums leading-tight">--:--:--</div>
-                    <div id="st-clock-live-date" class="text-[11px] text-indigo-200/85 font-medium"></div>
-                    ${nextBanner}
+            <div class="max-w-4xl mx-auto space-y-3.5 pb-6">
+                <!-- Compact OneUI Hero Live Clock Card + Clean Single-Line Next Alarm -->
+                <div class="px-4 py-3.5 sm:px-5 sm:py-4 rounded-3xl bg-gradient-to-br from-indigo-950 via-slate-900 to-indigo-950 text-white shadow-md border border-indigo-400/20 flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2 text-center sm:text-left">
+                    <div class="min-w-0 flex-1">
+                        <div class="flex items-baseline justify-center sm:justify-start gap-2.5 flex-wrap">
+                            <div id="st-clock-live-time" class="text-[28px] sm:text-4xl font-extrabold tracking-tight tabular-nums leading-none">--:--:--</div>
+                            <div id="st-clock-live-date" class="text-[11px] sm:text-xs text-indigo-200/90 font-medium truncate"></div>
+                        </div>
+                        ${nextLineHtml}
+                    </div>
                 </div>
 
-                <!-- 5-Tab Bar KEPT AT THE TOP (NO World Clock!) -->
-                <div class="grid grid-cols-5 gap-1 p-1 rounded-2xl bg-white/80 dark:bg-slate-900/90 border border-slate-200/70 dark:border-slate-800 shadow-xs">
-                    ${tabs.map(t => `
-                        <button type="button" onclick="window.STClockEngine.setTab('${t.id}')" title="${esc(t.label)}" aria-label="${esc(t.label)}" class="relative min-h-[42px] px-0.5 sm:px-1 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold flex flex-col sm:flex-row items-center justify-center gap-0.5 sm:gap-1.5 transition cursor-pointer ${clockSubTab === t.id ? 'bg-[#5D5F9C]/12 dark:bg-indigo-500/20 text-[#5D5F9C] dark:text-indigo-200' : 'text-slate-500 dark:text-slate-400 hover:text-slate-900 dark:hover:text-white'}">
-                            <span class="text-base sm:text-sm leading-none">${t.icon}</span>
-                            <span class="sm:hidden text-[9.5px] leading-tight whitespace-nowrap tracking-tight">${esc(t.mobileLabel)}</span>
-                            <span class="hidden sm:inline text-[11px] leading-tight whitespace-nowrap">${esc(t.label)}</span>
-                            ${t.count > 0 ? `<span class="absolute top-0.5 right-0.5 sm:static inline-flex items-center justify-center min-w-[14px] h-[14px] px-1 rounded-full bg-[#5D5F9C] text-white text-[8px] font-black">${t.count}</span>` : ''}
-                        </button>
-                    `).join('')}
+                <!-- Top 5-Tab Bar (Alarm, Reminder, Timer, Stopwatch, Settings — No World Clock) -->
+                <div class="space-y-1">
+                    <div class="grid grid-cols-5 gap-1 p-1 rounded-2xl bg-slate-100 dark:bg-slate-800/80 border border-slate-200/80 dark:border-slate-700/70">
+                        ${tabs.map(t => `
+                            <button type="button" onclick="window.STClockEngine.setTab('${t.id}')" title="${esc(t.label)}" aria-label="${esc(t.label)}" class="relative min-h-[44px] px-1 sm:px-2 py-1.5 rounded-xl text-xs font-extrabold flex items-center justify-center gap-1 transition cursor-pointer ${clockSubTab === t.id ? 'bg-white dark:bg-slate-900 text-indigo-600 dark:text-indigo-300 shadow-sm' : 'text-slate-600 dark:text-slate-300 hover:text-slate-900 dark:hover:text-white'}">
+                                <span class="text-lg sm:text-sm leading-none">${t.icon}</span>
+                                <span class="hidden sm:inline">${t.label}</span>
+                                ${t.count > 0 ? `<span class="inline-flex items-center justify-center min-w-[15px] h-[15px] px-1 rounded-full bg-indigo-600 text-white text-[9px] font-black">${t.count}</span>` : ''}
+                            </button>
+                        `).join('')}
+                    </div>
+                    <div class="sm:hidden text-center text-[11px] font-extrabold tracking-wide text-indigo-600 dark:text-indigo-300">
+                        ${esc(activeTabObj.label)}
+                    </div>
                 </div>
 
-                <!-- Active PDF-Style Sub-Tab Body -->
-                <div class="pt-0.5">${bodyHtml}</div>
+                <!-- Active Sub-Tab Body -->
+                <div>${bodyHtml}</div>
             </div>
         `;
 
         updateLiveHeroClock();
         if (!clockLiveInterval) {
-            clockLiveInterval = setInterval(() => {
-                if (typeof document !== 'undefined' && document.hidden) return;
-                if (!document.getElementById('st-clock-live-time') && !document.getElementById('st-clock-hero-time')) return;
-                updateLiveHeroClock();
-            }, 1000);
+            clockLiveInterval = setInterval(updateLiveHeroClock, 1000);
         }
         if (typeof lucide !== 'undefined' && lucide.createIcons) {
-            try { lucide.createIcons(); } catch (_) { /* icon hydrate optional */ }
+            try { lucide.createIcons(); } catch (_) {}
         }
     };
 
     const tickStopwatchDisplay = () => {
         if (!swRunning) return;
         const el = document.getElementById('st-stopwatch-display');
-        if (el) el.innerHTML = formatStopwatchSplitHtml(getStopwatchCurrentMs());
+        if (el) el.textContent = formatStopwatch(getStopwatchCurrentMs());
         swRafId = requestAnimationFrame(tickStopwatchDisplay);
     };
 
-    const triggerWebRinging = (item, kind) => {
+    const triggerWebRinging = (item, kind, snoozeLeftOverride) => {
         ensureClockModalsExist();
-        activeRingingItem = { item, kind };
+        const cd = ensureClockData();
+        const defaultCount = Number(item.snoozeCount || cd.settings.defaultSnoozeCount || 3);
+        const snoozeLeft = typeof snoozeLeftOverride === 'number' ? snoozeLeftOverride : defaultCount;
+        const canSnooze = item.snoozeEnabled !== false && snoozeLeft > 0;
+        activeRingingItem = { item, kind, snoozeLeft };
         const ov = document.getElementById('st-clock-ringing-overlay');
         if (ov) {
-            const cd = ensureClockData();
             const badge = document.getElementById('st-ring-badge');
             const tm = document.getElementById('st-ring-time');
             const tt = document.getElementById('st-ring-title');
             const sub = document.getElementById('st-ring-sub');
-            if (badge) badge.textContent = kind === 'alarm' ? '⏰ AI Study Tracker Alarm' : '🔔 AI Study Tracker Reminder';
+            const dateEl = document.getElementById('st-ring-date');
+            const snoozeBtn = document.getElementById('st-ring-snooze-btn');
+            const hintEl = document.getElementById('st-ring-swipe-hint');
+            if (badge) badge.textContent = kind === 'alarm' ? 'Study Tracker Alarm' : 'Study Tracker Reminder';
             if (tm) tm.textContent = formatClockTime(item.time, cd.settings.format24h);
+            if (dateEl) dateEl.textContent = new Date().toLocaleDateString(isHindi() ? 'hi-IN' : 'en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
             if (tt) tt.textContent = item.label || item.title || 'Alarm';
-            if (sub) sub.textContent = item.notes || toneBadgeLabel(item.tone);
+            if (sub) sub.textContent = item.notes || '';
+            if (snoozeBtn) {
+                const mins = Number(item.snoozeMinutes || cd.settings.defaultSnooze || 10);
+                snoozeBtn.style.visibility = canSnooze ? 'visible' : 'hidden';
+                snoozeBtn.textContent = `← Zzz ${mins}m (${snoozeLeft}x)`;
+            }
+            if (hintEl) {
+                hintEl.innerHTML = canSnooze
+                    ? 'बाएँ स्वाइप: Snooze (Zzz) &nbsp;•&nbsp; दाएँ स्वाइप: Dismiss'
+                    : 'दाएँ स्वाइप: Dismiss';
+            }
             ov.classList.remove('hidden');
             ov.classList.add('flex');
         }
-        previewTone(resolveEffectiveTone(item, kind), true);
+        const effectiveTone = kind === 'reminder'
+            ? (item.toneMode === 'global' ? cd.settings.defaultReminderTone : (item.tone || cd.settings.defaultReminderTone))
+            : (item.toneMode === 'global' ? cd.settings.defaultTone : (item.tone || cd.settings.defaultTone));
+        previewTone(effectiveTone, true);
         try {
             if (typeof window.__stSendDesktopNotifV248 === 'function') {
-                const nTitle = kind === 'alarm' ? ('⏰ ' + (item.label || 'AI Study Tracker Alarm')) : ('🔔 ' + (item.title || item.label || 'AI Study Tracker Reminder'));
-                const nBody = (item.notes || formatClockTime(item.time, ensureClockData().settings.format24h));
+                const nTitle = kind === 'alarm' ? ('⏰ ' + (item.label || 'Study Tracker Alarm')) : ('🔔 ' + (item.title || item.label || 'Study Tracker Reminder'));
+                const nBody = (item.notes || formatClockTime(item.time, cd.settings.format24h));
                 window.__stSendDesktopNotifV248(nTitle, nBody, { tab: 'clock', subTab: kind === 'alarm' ? 'alarms' : 'reminders', itemId: item.id || '', tag: 'st_clock_' + (item.id || Date.now()) });
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+        } catch (_) {}
         try {
             if (item.vibration !== false && navigator.vibrate) navigator.vibrate([400, 200, 400, 200, 400]);
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+        } catch (_) {}
     };
 
     const checkWebClockDue = () => {
-        // When inside Android APK, native AlarmManager rings alarms reliably; still show web alert if tab is open & exact minute hits
+        // When inside Android APK, native AlarmManager rings alarms reliably; still evaluate silent pre-alarm on Web/PC PWA
         const cd = ensureClockData();
         const now = new Date();
+        const nowMs = now.getTime();
         const hhmm = `${String(now.getHours()).padStart(2, '0')}:${String(now.getMinutes()).padStart(2, '0')}`;
         const today = getTodayISO();
         const dow = now.getDay();
 
         (cd.alarms || []).forEach(a => {
             if (!a || !a.enabled) return;
+
+            // Silent 20-minute pre-alarm countdown notification on PC PWA / Web
+            if (!hasAndroidBridge()) {
+                const nextMs = computeNextTriggerMs(a, false);
+                if (nextMs && nextMs > nowMs + 60_000 && nextMs - nowMs <= 20 * 60 * 1000) {
+                    const preKey = `pre_${a.id}_${Math.floor(nextMs / 60000)}`;
+                    if (!firedPreAlarmKeys.has(preKey)) {
+                        firedPreAlarmKeys.add(preKey);
+                        try {
+                            if (typeof window.__stSendDesktopNotifV248 === 'function') {
+                                const minsLeft = Math.max(1, Math.round((nextMs - nowMs) / 60000));
+                                window.__stSendDesktopNotifV248(
+                                    '⏰ ' + (a.label || 'Upcoming Alarm'),
+                                    `${formatClockTime(a.time, cd.settings.format24h)} (${minsLeft} min)`,
+                                    { tab: 'clock', subTab: 'alarms', itemId: a.id || '', tag: 'st_pre_' + a.id, silent: true }
+                                );
+                            }
+                        } catch (_) {}
+                    }
+                }
+            }
+
             if (a.time !== hhmm) return;
             if (Array.isArray(a.skippedDates) && a.skippedDates.includes(today)) return;
+            const isRepA = (a.repeatMode === 'cycle14' && Array.isArray(a.cycleDays) && a.cycleDays.length > 0) || (Array.isArray(a.days) && a.days.length > 0);
+            if (!isRepA && a.date && /^\d{4}-\d{2}-\d{2}$/.test(String(a.date).trim()) && String(a.date).trim() !== today) return;
+            if (isRepA && a.date && /^\d{4}-\d{2}-\d{2}$/.test(String(a.date).trim()) && today < String(a.date).trim()) return;
             const matchesTodayA = (window.stRoutineCycleV219 && typeof window.stRoutineCycleV219.matchesRepeatSchedule === 'function')
                 ? window.stRoutineCycleV219.matchesRepeatSchedule(a, now)
                 : (!Array.isArray(a.days) || a.days.length === 0 || a.days.includes(dow));
@@ -1772,13 +1932,8 @@
             const key = `alarm_${a.id}_${today}_${hhmm}`;
             if (firedMinuteKeys.has(key)) return;
             firedMinuteKeys.add(key);
-            const isRepA = (a.repeatMode === 'cycle14' && Array.isArray(a.cycleDays) && a.cycleDays.length > 0) || (Array.isArray(a.days) && a.days.length > 0);
             if (!isRepA) {
-                if (a.deleteAfterDismiss) {
-                    cd.alarms = cd.alarms.filter(x => x.id !== a.id);
-                } else {
-                    a.enabled = false;
-                }
+                a.enabled = false;
                 saveAppData();
             }
             if (!hasAndroidBridge()) {
@@ -1814,79 +1969,41 @@
     window.STClockEngine = {
         setTab(tab) {
             clockSubTab = tab;
-            clockMenuOpen = false;
             renderClockPage();
         },
-        toggleMoreMenu() {
-            clockMenuOpen = !clockMenuOpen;
-            renderClockPage();
+        toggleOverflowMenu(which, ev) {
+            if (ev && ev.stopPropagation) ev.stopPropagation();
+            const el = document.getElementById('st-clock-menu-' + which);
+            if (!el) return;
+            const willOpen = el.classList.contains('hidden');
+            this.closeMenus();
+            if (willOpen) el.classList.remove('hidden');
         },
-        toggleAlarmEditMode() {
-            alarmEditMode = !alarmEditMode;
-            renderClockPage();
+        closeMenus() {
+            document.querySelectorAll('[id^="st-clock-menu-"]').forEach(m => m.classList.add('hidden'));
         },
-        toggleRemEditMode() {
-            remEditMode = !remEditMode;
-            renderClockPage();
+        _syncWheelTime() {
+            const hh = Number(document.getElementById('st-wheel-hh')?.dataset.val || 6);
+            const mm = Number(document.getElementById('st-wheel-mm')?.dataset.val || 0);
+            const ap = String(document.getElementById('st-wheel-ap')?.dataset.val || 'AM');
+            let h24 = hh % 12;
+            if (ap === 'PM') h24 += 12;
+            const out = `${String(h24).padStart(2, '0')}:${String(mm).padStart(2, '0')}`;
+            const hidden = document.getElementById('st-alarm-time');
+            if (hidden) hidden.value = out;
         },
-        quickStartPresetTimer(mins, label) {
-            const m = clampCustomMins(mins);
-            timerState.mode = 'custom';
-            timerState.customMinutes = m;
-            timerState.customLabel = String(label || `${m}m`).slice(0, 60);
-            timerState.totalSeconds = m * 60;
-            timerState.remainingSeconds = m * 60;
-            timerState.running = true;
-            timerState.endTimeMs = Date.now() + m * 60 * 1000;
-            syncAndroidNativeTimer(true);
-            ensureTimerTicker();
-            saveTimerState();
-            syncFloatingTimerPill();
-            renderClockPage();
-        },
-        openCustomTimerModal() {
-            ensureClockModalsExist();
-            const hi = isHindi();
-            const savedTimerTone = getSavedTimerTone();
-            window.STRingtoneEngine.registerChangeHook('clock-timer', (t) => {
-                try { localStorage.setItem(TIMER_TONE_KEY, JSON.stringify(t)); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
-                if (hasAndroidBridge() && typeof window.AndroidAlarm.setTimerTone === 'function') {
-                    try { window.AndroidAlarm.setTimerTone(JSON.stringify(t)); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
-                }
+        pickWheelVal(col, val) {
+            const wrap = document.getElementById('st-wheel-' + col);
+            if (!wrap) return;
+            wrap.dataset.val = String(val);
+            wrap.querySelectorAll('.st-clock-wheel-item').forEach(btn => {
+                btn.classList.toggle('active', String(btn.dataset.val) === String(val));
             });
-            const card = document.getElementById('st-clock-editor-card');
-            card.className = 'w-full max-w-md rounded-[26px] bg-[#F0F1F8] dark:bg-slate-900 border border-white/60 dark:border-slate-800 shadow-2xl p-4 sm:p-5 max-h-[92dvh] overflow-y-auto';
-            card.innerHTML = `
-                <div class="flex items-center justify-between mb-4">
-                    <button type="button" onclick="window.STClockEngine.closeModal()" class="w-9 h-9 rounded-full hover:bg-black/5 text-lg font-bold cursor-pointer">✕</button>
-                    <h3 class="text-base font-bold text-[#1A1C24] dark:text-white">${hi ? 'नया टाइमर (Custom Timer)' : 'New Timer'}</h3>
-                    <button type="button" onclick="window.STClockEngine.saveAndStartCustomTimer()" class="w-9 h-9 rounded-full text-[#5D5F9C] dark:text-indigo-300 text-xl font-black cursor-pointer">✓</button>
-                </div>
-                <div class="space-y-3">
-                    <div class="p-4 rounded-[20px] bg-white dark:bg-slate-800 grid grid-cols-2 gap-3">
-                        <div><label class="text-xs font-semibold text-slate-500">${hi ? 'घंटा' : 'Hours'}</label><input id="st-ctm-hrs" type="number" min="0" max="12" value="0" class="w-full mt-1 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 text-xl font-bold text-center tabular-nums"></div>
-                        <div><label class="text-xs font-semibold text-slate-500">${hi ? 'मिनट' : 'Minutes'}</label><input id="st-ctm-mins" type="number" min="0" max="59" value="25" class="w-full mt-1 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 text-xl font-bold text-center tabular-nums"></div>
-                    </div>
-                    <div class="p-4 rounded-[20px] bg-white dark:bg-slate-800">
-                        <label class="text-xs font-semibold text-slate-500">${hi ? 'टाइमर का नाम' : 'Label'}</label>
-                        <input id="st-ctm-label" type="text" maxlength="60" placeholder="${hi ? 'जैसे Revision / Mock Test' : 'e.g. Revision / Mock Test'}" class="w-full mt-1 p-2.5 rounded-xl bg-slate-50 dark:bg-slate-900 text-sm font-semibold">
-                    </div>
-                    <div class="p-3 rounded-[20px] bg-white dark:bg-slate-800">${renderTonePickerBlock('clock-timer', savedTimerTone)}</div>
-                </div>
-            `;
-            const m = document.getElementById('st-clock-editor-modal');
-            m.className = 'fixed inset-0 z-[100040] flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-xs';
-        },
-        saveAndStartCustomTimer() {
-            const h = Math.max(0, Math.min(12, parseInt(document.getElementById('st-ctm-hrs')?.value || '0', 10) || 0));
-            const m = Math.max(0, Math.min(59, parseInt(document.getElementById('st-ctm-mins')?.value || '25', 10) || 0));
-            const total = clampCustomMins(h * 60 + m);
-            const lbl = (document.getElementById('st-ctm-label')?.value || '').trim() || `${total}m Study`;
-            const cd = ensureClockData();
-            cd.timers.unshift({ id: 'tmr_u_' + Date.now(), label: lbl, durationMinutes: total, status: 'running', endTimeMs: Date.now() + total * 60000, updatedAt: Date.now() });
-            this.closeModal();
-            this.quickStartPresetTimer(total, lbl);
-            saveAppData();
+            const active = wrap.querySelector('.st-clock-wheel-item.active');
+            if (active && typeof active.scrollIntoView === 'function') {
+                active.scrollIntoView({ block: 'center', behavior: 'smooth' });
+            }
+            this._syncWheelTime();
         },
         openAlarmModal(editId) {
             ensureClockModalsExist();
@@ -1894,101 +2011,130 @@
             const hi = isHindi();
             const existing = editId ? cd.alarms.find(a => a.id === editId) : null;
             const days = existing && Array.isArray(existing.days) ? existing.days : [1, 2, 3, 4, 5, 6];
-            const isUseDefault = !existing || !existing.tone || existing.tone.source === 'default';
-            const tone = existing ? (isUseDefault ? normalizeTone(cd.settings.defaultAlarmTone) : normalizeTone(existing.tone)) : normalizeTone(cd.settings.defaultAlarmTone);
-            const initTime = existing ? existing.time : '06:00';
-            const initParts = formatClockSplitParts(initTime, false);
-            const repText = existing
-                ? ((window.stRoutineCycleV219 && (existing.repeatMode === 'cycle14' || (Array.isArray(existing.days) && existing.days.length > 0)))
-                    ? window.stRoutineCycleV219.formatRepeatBadge(existing, hi)
-                    : repeatDaysText(existing.days))
-                : repeatDaysText(days);
-            const snoozeVal = Number(existing ? existing.snoozeMinutes : (cd.settings.defaultSnooze || 5));
-            const snoozeCnt = Number(cd.settings.defaultSnoozeCount || 5);
+            const toneMode = existing?.toneMode === 'global' ? 'global' : 'custom';
+            const tone = existing ? normalizeTone(existing.tone) : normalizeTone(cd.settings.defaultTone);
+            const initTime = existing ? String(existing.time || '06:00') : '06:00';
+            const [rawH, rawM] = initTime.split(':').map(n => parseInt(n, 10) || 0);
+            const initAp = rawH >= 12 ? 'PM' : 'AM';
+            const initH12 = rawH % 12 || 12;
+            const snoozeEnabled = existing ? existing.snoozeEnabled !== false : true;
+            const snoozeCount = Number(existing?.snoozeCount || cd.settings.defaultSnoozeCount || 3);
+            const snoozeMins = Number(existing?.snoozeMinutes || cd.settings.defaultSnooze || 10);
+            const deleteAfterOff = Boolean(existing?.deleteAfterOff);
             const card = document.getElementById('st-clock-editor-card');
-            card.className = 'w-full max-w-md rounded-[28px] bg-[#F0F1F8] dark:bg-[#0E1120] border border-white/70 dark:border-slate-800 shadow-2xl p-4 sm:p-5 max-h-[92dvh] overflow-y-auto';
             card.innerHTML = `
-                <form id="st-alarm-pdf-form" onsubmit="window.STClockEngine.saveAlarm(event)" class="space-y-3.5 text-sm">
+                <div class="flex items-center justify-between mb-3">
+                    <h3 class="text-base sm:text-lg font-black text-slate-900 dark:text-white">${existing ? (hi ? 'अलार्म एडिट करें' : 'Edit Alarm') : (hi ? 'नया अलार्म' : 'New Alarm')}</h3>
+                    <button type="button" onclick="window.STClockEngine.closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 dark:hover:text-slate-200 cursor-pointer">✕</button>
+                </div>
+                <form onsubmit="window.STClockEngine.saveAlarm(event)" class="space-y-3 text-xs sm:text-sm">
                     <input type="hidden" id="st-alarm-id" value="${esc(existing ? existing.id : '')}">
-                    <!-- PDF Page 4/16 Top Bar: X | Edit Alarm | Checkmark -->
-                    <div class="flex items-center justify-between px-1">
-                        <button type="button" onclick="window.STClockEngine.closeModal()" aria-label="Close" class="w-10 h-10 rounded-full hover:bg-black/5 dark:hover:bg-white/10 text-xl font-normal text-[#1A1C24] dark:text-white flex items-center justify-center cursor-pointer">✕</button>
-                        <h3 class="text-[17px] font-bold text-[#1A1C24] dark:text-white">${existing ? (hi ? 'अलार्म एडिट करें' : 'Edit Alarm') : (hi ? 'नया अलार्म' : 'Add Alarm')}</h3>
-                        <button type="submit" aria-label="Save Alarm" class="w-10 h-10 rounded-full hover:bg-[#5D5F9C]/10 text-[#1A1C24] dark:text-indigo-300 text-2xl font-bold flex items-center justify-center cursor-pointer">✓</button>
-                    </div>
-
-                    <!-- Clean PDF Wheel-Style Time Selector -->
-                    <div class="py-2 flex flex-col items-center">
-                        <input type="time" id="st-alarm-time" required value="${esc(initTime)}" oninput="const p=this.value.split(':');if(p.length===2){const h=parseInt(p[0],10),m=parseInt(p[1],10);const mer=h>=12?'PM':'AM';const h12=h%12===0?12:h%12;const el=document.getElementById('st-alm-wheel-readout');if(el)el.textContent=String(h12).padStart(2,'0')+' : '+String(m).padStart(2,'0')+'  '+mer;}" class="w-full max-w-[280px] text-center text-[32px] sm:text-[36px] font-semibold tracking-wider tabular-nums bg-transparent text-[#111318] dark:text-white border-b-2 border-[#5D5F9C]/40 focus:border-[#5D5F9C] outline-none py-1 cursor-pointer">
-                        <div id="st-alm-wheel-readout" class="mt-1 text-[11px] font-semibold text-[#7A7E89] dark:text-slate-400">${esc(initParts.main)} ${esc(initParts.mer)} • ${hi ? 'समय चुनने के लिए टैप करें' : 'Tap time to adjust'}</div>
-                    </div>
-
-                    <!-- Grouped Card 1: Repeat -->
-                    <div class="rounded-[20px] bg-white dark:bg-slate-900 shadow-[0_1px_6px_rgba(30,41,59,0.04)] overflow-hidden">
-                        <button type="button" onclick="document.getElementById('st-alm-repeat-panel')?.classList.toggle('hidden')" class="w-full px-4 py-3.5 flex items-center justify-between cursor-pointer">
-                            <span class="font-semibold text-[#1A1C24] dark:text-white">${hi ? 'दोहराव (Repeat)' : 'Repeat'}</span>
-                            <span class="text-xs text-[#7A7E89] dark:text-slate-400">${esc(repText)} &rsaquo;</span>
-                        </button>
-                        <div id="st-alm-repeat-panel" class="hidden px-4 pb-3.5 pt-1 border-t border-slate-100 dark:border-slate-800">
-                            ${window.stRoutineCycleV219
-                                ? window.stRoutineCycleV219.renderDualDayPickerHtml('clk_alm', {
-                                    isHi: hi,
-                                    repeatMode: existing?.repeatMode || 'weekly',
-                                    repeatDays: days,
-                                    cycleDays: existing?.cycleDays || []
-                                })
-                                : `<div class="grid grid-cols-7 gap-1">${DAY_LABELS.map((d, idx) => `<label class="flex flex-col items-center justify-center min-h-[38px] rounded-xl bg-slate-50 dark:bg-slate-800 cursor-pointer text-[10px] font-bold"><input type="checkbox" class="st-alarm-day-cb" value="${idx}" ${days.includes(idx) ? 'checked' : ''}><span>${d}</span></label>`).join('')}</div>`}
+                    <input type="hidden" id="st-alarm-time" value="${esc(initTime)}">
+                    <!-- Smooth OneUI Wheel Time Picker -->
+                    <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700 px-3 py-1">
+                        <div class="grid grid-cols-3 gap-1 items-center">
+                            <div id="st-wheel-hh" data-val="${initH12}" class="st-clock-wheel-col">
+                                ${Array.from({ length: 12 }, (_, i) => i + 1).map(h => `<div class="st-clock-wheel-item ${h === initH12 ? 'active' : ''}" data-val="${h}" onclick="window.STClockEngine.pickWheelVal('hh', ${h})">${String(h).padStart(2, '0')}</div>`).join('')}
+                            </div>
+                            <div id="st-wheel-mm" data-val="${rawM}" class="st-clock-wheel-col">
+                                ${Array.from({ length: 60 }, (_, m) => m).map(m => `<div class="st-clock-wheel-item ${m === rawM ? 'active' : ''}" data-val="${m}" onclick="window.STClockEngine.pickWheelVal('mm', ${m})">${String(m).padStart(2, '0')}</div>`).join('')}
+                            </div>
+                            <div id="st-wheel-ap" data-val="${initAp}" class="st-clock-wheel-col">
+                                ${['AM', 'PM'].map(ap => `<div class="st-clock-wheel-item ${ap === initAp ? 'active' : ''}" data-val="${ap}" onclick="window.STClockEngine.pickWheelVal('ap', '${ap}')">${ap}</div>`).join('')}
+                            </div>
                         </div>
                     </div>
-
-                    <!-- Grouped Card 2: Label + Ringtone & Vibration -->
-                    <div class="rounded-[20px] bg-white dark:bg-slate-900 shadow-[0_1px_6px_rgba(30,41,59,0.04)] divide-y divide-slate-100 dark:divide-slate-800 overflow-hidden">
-                        <div class="px-4 py-3 flex items-center justify-between gap-3">
-                            <label for="st-alarm-label" class="font-semibold text-[#1A1C24] dark:text-white shrink-0">${hi ? 'नाम (Label)' : 'Label'}</label>
-                            <input type="text" id="st-alarm-label" value="${esc(existing ? existing.label : '')}" placeholder="${hi ? 'जैसे सुबह पाँच बजे' : 'e.g. Morning Revision'}" class="min-w-0 flex-1 text-right text-xs sm:text-sm text-[#555866] dark:text-slate-200 bg-transparent outline-none">
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div>
+                            <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">${hi ? 'लेबल (Label)' : 'Label'}</label>
+                            <input type="text" id="st-alarm-label" value="${esc(existing ? existing.label : '')}" placeholder="${hi ? 'उदा. Morning Study' : 'e.g. Morning Study'}" class="w-full min-h-[42px] px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-semibold">
                         </div>
-                        <button type="button" onclick="document.getElementById('st-alm-tone-panel')?.classList.toggle('hidden')" class="w-full px-4 py-3.5 flex items-center justify-between cursor-pointer">
-                            <span class="font-semibold text-[#1A1C24] dark:text-white">${hi ? 'रिंगटोन व वाइब्रेशन' : 'Ringtone & vibration'}</span>
-                            <span class="text-xs text-[#7A7E89] dark:text-slate-400 truncate max-w-[160px]">${esc(isUseDefault ? (hi ? 'Default ringtone' : 'Default ringtone') : toneBadgeLabel(tone))} &rsaquo;</span>
-                        </button>
-                        <div id="st-alm-tone-panel" class="hidden p-3.5 bg-slate-50/70 dark:bg-slate-800/50 space-y-2.5">
-                            <label class="flex items-center justify-between text-xs font-semibold">
-                                <span>📳 ${hi ? 'वाइब्रेशन चालू रखें' : 'Vibration'}</span>
-                                <input type="checkbox" id="st-alarm-vibrate" ${(!existing || existing.vibration !== false) ? 'checked' : ''} class="w-5 h-5 accent-[#5D5F9C]">
-                            </label>
-                            <label class="flex items-center justify-between text-xs font-semibold">
-                                <span>🎵 ${hi ? 'डिफ़ॉल्ट अलार्म रिंगटोन' : 'Use default ringtone'}</span>
-                                <input type="checkbox" id="st-alarm-use-default-tone" ${isUseDefault ? 'checked' : ''} class="w-5 h-5 accent-[#5D5F9C]">
-                            </label>
+                        <div>
+                            <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">${hi ? 'तारीख़ (वैकल्पिक)' : 'Date (optional)'}</label>
+                            <input type="date" id="st-alarm-date" value="${esc(existing?.date || '')}" class="w-full min-h-[42px] px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-semibold">
+                        </div>
+                    </div>
+                    <div>
+                        <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1.5">${hi ? 'दोहराव (7-दिन / 14-दिन साइकिल)' : 'Repeat (7-Day / 14-Day Cycle)'}</label>
+                        ${window.stRoutineCycleV219
+                            ? window.stRoutineCycleV219.renderDualDayPickerHtml('clk_alm', {
+                                isHi: hi,
+                                repeatMode: existing?.repeatMode || 'weekly',
+                                repeatDays: days,
+                                cycleDays: existing?.cycleDays || []
+                            })
+                            : `<div class="grid grid-cols-7 gap-1.5">${DAY_LABELS.map((d, idx) => `<label class="flex flex-col items-center justify-center min-h-[42px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 cursor-pointer text-[11px] font-extrabold"><input type="checkbox" class="st-alarm-day-cb mb-0.5 accent-indigo-600" value="${idx}" ${days.includes(idx) ? 'checked' : ''}><span>${d}</span></label>`).join('')}</div>`}
+                    </div>
+                    <div class="rounded-2xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 p-3 space-y-2.5">
+                        <label class="flex items-center justify-between cursor-pointer">
+                            <span class="font-bold text-slate-700 dark:text-slate-200">💤 ${hi ? 'स्नूज़ (Snooze)' : 'Snooze'}</span>
+                            <input type="checkbox" id="st-alarm-snooze-enabled" ${snoozeEnabled ? 'checked' : ''} onchange="const off=!this.checked; const s1=document.getElementById('st-alarm-snooze'); const s2=document.getElementById('st-alarm-snooze-count'); if(s1) s1.disabled=off; if(s2) s2.disabled=off; const row=document.getElementById('st-alarm-snooze-row'); if(row) row.classList.toggle('opacity-45', off);" class="w-5 h-5 accent-indigo-600">
+                        </label>
+                        <div id="st-alarm-snooze-row" class="grid grid-cols-2 gap-2 ${snoozeEnabled ? '' : 'opacity-45'}">
+                            <select id="st-alarm-snooze" ${snoozeEnabled ? '' : 'disabled'} class="min-h-[40px] px-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-bold disabled:cursor-not-allowed">
+                                ${[1, 3, 5, 10, 15, 20, 30].map(m => `<option value="${m}" ${snoozeMins === m ? 'selected' : ''}>${m} ${hi ? 'मिनट' : 'min'}</option>`).join('')}
+                            </select>
+                            <select id="st-alarm-snooze-count" ${snoozeEnabled ? '' : 'disabled'} class="min-h-[40px] px-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-bold disabled:cursor-not-allowed">
+                                ${[2, 3, 5, 10].map(c => `<option value="${c}" ${snoozeCount === c ? 'selected' : ''}>${c} ${hi ? 'बार' : 'times'}</option>`).join('')}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
+                        <label class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                            <span class="font-bold text-xs text-slate-700 dark:text-slate-200">📳 ${hi ? 'वाइब्रेशन' : 'Vibrate'}</span>
+                            <input type="checkbox" id="st-alarm-vibrate" ${(!existing || existing.vibration !== false) ? 'checked' : ''} class="w-5 h-5 accent-indigo-600">
+                        </label>
+                        <label class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                            <span class="font-bold text-xs text-slate-700 dark:text-slate-200">🗑️ ${hi ? 'बंद होते ही डिलीट' : 'Delete after off'}</span>
+                            <input type="checkbox" id="st-alarm-delete-after-off" ${deleteAfterOff ? 'checked' : ''} class="w-5 h-5 accent-indigo-600">
+                        </label>
+                    </div>
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between">
+                            <label class="font-bold text-xs text-slate-700 dark:text-slate-300">♪ ${hi ? 'रिंगटोन मोड' : 'Ringtone Mode'}</label>
+                            <select id="st-alarm-tone-mode" onchange="document.getElementById('st-alarm-custom-tone-wrap')?.classList.toggle('hidden', this.value === 'global')" class="min-h-[34px] px-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold">
+                                <option value="global" ${toneMode === 'global' ? 'selected' : ''}>${hi ? 'ग्लोबल डिफ़ॉल्ट टोन' : 'Use global default'}</option>
+                                <option value="custom" ${toneMode === 'custom' ? 'selected' : ''}>${hi ? 'इस अलार्म की अलग टोन' : 'Custom for this alarm'}</option>
+                            </select>
+                        </div>
+                        <div id="st-alarm-custom-tone-wrap" class="${toneMode === 'global' ? 'hidden' : ''}">
                             ${renderTonePickerBlock('clock-alarm', tone)}
                         </div>
                     </div>
-
-                    <!-- Grouped Card 3: Delete after turned off (PDF Page 4) -->
-                    <div class="rounded-[20px] bg-white dark:bg-slate-900 shadow-[0_1px_6px_rgba(30,41,59,0.04)] px-4 py-3.5 flex items-center justify-between gap-3">
-                        <div class="min-w-0">
-                            <div class="font-semibold text-[#1A1C24] dark:text-white text-[13px] leading-snug">${hi ? 'बंद होने के बाद अलार्म डिलीट करें' : 'Delete this alarm after turning off'}</div>
-                            <div class="text-[11px] text-[#8E929E] dark:text-slate-400">${hi ? 'डिस्मिस करते ही हट जाएगा' : 'Deleted once dismissed while ringing'}</div>
-                        </div>
-                        ${pdfToggleHtml(Boolean(existing && existing.deleteAfterDismiss), "void 0").replace('onclick="event.stopPropagation()"', '').replace('type="checkbox"', 'type="checkbox" id="st-alarm-auto-delete"')}
-                    </div>
-
-                    <!-- Grouped Card 4: Snooze -->
-                    <div class="rounded-[20px] bg-white dark:bg-slate-900 shadow-[0_1px_6px_rgba(30,41,59,0.04)] overflow-hidden">
-                        <button type="button" onclick="document.getElementById('st-alm-snooze-panel')?.classList.toggle('hidden')" class="w-full px-4 py-3.5 flex items-center justify-between cursor-pointer">
-                            <span class="font-semibold text-[#1A1C24] dark:text-white">${hi ? 'स्नूज़ (Snooze)' : 'Snooze'}</span>
-                            <span class="text-xs text-[#7A7E89] dark:text-slate-400">${snoozeCnt} times, ${snoozeVal}-min interval &rsaquo;</span>
-                        </button>
-                        <div id="st-alm-snooze-panel" class="hidden px-4 pb-3.5 pt-2 border-t border-slate-100 dark:border-slate-800">
-                            <select id="st-alarm-snooze" class="w-full min-h-[40px] px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-200 dark:border-slate-700 font-semibold text-xs">
-                                ${[1, 2, 3, 4, 5, 6, 7, 10, 15, 20, 30].map(m => `<option value="${m}" ${snoozeVal === m ? 'selected' : ''}>${m} ${hi ? 'मिनट अंतराल' : 'min interval'}</option>`).join('')}
-                            </select>
-                        </div>
+                    <div class="flex items-center gap-2 pt-2">
+                        <button type="button" onclick="window.STClockEngine.closeModal()" class="min-h-[44px] px-5 rounded-full bg-slate-100 dark:bg-slate-800 font-bold cursor-pointer">${hi ? 'रद्द करें' : 'Cancel'}</button>
+                        <button type="submit" class="flex-1 min-h-[44px] px-5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold shadow-sm cursor-pointer">${hi ? 'सेव करें' : 'Save'}</button>
                     </div>
                 </form>
             `;
             const m = document.getElementById('st-clock-editor-modal');
-            m.className = 'fixed inset-0 z-[100040] flex items-center justify-center p-3 sm:p-4 bg-black/50 backdrop-blur-xs';
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+            setTimeout(() => {
+                ['hh', 'mm', 'ap'].forEach(col => {
+                    const wrap = document.getElementById('st-wheel-' + col);
+                    if (!wrap) return;
+                    const el = wrap.querySelector('.st-clock-wheel-item.active');
+                    if (el && el.scrollIntoView) el.scrollIntoView({ block: 'center', behavior: 'auto' });
+                    if (!wrap.dataset.wheelScrollBound) {
+                        wrap.dataset.wheelScrollBound = '1';
+                        let timer = null;
+                        wrap.addEventListener('scroll', () => {
+                            if (timer) clearTimeout(timer);
+                            timer = setTimeout(() => {
+                                const items = wrap.querySelectorAll('.st-clock-wheel-item');
+                                if (!items.length) return;
+                                const idx = Math.max(0, Math.min(items.length - 1, Math.round(wrap.scrollTop / 44)));
+                                const picked = items[idx];
+                                if (!picked) return;
+                                wrap.dataset.val = String(picked.dataset.val);
+                                items.forEach((it, i) => it.classList.toggle('active', i === idx));
+                                window.STClockEngine._syncWheelTime();
+                            }, 90);
+                        }, { passive: true });
+                    }
+                });
+            }, 30);
         },
         setModalDays(arr) {
             document.querySelectorAll('.st-alarm-day-cb').forEach(cb => {
@@ -2002,8 +2148,13 @@
             const id = (document.getElementById('st-alarm-id')?.value || '').trim();
             const time = (document.getElementById('st-alarm-time')?.value || '06:00').trim();
             const label = (document.getElementById('st-alarm-label')?.value || '').trim() || (isHindi() ? 'स्टडी अलार्म' : 'Study Alarm');
+            const date = (document.getElementById('st-alarm-date')?.value || '').trim();
+            const snoozeEnabled = Boolean(document.getElementById('st-alarm-snooze-enabled')?.checked);
             const snoozeMinutes = Number(document.getElementById('st-alarm-snooze')?.value) || 10;
+            const snoozeCount = Number(document.getElementById('st-alarm-snooze-count')?.value) || 3;
             const vibration = Boolean(document.getElementById('st-alarm-vibrate')?.checked);
+            const deleteAfterOff = Boolean(document.getElementById('st-alarm-delete-after-off')?.checked);
+            const toneMode = (document.getElementById('st-alarm-tone-mode')?.value || 'custom') === 'global' ? 'global' : 'custom';
             let repeatMode = 'weekly';
             let days = [];
             let cycleDays = [];
@@ -2015,15 +2166,15 @@
             } else {
                 days = Array.from(document.querySelectorAll('.st-alarm-day-cb:checked')).map(cb => Number(cb.value));
             }
-            const useDefaultTone = Boolean(document.getElementById('st-alarm-use-default-tone')?.checked);
-            const deleteAfterDismiss = Boolean(document.getElementById('st-alarm-auto-delete')?.checked);
-            const tone = useDefaultTone ? { source: 'default', id: 'use_default', name: 'Default ringtone', uri: '' } : readToneFromPicker('clock-alarm');
+            const tone = toneMode === 'global' ? normalizeTone(cd.settings.defaultTone) : readToneFromPicker('clock-alarm');
 
             const idx = id ? cd.alarms.findIndex(a => a.id === id) : -1;
             const prevSkips = idx >= 0 && Array.isArray(cd.alarms[idx].skippedDates) ? cd.alarms[idx].skippedDates : [];
             const rec = {
                 id: idx >= 0 ? id : ('clk_alm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
-                time, label, days, repeatMode, cycleDays, skippedDates: prevSkips, snoozeMinutes, vibration, deleteAfterDismiss, tone, enabled: true, updatedAt: Date.now()
+                time, label, date, days, repeatMode, cycleDays, skippedDates: prevSkips,
+                snoozeEnabled, snoozeMinutes, snoozeCount, vibration, deleteAfterOff, toneMode, tone,
+                enabled: true, updatedAt: Date.now()
             };
             if (idx >= 0) cd.alarms[idx] = rec;
             else cd.alarms.unshift(rec);
@@ -2034,58 +2185,70 @@
             renderClockPage();
             toast(isHindi() ? '⏰ अलार्म सेव और शेड्यूल हो गया!' : '⏰ Alarm saved & scheduled!', 'success');
         },
-        toggleAlarm(id, enabled) {
-            const cd = ensureClockData();
-            const a = cd.alarms.find(x => x.id === id);
-            if (!a) return;
-            const isRep = Boolean((a.repeatMode === 'cycle14' && Array.isArray(a.cycleDays) && a.cycleDays.length > 0) || (Array.isArray(a.days) && a.days.length > 0));
-            if (!enabled && isRep && a.enabled) {
-                // Exact PDF Page 17 choice sheet: Only dismiss once vs Dismiss repeated alarms
-                renderClockPage();
-                this.openRepeatDismissSheet(a);
-                return;
-            }
-            a.enabled = Boolean(enabled);
-            a.updatedAt = Date.now();
-            saveAppData();
-            renderClockPage();
-        },
-        openRepeatDismissSheet(item) {
+        openToggleOffRepeatDialog(alarm) {
             ensureClockModalsExist();
             const hi = isHindi();
-            const nextMs = computeNextTriggerMs(item, false);
-            const dObj = nextMs ? new Date(nextMs) : new Date(Date.now() + 86400000);
-            const nextIso = `${dObj.getFullYear()}-${String(dObj.getMonth() + 1).padStart(2, '0')}-${String(dObj.getDate()).padStart(2, '0')}`;
-            const prettyDate = dObj.toLocaleDateString(hi ? 'hi-IN' : 'en-US', { month: 'long', day: 'numeric' });
+            const nextMs = computeNextTriggerMs(alarm, false);
+            const nextDateObj = nextMs ? new Date(nextMs) : new Date(Date.now() + 86400000);
+            const nextIso = `${nextDateObj.getFullYear()}-${String(nextDateObj.getMonth() + 1).padStart(2, '0')}-${String(nextDateObj.getDate()).padStart(2, '0')}`;
+            const prettyDate = nextDateObj.toLocaleDateString(hi ? 'hi-IN' : 'en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
             const card = document.getElementById('st-clock-editor-card');
             card.innerHTML = `
-                <div class="space-y-2 text-center">
-                    <button type="button" onclick="window.STClockEngine.skipNextAlarm('${esc(item.id)}','${esc(nextIso)}')" class="w-full min-h-[52px] px-4 rounded-2xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-900 dark:text-white font-bold text-sm cursor-pointer">
-                        ${hi ? `केवल ${esc(prettyDate)} के लिए बंद करें` : `Only dismiss once for ${esc(prettyDate)}`}
-                    </button>
-                    <button type="button" onclick="window.STClockEngine.disableAlarmCompletely('${esc(item.id)}')" class="w-full min-h-[52px] px-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 text-rose-700 dark:text-rose-300 font-bold text-sm cursor-pointer">
-                        ${hi ? 'सभी दोहराए जाने वाले अलार्म बंद करें' : 'Dismiss repeated alarms'}
-                    </button>
-                    <button type="button" onclick="window.STClockEngine.closeModal()" class="w-full min-h-[48px] px-4 rounded-2xl text-[#5D5F9C] dark:text-indigo-300 font-extrabold text-sm cursor-pointer">
-                        ${hi ? 'रद्द करें (Cancel)' : 'Cancel'}
-                    </button>
+                <div class="space-y-4 text-sm">
+                    <h3 class="text-base sm:text-lg font-black text-slate-900 dark:text-white">${esc(alarm.label || (hi ? 'अलार्म' : 'Alarm'))}</h3>
+                    <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+                        ${hi ? `क्या आप इस दोहराए जाने वाले अलार्म को केवल <strong>${esc(prettyDate)}</strong> के लिए बंद करना चाहते हैं?` : `Turn off this repeating alarm only once for <strong>${esc(prettyDate)}</strong>?`}
+                    </p>
+                    <div class="flex flex-col gap-2">
+                        <button type="button" onclick="window.STClockEngine.skipNextAlarm('${esc(alarm.id)}','${esc(nextIso)}')" class="w-full min-h-[46px] px-4 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs sm:text-sm cursor-pointer active:scale-95 transition">
+                            ${hi ? `केवल ${esc(prettyDate)} के लिए बंद करें` : `Only dismiss once for ${esc(prettyDate)}`}
+                        </button>
+                        <button type="button" onclick="window.STClockEngine.disableAlarmCompletely('${esc(alarm.id)}')" class="w-full min-h-[46px] px-4 rounded-full bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 font-extrabold text-xs sm:text-sm cursor-pointer active:scale-95 transition">
+                            ${hi ? 'सभी दोहराए जाने वाले अलार्म बंद करें' : 'Dismiss repeated alarms'}
+                        </button>
+                        <button type="button" onclick="window.STClockEngine.closeModal(); window.renderClockPage();" class="w-full min-h-[42px] px-4 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-xs sm:text-sm cursor-pointer">
+                            ${hi ? 'रद्द करें' : 'Cancel'}
+                        </button>
+                    </div>
                 </div>
             `;
-            const cardEl = document.getElementById('st-clock-editor-card');
-            if (cardEl) cardEl.className = 'w-full max-w-md rounded-t-[28px] sm:rounded-[28px] bg-white dark:bg-slate-900 shadow-2xl p-4 sm:p-5';
+            clockModalNeedsRerenderOnClose = true;
             const m = document.getElementById('st-clock-editor-modal');
-            m.className = 'fixed inset-0 z-[100040] flex items-end sm:items-center justify-center p-0 sm:p-4 bg-black/45 backdrop-blur-xs';
+            m.classList.remove('hidden');
+            m.classList.add('flex');
         },
         disableAlarmCompletely(id) {
             const cd = ensureClockData();
             const a = cd.alarms.find(x => String(x.id) === String(id));
             if (!a) return;
+            if (a.deleteAfterOff) {
+                this.deleteAlarmPermanent(id);
+                return;
+            }
             a.enabled = false;
             a.updatedAt = Date.now();
             this.closeModal();
             saveAppData();
             renderClockPage();
-            toast(isHindi() ? 'अलार्म पूरी तरह बंद कर दिया गया।' : 'Repeated alarm turned off.', 'info');
+        },
+        toggleAlarm(id, enabled) {
+            const cd = ensureClockData();
+            const a = cd.alarms.find(x => x.id === id);
+            if (!a) return;
+            const isRep = Boolean((a.repeatMode === 'cycle14' && Array.isArray(a.cycleDays) && a.cycleDays.length > 0) || (Array.isArray(a.days) && a.days.length > 0));
+            if (!enabled && isRep) {
+                this.openToggleOffRepeatDialog(a);
+                return;
+            }
+            if (!enabled && a.deleteAfterOff) {
+                this.deleteAlarmPermanent(id);
+                return;
+            }
+            a.enabled = Boolean(enabled);
+            if (enabled) a.skippedDates = [];
+            a.updatedAt = Date.now();
+            saveAppData();
+            renderClockPage();
         },
         openRepeatDeleteDialog(kind, item) {
             ensureClockModalsExist();
@@ -2180,35 +2343,36 @@
             const cd = ensureClockData();
             const hi = isHindi();
             const existing = editId ? cd.reminders.find(r => r.id === editId) : null;
-            const tone = existing ? normalizeTone(existing.tone) : normalizeTone(cd.settings.defaultTone);
+            const toneMode = existing?.toneMode === 'global' ? 'global' : (existing ? 'custom' : 'global');
+            const tone = existing ? normalizeTone(existing.tone || cd.settings.defaultReminderTone) : normalizeTone(cd.settings.defaultReminderTone);
             const showCustomDays = Boolean(existing && (existing.repeat === 'custom' || existing.repeatMode === 'cycle14'));
             const card = document.getElementById('st-clock-editor-card');
             card.innerHTML = `
                 <div class="flex items-center justify-between mb-4">
-                    <h3 class="text-base sm:text-lg font-black text-slate-900 dark:text-white">${existing ? (hi ? '✏️ रिमाइंडर एडिट करें' : 'Edit Reminder') : (hi ? '🔔 नया क्लॉक रिमाइंडर' : 'Add Clock Reminder')}</h3>
+                    <h3 class="text-base sm:text-lg font-black text-slate-900 dark:text-white">${existing ? (hi ? 'रिमाइंडर एडिट करें' : 'Edit Reminder') : (hi ? 'नया रिमाइंडर' : 'Add Reminder')}</h3>
                     <button type="button" onclick="window.STClockEngine.closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer">✕</button>
                 </div>
-                <form onsubmit="window.STClockEngine.saveReminder(event)" class="space-y-3.5 text-xs sm:text-sm">
+                <form onsubmit="window.STClockEngine.saveReminder(event)" class="space-y-3 text-xs sm:text-sm">
                     <input type="hidden" id="st-rem-id" value="${esc(existing ? existing.id : '')}">
                     <div>
-                        <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">${hi ? 'शीर्षक (Title)' : 'Reminder Title'}</label>
+                        <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">${hi ? 'शीर्षक (किस बारे में है?)' : 'Title (what is it for?)'}</label>
                         <input type="text" id="st-rem-title" required value="${esc(existing ? existing.title : '')}" placeholder="${hi ? 'उदा. Mock Test / Admit Card Check' : 'e.g. Mock Test / Form Submission'}" class="w-full min-h-[44px] px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-semibold">
                     </div>
                     <div class="grid grid-cols-2 gap-3">
                         <div>
-                            <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">${hi ? 'तारीख़ (Date)' : 'Date'}</label>
+                            <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">${hi ? 'तारीख़' : 'Date'}</label>
                             <input type="date" id="st-rem-date" required value="${esc(existing ? existing.date : getTodayISO())}" class="w-full min-h-[44px] px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-bold">
                         </div>
                         <div>
-                            <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">${hi ? 'समय (Time)' : 'Time'}</label>
+                            <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">${hi ? 'समय' : 'Time'}</label>
                             <input type="time" id="st-rem-time" required value="${esc(existing ? existing.time : '18:00')}" class="w-full min-h-[44px] px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-bold tabular-nums">
                         </div>
                     </div>
                     <div class="grid grid-cols-2 gap-3">
                         <div>
-                            <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">${hi ? 'दोहराव (Repeat)' : 'Repeat'}</label>
+                            <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">${hi ? 'दोहराव' : 'Repeat'}</label>
                             <select id="st-rem-repeat" onchange="document.getElementById('st-rem-days-wrap')?.classList.toggle('hidden', this.value !== 'custom' && this.value !== 'cycle14')" class="w-full min-h-[44px] px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-bold">
-                                <option value="once" ${(!existing || existing.repeat === 'once') ? 'selected' : ''}>Once</option>
+                                <option value="once" ${(!existing || existing.repeat === 'once') ? 'selected' : ''}>${hi ? 'एक बार (Once)' : 'Once (Single Ring)'}</option>
                                 <option value="daily" ${existing && existing.repeat === 'daily' ? 'selected' : ''}>Daily</option>
                                 <option value="weekly" ${existing && existing.repeat === 'weekly' ? 'selected' : ''}>Weekly</option>
                                 <option value="custom" ${existing && existing.repeat === 'custom' && existing.repeatMode !== 'cycle14' ? 'selected' : ''}>${hi ? 'चुने हुए दिन (7-Day)' : 'Custom Days (7-Day)'}</option>
@@ -2217,7 +2381,7 @@
                             </select>
                         </div>
                         <div>
-                            <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">${hi ? 'प्राथमिकता (Priority)' : 'Priority'}</label>
+                            <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">${hi ? 'प्राथमिकता' : 'Priority'}</label>
                             <select id="st-rem-priority" class="w-full min-h-[44px] px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-bold">
                                 <option value="normal" ${existing && existing.priority === 'normal' ? 'selected' : ''}>Normal</option>
                                 <option value="important" ${(!existing || existing.priority === 'important') ? 'selected' : ''}>Important</option>
@@ -2236,17 +2400,24 @@
                             : ''}
                     </div>
                     <div>
-                        <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">${hi ? 'नोट्स (Notes)' : 'Notes'}</label>
+                        <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">${hi ? 'छोटा नोट (वैकल्पिक)' : 'Short Note (optional)'}</label>
                         <input type="text" id="st-rem-notes" value="${esc(existing ? existing.notes : '')}" placeholder="${hi ? 'वैकल्पिक विवरण...' : 'Optional details...'}" class="w-full min-h-[44px] px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700">
                     </div>
-                    <label class="flex items-center justify-between p-3 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/60 cursor-pointer">
-                        <span class="font-bold text-emerald-900 dark:text-emerald-200">🔔 ${hi ? 'सेटिंग्स वाली डिफ़ॉल्ट रिमाइंडर टोन (1 बार बजेगा)' : 'Use default reminder tone (one-time)'}</span>
-                        <input type="checkbox" id="st-rem-use-default-tone" ${(!existing || !existing.tone || existing.tone.source === 'default') ? 'checked' : ''} class="w-5 h-5 accent-emerald-600">
-                    </label>
-                    ${renderTonePickerBlock('clock-rem', tone)}
+                    <div class="space-y-1.5">
+                        <div class="flex items-center justify-between">
+                            <label class="font-bold text-xs text-slate-700 dark:text-slate-300">♪ ${hi ? 'रिमाइंडर टोन' : 'Reminder Tone'}</label>
+                            <select id="st-rem-tone-mode" onchange="document.getElementById('st-rem-custom-tone-wrap')?.classList.toggle('hidden', this.value === 'global')" class="min-h-[34px] px-2.5 rounded-lg bg-slate-100 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-xs font-bold">
+                                <option value="global" ${toneMode === 'global' ? 'selected' : ''}>${hi ? 'ग्लोबल डिफ़ॉल्ट टोन' : 'Use global default'}</option>
+                                <option value="custom" ${toneMode === 'custom' ? 'selected' : ''}>${hi ? 'अलग कस्टम टोन' : 'Custom for this reminder'}</option>
+                            </select>
+                        </div>
+                        <div id="st-rem-custom-tone-wrap" class="${toneMode === 'global' ? 'hidden' : ''}">
+                            ${renderTonePickerBlock('clock-rem', tone)}
+                        </div>
+                    </div>
                     <div class="flex items-center gap-2 pt-2">
-                        <button type="button" onclick="window.STClockEngine.closeModal()" class="min-h-[44px] px-4 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold cursor-pointer">${hi ? 'रद्द करें' : 'Cancel'}</button>
-                        <button type="submit" class="flex-1 min-h-[44px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold shadow-sm cursor-pointer">💾 ${hi ? 'रिमाइंडर सेव करें' : 'Save Reminder'}</button>
+                        <button type="button" onclick="window.STClockEngine.closeModal()" class="min-h-[44px] px-5 rounded-full bg-slate-100 dark:bg-slate-800 font-bold cursor-pointer">${hi ? 'रद्द करें' : 'Cancel'}</button>
+                        <button type="submit" class="flex-1 min-h-[44px] px-5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold shadow-sm cursor-pointer">${hi ? 'सेव करें' : 'Save'}</button>
                     </div>
                 </form>
             `;
@@ -2265,8 +2436,8 @@
             let repeat = (document.getElementById('st-rem-repeat')?.value || 'once').trim();
             const priority = (document.getElementById('st-rem-priority')?.value || 'important').trim();
             const notes = (document.getElementById('st-rem-notes')?.value || '').trim();
-            const useDefaultRemTone = Boolean(document.getElementById('st-rem-use-default-tone')?.checked);
-            const tone = useDefaultRemTone ? { source: 'default', id: 'use_default', name: 'Default reminder tone', uri: '' } : readToneFromPicker('clock-rem');
+            const toneMode = (document.getElementById('st-rem-tone-mode')?.value || 'global') === 'custom' ? 'custom' : 'global';
+            const tone = toneMode === 'global' ? normalizeTone(cd.settings.defaultReminderTone) : readToneFromPicker('clock-rem');
             let repeatMode = 'weekly';
             let days = [];
             let cycleDays = [];
@@ -2282,7 +2453,7 @@
             const prevSkips = idx >= 0 && Array.isArray(cd.reminders[idx].skippedDates) ? cd.reminders[idx].skippedDates : [];
             const rec = {
                 id: idx >= 0 ? id : ('clk_rem_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
-                title, date, time, repeat, repeatMode, days, cycleDays, skippedDates: prevSkips, priority, notes, tone, enabled: true, updatedAt: Date.now()
+                title, date, time, repeat, repeatMode, days, cycleDays, skippedDates: prevSkips, priority, notes, toneMode, tone, enabled: true, updatedAt: Date.now()
             };
             if (idx >= 0) cd.reminders[idx] = rec;
             else cd.reminders.unshift(rec);
@@ -2389,14 +2560,16 @@
             const cd = ensureClockData();
             const list = kind === 'alarm' ? cd.alarms : cd.reminders;
             const found = list.find(x => x.id === id);
-            if (found) previewTone(resolveEffectiveTone(found, kind), false);
+            if (found) previewTone(found.tone || cd.settings.defaultTone, false);
         },
         closeModal() {
             stopAllAudioPreview();
             const m = document.getElementById('st-clock-editor-modal');
-            if (m) { m.className = 'fixed inset-0 z-[100040] hidden items-center justify-center p-3 sm:p-4 bg-black/55 backdrop-blur-xs'; }
-            const c = document.getElementById('st-clock-editor-card');
-            if (c) { c.className = 'w-full max-w-lg rounded-[26px] bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 shadow-2xl p-4 sm:p-6 max-h-[92dvh] overflow-y-auto'; }
+            if (m) { m.classList.add('hidden'); m.classList.remove('flex'); }
+            if (clockModalNeedsRerenderOnClose) {
+                clockModalNeedsRerenderOnClose = false;
+                renderClockPage();
+            }
         },
         updateSetting(key, val) {
             const cd = ensureClockData();
@@ -2441,7 +2614,7 @@
                 if (navigator.clipboard && navigator.clipboard.writeText) {
                     navigator.clipboard.writeText(text);
                 }
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+            } catch (_) {}
             toast(isHindi() ? '📋 स्टॉपवॉच लैप्स कॉपी हो गए!' : '📋 Stopwatch laps copied!', 'success');
         },
         swSaveToNotes() {
@@ -2467,22 +2640,34 @@
             toast(isHindi() ? '📝 स्टडी सेशन Personal Notes में सेव हो गया!' : '📝 Session saved to Personal Notes!', 'success');
         },
         snoozeRinging() {
+            if (!activeRingingItem || !activeRingingItem.item) return;
+            const it = activeRingingItem.item;
+            const left = Number(activeRingingItem.snoozeLeft ?? 1);
+            if (it.snoozeEnabled === false || left <= 0) {
+                toast(isHindi() ? 'स्नूज़ उपलब्ध नहीं — बंद करने के लिए दाएँ स्वाइप करें' : 'Snooze unavailable — swipe right to dismiss', 'info');
+                return;
+            }
             stopAllAudioPreview();
             const ov = document.getElementById('st-clock-ringing-overlay');
             if (ov) { ov.classList.add('hidden'); ov.classList.remove('flex'); }
-            if (activeRingingItem && activeRingingItem.item) {
-                const mins = Number(activeRingingItem.item.snoozeMinutes) || 10;
-                const copy = Object.assign({}, activeRingingItem.item);
-                const kind = activeRingingItem.kind;
-                toast(`💤 Snoozed for ${mins} minutes`, 'info');
-                setTimeout(() => triggerWebRinging(copy, kind), mins * 60 * 1000);
-            }
+            const mins = Number(it.snoozeMinutes || ensureClockData().settings.defaultSnooze || 10);
+            const copy = Object.assign({}, it);
+            const kind = activeRingingItem.kind;
+            toast(`💤 Snoozed for ${mins} minutes (${left - 1} left)`, 'info');
+            setTimeout(() => triggerWebRinging(copy, kind, left - 1), mins * 60 * 1000);
             activeRingingItem = null;
         },
         dismissRinging() {
             stopAllAudioPreview();
             const ov = document.getElementById('st-clock-ringing-overlay');
             if (ov) { ov.classList.add('hidden'); ov.classList.remove('flex'); }
+            if (activeRingingItem && activeRingingItem.kind === 'alarm' && activeRingingItem.item && activeRingingItem.item.deleteAfterOff) {
+                const it = activeRingingItem.item;
+                const isRep = Boolean((it.repeatMode === 'cycle14' && Array.isArray(it.cycleDays) && it.cycleDays.length > 0) || (Array.isArray(it.days) && it.days.length > 0));
+                if (!isRep && it.id) {
+                    this.deleteAlarmPermanent(it.id);
+                }
+            }
             activeRingingItem = null;
         }
     };
@@ -2505,7 +2690,7 @@
     };
 
     const writeNotifLog = (log) => {
-        try { localStorage.setItem(SMART_LOG_KEY, JSON.stringify(log)); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+        try { localStorage.setItem(SMART_LOG_KEY, JSON.stringify(log)); } catch (_) {}
     };
 
     const isQuietHoursNow = (prefs) => {
@@ -2542,7 +2727,7 @@
             try {
                 const ok = window.AndroidAlarm.sendSmartNotification(String(category), String(title), String(body), String(opts.tab || 'home'));
                 if (ok) return true;
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+            } catch (_) {}
         }
 
         // 2. Web / PC PWA Desktop Notification (Service Worker click-to-route + direct fallback)
@@ -2556,7 +2741,7 @@
                 });
                 if (sent) return true;
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+        } catch (_) {}
 
         if (opts.force) {
             toast(`${title} — ${body}`, 'success');
@@ -2695,7 +2880,7 @@
                     : (hi
                         ? '⚠️ Android Notification Permission बंद है — नीचे "Enable Permission" दबाएं।'
                         : '⚠️ Android Notification permission is OFF — tap Enable Permission below.');
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+            } catch (_) {}
         } else if (typeof Notification !== 'undefined') {
             permOk = Notification.permission === 'granted';
             permSummary = permOk
@@ -2794,7 +2979,7 @@
                 'aiModelSync',
                 `ai_sync_${Math.floor(Date.now() / 60000)}`,
                 '🤖 AI / MCP मॉडल कनेक्ट व सिंक हुआ',
-                String(summaryText || 'आपका AI Study Tracker डेटा AI मॉडल के साथ सफलतापूर्वक सिंक हो गया है।'),
+                String(summaryText || 'आपका Study Tracker डेटा AI मॉडल के साथ सफलतापूर्वक सिंक हो गया है।'),
                 { tab: 'mcp' }
             );
         },
@@ -2817,7 +3002,7 @@
                     window.AndroidAlarm.requestNotificationSetup();
                     setTimeout(renderSmartNotifCenterCard, 1200);
                     return;
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+                } catch (_) {}
             }
             if (typeof Notification !== 'undefined') {
                 Notification.requestPermission().then((perm) => {
@@ -2825,15 +3010,15 @@
                     renderSmartNotifCenterCard();
                 }).catch(() => {});
             } else {
-                toast('📱 Install AI Study Tracker Android APK for native notifications.', 'info');
+                toast('📱 Install Study Tracker Android APK for native notifications.', 'info');
             }
         },
         sendTest() {
             const ok = deliverSmartNotification(
                 'morningPlan',
                 '',
-                '✅ AI Study Tracker Smart Notification Test',
-                'बधाई हो! आपके Android और AI Study Tracker नोटिफिकेशन बिल्कुल सही काम कर रहे हैं।',
+                '✅ Study Tracker Smart Notification Test',
+                'बधाई हो! आपके Android और Study Tracker नोटिफिकेशन बिल्कुल सही काम कर रहे हैं।',
                 { force: true, tab: 'clock' }
             );
             previewTone(ensureClockData().settings.defaultTone, false);
@@ -2847,7 +3032,7 @@
                         toast(isHindi() ? '⏱️ 10 सेकंड का टेस्ट शेड्यूल हुआ — अब ऐप पूरी तरह बंद कर दें, नोटिफिकेशन फिर भी आएगा!' : '⏱️ 10s closed-app alert scheduled — swipe app away now!', 'success');
                         return;
                     }
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+                } catch (_) {}
             }
             setTimeout(() => {
                 this.sendTest();
@@ -2897,7 +3082,7 @@
                         ? normalizeTone(existing.customTone)
                         : normalizeTone(cm && cm.settings && cm.settings.customTone ? cm.settings.customTone : DEFAULT_TONE);
                     writeToneToPicker('cm-rem', tone);
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+                } catch (_) {}
                 return res;
             };
             window.openClassMateReminderModal.__stTonePatched = true;
@@ -2915,7 +3100,7 @@
                             : readToneFromPicker('cm-rem');
                         saveAppData();
                     }
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+                } catch (_) {}
                 return saved;
             };
             window.saveClassMateReminderFromModal.__stTonePatched = true;
@@ -2930,7 +3115,7 @@
                     if (reminder && reminder.customTone && res && res.delivered && res.mode !== 'quiet_hours_silent') {
                         previewTone(reminder.customTone, Number(reminder.level) === 3);
                     }
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+                } catch (_) {}
                 return res;
             };
             window.triggerClassMateReminderDeliveryV304.__stTonePatched = true;
@@ -2953,7 +3138,7 @@
                     const cmObj = window.ensureClassMateDataStructureV304();
                     cmObj.settings.customTone = normalizeTone(t);
                     saveAppData();
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+                } catch (_) {}
             });
         }
     };
@@ -2968,12 +3153,26 @@
         renderSmartNotifCenterCard();
         syncAllToAndroid();
 
+        // Close open 3-dots Clock menus on outside click
+        if (!window.__stClockMenuOutsideBound) {
+            window.__stClockMenuOutsideBound = true;
+            document.addEventListener('click', (ev) => {
+                try {
+                    const target = ev && ev.target;
+                    if (target && typeof target.closest === 'function' && target.closest('[id^="st-clock-menu-"]')) return;
+                    if (window.STClockEngine && typeof window.STClockEngine.closeMenus === 'function') {
+                        window.STClockEngine.closeMenus();
+                    }
+                } catch (_) {}
+            });
+        }
+
         // Hook Settings subpage & page renders so Smart Notification Card stays fresh on language/permission changes
         const origOpenSub = window.openSettingsSubpageV219;
         if (typeof origOpenSub === 'function' && !origOpenSub.__stSmartNotifPatched) {
             window.openSettingsSubpageV219 = function () {
                 const r = origOpenSub.apply(this, arguments);
-                try { renderSmartNotifCenterCard(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+                try { renderSmartNotifCenterCard(); } catch (_) {}
                 return r;
             };
             window.openSettingsSubpageV219.__stSmartNotifPatched = true;
@@ -2982,7 +3181,7 @@
         if (typeof origRenderSettings === 'function' && !origRenderSettings.__stSmartNotifPatched) {
             window.renderSettingsPage = function () {
                 const r = origRenderSettings.apply(this, arguments);
-                try { renderSmartNotifCenterCard(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+                try { renderSmartNotifCenterCard(); } catch (_) {}
                 return r;
             };
             window.renderSettingsPage.__stSmartNotifPatched = true;
@@ -2993,7 +3192,7 @@
         if (typeof origSave === 'function' && !origSave.__stClockSyncPatched) {
             window.saveData = function () {
                 const r = origSave.apply(this, arguments);
-                try { syncAllToAndroid(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+                try { syncAllToAndroid(); } catch (_) {}
                 return r;
             };
             window.saveData.__stClockSyncPatched = true;
@@ -3004,25 +3203,14 @@
         if (timerState.running) ensureTimerTicker();
         syncFloatingTimerPill();
 
-        // Start foreground minute watcher + smart notification evaluation (visibility-aware to save battery)
+        // Start foreground minute watcher + smart notification evaluation
         if (!clockTickInterval) {
-            const runClockTick = () => {
-                try { checkWebClockDue(); } catch (err) { console.warn('[clock] tick error:', err); }
-            };
-            clockTickInterval = (typeof window.registerInterval === 'function')
-                ? window.registerInterval('clock_web_due_tick', runClockTick, 15000, { pauseWhenHidden: true })
-                : setInterval(runClockTick, 15000);
+            clockTickInterval = setInterval(() => {
+                try { checkWebClockDue(); } catch (_) {}
+            }, 15000);
         }
-        setTimeout(() => { try { evaluateSmartNotifications(); } catch (err) { console.warn('[clock] smartNotif init:', err); } }, 3500);
-        const runSmartEval = () => {
-            if (typeof document !== 'undefined' && document.hidden) return;
-            try { evaluateSmartNotifications(); } catch (err) { console.warn('[clock] smartNotif eval:', err); }
-        };
-        if (typeof window.registerInterval === 'function') {
-            window.registerInterval('smart_notif_eval_15m', runSmartEval, 15 * 60 * 1000, { pauseWhenHidden: true });
-        } else {
-            setInterval(runSmartEval, 15 * 60 * 1000);
-        }
+        setTimeout(() => { try { evaluateSmartNotifications(); } catch (_) {} }, 3500);
+        setInterval(() => { try { evaluateSmartNotifications(); } catch (_) {} }, 15 * 60 * 1000);
 
         // v2.18.48: Consume URL deepLink query params (e.g. from PC PWA Desktop Notification click)
         try {
@@ -3032,7 +3220,7 @@
                 const stSub = params.get('subTab') || '';
                 const stItem = params.get('itemId') || '';
                 setTimeout(() => {
-                    try { window.__stOpenDeepLinkV248(dl, stSub, stItem); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+                    try { window.__stOpenDeepLinkV248(dl, stSub, stItem); } catch (_) {}
                 }, 450);
                 try {
                     params.delete('deepLink');
@@ -3040,9 +3228,9 @@
                     params.delete('itemId');
                     const qs = params.toString();
                     window.history.replaceState({}, '', window.location.pathname + (qs ? '?' + qs : '') + (window.location.hash || ''));
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+                } catch (_) {}
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('clk', _e); }
+        } catch (_) {}
     };
 
     if (document.readyState === 'loading') {
