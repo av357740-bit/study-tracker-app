@@ -37,7 +37,24 @@ class AlarmActionReceiver : BroadcastReceiver() {
             } catch (_e: Exception) { SafeLog.w("AlarmActionReceiver", _e) }
             try {
                 AlarmNotifier.cancel(app, id)
+                AlarmNotifier.cancelPreAlarm(app, id)
             } catch (_e: Exception) { SafeLog.w("AlarmActionReceiver", _e) }
+
+            if (action == ReminderScheduler.ACTION_PRE_ALARM_DISMISS) {
+                try {
+                    val am = app.getSystemService(Context.ALARM_SERVICE) as android.app.AlarmManager
+                    val cancelIntent = Intent(app, ReminderReceiver::class.java).setAction(ReminderScheduler.ACTION_FIRE)
+                    val reqCode = ("clk_" + id).hashCode() and 0x7FFFFFFF
+                    val flags = android.app.PendingIntent.FLAG_NO_CREATE or
+                        if (android.os.Build.VERSION.SDK_INT >= android.os.Build.VERSION_CODES.M) android.app.PendingIntent.FLAG_IMMUTABLE else 0
+                    val pi = android.app.PendingIntent.getBroadcast(app, reqCode, cancelIntent, flags)
+                    if (pi != null) {
+                        am.cancel(pi)
+                        pi.cancel()
+                    }
+                } catch (_e: Exception) { SafeLog.w("AlarmActionReceiver", _e) }
+                return
+            }
 
             if (action == ReminderScheduler.ACTION_SNOOZE) {
                 try {

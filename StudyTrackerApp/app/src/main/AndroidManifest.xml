@@ -93,6 +93,7 @@
         <receiver android:name=".ReminderReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="com.studytracker.app.ACTION_REMINDER_FIRE" />
+                <action android:name="com.studytracker.app.ACTION_PRE_ALARM" />
             </intent-filter>
         </receiver>
 
@@ -101,6 +102,7 @@
             <intent-filter>
                 <action android:name="com.studytracker.app.ACTION_REMINDER_SNOOZE" />
                 <action android:name="com.studytracker.app.ACTION_REMINDER_DISMISS" />
+                <action android:name="com.studytracker.app.ACTION_PRE_ALARM_DISMISS" />
             </intent-filter>
         </receiver>
 

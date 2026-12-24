@@ -1,248 +1,186 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Authentic full-screen Android phone Alarm layout (dark, night-friendly, crisp live TextClock). -->
+<!-- Full-screen Alarm ringing UI matching reference PDF (Pages 2, 3, 5, 6):
+     Top clean clock + date, centered exact alarm label, pulsing swipe handle (Left = Snooze, Right = Dismiss). -->
 <RelativeLayout xmlns:android="http://schemas.android.com/apk/res/android"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@color/alarm_bg"
+    android:background="@drawable/alarm_swipe_bg"
     android:paddingStart="24dp"
     android:paddingEnd="24dp"
-    android:paddingTop="48dp"
-    android:paddingBottom="36dp">
+    android:paddingTop="58dp"
+    android:paddingBottom="44dp">
 
-    <!-- Top & Center: Live Phone Clock, Date, and Alarm Details -->
+    <!-- Top Live Clock & Date -->
     <LinearLayout
+        android:id="@+id/alarm_top_clock"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_alignParentTop="true"
-        android:layout_above="@+id/alarm_bottom_controls"
-        android:gravity="center"
+        android:gravity="center_horizontal"
         android:orientation="vertical">
 
-        <!-- Status badge -->
-        <LinearLayout
+        <TextClock
+            android:id="@+id/alarm_live_clock"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:background="@drawable/alarm_badge_bg"
-            android:gravity="center_vertical"
-            android:orientation="horizontal"
-            android:paddingStart="14dp"
-            android:paddingEnd="14dp"
-            android:paddingTop="6dp"
-            android:paddingBottom="6dp">
+            android:fontFamily="sans-serif-light"
+            android:format12Hour="h:mm"
+            android:format24Hour="HH:mm"
+            android:includeFontPadding="false"
+            android:textColor="#E8DFDC"
+            android:textSize="68sp" />
 
-            <ImageView
-                android:layout_width="16dp"
-                android:layout_height="16dp"
-                android:contentDescription="@string/alarm_ringing"
-                android:src="@drawable/ic_ring_on" />
-
-            <TextView
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="6dp"
-                android:text="AI Study Tracker • Alarm"
-                android:textColor="#7DD3FC"
-                android:textSize="12sp"
-                android:textStyle="bold"
-                android:letterSpacing="0.06" />
-        </LinearLayout>
-
-        <!-- Big live ticking clock like native Android Clock app -->
-        <LinearLayout
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginTop="28dp"
-            android:gravity="bottom"
-            android:orientation="horizontal">
-
-            <TextClock
-                android:id="@+id/alarm_live_clock"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:format12Hour="hh:mm"
-                android:format24Hour="HH:mm"
-                android:includeFontPadding="false"
-                android:fontFamily="sans-serif-light"
-                android:textColor="@color/alarm_text"
-                android:textSize="76sp" />
-
-            <TextClock
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:layout_marginStart="8dp"
-                android:layout_marginBottom="12dp"
-                android:format12Hour="a"
-                android:format24Hour=""
-                android:textAllCaps="true"
-                android:textColor="@color/alarm_accent"
-                android:textSize="20sp"
-                android:textStyle="bold" />
-        </LinearLayout>
-
-        <!-- Live date below clock -->
         <TextClock
             android:id="@+id/alarm_live_date"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
             android:layout_marginTop="4dp"
-            android:format12Hour="EEEE, d MMM"
-            android:format24Hour="EEEE, d MMM"
-            android:textColor="@color/alarm_text_dim"
-            android:textSize="16sp" />
+            android:format12Hour="EEE, MMM d"
+            android:format24Hour="EEE, MMM d"
+            android:textColor="#B7AEB0"
+            android:textSize="17sp" />
 
-        <!-- Clean Alarm Info Card -->
-        <LinearLayout
-            android:layout_width="match_parent"
+        <TextView
+            android:id="@+id/alarm_time"
+            android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="36dp"
-            android:background="@drawable/alarm_card_bg"
-            android:gravity="center"
-            android:orientation="vertical"
-            android:paddingStart="20dp"
-            android:paddingEnd="20dp"
-            android:paddingTop="18dp"
-            android:paddingBottom="18dp">
-
-            <TextView
-                android:id="@+id/alarm_time"
-                android:layout_width="wrap_content"
-                android:layout_height="wrap_content"
-                android:text="@string/alarm_ringing"
-                android:textColor="@color/alarm_accent"
-                android:textSize="13sp"
-                android:textStyle="bold"
-                android:letterSpacing="0.05" />
-
-            <TextView
-                android:id="@+id/alarm_title"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:gravity="center"
-                android:text="@string/alarm_default_title"
-                android:textColor="@color/alarm_text"
-                android:textSize="22sp"
-                android:textStyle="bold"
-                android:maxLines="2"
-                android:ellipsize="end" />
-
-            <TextView
-                android:id="@+id/alarm_notes"
-                android:layout_width="match_parent"
-                android:layout_height="wrap_content"
-                android:layout_marginTop="6dp"
-                android:gravity="center"
-                android:text=""
-                android:textColor="@color/alarm_text_dim"
-                android:textSize="14sp"
-                android:maxLines="3"
-                android:ellipsize="end" />
-        </LinearLayout>
+            android:layout_marginTop="4dp"
+            android:text=""
+            android:textColor="#80E8DFDC"
+            android:textSize="12sp"
+            android:visibility="gone" />
     </LinearLayout>
 
-    <!-- Bottom Thumb-Friendly Alarm Controls (Snooze Row + Big Stop Button + Side Button Hint) -->
+    <!-- Center Exact Alarm Label -->
     <LinearLayout
-        android:id="@+id/alarm_bottom_controls"
+        android:layout_width="match_parent"
+        android:layout_height="wrap_content"
+        android:layout_below="@id/alarm_top_clock"
+        android:layout_above="@+id/alarm_swipe_container"
+        android:gravity="center"
+        android:orientation="vertical"
+        android:paddingStart="16dp"
+        android:paddingEnd="16dp">
+
+        <TextView
+            android:id="@+id/alarm_title"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:gravity="center"
+            android:text="@string/alarm_default_title"
+            android:textColor="#FFFFFF"
+            android:textSize="30sp"
+            android:textStyle="bold"
+            android:lineSpacingMultiplier="1.18"
+            android:maxLines="3"
+            android:ellipsize="end" />
+
+        <TextView
+            android:id="@+id/alarm_notes"
+            android:layout_width="match_parent"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="10dp"
+            android:gravity="center"
+            android:text=""
+            android:textColor="#B8C2CC"
+            android:textSize="15sp"
+            android:maxLines="2"
+            android:ellipsize="end"
+            android:visibility="gone" />
+    </LinearLayout>
+
+    <!-- Bottom Interactive Swipe-to-Snooze / Swipe-to-Dismiss Track -->
+    <LinearLayout
+        android:id="@+id/alarm_swipe_container"
         android:layout_width="match_parent"
         android:layout_height="wrap_content"
         android:layout_alignParentBottom="true"
         android:gravity="center_horizontal"
         android:orientation="vertical">
 
-        <TextView
-            android:layout_width="wrap_content"
-            android:layout_height="wrap_content"
-            android:layout_marginBottom="10dp"
-            android:text="Snooze (थोड़ी देर बाद बजाएँ)"
-            android:textColor="@color/alarm_text_dim"
-            android:textSize="12sp"
-            android:textStyle="bold" />
-
-        <LinearLayout
+        <FrameLayout
+            android:id="@+id/alarm_swipe_track"
             android:layout_width="match_parent"
-            android:layout_height="wrap_content"
-            android:orientation="horizontal"
-            android:weightSum="4">
+            android:layout_height="156dp"
+            android:clipChildren="false"
+            android:clipToPadding="false">
 
-            <Button
-                android:id="@+id/btn_snooze5"
-                android:layout_width="0dp"
-                android:layout_height="46dp"
-                android:layout_weight="1"
-                android:layout_marginEnd="4dp"
-                android:background="@drawable/alarm_snooze_pill"
-                android:stateListAnimator="@null"
-                android:textAllCaps="false"
-                android:text="5 min"
-                android:textColor="@color/alarm_text"
-                android:textSize="13sp"
-                android:textStyle="bold" />
+            <!-- Left target: Zzz (Snooze) -->
+            <ImageView
+                android:id="@+id/alarm_target_snooze"
+                android:layout_width="64dp"
+                android:layout_height="64dp"
+                android:layout_gravity="start|center_vertical"
+                android:layout_marginStart="20dp"
+                android:contentDescription="Snooze"
+                android:padding="14dp"
+                android:src="@drawable/ic_snooze_zzz" />
 
-            <Button
-                android:id="@+id/btn_snooze10"
-                android:layout_width="0dp"
-                android:layout_height="46dp"
-                android:layout_weight="1"
-                android:layout_marginStart="4dp"
-                android:layout_marginEnd="4dp"
-                android:background="@drawable/alarm_snooze_pill"
-                android:stateListAnimator="@null"
-                android:textAllCaps="false"
-                android:text="10 min"
-                android:textColor="@color/alarm_text"
-                android:textSize="13sp"
-                android:textStyle="bold" />
+            <!-- Right target: Crossed alarm (Dismiss) -->
+            <ImageView
+                android:id="@+id/alarm_target_dismiss"
+                android:layout_width="64dp"
+                android:layout_height="64dp"
+                android:layout_gravity="end|center_vertical"
+                android:layout_marginEnd="20dp"
+                android:contentDescription="Dismiss"
+                android:padding="14dp"
+                android:src="@drawable/ic_alarm_off" />
 
-            <Button
-                android:id="@+id/btn_snooze15"
-                android:layout_width="0dp"
-                android:layout_height="46dp"
-                android:layout_weight="1"
-                android:layout_marginStart="4dp"
-                android:layout_marginEnd="4dp"
-                android:background="@drawable/alarm_snooze_pill"
-                android:stateListAnimator="@null"
-                android:textAllCaps="false"
-                android:text="15 min"
-                android:textColor="@color/alarm_text"
-                android:textSize="13sp"
-                android:textStyle="bold" />
+            <!-- Center blinking/pulsing halo ring behind the knob -->
+            <View
+                android:id="@+id/alarm_pulse_ring"
+                android:layout_width="136dp"
+                android:layout_height="136dp"
+                android:layout_gravity="center"
+                android:background="@drawable/alarm_pulse_ring" />
 
-            <Button
-                android:id="@+id/btn_snooze30"
-                android:layout_width="0dp"
-                android:layout_height="46dp"
-                android:layout_weight="1"
-                android:layout_marginStart="4dp"
-                android:background="@drawable/alarm_snooze_pill"
-                android:stateListAnimator="@null"
-                android:textAllCaps="false"
-                android:text="30 min"
-                android:textColor="@color/alarm_text"
-                android:textSize="13sp"
-                android:textStyle="bold" />
-        </LinearLayout>
+            <!-- Secondary subtle inner pulse ring -->
+            <View
+                android:id="@+id/alarm_pulse_ring_inner"
+                android:layout_width="96dp"
+                android:layout_height="96dp"
+                android:layout_gravity="center"
+                android:background="@drawable/alarm_pulse_ring" />
 
-        <Button
-            android:id="@+id/btn_alarm_dismiss"
-            android:layout_width="match_parent"
-            android:layout_height="58dp"
-            android:layout_marginTop="20dp"
-            android:background="@drawable/alarm_stop_pill"
-            android:stateListAnimator="@null"
-            android:textAllCaps="false"
-            android:text="✕  Stop Alarm  •  बंद करें"
-            android:textColor="#FFFFFF"
-            android:textSize="17sp"
-            android:textStyle="bold" />
+            <!-- Draggable center white alarm button -->
+            <FrameLayout
+                android:id="@+id/alarm_drag_knob"
+                android:layout_width="68dp"
+                android:layout_height="68dp"
+                android:layout_gravity="center"
+                android:background="@drawable/alarm_handle_circle"
+                android:elevation="8dp"
+                android:clickable="true"
+                android:focusable="true">
+
+                <ImageView
+                    android:id="@+id/alarm_drag_icon"
+                    android:layout_width="32dp"
+                    android:layout_height="32dp"
+                    android:layout_gravity="center"
+                    android:contentDescription="@string/alarm_ringing"
+                    android:src="@drawable/ic_alarm_dark" />
+            </FrameLayout>
+        </FrameLayout>
 
         <TextView
+            android:id="@+id/alarm_swipe_hint"
             android:layout_width="wrap_content"
             android:layout_height="wrap_content"
-            android:layout_marginTop="14dp"
+            android:layout_marginTop="4dp"
             android:gravity="center"
-            android:text="Volume या Power साइड बटन दबाकर भी बंद करें"
-            android:textColor="#7D8FA9"
-            android:textSize="12sp" />
+            android:text="← स्नूज़   •   बंद करें →"
+            android:textColor="#D0D7E2"
+            android:textSize="14sp" />
+
+        <TextView
+            android:layout_width="wrap_content"
+            android:layout_height="wrap_content"
+            android:layout_marginTop="8dp"
+            android:gravity="center"
+            android:text="Volume / Power साइड बटन से भी बंद कर सकते हैं"
+            android:textColor="#6B7785"
+            android:textSize="11sp" />
     </LinearLayout>
 </RelativeLayout>

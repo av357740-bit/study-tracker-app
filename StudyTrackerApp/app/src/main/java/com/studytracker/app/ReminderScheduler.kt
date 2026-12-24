@@ -27,6 +27,8 @@ object ReminderScheduler {
     const val ACTION_FIRE = "com.studytracker.app.ACTION_REMINDER_FIRE"
     const val ACTION_SNOOZE = "com.studytracker.app.ACTION_REMINDER_SNOOZE"
     const val ACTION_DISMISS = "com.studytracker.app.ACTION_REMINDER_DISMISS"
+    const val ACTION_PRE_ALARM = "com.studytracker.app.ACTION_PRE_ALARM"
+    const val ACTION_PRE_ALARM_DISMISS = "com.studytracker.app.ACTION_PRE_ALARM_DISMISS"
 
     const val EXTRA_ID = "cm_id"
     const val EXTRA_TITLE = "cm_title"
@@ -40,6 +42,7 @@ object ReminderScheduler {
     const val EXTRA_TEST = "cm_test"
     const val EXTRA_TONE_URI = "cm_tone_uri"
     const val EXTRA_TONE_SOURCE = "cm_tone_source"
+    const val EXTRA_TRIGGER_MS = "cm_trigger_ms"
 
     /** Id used by the "ring a test alarm now" bridge call. */
     const val TEST_ID = "__classmate_test__"

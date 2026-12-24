@@ -19,10 +19,22 @@ class ReminderReceiver : BroadcastReceiver() {
         try {
             val app = ctx.applicationContext
             val action = intent?.action
+            if (action == ReminderScheduler.ACTION_PRE_ALARM) {
+                val id = intent.getStringExtra(ReminderScheduler.EXTRA_ID).orEmpty()
+                if (id.isBlank()) return
+                val title = intent.getStringExtra(ReminderScheduler.EXTRA_TITLE).orEmpty().ifBlank { "Alarm" }
+                val time = intent.getStringExtra(ReminderScheduler.EXTRA_TIME).orEmpty()
+                val triggerMs = intent.getLongExtra(ReminderScheduler.EXTRA_TRIGGER_MS, 0L)
+                if (triggerMs > System.currentTimeMillis() + 5000L) {
+                    AlarmNotifier.showPreAlarm(app, id, title, time, triggerMs)
+                }
+                return
+            }
             if (action != null && action != ReminderScheduler.ACTION_FIRE) return
 
             val id = intent?.getStringExtra(ReminderScheduler.EXTRA_ID).orEmpty()
                 .ifBlank { ReminderScheduler.TEST_ID }
+            try { AlarmNotifier.cancelPreAlarm(app, id) } catch (_e: Exception) { SafeLog.w("ReminderReceiver", _e) }
             val title = intent?.getStringExtra(ReminderScheduler.EXTRA_TITLE).orEmpty()
                 .ifBlank { "AI Study Tracker Reminder" }
             val time = intent?.getStringExtra(ReminderScheduler.EXTRA_TIME).orEmpty()

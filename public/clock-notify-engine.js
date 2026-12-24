@@ -387,6 +387,9 @@
     };
 
     const toneBadgeLabel = (rawTone) => {
+        if (!rawTone || rawTone.source === 'default' || rawTone.id === 'use_default') {
+            return isHindi() ? '🎵 डिफ़ॉल्ट टोन' : '🎵 Default tone';
+        }
         const t = normalizeTone(rawTone);
         if (t.source === 'android_mp3' || t.source === 'web_mp3') return `🎵 MP3: ${t.name}`;
         if (t.source === 'android_ringtone') return `📱 ${t.name}`;
@@ -498,6 +501,11 @@
         if (!Array.isArray(cd.deletedIds)) cd.deletedIds = [];
         if (!cd.settings || typeof cd.settings !== 'object') cd.settings = DEFAULT_CLOCK_DATA().settings;
         cd.settings.defaultTone = normalizeTone(cd.settings.defaultTone);
+        cd.settings.defaultAlarmTone = cd.settings.defaultAlarmTone ? normalizeTone(cd.settings.defaultAlarmTone) : normalizeTone(cd.settings.defaultTone);
+        cd.settings.defaultReminderTone = cd.settings.defaultReminderTone ? normalizeTone(cd.settings.defaultReminderTone) : { source: 'builtin', id: 'gentle_chime', name: 'Gentle Chime', uri: '' };
+        if (typeof cd.settings.preAlarmEnabled !== 'boolean') cd.settings.preAlarmEnabled = true;
+        if (!cd.settings.preAlarmMinutes || cd.settings.preAlarmMinutes < 5) cd.settings.preAlarmMinutes = 20;
+        if (!cd.settings.defaultSnoozeCount || cd.settings.defaultSnoozeCount < 1) cd.settings.defaultSnoozeCount = 5;
         return cd;
     };
 
@@ -843,6 +851,34 @@
         return best;
     };
 
+    const resolveEffectiveTone = (item, kind) => {
+        const cd = ensureClockData();
+        const raw = item && item.tone;
+        if (!raw || raw.source === 'default' || raw.id === 'use_default') {
+            return kind === 'reminder' ? normalizeTone(cd.settings.defaultReminderTone) : normalizeTone(cd.settings.defaultAlarmTone);
+        }
+        return normalizeTone(raw);
+    };
+
+    const formatCountdownLong = (targetMs, hi) => {
+        const diffMin = Math.max(1, Math.round((targetMs - Date.now()) / 60000));
+        const d = Math.floor(diffMin / 1440);
+        const h = Math.floor((diffMin % 1440) / 60);
+        const m = diffMin % 60;
+        if (hi) {
+            const parts = [];
+            if (d > 0) parts.push(`${d} दिन`);
+            if (h > 0) parts.push(`${h} घंटे`);
+            if (m > 0 || parts.length === 0) parts.push(`${m} मिनट`);
+            return `${parts.join(' ')} में बजेगा`;
+        }
+        const parts = [];
+        if (d > 0) parts.push(`${d} day${d > 1 ? 's' : ''}`);
+        if (h > 0) parts.push(`${h} hour${h > 1 ? 's' : ''}`);
+        if (m > 0 || parts.length === 0) parts.push(`${m} minute${m > 1 ? 's' : ''}`);
+        return `Ring in ${parts.join(' ')}`;
+    };
+
     const formatCountdownShort = (targetMs) => {
         const diffMin = Math.max(1, Math.round((targetMs - Date.now()) / 60000));
         const d = Math.floor(diffMin / 1440);
@@ -899,44 +935,51 @@
                     : repeatDaysText(a.days);
                 const todayIsoA = getTodayISO();
                 const activeSkipsA = Array.isArray(a.skippedDates) ? a.skippedDates.filter(d => String(d) >= todayIsoA) : [];
+                const effAlarmTone = resolveEffectiveTone(a, 'alarm');
+                const isUsingDefaultA = !a.tone || a.tone.source === 'default';
                 return `
-                <div class="p-4 rounded-2xl bg-white dark:bg-slate-900 border ${a.enabled ? 'border-indigo-300/80 dark:border-indigo-700/70 shadow-sm' : 'border-slate-200 dark:border-slate-800 opacity-75'} flex flex-col sm:flex-row sm:items-center justify-between gap-3">
-                    <div class="min-w-0 space-y-1">
-                        <div class="flex items-baseline gap-2.5 flex-wrap">
-                            <span class="text-2xl sm:text-3xl font-black tracking-tight tabular-nums text-slate-900 dark:text-white">${esc(formatClockTime(a.time, cd.settings.format24h))}</span>
-                            ${a.enabled && nextMs ? `<span class="text-[11px] font-bold text-emerald-600 dark:text-emerald-400 tabular-nums">${hi ? 'बजेगा' : 'in'} ${esc(formatCountdownShort(nextMs))}</span>` : ''}
-                            ${activeSkipsA.length > 0 ? `<button type="button" onclick="window.STClockEngine.undoSkipAlarm('${esc(a.id)}')" class="text-[10px] font-extrabold px-2 py-0.5 rounded-md bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 border border-amber-300 dark:border-amber-700 cursor-pointer">⏭️ ${hi ? 'स्किप: ' + activeSkipsA[0] + ' (Undo)' : 'Skipped: ' + activeSkipsA[0] + ' (Undo)'}</button>` : ''}
-                        </div>
-                        <div class="text-sm font-bold text-slate-800 dark:text-slate-100 truncate">${esc(a.label || (hi ? 'स्टडी अलार्म' : 'Study Alarm'))}</div>
-                        <div class="flex flex-wrap items-center gap-1.5 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
-                            <span class="px-2 py-0.5 rounded-md ${a.repeatMode === 'cycle14' ? 'bg-violet-100 dark:bg-violet-950/70 text-violet-700 dark:text-violet-300' : 'bg-slate-100 dark:bg-slate-800'}">${esc(repBadge)}</span>
-                            <span class="px-2 py-0.5 rounded-md bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 max-w-[200px] truncate">${esc(toneBadgeLabel(a.tone))}</span>
-                            <span class="px-2 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800">💤 ${Number(a.snoozeMinutes) || 10}m</span>
-                        </div>
-                    </div>
-                    <div class="flex items-center justify-between sm:justify-end gap-2 shrink-0 pt-2 sm:pt-0 border-t sm:border-t-0 border-slate-100 dark:border-slate-800">
-                        <button type="button" onclick="window.STClockEngine.previewItemTone('alarm','${esc(a.id)}')" title="Preview Ringtone" class="min-h-[42px] min-w-[42px] px-2.5 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer">🔊</button>
-                        <button type="button" onclick="window.STClockEngine.openAlarmModal('${esc(a.id)}')" class="min-h-[42px] px-3 rounded-xl bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-100 text-xs font-bold cursor-pointer">✏️ ${hi ? 'एडिट' : 'Edit'}</button>
-                        <button type="button" onclick="window.STClockEngine.deleteAlarm('${esc(a.id)}')" class="min-h-[42px] px-3 rounded-xl bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 text-rose-600 dark:text-rose-400 text-xs font-bold cursor-pointer">🗑️</button>
-                        <label class="relative inline-flex items-center cursor-pointer ml-1">
+                <div class="px-4 sm:px-5 py-4 rounded-[22px] bg-white dark:bg-slate-900 border ${a.enabled ? 'border-slate-200/70 dark:border-indigo-700/60 shadow-sm' : 'border-slate-200/60 dark:border-slate-800 opacity-55'} transition">
+                    <div class="flex items-center justify-between gap-3">
+                        <button type="button" onclick="window.STClockEngine.openAlarmModal('${esc(a.id)}')" class="min-w-0 flex-1 text-left cursor-pointer space-y-1">
+                            <div class="flex items-baseline gap-2 flex-wrap">
+                                <span class="text-[30px] sm:text-[34px] font-semibold tracking-tight tabular-nums leading-none ${a.enabled ? 'text-slate-900 dark:text-white' : 'text-slate-400 dark:text-slate-500'}">${esc(formatClockTime(a.time, cd.settings.format24h))}</span>
+                                ${activeSkipsA.length > 0 ? `<span class="text-[10px] font-bold px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300">⏭️ ${esc(activeSkipsA[0])}</span>` : ''}
+                            </div>
+                            <div class="text-xs sm:text-sm font-medium ${a.enabled ? 'text-slate-500 dark:text-slate-400' : 'text-slate-400 dark:text-slate-500'} truncate">
+                                ${esc(a.label || (hi ? 'अलार्म' : 'Alarm'))}, ${esc(repBadge)}
+                            </div>
+                        </button>
+                        <label class="relative inline-flex items-center cursor-pointer shrink-0">
                             <input type="checkbox" ${a.enabled ? 'checked' : ''} onchange="window.STClockEngine.toggleAlarm('${esc(a.id)}', this.checked)" class="sr-only peer">
-                            <div class="w-12 h-7 bg-slate-300 dark:bg-slate-700 rounded-full peer peer-checked:bg-indigo-600 after:content-[''] after:absolute after:top-[3px] after:left-[3px] after:bg-white after:rounded-full after:h-[22px] after:w-[22px] after:transition-all peer-checked:after:translate-x-5"></div>
+                            <div class="w-[50px] h-[28px] bg-slate-200 dark:bg-slate-700 rounded-full border-2 border-slate-300 dark:border-slate-600 peer peer-checked:bg-[#5D5F9C]/20 peer-checked:border-[#5D5F9C] after:content-[''] after:absolute after:top-[4px] after:left-[4px] after:bg-white after:border-2 after:border-slate-400 peer-checked:after:border-[#5D5F9C] after:rounded-full after:h-[20px] after:w-[20px] after:transition-all peer-checked:after:translate-x-[22px]"></div>
                         </label>
+                    </div>
+                    <div class="mt-2.5 pt-2 border-t border-slate-100 dark:border-slate-800/80 flex items-center justify-between gap-2 text-[11px] font-semibold text-slate-500 dark:text-slate-400">
+                        <div class="flex items-center gap-2 min-w-0">
+                            <span class="truncate max-w-[170px]">${esc(isUsingDefaultA ? (hi ? 'डिफ़ॉल्ट टोन' : 'Default ringtone') : toneBadgeLabel(effAlarmTone))}</span>
+                            ${a.enabled && nextMs ? `<span class="text-[#5D5F9C] dark:text-indigo-300 font-bold shrink-0">• ${esc(formatCountdownShort(nextMs))}</span>` : ''}
+                        </div>
+                        <div class="flex items-center gap-1 shrink-0">
+                            ${activeSkipsA.length > 0 ? `<button type="button" onclick="window.STClockEngine.undoSkipAlarm('${esc(a.id)}')" class="px-2 py-1 rounded-lg bg-amber-50 dark:bg-amber-950/50 text-amber-700 dark:text-amber-300 cursor-pointer">Undo</button>` : ''}
+                            <button type="button" onclick="window.STClockEngine.previewItemTone('alarm','${esc(a.id)}')" title="Preview" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">🔊</button>
+                            <button type="button" onclick="window.STClockEngine.openAlarmModal('${esc(a.id)}')" title="Edit" class="p-1.5 rounded-lg hover:bg-slate-100 dark:hover:bg-slate-800 cursor-pointer">✏️</button>
+                            <button type="button" onclick="window.STClockEngine.deleteAlarm('${esc(a.id)}')" title="Delete" class="p-1.5 rounded-lg hover:bg-rose-50 dark:hover:bg-rose-950/40 text-rose-500 cursor-pointer">🗑️</button>
+                        </div>
                     </div>
                 </div>`;
             }).join('');
 
         return `
-            <div class="flex flex-wrap items-center justify-between gap-2 mb-3">
-                <div>
-                    <h3 class="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white">${hi ? 'आपके अलार्म (Official Alarms)' : 'Your Alarms'}</h3>
-                    <p class="text-xs text-slate-500 dark:text-slate-400">${hi ? '7-दिन साप्ताहिक व 14-दिन रूटीन साइकिल सपोर्ट — Android पर स्क्रीन लॉक में भी बजेगा।' : '7-Day Weekly & 14-Day Routine Cycle — rings reliably even when locked.'}</p>
+            <div class="space-y-3">
+                <div class="flex items-center justify-between px-1">
+                    <h3 class="font-black text-xl sm:text-2xl tracking-tight text-slate-900 dark:text-white">${hi ? 'अलार्म (Alarm)' : 'Alarm'}</h3>
+                    <button type="button" onclick="window.STClockEngine.setTab('settings')" title="${hi ? 'अलार्म सेटिंग्स' : 'Alarm Settings'}" class="min-h-[40px] min-w-[40px] rounded-full hover:bg-slate-200/70 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-lg font-black cursor-pointer flex items-center justify-center">⋮</button>
                 </div>
-                <button type="button" onclick="window.STClockEngine.openAlarmModal()" class="min-h-[44px] px-4 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-extrabold shadow-sm cursor-pointer active:scale-95 transition">
-                    + ${hi ? 'नया अलार्म' : 'Add Alarm'}
-                </button>
+                <div class="space-y-3">${cards}</div>
+                <div class="pt-3 pb-1 flex justify-center">
+                    <button type="button" onclick="window.STClockEngine.openAlarmModal()" aria-label="${hi ? 'नया अलार्म जोड़ें' : 'Add Alarm'}" class="w-14 h-14 rounded-full bg-[#5D5F9C] hover:bg-[#4e5088] text-white text-3xl font-light shadow-lg shadow-indigo-900/20 flex items-center justify-center cursor-pointer active:scale-95 transition">+</button>
+                </div>
             </div>
-            <div class="space-y-2.5">${cards}</div>
         `;
     };
 
@@ -1572,38 +1615,68 @@
 
     const renderClockSettingsTab = (cd, hi) => {
         const st = cd.settings;
-        window.STRingtoneEngine.registerChangeHook('clock-default', (tone) => {
-            ensureClockData().settings.defaultTone = normalizeTone(tone);
+        window.STRingtoneEngine.registerChangeHook('clock-default-alarm', (tone) => {
+            const s = ensureClockData().settings;
+            s.defaultAlarmTone = normalizeTone(tone);
+            s.defaultTone = s.defaultAlarmTone;
+            saveAppData();
+        });
+        window.STRingtoneEngine.registerChangeHook('clock-default-reminder', (tone) => {
+            ensureClockData().settings.defaultReminderTone = normalizeTone(tone);
             saveAppData();
         });
         return `
             <div class="max-w-2xl mx-auto space-y-4">
-                <div class="p-4 sm:p-5 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-800 space-y-3.5">
-                    <h3 class="font-extrabold text-sm sm:text-base text-slate-900 dark:text-white">⚙️ ${hi ? 'क्लॉक सेटिंग्स (Clock Settings)' : 'Clock Settings'}</h3>
+                <div class="p-4 sm:p-5 rounded-[22px] bg-white dark:bg-slate-900 border border-slate-200/80 dark:border-slate-800 shadow-sm space-y-3">
+                    <h3 class="font-black text-base sm:text-lg text-slate-900 dark:text-white">⚙️ ${hi ? 'क्लॉक सेटिंग्स' : 'Clock Settings'}</h3>
                     <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
                         <div>
-                            <div class="text-sm font-bold text-slate-900 dark:text-white">${hi ? '24-घंटे का समय (24-Hour Format)' : '24-Hour Time Format'}</div>
+                            <div class="text-sm font-bold text-slate-900 dark:text-white">${hi ? '24-घंटे का समय' : '24-Hour Time Format'}</div>
                             <div class="text-xs text-slate-500 dark:text-slate-400">${hi ? 'AM/PM की जगह 00:00–23:59 दिखाएं' : 'Display 00:00–23:59 instead of AM/PM'}</div>
                         </div>
-                        <input type="checkbox" ${st.format24h ? 'checked' : ''} onchange="window.STClockEngine.updateSetting('format24h', this.checked)" class="w-5 h-5 accent-indigo-600 cursor-pointer">
+                        <input type="checkbox" ${st.format24h ? 'checked' : ''} onchange="window.STClockEngine.updateSetting('format24h', this.checked)" class="w-5 h-5 accent-[#5D5F9C] cursor-pointer">
                     </div>
                     <div class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
                         <div>
-                            <div class="text-sm font-bold text-slate-900 dark:text-white">${hi ? 'अलार्म वाइब्रेशन (Vibration)' : 'Alarm Vibration'}</div>
-                            <div class="text-xs text-slate-500 dark:text-slate-400">${hi ? 'अलार्म बजते समय फोन वाइब्रेट करे' : 'Vibrate device while alarm rings'}</div>
+                            <div class="text-sm font-bold text-slate-900 dark:text-white">${hi ? 'अलार्म वाइब्रेशन' : 'Alarm Vibration'}</div>
+                            <div class="text-xs text-slate-500 dark:text-slate-400">${hi ? 'अलार्म बजते समय फ़ोन वाइब्रेट करे' : 'Vibrate device while alarm rings'}</div>
                         </div>
-                        <input type="checkbox" ${st.vibration !== false ? 'checked' : ''} onchange="window.STClockEngine.updateSetting('vibration', this.checked)" class="w-5 h-5 accent-indigo-600 cursor-pointer">
+                        <input type="checkbox" ${st.vibration !== false ? 'checked' : ''} onchange="window.STClockEngine.updateSetting('vibration', this.checked)" class="w-5 h-5 accent-[#5D5F9C] cursor-pointer">
                     </div>
                     <div class="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
                         <div>
-                            <div class="text-sm font-bold text-slate-900 dark:text-white">${hi ? 'डिफ़ॉल्ट स्नूज़ (Default Snooze)' : 'Default Snooze Duration'}</div>
-                            <div class="text-xs text-slate-500 dark:text-slate-400">${hi ? 'नए अलार्म के लिए स्नूज़ मिनट' : 'Minutes added when you tap Snooze'}</div>
+                            <div class="text-sm font-bold text-slate-900 dark:text-white">⏳ ${hi ? '20 मिनट पहले नोटिफिकेशन बार काउंटडाउन' : 'Pre-Alarm Live Countdown'}</div>
+                            <div class="text-xs text-slate-500 dark:text-slate-400">${hi ? 'अलार्म बजने से पहले ऊपर लाइव टाइमर व बंद करें बटन' : 'Quiet countdown bar before alarm rings'}</div>
                         </div>
-                        <select onchange="window.STClockEngine.updateSetting('defaultSnooze', Number(this.value))" class="min-h-[42px] px-3 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-bold text-slate-800 dark:text-slate-100">
-                            ${[5, 10, 15, 20, 30].map(m => `<option value="${m}" ${Number(st.defaultSnooze) === m ? 'selected' : ''}>${m} min</option>`).join('')}
-                        </select>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <select onchange="window.STClockEngine.updateSetting('preAlarmMinutes', Number(this.value))" class="min-h-[38px] px-2 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-bold">
+                                ${[10, 15, 20, 30].map(m => `<option value="${m}" ${Number(st.preAlarmMinutes || 20) === m ? 'selected' : ''}>${m}m</option>`).join('')}
+                            </select>
+                            <input type="checkbox" ${st.preAlarmEnabled !== false ? 'checked' : ''} onchange="window.STClockEngine.updateSetting('preAlarmEnabled', this.checked)" class="w-5 h-5 accent-[#5D5F9C] cursor-pointer">
+                        </div>
                     </div>
-                    ${renderTonePickerBlock('clock-default', st.defaultTone)}
+                    <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+                            <div class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">${hi ? 'डिफ़ॉल्ट स्नूज़ समय' : 'Snooze Interval'}</div>
+                            <select onchange="window.STClockEngine.updateSetting('defaultSnooze', Number(this.value))" class="min-h-[38px] px-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-bold">
+                                ${[1, 2, 3, 4, 5, 6, 7, 10, 15, 20, 30].map(m => `<option value="${m}" ${Number(st.defaultSnooze || 5) === m ? 'selected' : ''}>${m} min</option>`).join('')}
+                            </select>
+                        </div>
+                        <div class="flex items-center justify-between gap-2 p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60">
+                            <div class="text-xs sm:text-sm font-bold text-slate-900 dark:text-white">${hi ? 'स्नूज़ दोहराव' : 'Snooze Times'}</div>
+                            <select onchange="window.STClockEngine.updateSetting('defaultSnoozeCount', Number(this.value))" class="min-h-[38px] px-2.5 rounded-xl bg-white dark:bg-slate-900 border border-slate-300 dark:border-slate-700 text-xs font-bold">
+                                ${[2, 3, 5, 10].map(n => `<option value="${n}" ${Number(st.defaultSnoozeCount || 5) === n ? 'selected' : ''}>${n}×</option>`).join('')}
+                            </select>
+                        </div>
+                    </div>
+                    <div class="pt-1 space-y-2">
+                        <div class="text-xs font-extrabold uppercase tracking-wider text-[#5D5F9C] dark:text-indigo-300">⏰ ${hi ? 'सभी अलार्म के लिए डिफ़ॉल्ट रिंगटोन' : 'Default Ringtone for All Alarms'}</div>
+                        ${renderTonePickerBlock('clock-default-alarm', st.defaultAlarmTone)}
+                    </div>
+                    <div class="pt-1 space-y-2">
+                        <div class="text-xs font-extrabold uppercase tracking-wider text-emerald-700 dark:text-emerald-300">🔔 ${hi ? 'सभी रिमाइंडर के लिए डिफ़ॉल्ट टोन (1 बार बजेगा)' : 'Default Tone for All Reminders (One-Time)'}</div>
+                        ${renderTonePickerBlock('clock-default-reminder', st.defaultReminderTone)}
+                    </div>
                 </div>
 
                 <div class="p-4 sm:p-5 rounded-2xl bg-indigo-50/70 dark:bg-indigo-950/30 border border-indigo-200/80 dark:border-indigo-800/60 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -1660,13 +1733,11 @@
         const nextUp = getNextUpcomingClockSummary();
 
         const nextBanner = nextUp
-            ? `<div class="inline-flex items-center gap-2 px-3 py-1.5 rounded-xl bg-emerald-50 dark:bg-emerald-950/50 border border-emerald-200 dark:border-emerald-800 text-emerald-700 dark:text-emerald-300 text-xs font-bold">
-                    <span>⏰ ${hi ? 'अगला:' : 'Next:'}</span>
-                    <span class="tabular-nums font-extrabold">${esc(formatClockTime(nextUp.item.time, cd.settings.format24h))}</span>
-                    <span class="truncate max-w-[140px]">${esc(nextUp.item.label || nextUp.item.title || '')}</span>
-                    <span class="opacity-80">(${esc(formatCountdownShort(nextUp.ts))})</span>
+            ? `<div class="w-full max-w-md px-4 py-2.5 rounded-2xl bg-white/12 border border-white/15 backdrop-blur-sm text-center space-y-0.5">
+                    <div class="text-sm sm:text-base font-extrabold text-white tracking-tight">${esc(formatCountdownLong(nextUp.ts, hi))}</div>
+                    <div class="text-[11px] sm:text-xs font-semibold text-indigo-200/95 truncate">⏰ ${esc(formatClockTime(nextUp.item.time, cd.settings.format24h))} • ${esc(nextUp.item.label || nextUp.item.title || (hi ? 'अलार्म' : 'Alarm'))}</div>
                </div>`
-            : `<div class="inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-xs font-semibold">
+            : `<div class="px-4 py-2 rounded-2xl bg-white/10 border border-white/10 text-indigo-200/80 text-xs font-semibold text-center">
                     ${hi ? 'कोई सक्रिय अलार्म नहीं' : 'No active alarm scheduled'}
                </div>`;
 
@@ -1765,7 +1836,7 @@
             ov.classList.remove('hidden');
             ov.classList.add('flex');
         }
-        previewTone(item.tone || ensureClockData().settings.defaultTone, true);
+        previewTone(resolveEffectiveTone(item, kind), true);
         try {
             if (typeof window.__stSendDesktopNotifV248 === 'function') {
                 const nTitle = kind === 'alarm' ? ('⏰ ' + (item.label || 'AI Study Tracker Alarm')) : ('🔔 ' + (item.title || item.label || 'AI Study Tracker Reminder'));
@@ -1799,7 +1870,11 @@
             firedMinuteKeys.add(key);
             const isRepA = (a.repeatMode === 'cycle14' && Array.isArray(a.cycleDays) && a.cycleDays.length > 0) || (Array.isArray(a.days) && a.days.length > 0);
             if (!isRepA) {
-                a.enabled = false;
+                if (a.deleteAfterDismiss) {
+                    cd.alarms = cd.alarms.filter(x => x.id !== a.id);
+                } else {
+                    a.enabled = false;
+                }
                 saveAppData();
             }
             if (!hasAndroidBridge()) {
@@ -1882,8 +1957,19 @@
                             : `<div class="grid grid-cols-7 gap-1.5">${DAY_LABELS.map((d, idx) => `<label class="flex flex-col items-center justify-center min-h-[42px] rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 cursor-pointer text-[11px] font-extrabold"><input type="checkbox" class="st-alarm-day-cb mb-0.5 accent-indigo-600" value="${idx}" ${days.includes(idx) ? 'checked' : ''}><span>${d}</span></label>`).join('')}</div>`}
                     </div>
                     <label class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 cursor-pointer">
-                        <span class="font-bold text-slate-700 dark:text-slate-200">📳 ${hi ? 'वाइब्रेशन चालू रखें (Vibrate)' : 'Vibrate on alarm'}</span>
-                        <input type="checkbox" id="st-alarm-vibrate" ${(!existing || existing.vibration !== false) ? 'checked' : ''} class="w-5 h-5 accent-indigo-600">
+                        <span class="font-bold text-slate-700 dark:text-slate-200">📳 ${hi ? 'वाइब्रेशन चालू रखें' : 'Vibrate on alarm'}</span>
+                        <input type="checkbox" id="st-alarm-vibrate" ${(!existing || existing.vibration !== false) ? 'checked' : ''} class="w-5 h-5 accent-[#5D5F9C]">
+                    </label>
+                    <label class="flex items-center justify-between p-3 rounded-xl bg-slate-50 dark:bg-slate-800/60 border border-slate-200 dark:border-slate-700 cursor-pointer">
+                        <div>
+                            <div class="font-bold text-slate-700 dark:text-slate-200">🗑️ ${hi ? 'बंद करने पर यह अलार्म अपने-आप डिलीट करें' : 'Delete after alarm is turned off'}</div>
+                            <div class="text-[11px] text-slate-500">${hi ? 'केवल एक बार (Once) वाले अलार्म के लिए उपयोगी' : 'Auto-deletes once dismissed'}</div>
+                        </div>
+                        <input type="checkbox" id="st-alarm-auto-delete" ${existing && existing.deleteAfterDismiss ? 'checked' : ''} class="w-5 h-5 accent-[#5D5F9C]">
+                    </label>
+                    <label class="flex items-center justify-between p-3 rounded-xl bg-indigo-50/60 dark:bg-indigo-950/30 border border-indigo-200/70 dark:border-indigo-800/60 cursor-pointer">
+                        <span class="font-bold text-indigo-900 dark:text-indigo-200">🎵 ${hi ? 'सेटिंग्स वाली डिफ़ॉल्ट अलार्म रिंगटोन इस्तेमाल करें' : 'Use default alarm ringtone'}</span>
+                        <input type="checkbox" id="st-alarm-use-default-tone" ${(!existing || !existing.tone || existing.tone.source === 'default') ? 'checked' : ''} class="w-5 h-5 accent-[#5D5F9C]">
                     </label>
                     ${renderTonePickerBlock('clock-alarm', tone)}
                     <div class="flex items-center gap-2 pt-2">
@@ -1921,13 +2007,15 @@
             } else {
                 days = Array.from(document.querySelectorAll('.st-alarm-day-cb:checked')).map(cb => Number(cb.value));
             }
-            const tone = readToneFromPicker('clock-alarm');
+            const useDefaultTone = Boolean(document.getElementById('st-alarm-use-default-tone')?.checked);
+            const deleteAfterDismiss = Boolean(document.getElementById('st-alarm-auto-delete')?.checked);
+            const tone = useDefaultTone ? { source: 'default', id: 'use_default', name: 'Default ringtone', uri: '' } : readToneFromPicker('clock-alarm');
 
             const idx = id ? cd.alarms.findIndex(a => a.id === id) : -1;
             const prevSkips = idx >= 0 && Array.isArray(cd.alarms[idx].skippedDates) ? cd.alarms[idx].skippedDates : [];
             const rec = {
                 id: idx >= 0 ? id : ('clk_alm_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6)),
-                time, label, days, repeatMode, cycleDays, skippedDates: prevSkips, snoozeMinutes, vibration, tone, enabled: true, updatedAt: Date.now()
+                time, label, days, repeatMode, cycleDays, skippedDates: prevSkips, snoozeMinutes, vibration, deleteAfterDismiss, tone, enabled: true, updatedAt: Date.now()
             };
             if (idx >= 0) cd.alarms[idx] = rec;
             else cd.alarms.unshift(rec);
@@ -1942,10 +2030,53 @@
             const cd = ensureClockData();
             const a = cd.alarms.find(x => x.id === id);
             if (!a) return;
+            const isRep = Boolean((a.repeatMode === 'cycle14' && Array.isArray(a.cycleDays) && a.cycleDays.length > 0) || (Array.isArray(a.days) && a.days.length > 0));
+            if (!enabled && isRep && a.enabled) {
+                // Exact PDF Page 17 choice sheet: Only dismiss once vs Dismiss repeated alarms
+                renderClockPage();
+                this.openRepeatDismissSheet(a);
+                return;
+            }
             a.enabled = Boolean(enabled);
             a.updatedAt = Date.now();
             saveAppData();
             renderClockPage();
+        },
+        openRepeatDismissSheet(item) {
+            ensureClockModalsExist();
+            const hi = isHindi();
+            const nextMs = computeNextTriggerMs(item, false);
+            const dObj = nextMs ? new Date(nextMs) : new Date(Date.now() + 86400000);
+            const nextIso = `${dObj.getFullYear()}-${String(dObj.getMonth() + 1).padStart(2, '0')}-${String(dObj.getDate()).padStart(2, '0')}`;
+            const prettyDate = dObj.toLocaleDateString(hi ? 'hi-IN' : 'en-US', { month: 'long', day: 'numeric' });
+            const card = document.getElementById('st-clock-editor-card');
+            card.innerHTML = `
+                <div class="space-y-2 text-center">
+                    <button type="button" onclick="window.STClockEngine.skipNextAlarm('${esc(item.id)}','${esc(nextIso)}')" class="w-full min-h-[52px] px-4 rounded-2xl bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-900 dark:text-white font-bold text-sm cursor-pointer">
+                        ${hi ? `केवल ${esc(prettyDate)} के लिए बंद करें` : `Only dismiss once for ${esc(prettyDate)}`}
+                    </button>
+                    <button type="button" onclick="window.STClockEngine.disableAlarmCompletely('${esc(item.id)}')" class="w-full min-h-[52px] px-4 rounded-2xl bg-rose-50 dark:bg-rose-950/40 hover:bg-rose-100 text-rose-700 dark:text-rose-300 font-bold text-sm cursor-pointer">
+                        ${hi ? 'सभी दोहराए जाने वाले अलार्म बंद करें' : 'Dismiss repeated alarms'}
+                    </button>
+                    <button type="button" onclick="window.STClockEngine.closeModal()" class="w-full min-h-[48px] px-4 rounded-2xl text-[#5D5F9C] dark:text-indigo-300 font-extrabold text-sm cursor-pointer">
+                        ${hi ? 'रद्द करें (Cancel)' : 'Cancel'}
+                    </button>
+                </div>
+            `;
+            const m = document.getElementById('st-clock-editor-modal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        },
+        disableAlarmCompletely(id) {
+            const cd = ensureClockData();
+            const a = cd.alarms.find(x => String(x.id) === String(id));
+            if (!a) return;
+            a.enabled = false;
+            a.updatedAt = Date.now();
+            this.closeModal();
+            saveAppData();
+            renderClockPage();
+            toast(isHindi() ? 'अलार्म पूरी तरह बंद कर दिया गया।' : 'Repeated alarm turned off.', 'info');
         },
         openRepeatDeleteDialog(kind, item) {
             ensureClockModalsExist();
@@ -2099,6 +2230,10 @@
                         <label class="block font-bold text-slate-700 dark:text-slate-300 mb-1">${hi ? 'नोट्स (Notes)' : 'Notes'}</label>
                         <input type="text" id="st-rem-notes" value="${esc(existing ? existing.notes : '')}" placeholder="${hi ? 'वैकल्पिक विवरण...' : 'Optional details...'}" class="w-full min-h-[44px] px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700">
                     </div>
+                    <label class="flex items-center justify-between p-3 rounded-xl bg-emerald-50/60 dark:bg-emerald-950/30 border border-emerald-200/70 dark:border-emerald-800/60 cursor-pointer">
+                        <span class="font-bold text-emerald-900 dark:text-emerald-200">🔔 ${hi ? 'सेटिंग्स वाली डिफ़ॉल्ट रिमाइंडर टोन (1 बार बजेगा)' : 'Use default reminder tone (one-time)'}</span>
+                        <input type="checkbox" id="st-rem-use-default-tone" ${(!existing || !existing.tone || existing.tone.source === 'default') ? 'checked' : ''} class="w-5 h-5 accent-emerald-600">
+                    </label>
                     ${renderTonePickerBlock('clock-rem', tone)}
                     <div class="flex items-center gap-2 pt-2">
                         <button type="button" onclick="window.STClockEngine.closeModal()" class="min-h-[44px] px-4 rounded-xl bg-slate-100 dark:bg-slate-800 font-bold cursor-pointer">${hi ? 'रद्द करें' : 'Cancel'}</button>
@@ -2121,7 +2256,8 @@
             let repeat = (document.getElementById('st-rem-repeat')?.value || 'once').trim();
             const priority = (document.getElementById('st-rem-priority')?.value || 'important').trim();
             const notes = (document.getElementById('st-rem-notes')?.value || '').trim();
-            const tone = readToneFromPicker('clock-rem');
+            const useDefaultRemTone = Boolean(document.getElementById('st-rem-use-default-tone')?.checked);
+            const tone = useDefaultRemTone ? { source: 'default', id: 'use_default', name: 'Default reminder tone', uri: '' } : readToneFromPicker('clock-rem');
             let repeatMode = 'weekly';
             let days = [];
             let cycleDays = [];
@@ -2244,7 +2380,7 @@
             const cd = ensureClockData();
             const list = kind === 'alarm' ? cd.alarms : cd.reminders;
             const found = list.find(x => x.id === id);
-            if (found) previewTone(found.tone || cd.settings.defaultTone, false);
+            if (found) previewTone(resolveEffectiveTone(found, kind), false);
         },
         closeModal() {
             stopAllAudioPreview();

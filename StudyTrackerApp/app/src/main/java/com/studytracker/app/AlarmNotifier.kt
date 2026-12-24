@@ -35,6 +35,10 @@ object AlarmNotifier {
     const val SILENT_CHANNEL_NAME = "Custom Tone Alerts"
     const val SILENT_CHANNEL_DESC = "Visual alert used when a custom MP3 or ringtone plays directly."
 
+    const val PRE_ALARM_CHANNEL_ID = "study_pre_alarm_live"
+    const val PRE_ALARM_CHANNEL_NAME = "Upcoming Alarm Countdown"
+    const val PRE_ALARM_CHANNEL_DESC = "Shows a quiet live countdown 20 minutes before an alarm rings."
+
     /** Creates all notification channels safely. Safe to call any number of times. */
     fun ensureChannel(ctx: Context) {
         try {
@@ -109,6 +113,22 @@ object AlarmNotifier {
                     setSound(null, null)
                 }
                 mgr.createNotificationChannel(silentCh)
+            }
+
+            // 4. Silent Pre-Alarm live countdown channel (20 minutes before alarm rings)
+            if (mgr.getNotificationChannel(PRE_ALARM_CHANNEL_ID) == null) {
+                val preCh = NotificationChannel(
+                    PRE_ALARM_CHANNEL_ID,
+                    PRE_ALARM_CHANNEL_NAME,
+                    NotificationManager.IMPORTANCE_LOW
+                ).apply {
+                    description = PRE_ALARM_CHANNEL_DESC
+                    enableVibration(false)
+                    setSound(null, null)
+                    lockscreenVisibility = Notification.VISIBILITY_PUBLIC
+                    setShowBadge(false)
+                }
+                mgr.createNotificationChannel(preCh)
             }
         } catch (_: Exception) {
             // never crash because a channel could not be created
@@ -239,10 +259,70 @@ object AlarmNotifier {
         } catch (_e: Exception) { SafeLog.w("AlarmNotifier", _e) }
     }
 
+    private fun preAlarmNotifId(id: String): Int = (notificationId(id) xor 0x00400000)
+
+    /** Shows a quiet live countdown notification 20 minutes before an alarm rings (PDF Page 7). */
+    fun showPreAlarm(ctx: Context, id: String, title: String, timeLabel: String, triggerAtMs: Long): Boolean {
+        return try {
+            ensureChannel(ctx)
+            val app = ctx.applicationContext
+            val openIntent = Intent(app, WebAppActivity::class.java)
+                .putExtra(WebAppActivity.EXTRA_TAB, "clock")
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP)
+            val openPi = PendingIntent.getActivity(app, preAlarmNotifId(id), openIntent, piFlags())
+            val dismissIntent = Intent(app, AlarmActionReceiver::class.java).apply {
+                action = ReminderScheduler.ACTION_PRE_ALARM_DISMISS
+                putExtra(ReminderScheduler.EXTRA_ID, id)
+                putExtra(ReminderScheduler.EXTRA_TITLE, title)
+                putExtra(ReminderScheduler.EXTRA_TIME, timeLabel)
+            }
+            val dismissPi = PendingIntent.getBroadcast(app, ("predis_" + id).hashCode() and 0x7FFFFFFF, dismissIntent, piFlags())
+
+            val cleanTitle = title.ifBlank { "Alarm" }
+            val sub = if (timeLabel.isBlank()) "Upcoming alarm" else "बजेगा $timeLabel बजे"
+            val builder = NotificationCompat.Builder(app, PRE_ALARM_CHANNEL_ID)
+                .setSmallIcon(R.drawable.ic_ring_on)
+                .setContentTitle("⏰ $cleanTitle")
+                .setContentText(sub)
+                .setSubText("Upcoming")
+                .setCategory(NotificationCompat.CATEGORY_ALARM)
+                .setPriority(NotificationCompat.PRIORITY_LOW)
+                .setVisibility(NotificationCompat.VISIBILITY_PUBLIC)
+                .setOngoing(true)
+                .setOnlyAlertOnce(true)
+                .setShowWhen(true)
+                .setWhen(triggerAtMs)
+                .setUsesChronometer(true)
+                .setContentIntent(openPi)
+                .addAction(0, "अभी बंद करें", dismissPi)
+
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.N) {
+                builder.setChronometerCountDown(true)
+            }
+            val mgr = NotificationManagerCompat.from(app)
+            if (!mgr.areNotificationsEnabled()) return false
+            mgr.notify(preAlarmNotifId(id), builder.build())
+            true
+        } catch (_e: Exception) {
+            SafeLog.w("AlarmNotifier", _e)
+            false
+        }
+    }
+
+    /** Cancels the 20-minute pre-alarm live countdown notification. */
+    fun cancelPreAlarm(ctx: Context, id: String) {
+        try {
+            NotificationManagerCompat.from(ctx.applicationContext).cancel(preAlarmNotifId(id))
+        } catch (_e: Exception) { SafeLog.w("AlarmNotifier", _e) }
+    }
+
     private fun bodyText(time: String, notes: String, isAlarm: Boolean): String {
-        val kind = if (isAlarm) "Alarm" else "Reminder"
-        val head = if (time.isBlank()) "Time to study" else "$kind at $time"
-        return if (notes.isBlank()) head else "$head\n$notes"
+        if (!isAlarm) {
+            // Concise minimal-word reminder notification (user requirement!)
+            return if (notes.isNotBlank()) notes.take(90) else if (time.isNotBlank()) time else "Reminder"
+        }
+        val head = if (time.isBlank()) "Alarm" else "Alarm at $time"
+        return if (notes.isBlank() || notes == "Official Clock Alarm") head else "$head\n$notes"
     }
 
     private fun piFlags(): Int {

@@ -581,30 +581,63 @@ object SmartNotificationEngine {
                 val id = a.optString("id", "")
                 if (id.isBlank()) continue
                 val timeStr = a.optString("time", "06:00")
-                val label = a.optString("label", "Study Alarm").ifBlank { "Study Alarm" }
+                val label = a.optString("label", "Alarm").ifBlank { "Alarm" }
                 val triggerMs = nextAlarmMillis(a, nowMs) ?: continue
-                val tone = a.optJSONObject("tone")
+                val settingsObj = cd.optJSONObject("settings")
+                val defaultAlarmTone = settingsObj?.optJSONObject("defaultAlarmTone") ?: settingsObj?.optJSONObject("defaultTone")
+                val rawTone = a.optJSONObject("tone")
+                val useDefaultAlarm = rawTone == null || rawTone.optString("source", "default").equals("default", ignoreCase = true)
+                val tone = if (useDefaultAlarm) defaultAlarmTone else rawTone
                 val toneSource = tone?.optString("source", "builtin") ?: "builtin"
                 val toneUri = if (toneSource == "builtin") (tone?.optString("id", "classic_bell") ?: "classic_bell") else (tone?.optString("uri", "") ?: "")
                 val pi = buildClockPendingIntent(app, id, label, timeStr, "Official Clock Alarm", 3, toneUri, toneSource, PendingIntent.FLAG_UPDATE_CURRENT) ?: continue
                 scheduleExactClock(app, am, triggerMs, pi)
                 scheduled.add(id)
+
+                // Schedule 20-minute-before quiet live countdown notification (if enabled in settings)
+                val preAlarmOn = settingsObj?.optBoolean("preAlarmEnabled", true) ?: true
+                val preAlarmMins = (settingsObj?.optInt("preAlarmMinutes", 20) ?: 20).coerceIn(5, 60)
+                if (preAlarmOn) {
+                    val preAtMs = triggerMs - preAlarmMins * 60_000L
+                    val preIntent = Intent(app, ReminderReceiver::class.java).apply {
+                        action = ReminderScheduler.ACTION_PRE_ALARM
+                        putExtra(ReminderScheduler.EXTRA_ID, id)
+                        putExtra(ReminderScheduler.EXTRA_TITLE, label)
+                        putExtra(ReminderScheduler.EXTRA_TIME, format12h(timeStr))
+                        putExtra(ReminderScheduler.EXTRA_TRIGGER_MS, triggerMs)
+                    }
+                    val preReq = ("pre_" + id).hashCode() and 0x7FFFFFFF
+                    val prePi = PendingIntent.getBroadcast(app, preReq, preIntent, PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE)
+                    if (preAtMs > nowMs + 5000L) {
+                        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                            am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, preAtMs, prePi)
+                        } else {
+                            am.set(AlarmManager.RTC_WAKEUP, preAtMs, prePi)
+                        }
+                    } else if (triggerMs > nowMs + 10_000L) {
+                        AlarmNotifier.showPreAlarm(app, id, label, format12h(timeStr), triggerMs)
+                    }
+                }
             }
 
-            // Schedule Clock Reminders (supports 7-day, 14-day cycle, skippedDates)
+            // Schedule Clock Reminders (supports 7-day, 14-day cycle, skippedDates, global default reminder tone!)
             val reminders = cd.optJSONArray("reminders") ?: JSONArray()
+            val settingsObjR = cd.optJSONObject("settings")
+            val defaultRemTone = settingsObjR?.optJSONObject("defaultReminderTone") ?: settingsObjR?.optJSONObject("defaultTone")
             for (i in 0 until reminders.length()) {
                 val r = reminders.optJSONObject(i) ?: continue
                 if (!r.optBoolean("enabled", false)) continue
                 val id = r.optString("id", "")
                 if (id.isBlank()) continue
-                val title = r.optString("title", "Clock Reminder").ifBlank { "Clock Reminder" }
+                val title = r.optString("title", "Reminder").ifBlank { "Reminder" }
                 val timeStr = r.optString("time", "18:00")
                 val priority = r.optString("priority", "important")
                 val notes = r.optString("notes", "")
                 val triggerMs = nextReminderMillis(r, nowMs) ?: continue
                 val level = if (priority == "urgent") 3 else if (priority == "important") 2 else 1
-                val tone = r.optJSONObject("tone")
+                val rawToneR = r.optJSONObject("tone")
+                val useDefaultRem = rawToneR == null || rawToneR.optString("source", "default").equals("default", ignoreCase = true)
+                val tone = if (useDefaultRem) defaultRemTone else rawToneR
                 val toneSource = tone?.optString("source", "builtin") ?: "builtin"
                 val toneUri = if (toneSource == "builtin") (tone?.optString("id", "gentle_chime") ?: "gentle_chime") else (tone?.optString("uri", "") ?: "")
                 val pi = buildClockPendingIntent(app, id, title, timeStr, notes, level, toneUri, toneSource, PendingIntent.FLAG_UPDATE_CURRENT) ?: continue
