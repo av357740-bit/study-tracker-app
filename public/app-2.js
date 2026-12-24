@@ -55,11 +55,11 @@ document.addEventListener('DOMContentLoaded', () => {
             if (typeof caches !== 'undefined' && caches.keys) {
                 caches.keys().then(keys => {
                     keys.forEach(k => {
-                        if (k !== 'study-tracker-shell-v2.19.0-b2245') caches.delete(k).catch(() => {});
+                        if (k !== 'study-tracker-shell-v2.19.0-b2246') caches.delete(k).catch(() => {});
                     });
                 }).catch(() => {});
             }
-            const swUrl = '/sw.js?v=2.19.0&b=2245';
+            const swUrl = '/sw.js?v=2.19.0&b=2246';
             const reloadOnceForFreshAppV242 = (targetVer) => {
                 try {
                     const key = 'st_auto_reloaded_ver_v242';
@@ -5064,9 +5064,25 @@ let allCharts = {};
     setTimeout(() => { try { window.syncAiActivityLogOnActiveV215(false); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a2', _e); } }, 500);
 
     window.__isExamsListFullScreen = false;
+    window.buildCareerFullscreenSortSelectHTML = () => {
+        const isHindi = window.isAppHindiModeV306();
+        const mode = window.currentExamSortMode || localStorage.getItem('study_tracker_exam_sort_mode') || 'nearest_date';
+        const opts = [
+            ['nearest_date', isHindi ? '📅 सबसे नजदीकी' : '📅 Nearest Date'],
+            ['most_posts', isHindi ? '👥 सबसे ज़्यादा पद' : '👥 Most Posts'],
+            ['lowest_fee', isHindi ? '💰 कम फीस पहले' : '💰 Lowest Fee'],
+            ['priority', isHindi ? '⭐ प्राथमिकता' : '⭐ Priority'],
+            ['recent_added', isHindi ? '🕒 हालिया जोड़े गए' : '🕒 Recently Added'],
+            ['recently_updated', isHindi ? '🔄 हालिया अपडेट' : '🔄 Recently Updated'],
+            ['alphabetical', isHindi ? '🔤 A-Z नाम' : '🔤 A-Z Name'],
+            ['online', isHindi ? '🌐 ऑनलाइन' : '🌐 Online'],
+            ['offline', isHindi ? '🏢 ऑफलाइन' : '🏢 Offline']
+        ];
+        return `<select aria-label="Sort items" onchange="window.setExamSortMode && window.setExamSortMode(this.value)" class="px-2.5 py-1.5 rounded-xl text-[11px] sm:text-xs font-bold bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer max-w-[155px] sm:max-w-[190px] shrink-0">${opts.map(([v, t]) => `<option value="${v}" ${mode === v ? 'selected' : ''}>${t}</option>`).join('')}</select>`;
+    };
     window.toggleExamsListFullScreen = (forceClose = false) => {
         const pageExams = document.getElementById('page-exams');
-        const mainCard = pageExams ? pageExams.querySelector('.flex-1.flex.flex-col.min-w-0') : null;
+        const mainCard = document.getElementById('career-main-card') || (pageExams ? pageExams.querySelector('.flex-grow.flex.flex-col') : null);
         const targetEl = mainCard || document.getElementById('exams-list-container');
         const btn = document.getElementById('exams-fullscreen-toggle-btn');
         if (!targetEl) return;
@@ -5079,6 +5095,7 @@ let allCharts = {};
 
         const isHindi = window.isAppHindiModeV306();
         if (window.__isExamsListFullScreen) {
+            document.body?.classList?.remove('career-scroll-compact');
             targetEl.setAttribute('data-exams-fullscreen', 'true');
             targetEl.style.cssText = 'position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100dvh !important; max-height: 100dvh !important; z-index: 9999 !important; background: var(--bg-card-solid, #0f172a) !important; padding: 12px 14px 80px 14px !important; overflow-y: auto !important; margin: 0 !important; border-radius: 0 !important;';
             if (!document.documentElement?.classList?.contains('dark')) {
@@ -5111,6 +5128,61 @@ let allCharts = {};
         }
     };
 
+    // v2.19.3: Smooth auto-hide header on Career scroll down (keeps Govt/Private bar visible!)
+    if (!window.__careerScrollCompactBoundV219) {
+        window.__careerScrollCompactBoundV219 = true;
+        let lastListY = 0;
+        let lastWinY = 0;
+        let rafPending = false;
+        const applyCareerScrollState = (curY, prevY, isList) => {
+            const pageExams = document.getElementById('page-exams');
+            if (!pageExams || !pageExams.classList.contains('active') || window.__isExamsListFullScreen) {
+                document.body?.classList?.remove('career-scroll-compact');
+                return;
+            }
+            if (curY <= 16) {
+                document.body?.classList?.remove('career-scroll-compact');
+            } else if (curY > 45 && curY > prevY + 4) {
+                document.body?.classList?.add('career-scroll-compact');
+            } else if (curY < prevY - 12) {
+                document.body?.classList?.remove('career-scroll-compact');
+            }
+            if (isList) lastListY = curY;
+            else lastWinY = curY;
+        };
+        const bindListScroll = () => {
+            const listEl = document.getElementById('exams-list-container');
+            if (listEl && !listEl.__careerCompactScrollAttached) {
+                listEl.__careerCompactScrollAttached = true;
+                listEl.addEventListener('scroll', () => {
+                    if (rafPending) return;
+                    rafPending = true;
+                    requestAnimationFrame(() => {
+                        rafPending = false;
+                        applyCareerScrollState(listEl.scrollTop || 0, lastListY, true);
+                    });
+                }, { passive: true });
+            }
+        };
+        window.addEventListener('scroll', () => {
+            if (rafPending) return;
+            rafPending = true;
+            requestAnimationFrame(() => {
+                rafPending = false;
+                applyCareerScrollState(window.scrollY || document.documentElement?.scrollTop || 0, lastWinY, false);
+            });
+        }, { passive: true });
+        document.addEventListener('click', (ev) => {
+            const navBtn = ev.target && ev.target.closest ? ev.target.closest('[data-page]') : null;
+            if (navBtn && navBtn.getAttribute('data-page') !== 'exams') {
+                document.body?.classList?.remove('career-scroll-compact');
+            } else if (navBtn) {
+                setTimeout(bindListScroll, 80);
+            }
+        });
+        setTimeout(bindListScroll, 400);
+    }
+
     const getExamsFullScreenTopBarHTML = (filterKey) => {
         if (!window.__isExamsListFullScreen) return '';
         const tabMeta = {
@@ -5125,16 +5197,19 @@ let allCharts = {};
         }[filterKey] || { title: 'Exams', icon: 'list', color: 'text-indigo-600 dark:text-indigo-400' };
 
         return `
-            <div class="flex items-center justify-between gap-2 mb-3 pb-3 border-b border-gray-100 dark:border-gray-800">
+            <div class="flex items-center justify-between gap-2 mb-3 pb-3 border-b border-gray-100 dark:border-gray-800 flex-wrap">
                 <h2 class="text-lg sm:text-2xl font-bold flex items-center gap-2 ${tabMeta.color} min-w-0 truncate">
                     <i data-lucide="${tabMeta.icon}" class="w-5 h-5 shrink-0"></i>
                     <span class="truncate">${tabMeta.title}</span>
                 </h2>
-                <button type="button" onclick="window.toggleExamsListFullScreen(true)" class="exams-fs-close-btn px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-rose-600 hover:bg-rose-700 text-white border border-rose-400/50 shadow-md flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-95" title="Close Full Screen">
-                    <i data-lucide="arrow-left" class="w-4 h-4"></i>
-                    <span>Close</span>
-                    <span class="text-xs leading-none">✕</span>
-                </button>
+                <div class="flex items-center gap-2 shrink-0">
+                    ${window.buildCareerFullscreenSortSelectHTML()}
+                    <button type="button" onclick="window.toggleExamsListFullScreen(true)" class="exams-fs-close-btn px-3 sm:px-3.5 py-1.5 sm:py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-rose-600 hover:bg-rose-700 text-white border border-rose-400/50 shadow-md flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-95" title="Close Full Screen">
+                        <i data-lucide="arrow-left" class="w-4 h-4"></i>
+                        <span>Close</span>
+                        <span class="text-xs leading-none">✕</span>
+                    </button>
+                </div>
             </div>
         `;
     };
@@ -5568,7 +5643,7 @@ let allCharts = {};
                         <i data-lucide="share-2" class="w-3.5 h-3.5"></i> <span class="hidden sm:inline">${isHindi ? 'सभी शेयर करें' : 'Share All'}</span>
                     </button>
                     <button id="add-exam-form-btn-tab" class="px-2.5 sm:px-4 py-1.5 sm:py-2 ${accentBtnCls} text-white text-xs sm:text-sm font-bold rounded-lg shadow-sm transition-transform active:scale-95 whitespace-nowrap shrink-0">${isPrivateSector ? (isHindi ? '+ प्राइवेट जॉब जोड़ें' : '+ Add Private Job') : (isHindi ? '+ नई भर्ती जोड़ें' : '+ Add Recruitment')}</button>
-                    ${window.__isExamsListFullScreen ? `<button type="button" onclick="window.toggleExamsListFullScreen(true)" class="exams-fs-close-btn hidden sm:flex px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-rose-600 hover:bg-rose-700 text-white border border-rose-400/50 shadow-md items-center gap-1.5 shrink-0 cursor-pointer active:scale-95" title="Close Full Screen"><i data-lucide="arrow-left" class="w-4 h-4"></i><span>Close</span><span class="text-xs leading-none">✕</span></button>` : ''}
+                    ${window.__isExamsListFullScreen ? `${window.buildCareerFullscreenSortSelectHTML ? window.buildCareerFullscreenSortSelectHTML() : ''}<button type="button" onclick="window.toggleExamsListFullScreen(true)" class="exams-fs-close-btn hidden sm:flex px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-rose-600 hover:bg-rose-700 text-white border border-rose-400/50 shadow-md items-center gap-1.5 shrink-0 cursor-pointer active:scale-95" title="Close Full Screen"><i data-lucide="arrow-left" class="w-4 h-4"></i><span>Close</span><span class="text-xs leading-none">✕</span></button>` : ''}
                 </div>
             </div>
             <!-- Universal Counter & Last Updated Stats -->
@@ -9181,22 +9256,85 @@ let allCharts = {};
         const isCurrentlyHidden = panel?.classList?.contains('hidden');
         const shouldShow = typeof forceState === 'boolean' ? forceState : isCurrentlyHidden;
 
+        const escHtml = (v) => String(v == null ? '' : v).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+
         if (shouldShow) {
-            const exams = data.exams || [];
-            if (exams.length === 0) {
-                content.innerHTML = '<div class="col-span-full p-6 text-center bg-white dark:bg-slate-900 rounded-xl border border-dashed border-indigo-200 dark:border-indigo-800"><i data-lucide="info" class="w-8 h-8 text-indigo-400 mx-auto mb-2"></i><p class="text-xs font-bold text-slate-700 dark:text-slate-300">No exams registered yet in your tracker.</p><p class="text-[11px] text-slate-500 mt-1">Add your exams first to view AI live updates.</p></div>';
+            const isHi = (typeof window.isAppHindiModeV306 === 'function') ? window.isAppHindiModeV306() : false;
+            const normSec = (it) => (typeof window.normalizeJobSectorClientV244 === 'function')
+                ? window.normalizeJobSectorClientV244(it?.sector || it?.jobSector || it?.category)
+                : (String(it?.sector || it?.jobSector || '').toLowerCase() === 'private' ? 'private' : 'govt');
+            const careerItems = [];
+            const pushGroup = (arr, filterKey, groupLabel) => {
+                if (!Array.isArray(arr)) return;
+                arr.forEach(item => {
+                    if (!item || typeof item !== 'object') return;
+                    const updates = Array.isArray(item.aiUpdates) ? item.aiUpdates.filter(Boolean) : [];
+                    const latest = item.latestAiUpdate || updates[0] || null;
+                    const ts = Number(
+                        (latest && (latest.addedAt ? Date.parse(latest.addedAt) : (latest.timestamp || 0))) ||
+                        item.updatedAt || item.createdAt || 0
+                    ) || 0;
+                    careerItems.push({
+                        id: String(item.id || ''),
+                        name: String(item.name || item.title || item.examName || 'Career Item'),
+                        status: String(item.status || groupLabel),
+                        dateStr: String(item.examDate || item.lastDate || item.deadline || 'N/A'),
+                        sector: normSec(item),
+                        filterKey,
+                        groupLabel,
+                        latest,
+                        updateCount: updates.length,
+                        sortTs: ts,
+                        hasUpdate: Boolean(latest)
+                    });
+                });
+            };
+            pushGroup(data.exams, 'all', 'Exam');
+            pushGroup((data.otherTasks || []).filter(t => t && (t.isExamForm || t.taskType === 'exam_form' || t.category === 'recruitment' || t.isRecruitment || t.sector || t.jobSector)), 'upcoming_forms', 'Recruitment');
+            pushGroup(data.selectedRecruitments, 'selected_recruitments', 'Selected');
+            pushGroup(data.rejectedRecruitments, 'rejected_recruitments', 'Rejected');
+
+            careerItems.sort((a, b) => {
+                if (a.hasUpdate !== b.hasUpdate) return a.hasUpdate ? -1 : 1;
+                return b.sortTs - a.sortTs;
+            });
+
+            if (careerItems.length === 0) {
+                content.innerHTML = `<div class="col-span-full p-6 text-center bg-white dark:bg-slate-900 rounded-xl border border-dashed border-indigo-200 dark:border-indigo-800"><i data-lucide="info" class="w-8 h-8 text-indigo-400 mx-auto mb-2"></i><p class="text-xs font-bold text-slate-700 dark:text-slate-300">${isHi ? 'अभी कोई करियर आइटम या भर्ती नहीं जुड़ी है।' : 'No career items or recruitments added yet.'}</p></div>`;
             } else {
-                content.innerHTML = exams.map(exam => {
-                    const updates = Array.isArray(exam.aiUpdates) ? exam.aiUpdates : [];
-                    const latest = exam.latestAiUpdate || updates[0];
-                    return '<div class="p-3.5 bg-white dark:bg-slate-900 rounded-xl border border-indigo-100 dark:border-indigo-900/40 shadow-sm space-y-2">' +
-                        '<div class="flex items-center justify-between">' +
-                            '<span class="font-black text-xs text-indigo-950 dark:text-indigo-100 flex items-center gap-1.5"><i data-lucide="bookmark" class="w-3.5 h-3.5 text-indigo-500"></i>' + exam.name + '</span>' +
-                            '<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800">' + (exam.status || 'Applied') + '</span>' +
-                        '</div>' +
-                        (latest ? '<div class="p-2 bg-indigo-50/50 dark:bg-indigo-950/30 rounded-lg space-y-1"><div class="flex items-center justify-between text-[11px] font-bold text-slate-800 dark:text-slate-200"><span>' + (latest.title || 'Latest Update') + '</span><span class="text-[10px] text-slate-400 font-normal">' + (latest.date || '') + '</span></div><p class="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed">' + (latest.content || '') + '</p></div>' : '<p class="text-[11px] text-slate-500 italic p-2 bg-slate-50 dark:bg-slate-800/40 rounded-lg">No AI updates fetched yet. Ask Claude AI to check updates for ' + exam.name + '.</p>') +
-                        '<div class="flex items-center justify-between pt-1"><span class="text-[10px] text-slate-400 font-medium">Exam Date: ' + (exam.examDate || 'N/A') + '</span><button onclick="window.navigateTo(\'exams\'); setTimeout(() => window.toggleExamAIUpdateDropdown(\' ' + exam.id + ' \', true), 150)" class="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1 cursor-pointer">Open Card <i data-lucide="arrow-right" class="w-3 h-3"></i></button></div>' +
-                    '</div>';
+                const shown = careerItems.slice(0, 40);
+                content.innerHTML = shown.map(item => {
+                    const secBadge = item.sector === 'private'
+                        ? '<span class="px-1.5 py-0.5 rounded bg-teal-100 dark:bg-teal-950/60 text-teal-700 dark:text-teal-300 text-[9px] font-extrabold">Private</span>'
+                        : '<span class="px-1.5 py-0.5 rounded bg-indigo-100 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 text-[9px] font-extrabold">Govt</span>';
+                    const safeUrl = (item.latest && /^https?:\/\//i.test(String(item.latest.officialUrl || item.latest.url || '')))
+                        ? String(item.latest.officialUrl || item.latest.url)
+                        : '';
+                    const latestHtml = item.latest
+                        ? `<div class="p-2 bg-indigo-50/60 dark:bg-indigo-950/35 rounded-lg space-y-1">
+                                <div class="flex items-center justify-between gap-2 text-[11px] font-bold text-slate-800 dark:text-slate-200">
+                                    <span class="truncate">${escHtml(item.latest.title || 'Latest Update')}</span>
+                                    <span class="text-[10px] text-slate-400 font-normal shrink-0">${escHtml(item.latest.date || '')}</span>
+                                </div>
+                                <p class="text-[11px] text-slate-600 dark:text-slate-300 leading-relaxed break-words">${escHtml(item.latest.content || item.latest.summary || '')}</p>
+                                ${safeUrl ? `<a href="${escHtml(safeUrl)}" target="_blank" rel="noopener noreferrer" class="inline-block text-[10px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline">🔗 Official Link</a>` : ''}
+                           </div>`
+                        : `<p class="text-[11px] text-slate-500 italic p-2 bg-slate-50 dark:bg-slate-800/40 rounded-lg">${isHi ? 'अभी कोई AI अपडेट नहीं मिला है। AI/MCP से अपडेट चेक करें।' : 'No AI updates yet. Ask your connected AI to check updates.'}</p>`;
+                    const safeId = escHtml(item.id).replace(/'/g, '&#39;');
+                    const openAction = item.filterKey === 'all'
+                        ? `window.setCareerSectorV244 && window.setCareerSectorV244('${item.sector}'); window.setExamFilter && window.setExamFilter('all'); setTimeout(() => window.toggleExamAIUpdateDropdown && window.toggleExamAIUpdateDropdown('${safeId}', true), 160);`
+                        : `window.setCareerSectorV244 && window.setCareerSectorV244('${item.sector}'); window.setExamFilter && window.setExamFilter('${item.filterKey}'); window.toggleAIUpdatesAllPanel(false);`;
+                    return `<div class="p-3.5 bg-white dark:bg-slate-900 rounded-xl border border-indigo-100 dark:border-indigo-900/40 shadow-sm space-y-2 min-w-0">
+                        <div class="flex items-start justify-between gap-2">
+                            <span class="font-black text-xs text-indigo-950 dark:text-indigo-100 flex items-center gap-1.5 min-w-0"><i data-lucide="bookmark" class="w-3.5 h-3.5 text-indigo-500 shrink-0"></i><span class="truncate">${escHtml(item.name)}</span></span>
+                            <div class="flex items-center gap-1 shrink-0">${secBadge}<span class="px-1.5 py-0.5 rounded-full text-[9px] font-bold bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-300">${escHtml(item.status)}</span></div>
+                        </div>
+                        ${latestHtml}
+                        <div class="flex items-center justify-between pt-1 gap-2">
+                            <span class="text-[10px] text-slate-400 font-medium truncate">${item.updateCount > 0 ? `${item.updateCount} AI note(s) • ` : ''}Date: ${escHtml(item.dateStr)}</span>
+                            <button type="button" onclick="${openAction}" class="text-[10px] font-bold text-indigo-600 dark:text-indigo-400 hover:underline flex items-center gap-1 cursor-pointer shrink-0">Open <i data-lucide="arrow-right" class="w-3 h-3"></i></button>
+                        </div>
+                    </div>`;
                 }).join('');
             }
 
@@ -9215,11 +9353,7 @@ let allCharts = {};
                 secondsLeft--;
                 const el = document.getElementById('timer-text-all');
                 if (el) {
-                    if (secondsLeft > 0) {
-                        el.textContent = 'Closing in ' + secondsLeft + 's';
-                    } else {
-                        el.textContent = 'Closing...';
-                    }
+                    el.textContent = secondsLeft > 0 ? ('Closing in ' + secondsLeft + 's') : 'Closing...';
                 }
             }, 1000);
 
@@ -16267,8 +16401,23 @@ const getStatusClass = (status) => ({ 'Completed': 'bg-green-500/20 text-green-7
             setBadge('badge-count-in-process', st.counts.in_process || 0);
             setBadge('badge-count-history', st.counts.history || 0);
             if (st.sectorTotals) {
-                setBadge('career-sector-count-govt', st.sectorTotals.govt || 0);
-                setBadge('career-sector-count-private', st.sectorTotals.private || 0);
+                const todayIsoBadge = getLocalDateString();
+                const activeFilterKey = (typeof currentExamFilter === 'string' && currentExamFilter) ? currentExamFilter : 'upcoming_forms';
+                const fnCanon = (typeof window.getCanonicalExamFilterStateV218 === 'function') ? window.getCanonicalExamFilterStateV218 : null;
+                const govtSt = (liveSector === 'govt') ? st : (fnCanon ? fnCanon(data, todayIsoBadge, 'govt') : null);
+                const privSt = (liveSector === 'private') ? st : (fnCanon ? fnCanon(data, todayIsoBadge, 'private') : null);
+                const govtTabCnt = (govtSt && govtSt.counts && typeof govtSt.counts[activeFilterKey] === 'number')
+                    ? govtSt.counts[activeFilterKey]
+                    : (st.sectorTotals.govt || 0);
+                const privTabCnt = (privSt && privSt.counts && typeof privSt.counts[activeFilterKey] === 'number')
+                    ? privSt.counts[activeFilterKey]
+                    : (st.sectorTotals.private || 0);
+                setBadge('career-sector-count-govt', govtTabCnt);
+                setBadge('career-sector-count-private', privTabCnt);
+                const gBtn = document.getElementById('career-sector-btn-govt');
+                const pBtn = document.getElementById('career-sector-btn-private');
+                if (gBtn) gBtn.title = `Government Jobs: ${govtTabCnt} (Total: ${st.sectorTotals.govt || 0})`;
+                if (pBtn) pBtn.title = `Private Jobs: ${privTabCnt} (Total: ${st.sectorTotals.private || 0})`;
             }
             return st;
         };

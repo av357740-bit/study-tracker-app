@@ -3509,11 +3509,36 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                 document.addEventListener('visibilitychange', () => { if (!document.hidden) __trigger('visibilitychange'); });
                 window.addEventListener('online', () => __trigger('online'));
                 window.addEventListener('focus', () => __trigger('focus'));
+                const __resolveLiveCanonicalSyncUidV219 = (explicitUid) => {
+                    try {
+                        if (explicitUid && !String(explicitUid).startsWith('guest_local_')) return String(explicitUid).trim();
+                        const authRaw = localStorage.getItem('study_tracker_auth_user');
+                        if (authRaw) {
+                            const parsed = JSON.parse(authRaw);
+                            const authKey = String((parsed && (parsed.syncKey || parsed.userId || parsed.uid)) || '').trim();
+                            if (authKey && !authKey.startsWith('guest_local_')) {
+                                try {
+                                    if (localStorage.getItem('study_tracker_mcp_user_id') !== authKey) {
+                                        localStorage.setItem('study_tracker_mcp_user_id', authKey);
+                                    }
+                                } catch (_) { /* ignore */ }
+                                return authKey;
+                            }
+                        }
+                        const syncKey = (window.getOrCreateSyncKey ? window.getOrCreateSyncKey() : '') || '';
+                        if (syncKey && !String(syncKey).startsWith('guest_local_')) return String(syncKey).trim();
+                        const fallback = String(localStorage.getItem('study_tracker_mcp_user_id') || mcpUserId || '').trim();
+                        return (fallback && !fallback.startsWith('guest_local_')) ? fallback : '';
+                    } catch (_) {
+                        return String(explicitUid || localStorage.getItem('study_tracker_mcp_user_id') || '').trim();
+                    }
+                };
+                window.__resolveLiveCanonicalSyncUidV219 = __resolveLiveCanonicalSyncUidV219;
                 const connectSseWhenOnline = (explicitUid) => {
                     try {
                         if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
                         if (typeof EventSource === 'undefined') return;
-                        const rawSseUid = String(explicitUid || localStorage.getItem('study_tracker_mcp_user_id') || mcpUserId || (window.getOrCreateSyncKey ? window.getOrCreateSyncKey() : '') || '').trim();
+                        const rawSseUid = __resolveLiveCanonicalSyncUidV219(explicitUid);
                         if (!rawSseUid || String(rawSseUid).startsWith('guest_local_')) {
                             if (window.__studyTrackerSyncEventSource) {
                                 try { window.__studyTrackerSyncEventSource.close(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
@@ -11467,6 +11492,14 @@ window.triggerPwaInstall = () => {
         if (hasActivePendingSave || withinLocalCooldown) {
             if (isRemoteDevicePush) {
                 window.__autoPullQueuedV306 = { triggerReason, requestId, incomingAiActivity, isRemoteDevicePush: true };
+                clearTimeout(window.__autoPullQueuedRetryTimerV219);
+                window.__autoPullQueuedRetryTimerV219 = setTimeout(() => {
+                    const q = window.__autoPullQueuedV306;
+                    if (q) {
+                        window.__autoPullQueuedV306 = null;
+                        window.executeAutoSafePullFromMcpV305(q.triggerReason, q.requestId, q.incomingAiActivity, q.isRemoteDevicePush);
+                    }
+                }, 3000);
             }
             return;
         }
@@ -11476,7 +11509,9 @@ window.triggerPwaInstall = () => {
         }
         window.__autoPullInFlightV305 = true;
         try {
-            const uid = localStorage.getItem('study_tracker_mcp_user_id') || (window.getOrCreateSyncKey ? window.getOrCreateSyncKey() : '');
+            const uid = (typeof window.__resolveLiveCanonicalSyncUidV219 === 'function')
+                ? window.__resolveLiveCanonicalSyncUidV219()
+                : (localStorage.getItem('study_tracker_mcp_user_id') || (window.getOrCreateSyncKey ? window.getOrCreateSyncKey() : ''));
             if (!uid || String(uid).startsWith('guest_local_')) return;
             const prevLatestActId = window.__lastSeenAiActivityIdV306 || (window.__latestAiActivityV306 && window.__latestAiActivityV306.id) || null;
             const pullRes = await window.pullFreshCloudDataV274({
