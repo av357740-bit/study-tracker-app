@@ -55,11 +55,11 @@ document.addEventListener('DOMContentLoaded', () => {
             if (typeof caches !== 'undefined' && caches.keys) {
                 caches.keys().then(keys => {
                     keys.forEach(k => {
-                        if (k !== 'study-tracker-shell-v2.19.2-b2239') caches.delete(k).catch(() => {});
+                        if (k !== 'study-tracker-shell-v2.19.3-b2240') caches.delete(k).catch(() => {});
                     });
                 }).catch(() => {});
             }
-            const swUrl = '/sw.js?v=2.19.2&b=2239';
+            const swUrl = '/sw.js?v=2.19.3&b=2240';
             const reloadOnceForFreshAppV242 = (targetVer) => {
                 try {
                     const key = 'st_auto_reloaded_ver_v242';
@@ -161,13 +161,29 @@ document.addEventListener('DOMContentLoaded', () => {
         "current-affairs": ["1. National Affairs & Govt Schemes","2. International Summits & Treaties","3. Economy, Banking & GDP Updates","4. Sports Tournaments & Winners","5. Awards, Honors & Person in News","6. Science, Defence & Space Tech","7. Books, Authors & Important Days","8. State Initiatives & Indices Rankings"]
     };
 
-    const CURRENT_APP_VERSION = (typeof window !== 'undefined' && window.ST_APP_VERSION) ? String(window.ST_APP_VERSION) : "2.19.2";
+    const CURRENT_APP_VERSION = (typeof window !== 'undefined' && window.ST_APP_VERSION) ? String(window.ST_APP_VERSION) : "2.19.3";
     if (typeof window !== 'undefined') window.CURRENT_APP_VERSION = CURRENT_APP_VERSION; // Also compatible with legacy changelog check: const CURRENT_APP_VERSION_LEGACY = "20.9.1 (v2.9.1)"; // v3.0.0: Exam Full-Screen Reader Mode, Instant Day/Count Stability, Unified AI/MCP Hub, 238 Links Auto-Recovery, SMTP/Firebase Email Multi-Tier & 12 Backend Stability Guards
     // DPT feature completely removed in Fix Prompt #8
     const REVISION_EXCLUDED_SUBJECTS =['static-gk', 'संविधान-articles', 'maths-formulas'];
     
     // Updates Logic (Auto-limits to 10 in UI with realistic past dates)
     const updateNotes = {
+        "2.19.3": {
+            date: "2026-12-25",
+            popupLines: [
+                "PC से डिलीट किया गया अलार्म/रिमाइंडर अब फ़ोन व Android APK पर तुरंत सिंक होकर डिलीट होगा (clock हैश + syncFromCloud + अनब्लॉक्ड SSE/delta पुल)।",
+                "Clock (अलार्म, रिमाइंडर, टाइमर) और Study Alerts में क्लिक-एंड-होल्ड डिलीट बार अब नीचे छुपने के बजाय सीधे ऊपर टॉप पर साफ दिखेगा + Exam पेज की स्क्रॉल/डिलीट झिलमिलाहट खत्म।"
+            ],
+            popupLinesEn: [
+                "Deleting an alarm/reminder on PC now syncs immediately to Phone & Android APK (added clock collection hash, syncFromCloud, and unblocked SSE/delta pulls).",
+                "Click-and-hold Delete bar on both Clock (Alarms, Reminders, Timers) and Study Alerts now appears visibly at the very TOP instead of hidden behind mobile nav, plus Exam page scroll/action flicker fixed."
+            ],
+            features: [
+                { "title": "PC → फ़ोन अलार्म डिलीट सिंक स्थायी सुधार ⏰🔄", "note": "computeCollectionHashesV280 और PAGE_COLLECTION_DEPS में clock जोड़ा गया, ensureClockData में टॉमबस्टोन प्रूनिंग लगी, और हर क्लाउड पुल के बाद STClockEngine.syncFromCloud() से localStorage व Android AlarmManager तुरंत अपडेट होगा।" },
+                { "title": "टॉप मल्टी-सिलेक्ट Delete बार (Clock + Study Alerts) 🗑️⬆️", "note": "मोबाइल बॉटम नेव के पीछे छुपने वाला पुराना बॉटम बार हटा दिया गया। अब क्लिक-एंड-होल्ड करके सेलेक्ट करते ही सबसे ऊपर (z-index: 100020) Select All, चयनित संख्या, लाल Delete बटन और ✕ दिखेगा — अलार्म, रिमाइंडर, टाइमर और Study Alerts सभी पर।" },
+                { "title": "Exam/Career पेज की झिलमिलाहट खत्म ⚡", "note": "स्क्रॉल-कोलैप्स हेडर का feedback-loop खत्म (अलग scroll trackers + 550ms कूलडाउन + solid sticky bar बिना blur), डिलीट/एक्टिविटी पर scrollTop सुरक्षित रहेगा और कार्ड्स से भारी animate-pulse / hidden animate-spin हटाए गए।" }
+            ]
+        },
         "2.19.2": {
             date: "2026-12-25",
             popupLines: [
@@ -7638,7 +7654,7 @@ let allCharts = {};
                     <button type="button" class="p-1.5 rounded bg-blue-50 dark:bg-blue-900/30 hover:bg-blue-100 text-blue-500 share-selected-recruitment-btn transition-colors cursor-pointer" data-triage-id="${escapeHtml(task.id)}" title="Share"><i data-lucide="share-2" class="w-4 h-4"></i></button>
                     ${(task.officialUrl || task.url || task.applyUrl) ? `<button type="button" onclick="window.copyUrlToClipboardWithToast('${String(task.officialUrl || task.url || task.applyUrl).replace(/'/g, "\\'")}')" class="p-1.5 rounded bg-emerald-50 dark:bg-emerald-900/30 hover:bg-emerald-100 text-emerald-600 dark:text-emerald-400 transition-colors cursor-pointer" title="Copy Link"><i data-lucide="link" class="w-4 h-4"></i></button>` : ''}
                     <button type="button" class="p-1.5 rounded bg-blue-100 hover:bg-blue-200 dark:bg-blue-900/40 dark:hover:bg-blue-900/60 text-blue-600 edit-selected-recruitment-btn transition-colors cursor-pointer" data-triage-id="${escapeHtml(task.id)}" title="Edit"><i data-lucide="pencil" class="w-4 h-4"></i></button>
-                    <button type="button" class="check-live-exam-btn px-2.5 py-1 rounded-lg bg-gradient-to-r from-indigo-500/10 to-purple-500/10 hover:from-indigo-500/20 hover:to-purple-500/20 text-indigo-600 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 flex items-center gap-1.5 text-[11px] font-bold transition-all active:scale-95 shadow-sm cursor-pointer" data-task-id="${escapeHtml(aiUpdateEntryId)}" data-is-form="true" data-exam-name="${String(task.description || '').replace(/"/g, '&quot;')}" title="Open AI Updates &amp; Live News Desk"><i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-500 animate-pulse"></i><span>AI Updates</span><span class="ai-updates-count-badge px-1.5 py-0.2 rounded-full text-[10px] font-extrabold ${(task.aiUpdates && task.aiUpdates.length > 0) ? 'bg-indigo-600 text-white' : 'bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300'}">${(task.aiUpdates || []).length}</span></button>
+                    <button type="button" class="check-live-exam-btn px-2.5 py-1 rounded-lg bg-gradient-to-r from-indigo-500/10 to-purple-500/10 hover:from-indigo-500/20 hover:to-purple-500/20 text-indigo-600 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 flex items-center gap-1.5 text-[11px] font-bold transition-all active:scale-95 shadow-sm cursor-pointer" data-task-id="${escapeHtml(aiUpdateEntryId)}" data-is-form="true" data-exam-name="${String(task.description || '').replace(/"/g, '&quot;')}" title="Open AI Updates &amp; Live News Desk"><i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-500"></i><span>AI Updates</span><span class="ai-updates-count-badge px-1.5 py-0.2 rounded-full text-[10px] font-extrabold ${(task.aiUpdates && task.aiUpdates.length > 0) ? 'bg-indigo-600 text-white' : 'bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300'}">${(task.aiUpdates || []).length}</span></button>
                 </div>
                 <div class="flex items-center gap-1.5 flex-wrap">
                     <button type="button" class="triage-restore-btn w-8 h-8 rounded-lg flex items-center justify-center bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-600 dark:text-slate-300 border border-slate-200 dark:border-slate-700 transition-all active:scale-95 cursor-pointer shrink-0" data-triage-id="${escapeHtml(task.id)}" data-from-list="selected" title="${isHiCard ? 'वापस Upcoming Recruitment में भेजें' : 'Restore to Upcoming Recruitment'}" aria-label="Restore to Upcoming"><i data-lucide="rotate-ccw" class="w-4 h-4"></i></button>
@@ -7655,7 +7671,7 @@ let allCharts = {};
                     ${(task.officialUrl || task.url || task.applyUrl) ? `<button type="button" onclick="window.copyUrlToClipboardWithToast('${String(task.officialUrl || task.url || task.applyUrl).replace(/'/g, "\\'")}')" class="p-1.5 rounded bg-emerald-50 dark:bg-emerald-900/30 hover:bg-emerald-100 text-emerald-600 dark:text-emerald-400 transition-colors" title="Copy Link"><i data-lucide="link" class="w-4 h-4"></i></button>` : ''}
                     <button class="p-1.5 rounded bg-blue-100 hover:bg-blue-200 dark:bg-blue-900/40 dark:hover:bg-blue-900/60 text-blue-600 edit-exam-form-btn transition-colors" data-task-id="${task.id}" title="Edit"><i data-lucide="pencil" class="w-4 h-4"></i></button>
                     <button class="p-1.5 rounded bg-red-100 hover:bg-red-200 dark:bg-red-900/40 dark:hover:bg-red-900/60 text-red-600 delete-other-task-btn transition-colors" data-task-id="${task.id}" title="Delete"><i data-lucide="trash-2" class="w-4 h-4"></i></button>
-                    <button class="check-live-exam-btn px-2.5 py-1 rounded-lg bg-gradient-to-r from-indigo-500/10 to-purple-500/10 hover:from-indigo-500/20 hover:to-purple-500/20 text-indigo-600 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 flex items-center gap-1.5 text-[11px] font-bold transition-all active:scale-95 shadow-sm cursor-pointer" data-task-id="${task.id}" data-is-form="true" data-exam-name="${String(task.description || '').replace(/"/g, '&quot;')}" title="Open AI Updates &amp; Live News Desk"><i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-500 animate-pulse"></i><span>AI Updates</span><span class="ai-updates-count-badge px-1.5 py-0.2 rounded-full text-[10px] font-extrabold ${(task.aiUpdates && task.aiUpdates.length > 0) ? 'bg-indigo-600 text-white' : 'bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300'}">${(task.aiUpdates || []).length}</span></button>
+                    <button class="check-live-exam-btn px-2.5 py-1 rounded-lg bg-gradient-to-r from-indigo-500/10 to-purple-500/10 hover:from-indigo-500/20 hover:to-purple-500/20 text-indigo-600 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-800 flex items-center gap-1.5 text-[11px] font-bold transition-all active:scale-95 shadow-sm cursor-pointer" data-task-id="${task.id}" data-is-form="true" data-exam-name="${String(task.description || '').replace(/"/g, '&quot;')}" title="Open AI Updates &amp; Live News Desk"><i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-500"></i><span>AI Updates</span><span class="ai-updates-count-badge px-1.5 py-0.2 rounded-full text-[10px] font-extrabold ${(task.aiUpdates && task.aiUpdates.length > 0) ? 'bg-indigo-600 text-white' : 'bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300'}">${(task.aiUpdates || []).length}</span></button>
                 </div>
                 <div class="flex items-center gap-1.5 flex-wrap">
                     <button type="button" class="triage-select-recruitment-btn w-8 h-8 rounded-lg flex items-center justify-center bg-emerald-100 hover:bg-emerald-200 dark:bg-emerald-900/40 dark:hover:bg-emerald-900/60 text-emerald-700 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-700/70 shadow-xs transition-all active:scale-95 cursor-pointer shrink-0" data-task-id="${task.id}" title="Select (Selected लिस्ट में डालें)" aria-label="Select Recruitment"><i data-lucide="bookmark-check" class="w-4 h-4"></i></button>
@@ -11195,7 +11211,7 @@ let allCharts = {};
                 floatNewBtn.classList.toggle('flex', pageId === 'home');
             }
             if (pageId !== 'clock' && window.STClockEngine && typeof window.STClockEngine.exitMultiSelect === 'function') {
-                const barClk = document.getElementById('st-clock-multiselect-bottom-bar');
+                const barClk = document.getElementById('st-clock-multiselect-top-bar') || document.getElementById('st-clock-multiselect-bottom-bar');
                 if (barClk) { try { window.STClockEngine.exitMultiSelect(); } catch (_) { barClk.remove(); } }
             }
             if (pageId !== 'classmate' && window.__cmMultiSelectV2192 && window.__cmMultiSelectV2192.active) {
@@ -11203,7 +11219,8 @@ let allCharts = {};
                     try { window.cmExitMultiSelectV2192(); } catch (_) {}
                 } else {
                     window.__cmMultiSelectV2192.active = false;
-                    document.getElementById('cm-multiselect-bottom-bar')?.classList.add('hidden');
+                    document.getElementById('cm-multiselect-top-bar')?.remove();
+                    document.getElementById('cm-multiselect-bottom-bar')?.remove();
                 }
             }
             if (typeof window.positionMcpFloatingBannerStackV219 === 'function') {
@@ -17206,7 +17223,7 @@ const getStatusClass = (status) => ({ 'Completed': 'bg-green-500/20 text-green-7
 
         const statusColors = {
             "Applied": "bg-blue-100 text-blue-800 dark:bg-blue-900/50 dark:text-blue-300 border border-blue-200 dark:border-blue-800",
-            "Admit Card Out": "bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 border border-amber-200 dark:border-amber-800 font-bold animate-pulse",
+            "Admit Card Out": "bg-amber-100 text-amber-800 dark:bg-amber-900/50 dark:text-amber-300 border border-amber-200 dark:border-amber-800 font-bold",
             "Exam Done": "bg-teal-100 text-teal-800 dark:bg-teal-900/50 dark:text-teal-300 border border-teal-200 dark:border-teal-800",
             "Result Out": "bg-purple-100 text-purple-800 dark:bg-purple-900/50 dark:text-purple-300 border border-purple-200 dark:border-purple-800 font-bold",
             "Selected": "bg-emerald-100 text-emerald-800 dark:bg-emerald-900/50 dark:text-emerald-300 border border-emerald-200 dark:border-emerald-800 font-extrabold",
@@ -17666,7 +17683,7 @@ const getStatusClass = (status) => ({ 'Completed': 'bg-green-500/20 text-green-7
                     const stState = st.state || 'upcoming';
                     const isDone = stState === 'done';
                     const isCurrent = stState === 'current';
-                    const badgeClass = isDone ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700' : (isCurrent ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 border-indigo-400 font-bold animate-pulse' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 border-slate-200 dark:border-slate-700');
+                    const badgeClass = isDone ? 'bg-emerald-100 text-emerald-800 dark:bg-emerald-950/60 dark:text-emerald-300 border-emerald-300 dark:border-emerald-700' : (isCurrent ? 'bg-indigo-100 text-indigo-800 dark:bg-indigo-950/60 dark:text-indigo-300 border-indigo-400 font-bold' : 'bg-slate-100 text-slate-600 dark:bg-slate-800 dark:text-slate-400 border-slate-200 dark:border-slate-700');
                     const iconName = isDone ? 'check-circle' : (isCurrent ? 'disc' : 'circle');
                     return '<div class="flex items-center gap-1.5 shrink-0 px-2 py-0.5 rounded-lg border text-xs ' + badgeClass + '"><i data-lucide="' + iconName + '" class="w-3 h-3"></i><span>' + (st.name || ('Stage ' + (sIdx + 1))) + '</span>' + (st.date ? '<span class="text-[10px] opacity-75">(' + st.date + ')</span>' : '') + '</div>';
                 }).join('') +
@@ -17705,7 +17722,7 @@ const getStatusClass = (status) => ({ 'Completed': 'bg-green-500/20 text-green-7
                     '<div class="flex flex-col items-start md:items-end gap-2 w-full md:w-auto self-stretch">' +
                         '<div class="flex items-center gap-2 flex-wrap justify-end">' +
                             '<button class="toggle-exam-ai-updates-btn p-1.5 px-3 rounded-lg bg-indigo-50 dark:bg-indigo-900/30 hover:bg-indigo-100 dark:hover:bg-indigo-900/50 text-indigo-600 dark:text-indigo-300 border border-indigo-200 dark:border-indigo-700/60 flex items-center gap-1.5 text-xs font-bold transition-all active:scale-95 shadow-sm cursor-pointer" data-exam-id="' + exam.id + '" data-exam-name="' + String(exam.name || '').replace(/"/g, '&quot;') + '" title="Open AI Updates &amp; Live News Desk">' +
-                                '<i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-500 animate-pulse"></i>' +
+                                '<i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-500"></i>' +
                                 '<span>AI Updates</span>' +
                                 '<span class="ai-updates-count-badge px-1.5 py-0.2 rounded-full text-[10px] font-extrabold ' + ((exam.aiUpdates && exam.aiUpdates.length > 0) ? 'bg-indigo-600 text-white' : 'bg-indigo-100 dark:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300') + '">' + ((exam.aiUpdates || []).length) + '</span>' +
                             '</button>' +
@@ -17727,7 +17744,7 @@ const getStatusClass = (status) => ({ 'Completed': 'bg-green-500/20 text-green-7
                         '</div>' +
                         '<div class="flex items-center gap-2">' +
                             '<span class="px-2 py-0.5 rounded-full bg-amber-100 dark:bg-amber-950/60 text-amber-800 dark:text-amber-300 text-[10px] font-bold border border-amber-200 dark:border-amber-800/60 flex items-center gap-1">' +
-                                '<i data-lucide="clock" class="w-3 h-3 text-amber-600 animate-spin"></i>' +
+                                '<i data-lucide="clock" class="w-3 h-3 text-amber-600"></i>' +
                                 '<span id="timer-text-' + exam.id + '">Closing in 60s</span>' +
                             '</span>' +
                             '<button onclick="window.toggleExamAIUpdateDropdown(\'' + exam.id + '\', false)" class="p-1 rounded-md text-slate-400 hover:text-slate-600 dark:hover:text-slate-200 hover:bg-slate-200/50 dark:hover:bg-slate-800 transition-colors"><i data-lucide="x" class="w-3.5 h-3.5"></i></button>' +
@@ -17742,9 +17759,15 @@ const getStatusClass = (status) => ({ 'Completed': 'bg-green-500/20 text-green-7
             '</div>';
         });
 
+        const sameExamViewKeyV2193 = String(currentExamFilter || '') + '::' + String(activeCareerSector || '');
+        const keepExamScrollV2193 = window.__lastExamRenderKeyV2193 === sameExamViewKeyV2193 ? (container.scrollTop || 0) : 0;
+        window.__lastExamRenderKeyV2193 = sameExamViewKeyV2193;
         container.innerHTML = fsTopBarHTML + duplicateBannerHTML + universalExamsHeaderHTML + examCardsHtmlV9.join('');
         // Round 9 / Task 3: icons for this page only (was a full-document scan).
         lucide.createIcons({ root: container });
+        if (keepExamScrollV2193 > 0) {
+            container.scrollTop = keepExamScrollV2193;
+        }
     };
     window.renderExamsPage = renderExamsPage;
 
@@ -24035,38 +24058,68 @@ window.restorePreResetBackup = restorePreResetBackup;
             } catch (_) {}
         };
 
-        // v2.19.1: Smooth rAF-throttled Career Scroll-Collapse Header (PC + Mobile)
-        // Hides #app-top-header and #career-page-heading-row on scroll down while keeping Govt/Private + Search/Sort/Fullscreen sticky!
+        // v2.19.3: Flicker-free Career Scroll-Collapse Header (PC + Mobile)
+        // Eliminates feedback-loop oscillation with separate scroll trackers, scroll-range guard, wider deadzone & 550ms cooldown lock!
         (function initCareerScrollCollapseV2191() {
             if (window.__careerScrollCollapseWiredV2191) return;
             window.__careerScrollCollapseWiredV2191 = true;
             let lastListY = 0;
             let lastMainY = 0;
+            let lastWinY = 0;
             let rafPending = false;
-            const applyCollapse = (shouldCollapse) => {
+            let collapseLockUntil = 0;
+            const resyncScrollOrigins = () => {
+                const listEl = document.getElementById('exams-list-container');
+                const mainEl = document.querySelector('main');
+                lastListY = listEl ? (listEl.scrollTop || 0) : 0;
+                lastMainY = mainEl ? (mainEl.scrollTop || 0) : 0;
+                lastWinY = window.scrollY || 0;
+            };
+            const applyCollapse = (shouldCollapse, force) => {
+                const body = document.body;
+                if (!body || !body.classList) return;
                 if (window.__isExamsListFullScreen) {
-                    document.body?.classList?.remove('career-header-collapsed');
+                    body.classList.remove('career-header-collapsed');
                     return;
                 }
                 const careerActive = document.getElementById('page-exams')?.classList?.contains('active');
                 if (!careerActive) {
-                    document.body?.classList?.remove('career-header-collapsed');
+                    body.classList.remove('career-header-collapsed');
                     return;
                 }
-                document.body?.classList?.toggle('career-header-collapsed', Boolean(shouldCollapse));
+                const nextState = Boolean(shouldCollapse);
+                const curState = body.classList.contains('career-header-collapsed');
+                if (nextState === curState) return;
+                if (!force && Date.now() < collapseLockUntil) return;
+                collapseLockUntil = Date.now() + 550;
+                body.classList.toggle('career-header-collapsed', nextState);
+                // Re-sync scroll baselines right after layout settles so browser scrollTop clamping never triggers an oscillation loop
+                requestAnimationFrame(() => {
+                    resyncScrollOrigins();
+                    setTimeout(resyncScrollOrigins, 120);
+                });
             };
-            const handleScroll = (curY, prevY) => {
+            const handleScroll = (curY, prevY, scrollerEl) => {
                 const careerActive = document.getElementById('page-exams')?.classList?.contains('active');
                 if (!careerActive || window.__isExamsListFullScreen) {
-                    applyCollapse(false);
+                    applyCollapse(false, true);
                     return;
                 }
+                if (Date.now() < collapseLockUntil) return;
+                // Ignore containers too short to meaningfully scroll past the collapsed header height
+                if (scrollerEl && typeof scrollerEl.scrollHeight === 'number' && typeof scrollerEl.clientHeight === 'number') {
+                    if ((scrollerEl.scrollHeight - scrollerEl.clientHeight) < 180) return;
+                } else {
+                    const docMax = Math.max(0, (document.documentElement?.scrollHeight || 0) - (window.innerHeight || 0));
+                    if (docMax < 180) return;
+                }
+                const delta = curY - prevY;
                 if (curY <= 24) {
-                    applyCollapse(false);
-                } else if (curY > prevY + 10 && curY > 64) {
-                    applyCollapse(true);
-                } else if (curY < prevY - 14) {
-                    applyCollapse(false);
+                    applyCollapse(false, false);
+                } else if (delta > 24 && curY > 110) {
+                    applyCollapse(true, false);
+                } else if (delta < -32) {
+                    applyCollapse(false, false);
                 }
             };
             const bindListeners = () => {
@@ -24074,26 +24127,28 @@ window.restorePreResetBackup = restorePreResetBackup;
                 const mainEl = document.querySelector('main');
                 if (listEl && !listEl.dataset.scrollCollapseBoundV2191) {
                     listEl.dataset.scrollCollapseBoundV2191 = '1';
+                    lastListY = listEl.scrollTop || 0;
                     listEl.addEventListener('scroll', () => {
                         if (rafPending) return;
                         rafPending = true;
                         requestAnimationFrame(() => {
                             rafPending = false;
                             const y = listEl.scrollTop || 0;
-                            handleScroll(y, lastListY);
+                            handleScroll(y, lastListY, listEl);
                             lastListY = y;
                         });
                     }, { passive: true });
                 }
                 if (mainEl && !mainEl.dataset.scrollCollapseBoundV2191) {
                     mainEl.dataset.scrollCollapseBoundV2191 = '1';
+                    lastMainY = mainEl.scrollTop || 0;
                     mainEl.addEventListener('scroll', () => {
                         if (rafPending) return;
                         rafPending = true;
                         requestAnimationFrame(() => {
                             rafPending = false;
                             const y = mainEl.scrollTop || 0;
-                            handleScroll(y, lastMainY);
+                            handleScroll(y, lastMainY, mainEl);
                             lastMainY = y;
                         });
                     }, { passive: true });
@@ -24103,11 +24158,12 @@ window.restorePreResetBackup = restorePreResetBackup;
             document.addEventListener('click', (e) => {
                 const navBtn = e.target?.closest?.('[data-page]');
                 if (navBtn && navBtn.getAttribute('data-page') !== 'exams') {
-                    applyCollapse(false);
+                    applyCollapse(false, true);
                     lastListY = 0;
                     lastMainY = 0;
+                    lastWinY = 0;
                 } else if (navBtn && navBtn.getAttribute('data-page') === 'exams') {
-                    setTimeout(bindListeners, 100);
+                    setTimeout(() => { bindListeners(); resyncScrollOrigins(); }, 100);
                 }
             }, { passive: true });
             window.addEventListener('scroll', () => {
@@ -24116,8 +24172,8 @@ window.restorePreResetBackup = restorePreResetBackup;
                 requestAnimationFrame(() => {
                     rafPending = false;
                     const y = window.scrollY || 0;
-                    handleScroll(y, lastMainY);
-                    lastMainY = y;
+                    handleScroll(y, lastWinY, null);
+                    lastWinY = y;
                 });
             }, { passive: true });
         })();

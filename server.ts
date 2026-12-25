@@ -8747,9 +8747,13 @@ async function saveUserStudyData(
             const hCompBytes = Buffer.byteLength(encodeHotDeltaJsonV2192(hJson), 'utf8');
             if (cHash && pState && pState.coldHash === cHash && (Date.now() - pState.lastColdAt) < (12 * 60 * 60 * 1000) && hCompBytes > 0 && hCompBytes < 85000 && hRawBytes < 450000 && cur.rawBytes > (hCompBytes * 2)) {
               const hw = await writeHotDeltaDocV219(targetId, hObj, Date.now());
-              if (hw.success && cur.mainContentHash) {
-                setPersistedWriteHashV218(`main_doc__${targetId}`, cur.mainContentHash);
-                clearDurablePendingWrite(targetId);
+              if (hw.success) {
+                const hHashCoalesce = crypto.createHash('sha1').update(hJson).digest('hex');
+                hotColdStateMapV219.set(targetId, { coldHash: cHash, lastColdAt: pState.lastColdAt, lastHotHash: hHashCoalesce });
+                if (cur.mainContentHash) {
+                  setPersistedWriteHashV218(`main_doc__${targetId}`, cur.mainContentHash);
+                  clearDurablePendingWrite(targetId);
+                }
               }
               return;
             }
@@ -9162,8 +9166,8 @@ const PORT = 3000;
 // Extra observability, security, timeouts and data-integrity guards.
 // ==============================================================================
 
-const APP_VERSION = '2.19.2';
-const SERVER_VERSION = '2.19.2';
+const APP_VERSION = '2.19.3';
+const SERVER_VERSION = '2.19.3';
 const EMAIL_BRAND_NAME = 'AI Study Tracker';
 const EMAIL_TEAM_SIGNATURE = 'AI Study Tracker Team';
 

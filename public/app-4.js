@@ -3285,6 +3285,9 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                         window.refreshCurrentView();
                                         window.__lastCollectionHashesV280 = afterHashesSnap;
                                     }
+                                    if (window.STClockEngine && typeof window.STClockEngine.syncFromCloud === 'function') {
+                                        try { window.STClockEngine.syncFromCloud(); } catch (_) {}
+                                    }
                                     if (typeof window.initExamStageUpdateBannerV238 === 'function') {
                                         try { window.initExamStageUpdateBannerV238(false); } catch (_) {}
                                     }
@@ -3507,6 +3510,9 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                     } else if (typeof window.refreshCurrentView === 'function') {
                                         window.refreshCurrentView({ preserveViewport: true, silentSync: true });
                                     }
+                                    if (window.STClockEngine && typeof window.STClockEngine.syncFromCloud === 'function') {
+                                        try { window.STClockEngine.syncFromCloud(); } catch (_) {}
+                                    }
                                 } else {
                                     window.__lastSyncedDataVersionV306 = Number(json.version || json.data.version || window.__lastSyncedDataVersionV306 || 0);
                                     window.__lastSyncedUpdatedAtV306 = Number(json.lastUpdated || json.data.updatedAt || window.__lastSyncedUpdatedAtV306 || Date.now());
@@ -3534,7 +3540,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                     }
 
                     // STEP 2: Push local updates only if there are pending local changes not yet in cloud
-                    if (window.__pendingSave && freshLocalStr && freshLocalStr !== lastUploadedHash && (freshLocal.subjects || freshLocal.otherTasks || freshLocal.dailyPlan)) {
+                    if (window.__pendingSave && freshLocalStr && freshLocalStr !== lastUploadedHash && (freshLocal.subjects || freshLocal.otherTasks || freshLocal.dailyPlan || freshLocal.clockData || freshLocal.classMate)) {
                         const pushStartWriteSeqV231 = Number(window.__stLocalWriteSeqV231 || 0);
                         try {
                             if (typeof window.updateSyncIndicator === 'function') window.updateSyncIndicator('syncing');
@@ -3828,13 +3834,15 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                         if ((document.getElementById('page-notices')?.classList?.contains('active') || document.getElementById('page-notes')?.classList?.contains('active')) && !isTypingInFormField && typeof window.renderNoticesPage === 'function') {
                             window.renderNoticesPage();
                         }
-                        if (document.getElementById('page-clock')?.classList?.contains('active') && !isTypingInFormField && typeof window.renderClockPage === 'function') {
+                        if (window.STClockEngine && typeof window.STClockEngine.syncFromCloud === 'function') {
+                            window.STClockEngine.syncFromCloud();
+                        } else if (document.getElementById('page-clock')?.classList?.contains('active') && !isTypingInFormField && typeof window.renderClockPage === 'function') {
                             window.renderClockPage();
                         }
                         if (document.getElementById('page-classmate')?.classList?.contains('active') && !isTypingInFormField && typeof window.renderClassMatePage === 'function') {
                             window.renderClassMatePage();
                         }
-                        if (document.getElementById('page-exams')?.classList?.contains('active') && !isTypingInFormField && typeof window.renderExamsPage === 'function') {
+                        if (document.getElementById('page-exams')?.classList?.contains('active') && !isTypingInFormField && !(typeof window.isUserActivelyScrollingV309 === 'function' && window.isUserActivelyScrollingV309()) && typeof window.renderExamsPage === 'function') {
                             window.renderExamsPage();
                         }
                         if (document.getElementById('page-home')?.classList?.contains('active') && !isTypingInFormField && typeof window.renderHomePage === 'function') {
@@ -3854,7 +3862,12 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                 window.__stCheckLiveDeltaOnceV248 = async function(reason) {
                     try {
                         if (document.hidden || (typeof navigator !== 'undefined' && navigator.onLine === false)) return;
-                        if (window.__pendingSave || (window.__pendingSaveUntil && Date.now() < window.__pendingSaveUntil)) return;
+                        const activeSaveInFlightProbeV2193 = Boolean(
+                            (window.__pendingSaveUntil && Date.now() < window.__pendingSaveUntil) ||
+                            (window.__lastLocalWriteTs && (Date.now() - window.__lastLocalWriteTs < 2500)) ||
+                            (window.__pendingSave && !window.__pushFailed && window.__lastLocalWriteTs && (Date.now() - window.__lastLocalWriteTs < 10000))
+                        );
+                        if (activeSaveInFlightProbeV2193) return;
                         if (window.__syncRunning || window.__autoPullInFlightV305 || window.__stDeltaProbeBusyV248) return;
                         if (!window.isUserLoggedInAndVerifiedV300 || !window.isUserLoggedInAndVerifiedV300()) return;
                         const uid = String(localStorage.getItem('study_tracker_mcp_user_id') || (typeof mcpUserId !== 'undefined' ? mcpUserId : '') || '').trim();
@@ -6948,39 +6961,38 @@ window.triggerPwaInstall = () => {
             // Drop any deleted IDs from selection
             Array.from(ms.selected).forEach(sid => { if (!visibleIds.includes(sid)) ms.selected.delete(sid); });
 
-            // Render/update sticky selection header & bottom Delete bar inside #page-classmate
+            // v2.19.3: Fixed TOP selection header with Delete button (above bottom nav z-99999 & visible on PC + Mobile)
+            const oldCmBot = document.getElementById("cm-multiselect-bottom-bar");
+            if (oldCmBot) oldCmBot.remove();
             let selTop = document.getElementById("cm-multiselect-top-bar");
-            let selBot = document.getElementById("cm-multiselect-bottom-bar");
-            if (ms.active) {
+            const cmPageActive = !document.getElementById("page-classmate") || document.getElementById("page-classmate").classList.contains("active");
+            if (ms.active && cmPageActive) {
                 const allSel = visibleIds.length > 0 && visibleIds.every(id => ms.selected.has(id));
+                const delDisabled = ms.selected.size === 0;
                 if (!selTop) {
                     selTop = document.createElement("div");
                     selTop.id = "cm-multiselect-top-bar";
-                    selTop.className = "st-oneui-select-topbar mb-2";
-                    remListEl.parentElement && remListEl.parentElement.insertBefore(selTop, remListEl);
+                    selTop.className = "st-oneui-select-topbar";
+                    document.body.appendChild(selTop);
                 }
                 selTop.classList.remove("hidden");
                 selTop.innerHTML = `
-                    <button type="button" onclick="window.cmToggleSelectAllV2192()" aria-label="Select all" class="w-9 h-9 rounded-xl bg-indigo-200 dark:bg-indigo-300 text-slate-900 font-black text-xl flex items-center justify-center cursor-pointer active:scale-95 transition">${allSel ? "−" : "☐"}</button>
-                    <span class="text-base font-bold text-slate-900 dark:text-white tracking-tight">${ms.selected.size} ${isHi ? "चयनित" : "selected"}</span>
-                    <button type="button" onclick="window.cmExitMultiSelectV2192()" aria-label="Close selection" class="w-9 h-9 rounded-full hover:bg-slate-200/70 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xl font-bold flex items-center justify-center cursor-pointer">✕</button>
-                `;
-                if (!selBot) {
-                    selBot = document.createElement("div");
-                    selBot.id = "cm-multiselect-bottom-bar";
-                    selBot.className = "st-oneui-select-bottombar";
-                    document.body.appendChild(selBot);
-                }
-                selBot.classList.remove("hidden");
-                selBot.innerHTML = `
-                    <button type="button" onclick="window.cmConfirmDeleteSelectedV2192()" ${ms.selected.size === 0 ? "disabled" : ""} class="flex flex-col items-center justify-center gap-0.5 min-w-[84px] min-h-[48px] text-xs font-bold cursor-pointer ${ms.selected.size === 0 ? "opacity-40 cursor-not-allowed text-slate-400" : "text-slate-800 dark:text-white hover:text-rose-500"}">
-                        <span class="text-xl leading-none">🗑️</span>
-                        <span>${isHi ? "डिलीट" : "Delete"}</span>
-                    </button>
+                    <div class="st-oneui-select-topbar-inner">
+                        <div class="flex items-center gap-2.5 min-w-0">
+                            <button type="button" onclick="window.cmToggleSelectAllV2192()" aria-label="Select all" class="w-9 h-9 rounded-xl bg-indigo-200 dark:bg-indigo-300 text-slate-900 font-black text-xl flex items-center justify-center cursor-pointer shrink-0 active:scale-95 transition">${allSel ? "−" : "☐"}</button>
+                            <span class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white tracking-tight truncate">${ms.selected.size} ${isHi ? "चयनित" : "selected"}</span>
+                        </div>
+                        <div class="flex items-center gap-2 shrink-0">
+                            <button type="button" onclick="window.cmConfirmDeleteSelectedV2192()" ${delDisabled ? "disabled" : ""} class="st-oneui-select-delete-btn">
+                                <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                                <span>${isHi ? "डिलीट" : "Delete"}</span>
+                            </button>
+                            <button type="button" onclick="window.cmExitMultiSelectV2192()" aria-label="Close selection" class="w-9 h-9 rounded-full hover:bg-slate-200/70 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-lg font-bold flex items-center justify-center cursor-pointer shrink-0">✕</button>
+                        </div>
+                    </div>
                 `;
             } else {
-                if (selTop) selTop.classList.add("hidden");
-                if (selBot) selBot.classList.add("hidden");
+                if (selTop) selTop.remove();
             }
 
             if (filtered.length === 0) {
@@ -7098,8 +7110,10 @@ window.triggerPwaInstall = () => {
     window.cmExitMultiSelectV2192 = function() {
         const m = window.__cmMultiSelectV2192;
         if (m) { m.active = false; m.selected.clear(); }
+        const selTop = document.getElementById("cm-multiselect-top-bar");
+        if (selTop) selTop.remove();
         const selBot = document.getElementById("cm-multiselect-bottom-bar");
-        if (selBot) selBot.classList.add("hidden");
+        if (selBot) selBot.remove();
         window.renderClassMatePage();
     };
     window.cmConfirmDeleteSelectedV2192 = function() {
@@ -11512,6 +11526,11 @@ window.triggerPwaInstall = () => {
                     } else if (typeof window.refreshCurrentView === 'function') {
                         window.refreshCurrentView({ preserveViewport: true, silentSync: true });
                     }
+                    if (changedPullCols.indexOf('clock') !== -1 && window.STClockEngine && typeof window.STClockEngine.syncFromCloud === 'function') {
+                        try { window.STClockEngine.syncFromCloud(); } catch (_) {}
+                    }
+                } else if (opts.forceSaveLocal && window.STClockEngine && typeof window.STClockEngine.syncFromCloud === 'function') {
+                    try { window.STClockEngine.syncFromCloud(); } catch (_) {}
                 }
                 const nowStrPull = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
                 const totalRec = afterCounts.upcomingRecruitments || 0;
@@ -11792,7 +11811,11 @@ window.triggerPwaInstall = () => {
     };
 
     window.executeAutoSafePullFromMcpV305 = async function(triggerReason, requestId, incomingAiActivity, isRemoteDevicePush) {
-        const hasActivePendingSave = Boolean(window.__pendingSave || (window.__pendingSaveUntil && Date.now() < window.__pendingSaveUntil));
+        const hasActivePendingSave = Boolean(
+            (window.__pendingSaveUntil && Date.now() < window.__pendingSaveUntil) ||
+            (window.__lastLocalWriteTs && (Date.now() - window.__lastLocalWriteTs < 2500)) ||
+            (window.__pendingSave && !window.__pushFailed && window.__lastLocalWriteTs && (Date.now() - window.__lastLocalWriteTs < 10000))
+        );
         const withinLocalCooldown = Boolean(!isRemoteDevicePush && window.__lastLocalWriteTs && (Date.now() - window.__lastLocalWriteTs < 2500));
         if (hasActivePendingSave || withinLocalCooldown) {
             if (isRemoteDevicePush) {
@@ -11870,7 +11893,12 @@ window.triggerPwaInstall = () => {
     window.checkServerMcpAutoSyncFlagV305 = async function(sourceLabel) {
         try {
             if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
-            if (window.__pendingSave || (window.__pendingSaveUntil && Date.now() < window.__pendingSaveUntil) || (window.__lastLocalWriteTs && (Date.now() - window.__lastLocalWriteTs < 15000))) {
+            const activeFlagSaveV2193 = Boolean(
+                (window.__pendingSaveUntil && Date.now() < window.__pendingSaveUntil) ||
+                (window.__lastLocalWriteTs && (Date.now() - window.__lastLocalWriteTs < 2500)) ||
+                (window.__pendingSave && !window.__pushFailed && window.__lastLocalWriteTs && (Date.now() - window.__lastLocalWriteTs < 10000))
+            );
+            if (activeFlagSaveV2193) {
                 return;
             }
             const uid = localStorage.getItem('study_tracker_mcp_user_id') || (window.getOrCreateSyncKey ? window.getOrCreateSyncKey() : '');

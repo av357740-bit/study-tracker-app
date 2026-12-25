@@ -143,4 +143,13 @@
 - **रोकथाम नियम:** ट्राईएज आइटम की डिलीट जाँच हमेशा केवल `triage_` प्रीफ़िक्स्ड टॉमबस्टोन (या `!tb.triage`) पर ही करें, कभी भी `.triage` मार्क वाले सोर्स `otherTasks` टॉमबस्टोन से Selected/Rejected आइटम न हटाएँ।
 - **स्थिति:** ✅ `public/app-4.js`, `public/app-2.js`, `public/app-1.js`, `server.ts` में फिक्स व प्रैक्टिकल सिंक टेस्ट से सत्यापित।
 
+---
+
+## ❌ Mistake #13 — PC→फ़ोन अलार्म डिलीट सिंक चूकना, मोबाइल बॉटम नेव के नीचे Delete बार छुपना, और Exam पेज स्क्रॉल झिलमिलाहट
+- **दिनांक व समय:** `2026-12-25 • 07:20 PST`
+- **क्या गलती हुई:** (1) `computeCollectionHashesV280` व `PAGE_COLLECTION_DEPS` (`public/app-1.js`) में `clock` कलेक्शन नहीं था, `syncFromCloud()` नहीं चलता था, और `executeAutoSafePullFromMcpV305` / `checkServerMcpAutoSyncFlagV305` / `__stCheckLiveDeltaOnceV248` अभी भी पुराने `__pendingSave` पर पुल रोक देते थे — इसलिए PC से डिलीट अलार्म फ़ोन में डिलीट नहीं हुआ; (2) `.st-oneui-select-bottombar` का `z-index: 95` था जबकि `#mobile-bottom-nav` `z-index: 99999` है — इसलिए मोबाइल पर Delete बटन पूरा छुप गया, और Clock Reminders टैब पर long-press वायर नहीं था; (3) `initCareerScrollCollapseV2191` में `main`/`window` एक ही `lastMainY` साझा करते थे और animated `max-height` + `backdrop-filter: blur(8px)` के कारण scroll-height feedback loop बनकर Exam पेज लगातार झिलमिलाता था, साथ ही कार्ड्स पर `animate-pulse` व hidden `animate-spin` चल रहे थे।
+- **रोकथाम नियम:** हर फिक्स्ड ओवरले बार का `z-index` `#mobile-bottom-nav (99999)` से ऊपर रखें और यूज़र के अनुसार TOP बार में Delete रखें; हर नई सिंक कलेक्शन (`clock`) को `computeCollectionHashesV280` + `PAGE_COLLECTION_DEPS` + `delta_sync` + `syncFromCloud` चारों में जोड़ें; और किसी भी scroll-collapsing हेडर में अलग-अलग `lastY`, cooldown lock व `backdrop-filter: none` अनिवार्य रखें।
+- **स्थिति:** ✅ `v2.19.3 (b=2240)` / Android `v9 (2.19.3)` में फिक्स।
+
+
 

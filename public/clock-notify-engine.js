@@ -531,6 +531,35 @@
             ? normalizeTone(cd.settings.defaultReminderTone)
             : Object.assign({}, DEFAULT_REMINDER_TONE);
         if (!cd.settings.defaultSnoozeCount) cd.settings.defaultSnoozeCount = 3;
+        // v2.19.3: Always prune any deleted/tombstoned IDs so stale local caches can never resurrect deleted alarms/reminders/timers
+        try {
+            const tombs = (window.data.tombstones && typeof window.data.tombstones === 'object') ? window.data.tombstones : {};
+            const delSet = new Set(cd.deletedIds.map(String));
+            Object.keys(tombs).forEach(tk => {
+                if (tombs[tk] && tombs[tk].deleted === true) {
+                    if (tk.startsWith('clock_deleted:')) delSet.add(tk.slice('clock_deleted:'.length));
+                    else if (tk.startsWith('clk_')) delSet.add(tk);
+                }
+            });
+            const keepAlive = (it) => {
+                if (!it || !it.id) return false;
+                const idStr = String(it.id);
+                if (it.deleted === true) return false;
+                const ts = Number(it.updatedAt || it.createdAt || 0);
+                const tr = tombs['clock_deleted:' + idStr] || tombs[idStr];
+                if (tr && tr.deleted === true) {
+                    const dAt = Number(tr.deletedAt || 0);
+                    if (dAt === 0 || dAt >= ts) return false;
+                } else if (delSet.has(idStr) && !(tr && tr.deleted === false)) {
+                    return false;
+                }
+                return true;
+            };
+            cd.alarms = cd.alarms.filter(keepAlive);
+            cd.reminders = cd.reminders.filter(keepAlive);
+            cd.timers = cd.timers.filter(keepAlive);
+            cd.deletedIds = Array.from(delSet).slice(-400);
+        } catch (_) {}
         return cd;
     };
 
@@ -992,36 +1021,47 @@
             });
         }, 0);
     };
-    const renderMultiSelectTopBar = (hi, visibleIds) => {
-        const allSel = visibleIds.length > 0 && visibleIds.every(id => clockMS.selected.has(String(id)));
-        return `
-            <div class="st-oneui-select-topbar mb-3">
-                <button type="button" onclick="window.STClockEngine.toggleSelectAll()" aria-label="Select all" class="w-9 h-9 rounded-xl bg-indigo-200 dark:bg-indigo-300 text-slate-900 font-black text-xl flex items-center justify-center cursor-pointer active:scale-95 transition">${allSel ? '−' : '☐'}</button>
-                <span class="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">${clockMS.selected.size} ${hi ? 'चयनित' : 'selected'}</span>
-                <button type="button" onclick="window.STClockEngine.exitMultiSelect()" aria-label="Cancel selection" class="w-9 h-9 rounded-full hover:bg-slate-200/70 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xl font-bold flex items-center justify-center cursor-pointer">✕</button>
-            </div>
-        `;
+    const getActiveClockVisibleIds = () => {
+        const cd = ensureClockData();
+        if (clockMS.kind === 'timers') return (cd.timers || []).filter(t => t && !t.deleted).map(x => String(x.id));
+        if (clockMS.kind === 'reminders') return (cd.reminders || []).map(x => String(x.id));
+        return (cd.alarms || []).map(x => String(x.id));
     };
+    const renderMultiSelectTopBar = () => '';
     const syncMultiSelectBottomBar = (hi) => {
-        let bar = document.getElementById('st-clock-multiselect-bottom-bar');
+        // v2.19.3: Remove old buried bottom bar; render high-z FIXED TOP bar ONLY when selecting on #page-clock!
+        const oldBot = document.getElementById('st-clock-multiselect-bottom-bar');
+        if (oldBot) oldBot.remove();
+        let topBar = document.getElementById('st-clock-multiselect-top-bar');
         const clockPageEl = document.getElementById('page-clock');
         const onClockNow = !clockPageEl || clockPageEl.classList.contains('active');
         if (!clockMS.active || !onClockNow) {
-            if (bar) bar.remove();
+            if (topBar) topBar.remove();
             return;
         }
-        if (!bar) {
-            bar = document.createElement('div');
-            bar.id = 'st-clock-multiselect-bottom-bar';
-            bar.className = 'st-oneui-select-bottombar';
-            document.body.appendChild(bar);
-        }
+        const visibleIds = getActiveClockVisibleIds();
+        const allSel = visibleIds.length > 0 && visibleIds.every(id => clockMS.selected.has(String(id)));
         const disabled = clockMS.selected.size === 0;
-        bar.innerHTML = `
-            <button type="button" onclick="window.STClockEngine.confirmDeleteSelected()" ${disabled ? 'disabled' : ''} class="flex flex-col items-center justify-center gap-0.5 min-w-[84px] min-h-[48px] text-xs font-bold cursor-pointer ${disabled ? 'opacity-40 cursor-not-allowed text-slate-400' : 'text-slate-900 dark:text-white hover:text-rose-500'}">
-                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
-                <span>${hi ? 'डिलीट' : 'Delete'}</span>
-            </button>
+        if (!topBar) {
+            topBar = document.createElement('div');
+            topBar.id = 'st-clock-multiselect-top-bar';
+            topBar.className = 'st-oneui-select-topbar';
+            document.body.appendChild(topBar);
+        }
+        topBar.innerHTML = `
+            <div class="st-oneui-select-topbar-inner">
+                <div class="flex items-center gap-2.5 min-w-0">
+                    <button type="button" onclick="window.STClockEngine.toggleSelectAll()" aria-label="Select all" class="w-9 h-9 rounded-xl bg-indigo-200 dark:bg-indigo-300 text-slate-900 font-black text-xl flex items-center justify-center cursor-pointer shrink-0 active:scale-95 transition">${allSel ? '−' : '☐'}</button>
+                    <span class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white tracking-tight truncate">${clockMS.selected.size} ${hi ? 'चयनित' : 'selected'}</span>
+                </div>
+                <div class="flex items-center gap-2 shrink-0">
+                    <button type="button" onclick="window.STClockEngine.confirmDeleteSelected()" ${disabled ? 'disabled' : ''} class="st-oneui-select-delete-btn">
+                        <svg class="w-4 h-4 shrink-0" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                        <span>${hi ? 'डिलीट' : 'Delete'}</span>
+                    </button>
+                    <button type="button" onclick="window.STClockEngine.exitMultiSelect()" aria-label="Cancel selection" class="w-9 h-9 rounded-full hover:bg-slate-200/70 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-lg font-bold flex items-center justify-center cursor-pointer shrink-0">✕</button>
+                </div>
+            </div>
         `;
     };
 
@@ -1100,6 +1140,11 @@
 
     const renderRemindersTab = (cd, hi) => {
         const list = cd.reminders || [];
+        const isSel = clockMS.active && clockMS.kind === 'reminders';
+        if (isSel) {
+            const idsNow = new Set(list.map(x => String(x.id)));
+            Array.from(clockMS.selected).forEach(s => { if (!idsNow.has(s)) clockMS.selected.delete(s); });
+        }
         const prioDot = {
             urgent: 'bg-rose-500',
             important: 'bg-amber-500',
@@ -1113,14 +1158,21 @@
                     <p class="text-xs text-slate-500 dark:text-slate-400">${hi ? 'एक बार बजने वाला या दोहराने वाला रिमाइंडर जोड़ें — ग्लोबल या अपनी कस्टम टोन के साथ।' : 'Add a single-ring or repeating reminder with global or custom tone.'}</p>
                </div>`
             : list.map(r => {
+                const rid = String(r.id);
+                const checked = isSel && clockMS.selected.has(rid);
                 const remRepLabel = (r.repeatMode === 'cycle14' && window.stRoutineCycleV219)
                     ? window.stRoutineCycleV219.formatRepeatBadge(r, hi)
                     : (r.repeat === 'custom' && window.stRoutineCycleV219 ? window.stRoutineCycleV219.formatRepeatBadge(r, hi) : (r.repeat === 'once' || !r.repeat ? (hi ? 'एक बार' : 'Once') : r.repeat));
                 const activeSkipsR = Array.isArray(r.skippedDates) ? r.skippedDates.filter(d => String(d) >= todayIsoR) : [];
                 const effectiveTone = r.toneMode === 'global' ? cd.settings.defaultReminderTone : (r.tone || cd.settings.defaultReminderTone);
                 return `
-                <div class="st-clock-oneui-card p-4 sm:px-5 transition ${r.enabled ? 'ring-1 ring-emerald-200/80 dark:ring-emerald-800/70' : 'opacity-70'} flex items-center justify-between gap-3">
-                    <div class="min-w-0 flex-1 space-y-1 cursor-pointer" onclick="window.STClockEngine.openReminderModal('${esc(r.id)}')">
+                <div data-st-ms-id="${esc(rid)}" class="st-clock-oneui-card p-4 sm:px-5 transition select-none ${r.enabled ? 'ring-1 ring-emerald-200/80 dark:ring-emerald-800/70' : 'opacity-70'} ${checked ? 'ring-2 ring-indigo-400 dark:ring-indigo-300' : ''} flex items-center justify-between gap-3">
+                    ${isSel ? `
+                        <button type="button" onclick="event.stopPropagation(); window.STClockEngine.toggleSelectItem('${esc(rid)}')" aria-label="Select reminder" class="w-6 h-6 rounded-md border-2 shrink-0 flex items-center justify-center cursor-pointer transition ${checked ? 'bg-indigo-300 border-indigo-300 text-slate-950 font-black' : 'border-slate-400 dark:border-slate-500 bg-transparent'}">
+                            ${checked ? '✓' : ''}
+                        </button>
+                    ` : ''}
+                    <div class="min-w-0 flex-1 space-y-1 cursor-pointer" onclick="${isSel ? `window.STClockEngine.toggleSelectItem('${esc(rid)}')` : `window.STClockEngine.openReminderModal('${esc(rid)}')`}">
                         <div class="flex items-center gap-2 min-w-0">
                             <span class="w-2 h-2 rounded-full shrink-0 ${prioDot[r.priority] || prioDot.normal}"></span>
                             <span class="font-extrabold text-sm sm:text-[15px] text-slate-900 dark:text-white truncate">${esc(r.title || 'Reminder')}</span>
@@ -1130,27 +1182,37 @@
                         </div>
                         ${r.notes ? `<p class="text-xs text-slate-600 dark:text-slate-400 truncate">${esc(r.notes)}</p>` : ''}
                         <div class="text-[11px] font-medium text-slate-500 dark:text-slate-400 truncate">♪ ${esc(r.toneMode === 'global' ? (hi ? 'ग्लोबल रिमाइंडर टोन' : 'Global reminder tone') : toneBadgeLabel(effectiveTone))}</div>
-                        ${activeSkipsR.length > 0 ? `<button type="button" onclick="event.stopPropagation(); window.STClockEngine.undoSkipReminder('${esc(r.id)}')" class="text-[11px] font-bold text-amber-700 dark:text-amber-300 underline underline-offset-2 cursor-pointer">⏭️ ${hi ? 'स्किप: ' + activeSkipsR[0] + ' (Undo)' : 'Skipped ' + activeSkipsR[0] + ' (Undo)'}</button>` : ''}
+                        ${activeSkipsR.length > 0 && !isSel ? `<button type="button" onclick="event.stopPropagation(); window.STClockEngine.undoSkipReminder('${esc(rid)}')" class="text-[11px] font-bold text-amber-700 dark:text-amber-300 underline underline-offset-2 cursor-pointer">⏭️ ${hi ? 'स्किप: ' + activeSkipsR[0] + ' (Undo)' : 'Skipped ' + activeSkipsR[0] + ' (Undo)'}</button>` : ''}
                     </div>
-                    <div class="flex items-center gap-2 shrink-0">
-                        <button type="button" onclick="window.STClockEngine.deleteReminder('${esc(r.id)}')" aria-label="Delete reminder" class="min-h-[44px] min-w-[38px] px-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-sm cursor-pointer transition">🗑️</button>
-                        <label class="relative inline-flex items-center cursor-pointer min-h-[44px] px-0.5">
-                            <input type="checkbox" ${r.enabled ? 'checked' : ''} onchange="window.STClockEngine.toggleReminder('${esc(r.id)}', this.checked)" class="sr-only peer" aria-label="Toggle reminder">
-                            <div class="w-12 h-7 bg-slate-300 dark:bg-slate-700 rounded-full peer peer-checked:bg-emerald-600 after:content-[''] after:absolute after:top-[11px] after:left-[5px] after:bg-white after:rounded-full after:h-[22px] after:w-[22px] after:shadow-sm after:transition-all peer-checked:after:translate-x-5"></div>
-                        </label>
-                    </div>
+                    ${isSel ? '' : `
+                        <div class="flex items-center gap-2 shrink-0">
+                            <button type="button" onclick="window.STClockEngine.deleteReminder('${esc(rid)}')" aria-label="Delete reminder" class="min-h-[44px] min-w-[38px] px-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-sm cursor-pointer transition">🗑️</button>
+                            <label class="relative inline-flex items-center cursor-pointer min-h-[44px] px-0.5">
+                                <input type="checkbox" ${r.enabled ? 'checked' : ''} onchange="window.STClockEngine.toggleReminder('${esc(rid)}', this.checked)" class="sr-only peer" aria-label="Toggle reminder">
+                                <div class="w-12 h-7 bg-slate-300 dark:bg-slate-700 rounded-full peer peer-checked:bg-emerald-600 after:content-[''] after:absolute after:top-[11px] after:left-[5px] after:bg-white after:rounded-full after:h-[22px] after:w-[22px] after:shadow-sm after:transition-all peer-checked:after:translate-x-5"></div>
+                            </label>
+                        </div>
+                    `}
                 </div>`;
             }).join('');
 
+        bindClockLongPress('st-clock-reminders-list', 'reminders');
         return `
             <div class="flex items-center justify-between gap-2 mb-3 px-0.5">
                 <h3 class="font-extrabold text-sm sm:text-base text-slate-800 dark:text-slate-100">${hi ? 'रिमाइंडर्स (Reminders)' : 'Reminders'} <span class="text-xs font-bold text-slate-400 tabular-nums">(${list.length})</span></h3>
-                <button type="button" onclick="window.STClockEngine.openReminderModal()" class="min-h-[40px] px-3.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm cursor-pointer active:scale-95 transition">
-                    + ${hi ? 'नया रिमाइंडर' : 'Add'}
-                </button>
+                <div class="flex items-center gap-1.5 relative">
+                    <button type="button" onclick="window.STClockEngine.openReminderModal()" class="min-h-[40px] px-3.5 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-xs font-extrabold shadow-sm cursor-pointer active:scale-95 transition">
+                        + ${hi ? 'नया रिमाइंडर' : 'Add'}
+                    </button>
+                    <button type="button" onclick="window.STClockEngine.toggleOverflowMenu('reminders', event)" aria-label="Reminders menu" class="min-h-[40px] min-w-[40px] rounded-full hover:bg-slate-200/70 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-black text-lg leading-none cursor-pointer flex items-center justify-center">⋮</button>
+                    <div id="st-clock-menu-reminders" class="hidden absolute right-0 top-11 z-40 w-48 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl py-1.5 text-xs font-bold">
+                        ${list.length > 0 ? `<button type="button" onclick="window.STClockEngine.closeMenus(); window.STClockEngine.enterMultiSelect('reminders')" class="w-full text-left px-4 py-2.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer">☑️ ${hi ? 'चुनें / डिलीट करें' : 'Select / Delete'}</button>` : ''}
+                        <button type="button" onclick="window.STClockEngine.closeMenus(); window.STClockEngine.setTab('settings')" class="w-full text-left px-4 py-2.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer">${hi ? '⚙️ सेटिंग्स' : 'Settings'}</button>
+                    </div>
+                </div>
             </div>
-            <div class="space-y-2.5 pb-16">${cards}</div>
-            <button type="button" onclick="window.STClockEngine.openReminderModal()" aria-label="Add Reminder" class="fixed right-5 bottom-[78px] md:bottom-7 z-[45] w-14 h-14 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-3xl font-light shadow-lg shadow-emerald-500/30 flex items-center justify-center cursor-pointer active:scale-95 transition">+</button>
+            <div id="st-clock-reminders-list" class="space-y-2.5 pb-16">${cards}</div>
+            ${isSel ? '' : `<button type="button" onclick="window.STClockEngine.openReminderModal()" aria-label="Add Reminder" class="fixed right-5 bottom-[78px] md:bottom-7 z-[45] w-14 h-14 rounded-full bg-emerald-600 hover:bg-emerald-700 text-white text-3xl font-light shadow-lg shadow-emerald-500/30 flex items-center justify-center cursor-pointer active:scale-95 transition">+</button>`}
         `;
     };
 
@@ -3066,6 +3128,20 @@
                 }
             }
             activeRingingItem = null;
+        },
+        syncFromCloud() {
+            try {
+                // Prune any tombstoned items and immediately mirror updated window.data.clockData -> localStorage + Android AlarmManager
+                ensureClockData();
+                persistClockLocal();
+                syncAllToAndroid();
+                if (typeof document !== 'undefined' && document.getElementById('page-clock')?.classList?.contains('active')) {
+                    const ae = document.activeElement;
+                    const typing = Boolean(ae && (ae.tagName === 'INPUT' || ae.tagName === 'TEXTAREA') && ae.type !== 'checkbox' && ae.type !== 'button');
+                    const editorOpen = Boolean(document.getElementById('st-clock-editor-modal') && !document.getElementById('st-clock-editor-modal').classList.contains('hidden'));
+                    if (!typing && !editorOpen) renderClockPage();
+                }
+            } catch (_) {}
         }
     };
     window.renderClockPage = renderClockPage;

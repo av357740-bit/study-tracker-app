@@ -118,7 +118,7 @@ window.data = window.data || {
     postponedChapters: [],
     tombstones: {},
     gamification: { xp: 0, level: 1, streak: 0, badges: [], completedHistory: [] },
-    settings: { studentName: 'Student', dailyTargetHours: 8, planMode: (typeof localStorage !== 'undefined' && ['foundation_cycle', 'railway_cycle', 'custom_cycle'].includes(String(localStorage.getItem('studyTracker_cachedPlanMode') || '').trim())) ? String(localStorage.getItem('studyTracker_cachedPlanMode')).trim() : 'foundation_cycle', language: (typeof localStorage !== 'undefined' && (localStorage.getItem('studyTrackerLangExplicitV236') || localStorage.getItem('studyTrackerLang')) === 'en') ? 'en' : 'hi', theme: 'system', appVersion: (window.ST_APP_VERSION || '2.19.2') },
+    settings: { studentName: 'Student', dailyTargetHours: 8, planMode: (typeof localStorage !== 'undefined' && ['foundation_cycle', 'railway_cycle', 'custom_cycle'].includes(String(localStorage.getItem('studyTracker_cachedPlanMode') || '').trim())) ? String(localStorage.getItem('studyTracker_cachedPlanMode')).trim() : 'foundation_cycle', language: (typeof localStorage !== 'undefined' && (localStorage.getItem('studyTrackerLangExplicitV236') || localStorage.getItem('studyTrackerLang')) === 'en') ? 'en' : 'hi', theme: 'system', appVersion: (window.ST_APP_VERSION || '2.19.3') },
     updatedAt: 0,
     version: 1
 };
@@ -638,7 +638,7 @@ window.prewarmOfflinePwaCacheV273 = async function () {
     try {
         if (typeof caches === 'undefined' || !caches.open) return false;
         if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
-        const cache = await caches.open('study-tracker-shell-v2.19.2-b2239');
+        const cache = await caches.open('study-tracker-shell-v2.19.3-b2240');
         const coreUrls = [
             '/',
             '/index.html',
@@ -646,12 +646,12 @@ window.prewarmOfflinePwaCacheV273 = async function () {
             '/icon-192.png',
             '/icon-512.png',
             '/apple-touch-icon.png',
-            '/app-1.js?v=2.19.2&b=2239',
-            '/app-2.js?v=2.19.2&b=2239',
-            '/app-3.js?v=2.19.2&b=2239',
-            '/app-4.js?v=2.19.2&b=2239',
-            '/clock-notify-engine.js?v=2.19.2&b=2239',
-            '/firebase-boot.js?v=2.19.2&b=2239'
+            '/app-1.js?v=2.19.3&b=2240',
+            '/app-2.js?v=2.19.3&b=2240',
+            '/app-3.js?v=2.19.3&b=2240',
+            '/app-4.js?v=2.19.3&b=2240',
+            '/clock-notify-engine.js?v=2.19.3&b=2240',
+            '/firebase-boot.js?v=2.19.3&b=2240'
         ];
         await Promise.allSettled(coreUrls.map(function (u) {
             return fetch(u, { cache: 'no-cache' }).then(function (resp) {
@@ -2681,6 +2681,21 @@ window.runSelfHealCheckV274 = function (cloudData, localBeforeCounts, sourceLabe
             selArr.map(function (x) { return x ? (x.id + ':' + (x.updatedAt || 0) + ':' + (x.jobSector || 'govt')) : ''; }).join('|') + ':' +
             rejArr.map(function (x) { return x ? (x.id + ':' + (x.updatedAt || 0) + ':' + (x.jobSector || 'govt')) : ''; }).join('|');
 
+        const clkObj = (d.clockData && typeof d.clockData === 'object') ? d.clockData : {};
+        const clkDelIds = Array.isArray(clkObj.deletedIds) ? clkObj.deletedIds.slice().sort().join(',') : '';
+        const clkTombKeys = (d.tombstones && typeof d.tombstones === 'object')
+            ? Object.keys(d.tombstones).filter(function (tk) { return tk.indexOf('clock_deleted:') === 0; }).sort().map(function (tk) {
+                const tv = d.tombstones[tk];
+                return tk + ':' + (tv && tv.deleted ? 1 : 0) + ':' + (tv && tv.deletedAt || 0);
+            }).join(',')
+            : '';
+        const clkSigPart = function (arr) {
+            return (Array.isArray(arr) ? arr : []).map(function (x) {
+                return x ? (x.id + ':' + (x.enabled ? 1 : 0) + ':' + (x.time || '') + ':' + (x.date || '') + ':' + (x.updatedAt || 0) + ':' + (Array.isArray(x.skippedDates) ? x.skippedDates.join(';') : '')) : '';
+            }).join('|');
+        };
+        const clockSig = clkSigPart(clkObj.alarms) + '##' + clkSigPart(clkObj.reminders) + '##' + clkSigPart(clkObj.timers) + '##' + clkDelIds + '##' + clkTombKeys + '##' + ((clkObj.settings && clkObj.settings.updatedAt) || 0);
+
         return {
             subjects: quickStringHash(subjectsSig),
             tasks: quickStringHash(tasksSig),
@@ -2690,6 +2705,7 @@ window.runSelfHealCheckV274 = function (cloudData, localBeforeCounts, sourceLabe
             notes: quickStringHash(notesSig),
             urls: quickStringHash(urlsSig),
             todayPlan: todayPlanSig,
+            clock: quickStringHash(clockSig),
             classMate: quickStringHash(classMateSig),
             settings: settingsSig
         };
@@ -2830,6 +2846,7 @@ window.runSelfHealCheckV274 = function (cloudData, localBeforeCounts, sourceLabe
         url: ['urls'],
         subjects: ['subjects', 'settings'],
         notices: ['notes', 'tasks'],
+        clock: ['clock'],
         classmate: ['classMate', 'tasks', 'exams', 'upcomingRecruitments'],
         settings: ['settings']
     };
@@ -3432,6 +3449,43 @@ window.renderDevPerfReportPanelV280 = async function() {
                 }
                 if (typeof window.reconcileClientBookmarks === 'function') {
                     try { window.reconcileClientBookmarks(window.data); } catch (_) { /* ignore */ }
+                }
+                if (delta.clockData && typeof delta.clockData === 'object') {
+                    const locClkD = (window.data.clockData && typeof window.data.clockData === 'object') ? window.data.clockData : {};
+                    const incClkD = delta.clockData;
+                    const tbClkD = (window.data.tombstones && typeof window.data.tombstones === 'object') ? window.data.tombstones : {};
+                    const delSetD = new Set(
+                        (Array.isArray(locClkD.deletedIds) ? locClkD.deletedIds.map(String) : [])
+                        .concat(Array.isArray(incClkD.deletedIds) ? incClkD.deletedIds.map(String) : [])
+                    );
+                    Object.keys(tbClkD).forEach(function (tk) {
+                        if (tbClkD[tk] && tbClkD[tk].deleted) {
+                            if (tk.indexOf('clock_deleted:') === 0) delSetD.add(tk.slice(14));
+                            else if (tk.indexOf('clk_') === 0) delSetD.add(tk);
+                        }
+                    });
+                    const mergeArrD = function (a1, a2) {
+                        const mp = new Map();
+                        (Array.isArray(a2) ? a2 : []).concat(Array.isArray(a1) ? a1 : []).forEach(function (it) {
+                            if (!it || !it.id) return;
+                            const idS = String(it.id);
+                            const ts = Number(it.updatedAt || it.createdAt || 0);
+                            const tr = tbClkD['clock_deleted:' + idS] || tbClkD[idS];
+                            if (delSetD.has(idS) || it.deleted === true || (tr && tr.deleted && (Number(tr.deletedAt || 0) === 0 || Number(tr.deletedAt || 0) >= ts))) return;
+                            const pr = mp.get(idS);
+                            if (!pr || ts >= Number(pr.updatedAt || pr.createdAt || 0)) mp.set(idS, it);
+                        });
+                        return Array.from(mp.values());
+                    };
+                    window.data.clockData = {
+                        alarms: mergeArrD(locClkD.alarms, incClkD.alarms),
+                        reminders: mergeArrD(locClkD.reminders, incClkD.reminders),
+                        timers: mergeArrD(locClkD.timers, incClkD.timers),
+                        stopwatch: (incClkD.stopwatch && Number(incClkD.stopwatch.updatedAt || 0) >= Number((locClkD.stopwatch && locClkD.stopwatch.updatedAt) || 0)) ? incClkD.stopwatch : (locClkD.stopwatch || incClkD.stopwatch || { running: false, elapsedMs: 0, startedAt: 0, laps: [] }),
+                        deletedIds: Array.from(delSetD).slice(-400),
+                        settings: Object.assign({}, locClkD.settings || {}, incClkD.settings || {}),
+                        updatedAt: Math.max(Number(locClkD.updatedAt || 0), Number(incClkD.updatedAt || 0))
+                    };
                 }
                 window.data.version = Number(json.version || window.data.version || 1);
                 window.data.updatedAt = Number(json.updatedAt || Date.now());
