@@ -151,5 +151,14 @@
 - **रोकथाम नियम:** हर फिक्स्ड ओवरले बार का `z-index` `#mobile-bottom-nav (99999)` से ऊपर रखें और यूज़र के अनुसार TOP बार में Delete रखें; हर नई सिंक कलेक्शन (`clock`) को `computeCollectionHashesV280` + `PAGE_COLLECTION_DEPS` + `delta_sync` + `syncFromCloud` चारों में जोड़ें; और किसी भी scroll-collapsing हेडर में अलग-अलग `lastY`, cooldown lock व `backdrop-filter: none` अनिवार्य रखें।
 - **स्थिति:** ✅ `v2.19.3 (b=2240)` / Android `v9 (2.19.3)` में फिक्स।
 
+---
+
+## ❌ Mistake #14 — मोबाइल पर `.task-list-item` की `max-height: 150px` से Postponed नोट अगले कार्ड पर ओवरलैप होना
+- **दिनांक व समय:** `2026-12-25 • 07:55 PST`
+- **क्या गलती हुई:** `index.html` में `.task-list-item` पर `max-height: 150px` लगा था (बिना `overflow: hidden`), इसलिए मोबाइल पर लंबा चैप्टर नाम + `⏸️ Postponed` बैज + भारी नोट बैनर `150px` पार करके सीधे अगले कार्ड (`1. अर्थशास्त्र`) के ऊपर छप गया ("खिचड़ी")।
+- **साक्ष्य:** यूज़र स्क्रीनशॉट `/public/assets/aistudio/image_f5de826d.png`।
+- **रोकथाम नियम:** किसी भी डायनेमिक कार्ड (`li`) पर छोटा फिक्स्ड `max-height` न रखें (`max-height: 1200px; height: auto;`), और `flex` बच्चों पर `min-w-0` + `flex-shrink-0` व कॉम्पैक्ट `line-clamp-2` नोट पट्टी रखें ताकि मोबाइल व PC दोनों पर कभी ओवरलैप न हो।
+- **स्थिति:** ✅ `v2.19.3 (b=2241)` में फिक्स व सत्यापित।
+
 
 

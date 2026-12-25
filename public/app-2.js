@@ -55,11 +55,11 @@ document.addEventListener('DOMContentLoaded', () => {
             if (typeof caches !== 'undefined' && caches.keys) {
                 caches.keys().then(keys => {
                     keys.forEach(k => {
-                        if (k !== 'study-tracker-shell-v2.19.3-b2240') caches.delete(k).catch(() => {});
+                        if (k !== 'study-tracker-shell-v2.19.3-b2241') caches.delete(k).catch(() => {});
                     });
                 }).catch(() => {});
             }
-            const swUrl = '/sw.js?v=2.19.3&b=2240';
+            const swUrl = '/sw.js?v=2.19.3&b=2241';
             const reloadOnceForFreshAppV242 = (targetVer) => {
                 try {
                     const key = 'st_auto_reloaded_ver_v242';
@@ -13608,7 +13608,7 @@ let allCharts = {};
             
             if (isPostponedTask) {
                 bgColor = 'bg-amber-50/85 dark:bg-amber-950/35 border-l-4 border-amber-500 shadow-sm';
-                revisionBadge = `<span class="ml-1.5 px-2 py-0.5 rounded text-[10px] font-bold bg-amber-200 text-amber-900 dark:bg-amber-800/80 dark:text-amber-100 uppercase tracking-wide inline-flex items-center gap-1">⏸️ Postponed</span>`;
+                revisionBadge = `<span class="px-1.5 py-0.5 rounded text-[9px] sm:text-[10px] font-bold bg-amber-200 text-amber-900 dark:bg-amber-800/80 dark:text-amber-100 uppercase tracking-wide inline-flex items-center gap-0.5 whitespace-nowrap leading-none">⏸️ Postponed</span>`;
             } else if (isManual) {
                 bgColor = 'bg-indigo-50 dark:bg-indigo-900/40';
             } else if (isRevision) {
@@ -13646,20 +13646,19 @@ let allCharts = {};
             const cleanItemNote = String(item.note || (isPostponedTask ? (chapter.postponeNote || chapter.notes || '') : '')).trim();
             let noteHtml = '';
             if (isPostponedTask) {
-                const bannerHeading = isHiLang
-                    ? '⏸️ यहाँ तक पढ़ा जा चुका है (इसके आगे पढ़ना है):'
-                    : '⏸️ Studied up to here (Resume from next):';
+                const compactPrefix = isHiLang ? 'आगे:' : 'Resume:';
                 const fallbackBody = isHiLang
-                    ? 'पिछली बार स्थगित किया गया था — जहाँ छोड़ा था वहीं से आगे पढ़ें।'
-                    : 'Postponed earlier — resume from where you left off.';
+                    ? 'जहाँ छोड़ा वहीं से आगे'
+                    : 'Resume where left off';
                 const safeNoteBody = window.escapeHtml(cleanItemNote || fallbackBody);
-                noteHtml = `<div class="mt-2 pl-7 w-full"><div class="text-xs text-amber-900 dark:text-amber-200 p-2.5 bg-amber-100/90 dark:bg-amber-900/50 border border-amber-300 dark:border-amber-700/70 rounded-lg flex items-start gap-2 shadow-xs"><i data-lucide="bookmark-check" class="w-4 h-4 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5"></i><div class="leading-snug"><span class="font-bold block text-[11px] text-amber-800 dark:text-amber-300">${bannerHeading}</span><span class="font-medium break-words">${safeNoteBody}</span></div></div></div>`;
+                noteHtml = `<div class="mt-1.5 pl-8 w-full min-w-0 box-border"><div class="text-[11px] leading-snug text-amber-900 dark:text-amber-200 px-2 py-1 bg-amber-100/85 dark:bg-amber-900/45 border border-amber-300/70 dark:border-amber-700/60 rounded-md flex items-start gap-1.5 min-w-0" title="${safeNoteBody}"><i data-lucide="bookmark-check" class="w-3 h-3 text-amber-600 dark:text-amber-400 flex-shrink-0 mt-0.5"></i><span class="min-w-0 flex-1 st-postpone-note-clamp"><strong class="font-semibold text-amber-800 dark:text-amber-300 mr-1">${compactPrefix}</strong>${safeNoteBody}</span></div></div>`;
             } else if (cleanItemNote) {
-                noteHtml = `<div class="mt-2 pl-7 w-full"><p class="text-xs text-yellow-700 dark:text-yellow-300 p-2 bg-yellow-100 dark:bg-yellow-900/50 rounded-md flex items-start gap-2"><i data-lucide="notebook-text" class="w-4 h-4 flex-shrink-0 mt-0.5"></i><span>${window.escapeHtml(cleanItemNote)}</span></p></div>`;
+                const safeRegularNote = window.escapeHtml(cleanItemNote);
+                noteHtml = `<div class="mt-1.5 pl-8 w-full min-w-0 box-border"><p class="text-[11px] leading-snug text-yellow-800 dark:text-yellow-300 px-2 py-1 bg-yellow-100/90 dark:bg-yellow-900/45 rounded-md flex items-start gap-1.5 min-w-0" title="${safeRegularNote}"><i data-lucide="notebook-text" class="w-3 h-3 flex-shrink-0 mt-0.5"></i><span class="min-w-0 flex-1 break-words">${safeRegularNote}</span></p></div>`;
             }
             
             const actionButtons = `
-                <div class="flex gap-1">
+                <div class="flex gap-1 flex-shrink-0">
                     ${!isRevision ? `<button type="button" class="task-action-btn change-chapter-btn p-1.5 rounded hover:bg-indigo-100 dark:hover:bg-indigo-900/50" title="Select / Change Chapter" data-subject-id="${subject.id}" data-chapter-id="${chapter.id}"><i data-lucide="list-filter" class="w-4 h-4 text-indigo-600 dark:text-indigo-400"></i></button>` : ''}
                     <button class="task-action-btn postpone-btn p-1.5 rounded hover:bg-yellow-100 dark:hover:bg-yellow-900/50" title="${_('postpone_task')}" data-subject-id="${subject.id}" data-chapter-id="${chapter.id}" ${isRevision ? `data-revision-date="${revision.date}"` : ''} data-task-type="${type}"><i data-lucide="skip-forward" class="w-4 h-4 text-yellow-600"></i></button>
                     ${isManual ? 
@@ -13668,10 +13667,10 @@ let allCharts = {};
                     }
                 </div>`;
 
-            html = `<li class="task-list-item p-3 rounded-lg flex flex-col items-start ${bgColor} animate-list-item" data-manual-id="${isManual ? item.id : ''}">
-                <div class="w-full flex items-center gap-3">
+            html = `<li class="task-list-item p-2.5 sm:p-3 rounded-lg flex flex-col items-start min-w-0 ${bgColor} animate-list-item" data-manual-id="${isManual ? item.id : ''}">
+                <div class="w-full min-w-0 flex items-center gap-2.5 sm:gap-3">
                     <input type="checkbox" id="${uniqueId}" class="${checkboxClass} h-5 w-5 rounded border flex-shrink-0" data-subject-id="${subject.id}" data-chapter-id="${chapter.id}" ${isRevision ? `data-revision-date="${revision.date}"` : ''} ${isManual ? `data-is-manual="true"` : `data-subject-id-only="${subject.id}"`} data-task-type="${type}">
-                    <label for="${uniqueId}" class="flex-grow cursor-pointer"><p class="font-semibold flex items-center flex-wrap gap-1">${labelText} ${revisionBadge} ${extraTags}</p>${subText}</label>
+                    <label for="${uniqueId}" class="flex-1 min-w-0 cursor-pointer"><p class="font-semibold text-[15px] sm:text-base leading-snug break-words flex items-center flex-wrap gap-1">${labelText} ${revisionBadge} ${extraTags}</p>${subText}</label>
                     ${actionButtons}
                 </div>
                 ${noteHtml}

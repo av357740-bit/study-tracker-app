@@ -268,10 +268,10 @@ var escapeHtml = window.escapeHtml;
 <script src="https://cdn.jsdelivr.net/npm/marked@15.0.7/marked.min.js" async></script>
 
 <!-- Global Polyfills & Safety Guards (Ensures zero ReferenceErrors across all browsers, test runners & contexts) -->
-<script src="/app-1.js?v=2.19.3&b=2240"></script>
+<script src="/app-1.js?v=2.19.3&b=2241"></script>
 
 <!-- Firebase Modular SDK for Persistent Cloud Firestore & Auth (Async module so gstatic network never delays first paint!) -->
-<script type="module" async src="/firebase-boot.js?v=2.19.3&b=2240"></script>
+<script type="module" async src="/firebase-boot.js?v=2.19.3&b=2241"></script>
 
 <!-- Google Fonts (Non-blocking async load with instant fallback) -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -912,7 +912,18 @@ var escapeHtml = window.escapeHtml;
     }
     .task-list-item {
         transition: opacity 0.5s ease, max-height 0.5s ease, margin 0.5s ease, padding 0.5s ease;
-        max-height: 150px;
+        max-height: 1200px;
+        height: auto;
+        position: relative;
+        overflow: visible;
+    }
+    .st-postpone-note-clamp {
+        display: -webkit-box;
+        -webkit-line-clamp: 2;
+        -webkit-box-orient: vertical;
+        overflow: hidden;
+        word-break: break-word;
+        overflow-wrap: anywhere;
     }
 
     .task-note-missed {
@@ -5782,7 +5793,7 @@ html.dark #classmate-settings-drawer.cm7-drawer{
         </div>
     </div>
 </div>
-<script src="/app-2.js?v=2.19.3&b=2240"></script>
+<script src="/app-2.js?v=2.19.3&b=2241"></script>
 
     <!-- OneSignal SDK (Non-blocking async so it never delays DOMContentLoaded) -->
     <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" async></script>
@@ -5950,11 +5961,11 @@ html.dark #classmate-settings-drawer.cm7-drawer{
         });
     </script>
 
-    <script src="/app-3.js?v=2.19.3&b=2240"></script>
+    <script src="/app-3.js?v=2.19.3&b=2241"></script>
 
-    <script src="/app-4.js?v=2.19.3&b=2240"></script>
+    <script src="/app-4.js?v=2.19.3&b=2241"></script>
 
-    <script src="/clock-notify-engine.js?v=2.19.3&b=2240"></script>
+    <script src="/clock-notify-engine.js?v=2.19.3&b=2241"></script>
 
 
 <!-- FLOATING BOTTOM/TOP PWA INSTALL BANNER -->
