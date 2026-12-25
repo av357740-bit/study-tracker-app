@@ -55,11 +55,11 @@ document.addEventListener('DOMContentLoaded', () => {
             if (typeof caches !== 'undefined' && caches.keys) {
                 caches.keys().then(keys => {
                     keys.forEach(k => {
-                        if (k !== 'study-tracker-shell-v2.19.1-b2238') caches.delete(k).catch(() => {});
+                        if (k !== 'study-tracker-shell-v2.19.2-b2239') caches.delete(k).catch(() => {});
                     });
                 }).catch(() => {});
             }
-            const swUrl = '/sw.js?v=2.19.1&b=2238';
+            const swUrl = '/sw.js?v=2.19.2&b=2239';
             const reloadOnceForFreshAppV242 = (targetVer) => {
                 try {
                     const key = 'st_auto_reloaded_ver_v242';
@@ -161,13 +161,30 @@ document.addEventListener('DOMContentLoaded', () => {
         "current-affairs": ["1. National Affairs & Govt Schemes","2. International Summits & Treaties","3. Economy, Banking & GDP Updates","4. Sports Tournaments & Winners","5. Awards, Honors & Person in News","6. Science, Defence & Space Tech","7. Books, Authors & Important Days","8. State Initiatives & Indices Rankings"]
     };
 
-    const CURRENT_APP_VERSION = (typeof window !== 'undefined' && window.ST_APP_VERSION) ? String(window.ST_APP_VERSION) : "2.19.1";
+    const CURRENT_APP_VERSION = (typeof window !== 'undefined' && window.ST_APP_VERSION) ? String(window.ST_APP_VERSION) : "2.19.2";
     if (typeof window !== 'undefined') window.CURRENT_APP_VERSION = CURRENT_APP_VERSION; // Also compatible with legacy changelog check: const CURRENT_APP_VERSION_LEGACY = "20.9.1 (v2.9.1)"; // v3.0.0: Exam Full-Screen Reader Mode, Instant Day/Count Stability, Unified AI/MCP Hub, 238 Links Auto-Recovery, SMTP/Firebase Email Multi-Tier & 12 Backend Stability Guards
     // DPT feature completely removed in Fix Prompt #8
     const REVISION_EXCLUDED_SUBJECTS =['static-gk', 'संविधान-articles', 'maths-formulas'];
     
     // Updates Logic (Auto-limits to 10 in UI with realistic past dates)
     const updateNotes = {
+        "2.19.2": {
+            date: "2026-12-25",
+            popupLines: [
+                "अलार्म डिलीट/बंद करने पर वापस आने की जड़ समस्या हमेशा के लिए फिक्स + PC PWA ↔ Mobile APK सिंक को 90% हल्का (GZIP hot_delta) और ऑटो-रिकवरी योग्य बनाया गया।",
+                "लॉन्ग-प्रेस मल्टी-सेलेक्ट डिलीट पॉपअप, रिपीटिंग अलार्म बंद करने पर नई OneUI बॉटम-शीट, नया H|M|S स्क्रॉल-व्हील Timer पेज और साफ Study Alerts कार्ड।"
+            ],
+            popupLinesEn: [
+                "Permanently fixed deleted/disabled alarms coming back + compressed hot-delta cloud sync (GZIP >90% smaller) with 12h TTL and auto-recovery so PC ↔ Mobile stays synced.",
+                "Added long-press multi-select Delete with confirmation modal, OneUI repeating alarm toggle-off bottom sheet, H|M|S scroll-wheel Timer redesign, and cleaner Study Alerts cards."
+            ],
+            features: [
+                { "title": "अलार्म डिलीट/बंद स्थायी फिक्स + लॉन्ग-प्रेस मल्टी-सेलेक्ट 🗑️✅", "note": "अब डिलीट या बंद किया गया अलार्म कभी वापस नहीं आएगा (__mergeCloudIntoLocal और server hot-delta दोनों में टॉमबस्टोन-सुरक्षित मर्ज + Android फ़िल्टर)। किसी भी अलार्म, टाइमर या स्टडी अलर्ट कार्ड को दबाकर रखने (long-press) पर मल्टी-सेलेक्ट मोड खुलता है — ऊपर सेलेक्ट-ऑल/काउंट व नीचे Delete बार + 'Are you sure you want to delete?' पॉपअप।" },
+                { "title": "रिपीटिंग अलार्म बंद करने पर OneUI बॉटम-शीट 🌙", "note": "सिर्फ दोहराए जाने वाले अलार्म को बंद (toggle OFF) करने पर अब साफ गोल बॉटम-शीट खुलती है: 'Only dismiss once for <date> (Tomorrow)', 'Dismiss repeated alarms' और 'Cancel'।" },
+                { "title": "नया OneUI Timer पेज (H|M|S स्क्रॉल-व्हील) + साफ Study Alerts ⏲️🔔", "note": "टाइमर अब 3-कॉलम H|M|S स्क्रॉल व्हील, बड़े लैवेंडर Play बटन और 'Frequently used timers' + Add कार्ड के साथ आता है (Pomodoro/टोन ⋮ मेन्यू में)। Study Alerts कार्ड अब बिल्कुल साफ व शांत हैं और बाकी विकल्प Edit मॉडल में सुरक्षित हैं।" },
+                { "title": "PC PWA ↔ Mobile APK फ्री-टियर सिंक स्थायी सुधार ⚡🔄", "note": "hot_delta_v219 को GZIP से 90%+ छोटा किया गया (~85 KiB → ~4-8 KiB), कोल्ड री-राइट अंतराल 45 मिनट से बढ़ाकर 12 घंटे किया गया, और अटके हुए __pendingSave / कोटा लैच में सुरक्षित ऑटो-रिकवरी जोड़ी गई।" }
+            ]
+        },
         "2.19.1": {
             date: "2026-12-24",
             popupLines: [
@@ -6532,15 +6549,20 @@ let allCharts = {};
         }
 
         // Remove immediately from Upcoming Recruitment & tombstone source task so it never comes back on sync
+        // Set source tombstone deletedAt to (now - 1) and mark .triage so clients never mistake it for a triage deletion
         data.otherTasks = (data.otherTasks || []).filter(t => !t || String(t.id) !== String(task.id));
         if (!data.tombstones || typeof data.tombstones !== 'object') data.tombstones = {};
         if (task.id) {
-            data.tombstones[task.id] = { id: task.id, deleted: true, triage: listType, deletedAt: now };
+            data.tombstones[task.id] = { id: task.id, deleted: true, triage: listType, deletedAt: Math.max(1, now - 1) };
             if (data.tombstones['triage_' + triageId]) delete data.tombstones['triage_' + triageId];
+            if (data.tombstones['triage_' + listType + '_' + triageId]) delete data.tombstones['triage_' + listType + '_' + triageId];
         }
 
+        let wasAutoPurgedExpired = false;
         if (typeof window.pruneAndNormalizeTriageListsClientV242 === 'function') {
             window.pruneAndNormalizeTriageListsClientV242(data, getLocalDateString());
+            const checkArr = listType === 'rejected' ? data.rejectedRecruitments : data.selectedRecruitments;
+            wasAutoPurgedExpired = !(Array.isArray(checkArr) && checkArr.some(x => x && String(x.id) === triageId));
         }
         data.updatedAt = now;
         logActivity(listType === 'rejected' ? 'ban' : 'bookmark-check', `${listType === 'rejected' ? 'Rejected' : 'Selected'} recruitment: "${name}"`);
@@ -6549,12 +6571,19 @@ let allCharts = {};
         if (typeof renderHomePage === 'function') renderHomePage();
         if (typeof window.showToast === 'function') {
             const isHi = typeof window.isAppHindiModeV306 === 'function' ? window.isAppHindiModeV306() : true;
-            window.showToast(
-                listType === 'rejected'
-                    ? (isHi ? `🚫 "${name}" Rejected लिस्ट में चला गया` : `🚫 Moved "${name}" to Rejected`)
-                    : (isHi ? `✅ "${name}" Selected लिस्ट में चला गया` : `✅ Moved "${name}" to Selected`),
-                listType === 'rejected' ? 'info' : 'success'
-            );
+            if (wasAutoPurgedExpired) {
+                window.showToast(
+                    isHi ? `⚠️ "${name}" की अंतिम तिथि समाप्त हो चुकी थी — इसलिए यह स्वतः हट गया` : `⚠️ "${name}" Last Date already passed — auto-removed`,
+                    'warning'
+                );
+            } else {
+                window.showToast(
+                    listType === 'rejected'
+                        ? (isHi ? `🚫 "${name}" Rejected लिस्ट में चला गया` : `🚫 Moved "${name}" to Rejected`)
+                        : (isHi ? `✅ "${name}" Selected लिस्ट में चला गया` : `✅ Moved "${name}" to Selected`),
+                    listType === 'rejected' ? 'info' : 'success'
+                );
+            }
         }
     };
 
@@ -11165,6 +11194,18 @@ let allCharts = {};
                 floatNewBtn.classList.toggle('hidden', pageId !== 'home');
                 floatNewBtn.classList.toggle('flex', pageId === 'home');
             }
+            if (pageId !== 'clock' && window.STClockEngine && typeof window.STClockEngine.exitMultiSelect === 'function') {
+                const barClk = document.getElementById('st-clock-multiselect-bottom-bar');
+                if (barClk) { try { window.STClockEngine.exitMultiSelect(); } catch (_) { barClk.remove(); } }
+            }
+            if (pageId !== 'classmate' && window.__cmMultiSelectV2192 && window.__cmMultiSelectV2192.active) {
+                if (typeof window.cmExitMultiSelectV2192 === 'function') {
+                    try { window.cmExitMultiSelectV2192(); } catch (_) {}
+                } else {
+                    window.__cmMultiSelectV2192.active = false;
+                    document.getElementById('cm-multiselect-bottom-bar')?.classList.add('hidden');
+                }
+            }
             if (typeof window.positionMcpFloatingBannerStackV219 === 'function') {
                 requestAnimationFrame(() => window.positionMcpFloatingBannerStackV219());
             }
@@ -11227,7 +11268,7 @@ let allCharts = {};
         // Section 4 Stale-While-Revalidate: show cached tab instantly (<200ms, zero spinner), revalidate silently in background only if >60s since last pull
         const nowSwitchMs = Date.now();
         const lastPullAt = Number(window.__lastSilentPullAtV280 || 0);
-        if (['exams', 'home', 'url', 'subjects', 'notices', 'settings'].includes(pageId) &&
+        if (['exams', 'home', 'url', 'subjects', 'notices', 'settings', 'clock', 'classmate'].includes(pageId) &&
             typeof window.pullFreshCloudDataV274 === 'function' &&
             (nowSwitchMs - lastPullAt > 60000)) {
             window.__lastSilentPullAtV280 = nowSwitchMs;

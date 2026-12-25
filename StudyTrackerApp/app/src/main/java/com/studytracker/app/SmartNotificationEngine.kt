@@ -598,13 +598,34 @@ object SmartNotificationEngine {
             val scheduledPreAlarms = mutableSetOf<String>()
             val nowMs = System.currentTimeMillis()
 
+            val deletedIdsSet = mutableSetOf<String>()
+            val delArr = cd.optJSONArray("deletedIds")
+            if (delArr != null) {
+                for (di in 0 until delArr.length()) {
+                    val did = delArr.optString(di, "").trim()
+                    if (did.isNotEmpty()) deletedIdsSet.add(did)
+                }
+            }
+            val fullStudyJson = try { WidgetData.study(app) } catch (_: Exception) { null }
+            val tombsObj = fullStudyJson?.optJSONObject("tombstones")
+
+            fun isClockItemDeleted(itemId: String): Boolean {
+                if (itemId.isBlank()) return true
+                if (deletedIdsSet.contains(itemId)) return true
+                if (tombsObj != null) {
+                    val t1 = tombsObj.optJSONObject("clock_deleted:$itemId") ?: tombsObj.optJSONObject(itemId)
+                    if (t1 != null && t1.optBoolean("deleted", false)) return true
+                }
+                return false
+            }
+
             // Schedule Alarms via setAlarmClock (Doze-proof exact wake-up; supports 7-day, 14-day cycle, skippedDates, silent 20-min pre-alarm)
             val alarms = cd.optJSONArray("alarms") ?: JSONArray()
             for (i in 0 until alarms.length()) {
                 val a = alarms.optJSONObject(i) ?: continue
                 if (!a.optBoolean("enabled", false)) continue
                 val id = a.optString("id", "")
-                if (id.isBlank()) continue
+                if (isClockItemDeleted(id)) continue
                 val timeStr = a.optString("time", "06:00")
                 val label = a.optString("label", "Study Alarm").ifBlank { "Study Alarm" }
                 val triggerMs = nextAlarmMillis(a, nowMs) ?: continue
@@ -644,7 +665,7 @@ object SmartNotificationEngine {
                 val r = reminders.optJSONObject(i) ?: continue
                 if (!r.optBoolean("enabled", false)) continue
                 val id = r.optString("id", "")
-                if (id.isBlank()) continue
+                if (isClockItemDeleted(id)) continue
                 val title = r.optString("title", "Clock Reminder").ifBlank { "Clock Reminder" }
                 val timeStr = r.optString("time", "18:00")
                 val priority = r.optString("priority", "important")
@@ -926,10 +947,29 @@ object SmartNotificationEngine {
         var bestLabel = ""
 
         val cd = clockData(ctx)
+        val widgetDelSet = mutableSetOf<String>()
+        val wDelArr = cd.optJSONArray("deletedIds")
+        if (wDelArr != null) {
+            for (di in 0 until wDelArr.length()) {
+                val did = wDelArr.optString(di, "").trim()
+                if (did.isNotEmpty()) widgetDelSet.add(did)
+            }
+        }
+        val widgetTombsObj = try { WidgetData.study(ctx)?.optJSONObject("tombstones") } catch (_: Exception) { null }
+        fun isWidgetClockDeleted(itemId: String): Boolean {
+            if (itemId.isBlank()) return true
+            if (widgetDelSet.contains(itemId)) return true
+            if (widgetTombsObj != null) {
+                val tRec = widgetTombsObj.optJSONObject("clock_deleted:$itemId") ?: widgetTombsObj.optJSONObject(itemId)
+                if (tRec != null && tRec.optBoolean("deleted", false)) return true
+            }
+            return false
+        }
         val alarms = cd.optJSONArray("alarms") ?: JSONArray()
         for (i in 0 until alarms.length()) {
             val a = alarms.optJSONObject(i) ?: continue
             if (!a.optBoolean("enabled", false)) continue
+            if (isWidgetClockDeleted(a.optString("id", "").trim())) continue
             val t = a.optString("time", "")
             val ms = nextAlarmMillis(a, nowMs) ?: continue
             if (ms < bestMs) {
@@ -943,6 +983,7 @@ object SmartNotificationEngine {
         for (i in 0 until reminders.length()) {
             val r = reminders.optJSONObject(i) ?: continue
             if (!r.optBoolean("enabled", false)) continue
+            if (isWidgetClockDeleted(r.optString("id", "").trim())) continue
             val t = r.optString("time", "")
             val ms = nextReminderMillis(r, nowMs) ?: continue
             if (ms < bestMs) {

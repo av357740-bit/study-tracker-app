@@ -93,10 +93,35 @@
         } catch (_) {}
     };
 
-    const saveAppData = () => {
+    const markClockTombstone = (idStr, deleted = true) => {
         try {
+            const d = (typeof window.data !== 'undefined' && window.data) ? window.data : null;
+            if (!d) return;
+            if (!d.tombstones || typeof d.tombstones !== 'object') d.tombstones = {};
+            const now = Date.now();
+            if (deleted) {
+                d.tombstones['clock_deleted:' + idStr] = { id: idStr, type: 'clock', deleted: true, deletedAt: now };
+            } else {
+                delete d.tombstones['clock_deleted:' + idStr];
+                delete d.tombstones[idStr];
+            }
+        } catch (_) {}
+    };
+
+    const saveAppData = (urgentSync) => {
+        try {
+            const cd = ensureClockData();
+            cd.updatedAt = Date.now();
+            if (window.data && typeof window.data === 'object') {
+                window.data.updatedAt = Date.now();
+            }
             if (typeof window.saveData === 'function') {
                 window.saveData(true);
+            }
+            if (urgentSync && typeof window.performCloudSync === 'function' && !window.__syncRunning) {
+                setTimeout(() => {
+                    try { window.performCloudSync(true); } catch (_) {}
+                }, 180);
             }
         } catch (_) {}
         syncAllToAndroid();
@@ -921,63 +946,155 @@
         }
     };
 
+    // v2.19.2: Shared long-press multi-select state for Alarms, Reminders & Timers (Screenshot 2: [-] | N selected | ✕ + bottom Delete bar)
+    const clockMS = { active: false, kind: 'alarms', selected: new Set(), pressTimer: null, startX: 0, startY: 0, moved: false, suppressClickUntil: 0 };
+    const clearClockPressTimer = () => {
+        if (clockMS.pressTimer) { clearTimeout(clockMS.pressTimer); clockMS.pressTimer = null; }
+    };
+    const bindClockLongPress = (containerId, kind) => {
+        setTimeout(() => {
+            const el = document.getElementById(containerId);
+            if (!el || el.dataset.stLpBound === '1') return;
+            el.dataset.stLpBound = '1';
+            el.addEventListener('pointerdown', (ev) => {
+                if (ev.target && ev.target.closest && ev.target.closest('label,input,button')) return;
+                const card = ev.target && ev.target.closest ? ev.target.closest('[data-st-ms-id]') : null;
+                if (!card) return;
+                const id = card.getAttribute('data-st-ms-id');
+                if (!id || clockMS.active) return;
+                clockMS.startX = ev.clientX || 0;
+                clockMS.startY = ev.clientY || 0;
+                clockMS.moved = false;
+                clearClockPressTimer();
+                clockMS.pressTimer = setTimeout(() => {
+                    clockMS.pressTimer = null;
+                    if (clockMS.moved) return;
+                    try { if (navigator.vibrate) navigator.vibrate(25); } catch (_) {}
+                    clockMS.active = true;
+                    clockMS.suppressClickUntil = Date.now() + 550;
+                    clockMS.kind = kind;
+                    clockMS.selected.clear();
+                    clockMS.selected.add(String(id));
+                    renderClockPage();
+                }, 450);
+            }, { passive: true });
+            el.addEventListener('pointermove', (ev) => {
+                if (!clockMS.pressTimer) return;
+                if (Math.hypot((ev.clientX || 0) - clockMS.startX, (ev.clientY || 0) - clockMS.startY) > 10) {
+                    clockMS.moved = true;
+                    clearClockPressTimer();
+                }
+            }, { passive: true });
+            el.addEventListener('pointerup', clearClockPressTimer, { passive: true });
+            el.addEventListener('pointercancel', clearClockPressTimer, { passive: true });
+            el.addEventListener('contextmenu', (ev) => {
+                if (ev.target && ev.target.closest && ev.target.closest('[data-st-ms-id]')) ev.preventDefault();
+            });
+        }, 0);
+    };
+    const renderMultiSelectTopBar = (hi, visibleIds) => {
+        const allSel = visibleIds.length > 0 && visibleIds.every(id => clockMS.selected.has(String(id)));
+        return `
+            <div class="st-oneui-select-topbar mb-3">
+                <button type="button" onclick="window.STClockEngine.toggleSelectAll()" aria-label="Select all" class="w-9 h-9 rounded-xl bg-indigo-200 dark:bg-indigo-300 text-slate-900 font-black text-xl flex items-center justify-center cursor-pointer active:scale-95 transition">${allSel ? '−' : '☐'}</button>
+                <span class="text-base sm:text-lg font-bold text-slate-900 dark:text-white tracking-tight">${clockMS.selected.size} ${hi ? 'चयनित' : 'selected'}</span>
+                <button type="button" onclick="window.STClockEngine.exitMultiSelect()" aria-label="Cancel selection" class="w-9 h-9 rounded-full hover:bg-slate-200/70 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xl font-bold flex items-center justify-center cursor-pointer">✕</button>
+            </div>
+        `;
+    };
+    const syncMultiSelectBottomBar = (hi) => {
+        let bar = document.getElementById('st-clock-multiselect-bottom-bar');
+        const clockPageEl = document.getElementById('page-clock');
+        const onClockNow = !clockPageEl || clockPageEl.classList.contains('active');
+        if (!clockMS.active || !onClockNow) {
+            if (bar) bar.remove();
+            return;
+        }
+        if (!bar) {
+            bar = document.createElement('div');
+            bar.id = 'st-clock-multiselect-bottom-bar';
+            bar.className = 'st-oneui-select-bottombar';
+            document.body.appendChild(bar);
+        }
+        const disabled = clockMS.selected.size === 0;
+        bar.innerHTML = `
+            <button type="button" onclick="window.STClockEngine.confirmDeleteSelected()" ${disabled ? 'disabled' : ''} class="flex flex-col items-center justify-center gap-0.5 min-w-[84px] min-h-[48px] text-xs font-bold cursor-pointer ${disabled ? 'opacity-40 cursor-not-allowed text-slate-400' : 'text-slate-900 dark:text-white hover:text-rose-500'}">
+                <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><polyline points="3 6 5 6 21 6"/><path d="M19 6l-1 14a2 2 0 0 1-2 2H8a2 2 0 0 1-2-2L5 6"/><path d="M10 11v6"/><path d="M14 11v6"/><path d="M9 6V4a1 1 0 0 1 1-1h4a1 1 0 0 1 1 1v2"/></svg>
+                <span>${hi ? 'डिलीट' : 'Delete'}</span>
+            </button>
+        `;
+    };
+
     const renderAlarmsTab = (cd, hi) => {
         const list = cd.alarms || [];
+        const isSel = clockMS.active && clockMS.kind === 'alarms';
+        if (isSel) {
+            const idsNow = new Set(list.map(x => String(x.id)));
+            Array.from(clockMS.selected).forEach(s => { if (!idsNow.has(s)) clockMS.selected.delete(s); });
+        }
         const cards = list.length === 0
-            ? `<div class="p-8 text-center rounded-2xl bg-slate-50 dark:bg-slate-800/50 border border-dashed border-slate-300 dark:border-slate-700 space-y-2">
+            ? `<div class="p-8 text-center rounded-[22px] bg-slate-50 dark:bg-slate-800/50 border border-dashed border-slate-300 dark:border-slate-700 space-y-2">
                     <div class="text-3xl">⏰</div>
                     <p class="font-extrabold text-sm text-slate-800 dark:text-slate-100">${hi ? 'अभी कोई अलार्म नहीं लगा है' : 'No alarms set yet'}</p>
                     <p class="text-xs text-slate-500 dark:text-slate-400">${hi ? 'पढ़ाई, रिवीजन या सुबह उठने के लिए कस्टम रिंगटोन वाला अलार्म जोड़ें।' : 'Add an alarm with custom MP3 or phone ringtone for study and wake-up.'}</p>
                </div>`
             : list.map(a => {
-                const nextMs = computeNextTriggerMs(a, false);
+                const aid = String(a.id);
+                const checked = isSel && clockMS.selected.has(aid);
                 const repBadge = (window.stRoutineCycleV219 && (a.repeatMode === 'cycle14' || (Array.isArray(a.days) && a.days.length > 0)))
                     ? window.stRoutineCycleV219.formatRepeatBadge(a, hi)
                     : repeatDaysText(a.days);
                 const todayIsoA = getTodayISO();
                 const activeSkipsA = Array.isArray(a.skippedDates) ? a.skippedDates.filter(d => String(d) >= todayIsoA) : [];
+                const timeFmt = formatClockTime(a.time, cd.settings.format24h);
+                const tMatch = String(timeFmt).match(/^(\d{1,2}:\d{2})\s*(AM|PM)?$/i);
+                const mainTime = tMatch ? tMatch[1] : timeFmt;
+                const ampmTxt = tMatch && tMatch[2] ? tMatch[2].toUpperCase() : '';
+                const subLine = [a.label || (hi ? 'अलार्म' : 'Alarm'), repBadge].filter(Boolean).join(', ');
                 return `
-                <div class="st-clock-oneui-card p-4 sm:px-5 sm:py-4 transition ${a.enabled ? 'ring-1 ring-indigo-200/80 dark:ring-indigo-800/70' : 'opacity-70'} flex items-center justify-between gap-3">
-                    <div class="min-w-0 flex-1 space-y-1 cursor-pointer" onclick="window.STClockEngine.openAlarmModal('${esc(a.id)}')">
-                        <div class="flex items-baseline gap-2.5 flex-wrap">
-                            <span class="text-[28px] sm:text-3xl font-extrabold tracking-tight tabular-nums leading-none text-slate-900 dark:text-white">${esc(formatClockTime(a.time, cd.settings.format24h))}</span>
-                            ${a.enabled && nextMs ? `<span class="text-xs font-bold text-indigo-600 dark:text-indigo-400 tabular-nums whitespace-nowrap">${hi ? 'बजेगा' : 'in'} ${esc(formatCountdownShort(nextMs))}</span>` : ''}
+                <div data-st-ms-id="${esc(aid)}" class="st-clock-oneui-card px-4 py-4 sm:px-5 transition select-none flex items-center justify-between gap-3 ${a.enabled ? '' : 'opacity-60'} ${checked ? 'ring-2 ring-indigo-400 dark:ring-indigo-300' : ''}">
+                    ${isSel ? `
+                        <button type="button" onclick="event.stopPropagation(); window.STClockEngine.toggleSelectItem('${esc(aid)}')" aria-label="Select alarm" class="w-6 h-6 rounded-md border-2 shrink-0 flex items-center justify-center cursor-pointer transition ${checked ? 'bg-indigo-300 border-indigo-300 text-slate-950 font-black' : 'border-slate-400 dark:border-slate-500 bg-transparent'}">
+                            ${checked ? '✓' : ''}
+                        </button>
+                    ` : ''}
+                    <div class="min-w-0 flex-1 cursor-pointer" onclick="${isSel ? `window.STClockEngine.toggleSelectItem('${esc(aid)}')` : `window.STClockEngine.openAlarmModal('${esc(aid)}')`}">
+                        <div class="flex items-baseline gap-1.5">
+                            <span class="text-[30px] sm:text-4xl font-bold tracking-tight tabular-nums leading-none text-slate-900 dark:text-white">${esc(mainTime)}</span>
+                            ${ampmTxt ? `<span class="text-xs sm:text-sm font-bold text-slate-600 dark:text-slate-300 uppercase">${esc(ampmTxt)}</span>` : ''}
                         </div>
-                        <div class="text-[13px] font-semibold text-slate-700 dark:text-slate-200 truncate">${esc(a.label || (hi ? 'अलार्म' : 'Alarm'))}</div>
-                        <div class="flex flex-wrap items-center gap-x-2.5 gap-y-0.5 text-[11px] font-medium text-slate-500 dark:text-slate-400">
-                            <span>${esc(repBadge)}</span>
-                            <span>•</span>
-                            <span class="truncate max-w-[160px]">${esc(a.toneMode === 'global' ? (hi ? 'ग्लोबल टोन' : 'Default tone') : toneBadgeLabel(a.tone))}</span>
-                            ${a.deleteAfterOff ? `<span>• ${hi ? 'बंद होने पर हटेगा' : 'Auto-delete'}</span>` : ''}
-                        </div>
-                        ${activeSkipsA.length > 0 ? `<button type="button" onclick="event.stopPropagation(); window.STClockEngine.undoSkipAlarm('${esc(a.id)}')" class="mt-1 text-[11px] font-bold text-amber-700 dark:text-amber-300 underline underline-offset-2 cursor-pointer">⏭️ ${hi ? 'स्किप: ' + activeSkipsA[0] + ' (Undo)' : 'Skipped ' + activeSkipsA[0] + ' (Undo)'}</button>` : ''}
+                        <div class="mt-1 text-[12px] sm:text-[13px] font-medium text-slate-600 dark:text-slate-400 truncate">${esc(subLine)}</div>
+                        ${activeSkipsA.length > 0 && !isSel ? `<button type="button" onclick="event.stopPropagation(); window.STClockEngine.undoSkipAlarm('${esc(aid)}')" class="mt-1 text-[11px] font-bold text-amber-700 dark:text-amber-300 underline underline-offset-2 cursor-pointer">⏭️ ${hi ? 'स्किप: ' + activeSkipsA[0] + ' (Undo)' : 'Skipped ' + activeSkipsA[0] + ' (Undo)'}</button>` : ''}
                     </div>
-                    <div class="flex items-center gap-2 shrink-0">
-                        <button type="button" onclick="window.STClockEngine.deleteAlarm('${esc(a.id)}')" title="${hi ? 'हटाएं' : 'Delete'}" aria-label="Delete alarm" class="min-h-[44px] min-w-[38px] px-1.5 rounded-xl text-slate-400 hover:text-rose-600 hover:bg-rose-50 dark:hover:bg-rose-950/40 text-sm cursor-pointer transition">🗑️</button>
-                        <label class="relative inline-flex items-center cursor-pointer min-h-[44px] px-0.5">
-                            <input type="checkbox" ${a.enabled ? 'checked' : ''} onchange="window.STClockEngine.toggleAlarm('${esc(a.id)}', this.checked, this)" class="sr-only peer" aria-label="Toggle alarm">
-                            <div class="w-12 h-7 bg-slate-300 dark:bg-slate-700 rounded-full peer peer-checked:bg-indigo-600 after:content-[''] after:absolute after:top-[11px] after:left-[5px] after:bg-white after:rounded-full after:h-[22px] after:w-[22px] after:shadow-sm after:transition-all peer-checked:after:translate-x-5"></div>
+                    ${isSel ? '' : `
+                        <label class="relative inline-flex items-center cursor-pointer min-h-[44px] px-0.5 shrink-0" onclick="event.stopPropagation()">
+                            <input type="checkbox" ${a.enabled ? 'checked' : ''} onchange="window.STClockEngine.toggleAlarm('${esc(aid)}', this.checked, this)" class="sr-only peer" aria-label="Toggle alarm">
+                            <div class="w-12 h-7 bg-slate-300 dark:bg-slate-700 rounded-full peer peer-checked:bg-indigo-500 after:content-[''] after:absolute after:top-[11px] after:left-[5px] after:bg-white after:rounded-full after:h-[22px] after:w-[22px] after:shadow-sm after:transition-all peer-checked:after:translate-x-5"></div>
                         </label>
-                    </div>
+                    `}
                 </div>`;
             }).join('');
 
+        bindClockLongPress('st-clock-alarms-list', 'alarms');
         return `
-            <div class="flex items-center justify-between gap-2 mb-3 px-0.5">
-                <h3 class="font-extrabold text-sm sm:text-base text-slate-800 dark:text-slate-100">${hi ? 'अलार्म (Alarms)' : 'Alarms'} <span class="text-xs font-bold text-slate-400 tabular-nums">(${list.length})</span></h3>
-                <div class="flex items-center gap-1.5 relative">
-                    <button type="button" onclick="window.STClockEngine.openAlarmModal()" class="min-h-[40px] px-3.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-sm cursor-pointer active:scale-95 transition">
-                        + ${hi ? 'नया अलार्म' : 'Add'}
-                    </button>
-                    <button type="button" onclick="window.STClockEngine.toggleOverflowMenu('alarms', event)" aria-label="Alarm menu" class="min-h-[40px] min-w-[40px] rounded-full hover:bg-slate-200/70 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-black text-lg leading-none cursor-pointer flex items-center justify-center">⋮</button>
-                    <div id="st-clock-menu-alarms" class="hidden absolute right-0 top-11 z-40 w-44 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl py-1.5 text-xs font-bold">
-                        <button type="button" onclick="window.STClockEngine.closeMenus(); window.STClockEngine.openAlarmModal('${esc(list[0]?.id || '')}')" class="w-full text-left px-4 py-2.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer">${list.length > 0 ? (hi ? '✏️ अलार्म एडिट करें' : 'Edit alarm') : (hi ? '+ नया अलार्म जोड़ें' : '+ Add alarm')}</button>
-                        <button type="button" onclick="window.STClockEngine.closeMenus(); window.STClockEngine.setTab('settings')" class="w-full text-left px-4 py-2.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer">${hi ? '⚙️ सेटिंग्स' : 'Settings'}</button>
+            ${isSel ? renderMultiSelectTopBar(hi, list.map(x => x.id)) : `
+                <div class="flex items-center justify-between gap-2 mb-3 px-0.5">
+                    <h3 class="font-extrabold text-sm sm:text-base text-slate-800 dark:text-slate-100">${hi ? 'अलार्म (Alarms)' : 'Alarms'} <span class="text-xs font-bold text-slate-400 tabular-nums">(${list.length})</span></h3>
+                    <div class="flex items-center gap-1.5 relative">
+                        <button type="button" onclick="window.STClockEngine.openAlarmModal()" class="min-h-[40px] px-3.5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold shadow-sm cursor-pointer active:scale-95 transition">
+                            + ${hi ? 'नया अलार्म' : 'Add'}
+                        </button>
+                        <button type="button" onclick="window.STClockEngine.toggleOverflowMenu('alarms', event)" aria-label="Alarm menu" class="min-h-[40px] min-w-[40px] rounded-full hover:bg-slate-200/70 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-black text-lg leading-none cursor-pointer flex items-center justify-center">⋮</button>
+                        <div id="st-clock-menu-alarms" class="hidden absolute right-0 top-11 z-40 w-48 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl py-1.5 text-xs font-bold">
+                            ${list.length > 0 ? `<button type="button" onclick="window.STClockEngine.closeMenus(); window.STClockEngine.enterMultiSelect('alarms')" class="w-full text-left px-4 py-2.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer">☑️ ${hi ? 'चुनें / डिलीट करें' : 'Select / Delete'}</button>` : ''}
+                            <button type="button" onclick="window.STClockEngine.closeMenus(); window.STClockEngine.openAlarmModal('${esc(list[0]?.id || '')}')" class="w-full text-left px-4 py-2.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer">${list.length > 0 ? (hi ? '✏️ अलार्म एडिट करें' : 'Edit alarm') : (hi ? '+ नया अलार्म जोड़ें' : '+ Add alarm')}</button>
+                            <button type="button" onclick="window.STClockEngine.closeMenus(); window.STClockEngine.setTab('settings')" class="w-full text-left px-4 py-2.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer">${hi ? '⚙️ सेटिंग्स' : 'Settings'}</button>
+                        </div>
                     </div>
                 </div>
-            </div>
-            <div class="space-y-2.5 pb-16">${cards}</div>
-            <button type="button" onclick="window.STClockEngine.openAlarmModal()" aria-label="Add Alarm" class="fixed right-5 bottom-[78px] md:bottom-7 z-[45] w-14 h-14 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-3xl font-light shadow-lg shadow-indigo-500/30 flex items-center justify-center cursor-pointer active:scale-95 transition">+</button>
+            `}
+            <div id="st-clock-alarms-list" class="space-y-2.5 pb-20">${cards}</div>
+            ${isSel ? '' : `<button type="button" onclick="window.STClockEngine.openAlarmModal()" aria-label="Add Alarm" class="fixed right-5 bottom-[78px] md:bottom-7 z-[45] w-14 h-14 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white text-3xl font-light shadow-lg shadow-indigo-500/30 flex items-center justify-center cursor-pointer active:scale-95 transition">+</button>`}
         `;
     };
 
@@ -1129,10 +1246,11 @@
         { mins: 120, label: '2h' }
     ];
     const defaultTimerState = () => ({
-        mode: 'pomodoro',
+        mode: 'custom',
         presetId: 'pomo25',
         phase: 'focus',
-        customMinutes: 30,
+        customMinutes: 25,
+        customSeconds: 0,
         customLabel: '',
         totalSeconds: 25 * 60,
         remainingSeconds: 25 * 60,
@@ -1248,7 +1366,7 @@
         const statusEl = document.getElementById('clk-timer-status-text');
         const toggleBtn = document.getElementById('clk-timer-start-pause');
         const hi = isHindi();
-        if (timeEl) timeEl.textContent = formatTimerMMSS(timerState.remainingSeconds);
+        if (timeEl) timeEl.textContent = formatHMSFull(timerState.remainingSeconds);
         if (barEl) {
             const pct = timerState.totalSeconds > 0
                 ? Math.max(0, Math.min(100, Math.round(((timerState.totalSeconds - timerState.remainingSeconds) / timerState.totalSeconds) * 100)))
@@ -1267,11 +1385,13 @@
             }
         }
         if (toggleBtn) {
-            toggleBtn.textContent = timerState.running
-                ? (hi ? '⏸ रोकें' : '⏸ Pause')
-                : (timerState.remainingSeconds < timerState.totalSeconds && timerState.remainingSeconds > 0
-                    ? (hi ? '▶ जारी रखें' : '▶ Resume')
-                    : (hi ? '▶ शुरू करें' : '▶ Start'));
+            const wantState = timerState.running ? 'pause' : 'play';
+            if (toggleBtn.dataset.iconState !== wantState) {
+                toggleBtn.dataset.iconState = wantState;
+                toggleBtn.innerHTML = timerState.running
+                    ? '<svg class="w-7 h-7" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>'
+                    : '<svg class="w-8 h-8 ml-1" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>';
+            }
         }
         syncFloatingTimerPill();
     };
@@ -1323,9 +1443,10 @@
                 timerState.remainingSeconds = preset.focus * 60;
             }
         } else {
-            const mins = clampCustomMins(timerState.customMinutes || 30);
-            timerState.totalSeconds = mins * 60;
-            timerState.remainingSeconds = mins * 60;
+            const rawSec = Math.max(0, Math.floor(Number(timerState.customMinutes || 0) * 60 + Number(timerState.customSeconds || 0)));
+            const restoreSec = rawSec > 0 ? rawSec : (clampCustomMins(timerState.customMinutes || 30) * 60);
+            timerState.totalSeconds = restoreSec;
+            timerState.remainingSeconds = restoreSec;
         }
         saveTimerState();
         syncFloatingTimerPill();
@@ -1415,7 +1536,15 @@
                     timerState.endTimeMs = 0;
                     syncAndroidNativeTimer(false);
                 } else {
-                    if (timerState.remainingSeconds <= 0) timerState.remainingSeconds = timerState.totalSeconds || 1500;
+                    if (timerState.remainingSeconds <= 0) {
+                        const rawWheel = Math.max(0, Math.floor(Number(timerState.customMinutes || 0) * 60 + Number(timerState.customSeconds || 0)));
+                        if (timerState.mode === 'custom' && rawWheel === 0) {
+                            toast(hi ? 'कृपया पहले घंटे, मिनट या सेकंड चुनें।' : 'Please set at least 1 second first.', 'warning');
+                            return;
+                        }
+                        timerState.remainingSeconds = rawWheel > 0 ? rawWheel : (timerState.totalSeconds || 1500);
+                        timerState.totalSeconds = timerState.remainingSeconds;
+                    }
                     try {
                         if (typeof Notification !== 'undefined' && Notification.permission === 'default') {
                             Notification.requestPermission().catch(() => {});
@@ -1436,10 +1565,34 @@
                     timerState.totalSeconds = mins * 60;
                     timerState.remainingSeconds = mins * 60;
                 } else {
-                    const mins = clampCustomMins(timerState.customMinutes || 30);
-                    timerState.totalSeconds = mins * 60;
-                    timerState.remainingSeconds = mins * 60;
+                    const rawSec = Math.max(0, Math.floor(Number(timerState.customMinutes || 0) * 60 + Number(timerState.customSeconds || 0)));
+                    const restoreSec = rawSec > 0 ? rawSec : (clampCustomMins(timerState.customMinutes || 30) * 60);
+                    timerState.totalSeconds = restoreSec;
+                    timerState.remainingSeconds = restoreSec;
                 }
+            } else if (act === 'wheelHMS') {
+                const h = Math.max(0, Math.min(99, parseInt(arg?.h ?? 0, 10) || 0));
+                const m = Math.max(0, Math.min(59, parseInt(arg?.m ?? 0, 10) || 0));
+                const s = Math.max(0, Math.min(59, parseInt(arg?.s ?? 0, 10) || 0));
+                const total = Math.max(0, h * 3600 + m * 60 + s);
+                timerState.mode = 'custom';
+                timerState.customMinutes = Math.floor(total / 60);
+                timerState.customSeconds = total % 60;
+                if (!timerState.running) {
+                    timerState.totalSeconds = total > 0 ? total : 60;
+                    timerState.remainingSeconds = total > 0 ? total : 0;
+                }
+            } else if (act === 'startPresetSec') {
+                const total = Math.max(1, parseInt(arg, 10) || 1500);
+                timerState.mode = 'custom';
+                timerState.customMinutes = Math.floor(total / 60);
+                timerState.customSeconds = total % 60;
+                timerState.totalSeconds = total;
+                timerState.remainingSeconds = total;
+                timerState.running = true;
+                timerState.endTimeMs = Date.now() + total * 1000;
+                syncAndroidNativeTimer(true);
+                ensureTimerTicker();
             } else if (act === 'sound') {
                 timerState.soundEnabled = !timerState.soundEnabled;
                 if (timerState.soundEnabled) playTimerRingtone(true);
@@ -1455,21 +1608,85 @@
         }
     };
 
+    const formatHMSFull = (sec) => {
+        const s = Math.max(0, Math.floor(Number(sec) || 0));
+        const h = Math.floor(s / 3600);
+        const m = Math.floor((s % 3600) / 60);
+        const r = s % 60;
+        const p = (n) => String(n).padStart(2, '0');
+        return `${p(h)}:${p(m)}:${p(r)}`;
+    };
+
+    const renderTimerWheelColumn = (colId, label, currentVal, maxVal) => {
+        const p2 = (n) => String(n).padStart(2, '0');
+        const cur = ((currentVal % (maxVal + 1)) + (maxVal + 1)) % (maxVal + 1);
+        const items = [];
+        for (let i = 0; i <= maxVal; i++) {
+            items.push(`<button type="button" data-tval="${i}" onclick="window.STClockEngine.pickTimerWheelVal('${colId}', ${i})" class="st-timer-wheel-item ${i === cur ? 'active' : ''}">${p2(i)}</button>`);
+        }
+        return `
+            <div class="flex flex-col items-center">
+                <span class="text-xs font-bold tracking-wider uppercase text-slate-400 dark:text-slate-500 mb-1">${label}</span>
+                <div id="st-timer-wheel-${colId}" data-val="${cur}" data-max="${maxVal}" class="st-timer-wheel-col w-20 sm:w-24">
+                    ${items.join('')}
+                </div>
+            </div>
+        `;
+    };
+
+    const bindTimerWheelScroll = () => {
+        setTimeout(() => {
+            ['h', 'm', 's'].forEach(col => {
+                const el = document.getElementById('st-timer-wheel-' + col);
+                if (!el) return;
+                const val = parseInt(el.dataset.val || '0', 10) || 0;
+                const itemH = 56;
+                el.scrollTop = val * itemH;
+                if (el.dataset.twBound === '1') return;
+                el.dataset.twBound = '1';
+                let tId = null;
+                el.addEventListener('scroll', () => {
+                    if (tId) clearTimeout(tId);
+                    tId = setTimeout(() => {
+                        const max = parseInt(el.dataset.max || '59', 10) || 59;
+                        const idx = Math.max(0, Math.min(max, Math.round(el.scrollTop / itemH)));
+                        el.dataset.val = String(idx);
+                        el.querySelectorAll('.st-timer-wheel-item').forEach(btn => {
+                            btn.classList.toggle('active', Number(btn.dataset.tval) === idx);
+                        });
+                        const h = parseInt(document.getElementById('st-timer-wheel-h')?.dataset.val || '0', 10) || 0;
+                        const m = parseInt(document.getElementById('st-timer-wheel-m')?.dataset.val || '0', 10) || 0;
+                        const s = parseInt(document.getElementById('st-timer-wheel-s')?.dataset.val || '0', 10) || 0;
+                        const total = h * 3600 + m * 60 + s;
+                        timerState.mode = 'custom';
+                        timerState.customMinutes = Math.floor(total / 60);
+                        timerState.customSeconds = total % 60;
+                        if (!timerState.running) {
+                            timerState.totalSeconds = total > 0 ? total : 60;
+                            timerState.remainingSeconds = total;
+                        }
+                        saveTimerState();
+                    }, 90);
+                }, { passive: true });
+            });
+        }, 0);
+    };
+
     const renderTimerTab = (hi) => {
+        const cd = ensureClockData();
+        const savedTimers = (cd.timers || []).filter(t => t && !t.deleted);
+        const isSel = clockMS.active && clockMS.kind === 'timers';
+        if (isSel) {
+            const idsNow = new Set(savedTimers.map(x => String(x.id)));
+            Array.from(clockMS.selected).forEach(s => { if (!idsNow.has(s)) clockMS.selected.delete(s); });
+        }
         const pct = timerState.totalSeconds > 0
             ? Math.max(0, Math.min(100, Math.round(((timerState.totalSeconds - timerState.remainingSeconds) / timerState.totalSeconds) * 100)))
             : 0;
-        const isAndroidNative = Boolean(window.ClassMateAlarm && typeof window.ClassMateAlarm.scheduleTimer === 'function');
-        const isWindowsDesktop = Boolean(window.StudyTrackerDesktop);
-        const alertChannelLabel = isAndroidNative
-            ? (hi ? 'Android बैकग्राउंड अलार्म सक्रिय' : 'Android background alarm active')
-            : (isWindowsDesktop
-                ? (hi ? 'Windows डेस्कटॉप अलर्ट सक्रिय' : 'Windows desktop alert active')
-                : (hi ? 'साउंड + ब्राउज़र नोटिफिकेशन' : 'Sound + browser notification'));
-
-        const curCustomMins = clampCustomMins(timerState.customMinutes || 30);
-        const customHrsVal = Math.floor(curCustomMins / 60);
-        const customMinsVal = curCustomMins % 60;
+        const baseSec = (!timerState.running && timerState.remainingSeconds >= 0) ? timerState.remainingSeconds : timerState.totalSeconds;
+        const initH = Math.floor(baseSec / 3600);
+        const initM = Math.floor((baseSec % 3600) / 60);
+        const initS = baseSec % 60;
         const savedTimerTone = getSavedTimerTone();
 
         window.STRingtoneEngine.registerChangeHook('clock-timer', (t) => {
@@ -1479,140 +1696,115 @@
             }
         });
 
+        const presetCards = savedTimers.map(tm => {
+            const tid = String(tm.id);
+            const checked = isSel && clockMS.selected.has(tid);
+            const durSec = Math.max(1, Math.round(Number(tm.durationSeconds || (Number(tm.durationMinutes || 25) * 60))));
+            const durLabel = tm.label || (durSec >= 3600 && durSec % 3600 === 0 ? `${durSec / 3600}h` : `${Math.max(1, Math.round(durSec / 60))}m`);
+            return `
+                <div data-st-ms-id="${esc(tid)}" class="st-clock-oneui-card px-4 py-3.5 sm:px-5 select-none flex items-center justify-between gap-3 transition ${checked ? 'ring-2 ring-indigo-400 dark:ring-indigo-300' : ''}">
+                    ${isSel ? `
+                        <button type="button" onclick="event.stopPropagation(); window.STClockEngine.toggleSelectItem('${esc(tid)}')" aria-label="Select timer" class="w-6 h-6 rounded-md border-2 shrink-0 flex items-center justify-center cursor-pointer transition ${checked ? 'bg-indigo-300 border-indigo-300 text-slate-950 font-black' : 'border-slate-400 dark:border-slate-500 bg-transparent'}">
+                            ${checked ? '✓' : ''}
+                        </button>
+                    ` : ''}
+                    <div class="min-w-0 flex-1 cursor-pointer" onclick="${isSel ? `window.STClockEngine.toggleSelectItem('${esc(tid)}')` : `window.STClockEngine.runSavedTimer('${esc(tid)}')`}">
+                        <div class="text-2xl sm:text-[26px] font-bold tracking-tight tabular-nums leading-none text-slate-900 dark:text-white">${esc(formatHMSFull(durSec))}</div>
+                        <div class="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400 truncate">${esc(durLabel)}</div>
+                    </div>
+                    ${isSel ? '' : `
+                        <button type="button" onclick="event.stopPropagation(); window.STClockEngine.runSavedTimer('${esc(tid)}')" aria-label="Start timer" class="w-11 h-11 rounded-full bg-indigo-100 dark:bg-slate-800 hover:bg-indigo-200 dark:hover:bg-slate-700 text-indigo-700 dark:text-indigo-200 flex items-center justify-center shrink-0 cursor-pointer active:scale-95 transition">
+                            <svg class="w-4 h-4 ml-0.5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                        </button>
+                    `}
+                </div>
+            `;
+        }).join('');
+
+        const quickDefaultChips = savedTimers.length === 0 ? [
+            { sec: 25 * 60, label: '25m' },
+            { sec: 45 * 60, label: '45m' },
+            { sec: 60 * 60, label: '1h' }
+        ].map(c => `
+            <div class="st-clock-oneui-card px-4 py-3.5 sm:px-5 flex items-center justify-between gap-3">
+                <div class="min-w-0 flex-1 cursor-pointer" onclick="window.STClockTimer.action('startPresetSec', ${c.sec})">
+                    <div class="text-2xl sm:text-[26px] font-bold tracking-tight tabular-nums leading-none text-slate-900 dark:text-white">${esc(formatHMSFull(c.sec))}</div>
+                    <div class="mt-1 text-xs font-medium text-slate-500 dark:text-slate-400">${esc(c.label)}</div>
+                </div>
+                <button type="button" onclick="window.STClockTimer.action('startPresetSec', ${c.sec})" aria-label="Start timer" class="w-11 h-11 rounded-full bg-indigo-100 dark:bg-slate-800 hover:bg-indigo-200 dark:hover:bg-slate-700 text-indigo-700 dark:text-indigo-200 flex items-center justify-center shrink-0 cursor-pointer active:scale-95 transition">
+                    <svg class="w-4 h-4 ml-0.5" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                </button>
+            </div>
+        `).join('') : '';
+
+        if (!timerState.running) bindTimerWheelScroll();
+        bindClockLongPress('st-clock-timers-list', 'timers');
+
         return `
-            <div class="bg-white dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800 p-4 sm:p-5 shadow-sm space-y-4">
-                <div class="flex flex-col lg:flex-row lg:items-center lg:justify-between gap-4">
-                    <div class="min-w-0 flex-1 space-y-3">
-                        <div class="flex flex-wrap items-center justify-between gap-2">
-                            <div class="min-w-0">
-                                <h3 class="text-sm sm:text-base font-extrabold text-slate-900 dark:text-white tracking-tight">
-                                    ⏲️ ${hi ? 'स्टडी टाइमर (Pomodoro + Custom)' : 'Study Timer (Pomodoro + Custom)'}
-                                </h3>
-                                <p id="clk-timer-status-text" class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 truncate">
+            <div class="space-y-5 pb-20">
+                ${isSel ? renderMultiSelectTopBar(hi, savedTimers.map(x => x.id)) : `
+                    <div class="flex items-center justify-between gap-2 px-1">
+                        <h3 class="font-bold text-xl sm:text-2xl text-slate-900 dark:text-white tracking-tight">${hi ? 'टाइमर' : 'Timer'}</h3>
+                        <div class="relative flex items-center gap-1">
+                            <button type="button" onclick="window.STClockEngine.toggleOverflowMenu('timer', event)" aria-label="Timer menu" class="min-h-[42px] min-w-[42px] rounded-full hover:bg-slate-200/70 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 font-black text-xl leading-none cursor-pointer flex items-center justify-center">⋮</button>
+                            <div id="st-clock-menu-timer" class="hidden absolute right-0 top-11 z-40 w-56 rounded-2xl bg-white dark:bg-slate-900 border border-slate-200 dark:border-slate-700 shadow-xl py-1.5 text-xs font-bold">
+                                <button type="button" onclick="window.STClockEngine.closeMenus(); window.STClockTimer.action('preset','pomo25')" class="w-full text-left px-4 py-2.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer">🍅 Pomodoro 25 / 5</button>
+                                <button type="button" onclick="window.STClockEngine.closeMenus(); window.STClockTimer.action('preset','pomo50')" class="w-full text-left px-4 py-2.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer">🍅 Pomodoro 50 / 10</button>
+                                <button type="button" onclick="window.STClockEngine.closeMenus(); window.STClockTimer.action('sound')" class="w-full text-left px-4 py-2.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer">${timerState.soundEnabled ? '🔇 ' + (hi ? 'साउंड बंद करें' : 'Mute sound') : '🔊 ' + (hi ? 'साउंड चालू करें' : 'Enable sound')}</button>
+                                <button type="button" onclick="window.STClockEngine.closeMenus(); window.STClockTimer.action('testAlert')" class="w-full text-left px-4 py-2.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer">🔔 ${hi ? 'टेस्ट अलर्ट' : 'Test alert'}</button>
+                                <button type="button" onclick="window.STClockEngine.closeMenus(); window.STClockEngine.openTimerToneModal()" class="w-full text-left px-4 py-2.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 cursor-pointer">🎵 ${hi ? 'टाइमर रिंगटोन' : 'Timer ringtone'}</button>
+                                ${savedTimers.length > 0 ? `<button type="button" onclick="window.STClockEngine.closeMenus(); window.STClockEngine.enterMultiSelect('timers')" class="w-full text-left px-4 py-2.5 hover:bg-slate-100 dark:hover:bg-slate-800 text-rose-600 dark:text-rose-400 cursor-pointer">☑️ ${hi ? 'टाइमर चुनें / डिलीट' : 'Select / Delete timers'}</button>` : ''}
+                            </div>
+                        </div>
+                    </div>
+                `}
+
+                <!-- Minimal OneUI 3-Column Scroll Wheel (H | M | S) OR Live Running Countdown -->
+                <div class="flex flex-col items-center justify-center py-3 sm:py-5">
+                    ${timerState.running || (timerState.remainingSeconds > 0 && timerState.remainingSeconds < timerState.totalSeconds) ? `
+                        <div class="text-center space-y-4 w-full max-w-xs">
+                            <div id="clk-timer-display" class="text-5xl sm:text-6xl font-bold tracking-tight text-slate-900 dark:text-white tabular-nums leading-none">
+                                ${formatHMSFull(timerState.remainingSeconds)}
+                            </div>
+                            <div id="clk-timer-status-text" class="text-xs font-semibold text-slate-500 dark:text-slate-400">
+                                ${esc(timerState.customLabel || (timerState.running ? (hi ? 'टाइमर चल रहा है...' : 'Timer running...') : (hi ? 'रुका हुआ' : 'Paused')))}
+                            </div>
+                            <div class="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-800 overflow-hidden">
+                                <div id="clk-timer-progress-bar" class="h-full bg-indigo-400 dark:bg-indigo-300 transition-all duration-300" style="width:${pct}%"></div>
+                            </div>
+                            <div class="flex items-center justify-center gap-4 pt-2">
+                                <button type="button" onclick="window.STClockTimer.action('reset')" aria-label="Reset timer" class="w-14 h-14 rounded-full bg-slate-200 dark:bg-slate-800 hover:bg-slate-300 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-xl font-bold flex items-center justify-center cursor-pointer active:scale-95 transition">✕</button>
+                                <button id="clk-timer-start-pause" type="button" onclick="window.STClockTimer.action('toggle')" aria-label="Pause or resume" class="w-[74px] h-[74px] rounded-full bg-indigo-300 hover:bg-indigo-200 text-slate-950 shadow-lg flex items-center justify-center cursor-pointer active:scale-95 transition">
                                     ${timerState.running
-                                        ? (timerState.mode === 'custom'
-                                            ? (esc(timerState.customLabel) || (hi ? 'कस्टम टाइमर चल रहा है...' : 'Custom timer running...'))
-                                            : (timerState.phase === 'focus' ? (hi ? 'फोकस सेशन चल रहा है' : 'Focus session running') : (hi ? 'ब्रेक टाइम चल रहा है' : 'Break time running')))
-                                        : (timerState.mode === 'custom'
-                                            ? (esc(timerState.customLabel) || (hi ? 'कस्टम स्टडी टाइमर तैयार' : 'Custom study timer ready'))
-                                            : (timerState.phase === 'focus' ? (hi ? 'फोकस के लिए तैयार' : 'Ready to focus') : (hi ? 'ब्रेक के लिए तैयार' : 'Ready for break')))}
-                                </p>
-                            </div>
-                            <div class="flex items-center gap-1.5 shrink-0">
-                                <span class="text-[11px] font-bold text-slate-500 dark:text-slate-400 tabular-nums mr-1">
-                                    ${hi ? 'आज पूर्ण:' : 'Today:'} ${timerState.completedSessions}
-                                </span>
-                                <button type="button" onclick="window.STClockTimer.action('testAlert')" class="min-h-[42px] px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 hover:bg-slate-100 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer">
-                                    🔔 ${hi ? 'टेस्ट' : 'Test'}
-                                </button>
-                                <button type="button" onclick="window.STClockTimer.action('sound')" aria-label="Toggle Sound" class="min-h-[42px] min-w-[42px] px-2.5 rounded-xl border border-slate-200 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer">
-                                    ${timerState.soundEnabled ? '🔊' : '🔇'}
+                                        ? `<svg class="w-7 h-7" viewBox="0 0 24 24" fill="currentColor"><rect x="6" y="5" width="4" height="14" rx="1"/><rect x="14" y="5" width="4" height="14" rx="1"/></svg>`
+                                        : `<svg class="w-8 h-8 ml-1" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>`}
                                 </button>
                             </div>
                         </div>
-
-                        <div class="grid grid-cols-2 gap-2">
-                            <button type="button" onclick="window.STClockTimer.action('mode','pomodoro')" class="min-h-[44px] px-3 rounded-xl text-xs font-extrabold border transition cursor-pointer ${timerState.mode === 'pomodoro' ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'}">
-                                🍅 Pomodoro
-                            </button>
-                            <button type="button" onclick="window.STClockTimer.action('mode','custom')" class="min-h-[44px] px-3 rounded-xl text-xs font-extrabold border transition cursor-pointer ${timerState.mode === 'custom' ? 'bg-indigo-600 text-white border-indigo-600 shadow-sm' : 'bg-slate-50 dark:bg-slate-800/80 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'}">
-                                ⚙️ ${hi ? 'कस्टम टाइमर' : 'Custom Timer'}
-                            </button>
+                    ` : `
+                        <div class="flex items-center justify-center gap-3 sm:gap-5">
+                            ${renderTimerWheelColumn('h', 'H', initH, 99)}
+                            <span class="text-3xl sm:text-4xl font-bold text-slate-400 dark:text-slate-500 mt-5">:</span>
+                            ${renderTimerWheelColumn('m', 'M', initM, 59)}
+                            <span class="text-3xl sm:text-4xl font-bold text-slate-400 dark:text-slate-500 mt-5">:</span>
+                            ${renderTimerWheelColumn('s', 'S', initS, 59)}
                         </div>
+                        <button id="clk-timer-start-pause" type="button" onclick="window.STClockTimer.action('toggle')" aria-label="Start timer" class="mt-6 w-[74px] h-[74px] rounded-full bg-indigo-300 hover:bg-indigo-200 text-slate-950 shadow-lg flex items-center justify-center cursor-pointer active:scale-95 transition">
+                            <svg class="w-8 h-8 ml-1" viewBox="0 0 24 24" fill="currentColor"><path d="M8 5v14l11-7z"/></svg>
+                        </button>
+                    `}
+                </div>
 
-                        ${timerState.mode === 'pomodoro' ? `
-                            <div class="flex flex-wrap items-center gap-2">
-                                ${TIMER_PRESETS.map(p => `
-                                    <button type="button" onclick="window.STClockTimer.action('preset','${p.id}')" class="min-h-[42px] px-3 rounded-xl text-xs font-bold border transition cursor-pointer ${timerState.presetId === p.id ? 'bg-indigo-50 dark:bg-indigo-950/60 text-indigo-700 dark:text-indigo-300 border-indigo-400 dark:border-indigo-700' : 'bg-white dark:bg-slate-900 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'}">
-                                        ${hi ? p.labelHi : p.labelEn}
-                                    </button>
-                                `).join('')}
-                                <div class="flex items-center gap-1.5 sm:ml-auto">
-                                    <button type="button" onclick="window.STClockTimer.action('phase','focus')" class="min-h-[42px] px-3 rounded-xl text-xs font-bold border cursor-pointer ${timerState.phase === 'focus' ? 'bg-emerald-600 text-white border-emerald-600' : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'}">${hi ? 'फोकस' : 'Focus'}</button>
-                                    <button type="button" onclick="window.STClockTimer.action('phase','break')" class="min-h-[42px] px-3 rounded-xl text-xs font-bold border cursor-pointer ${timerState.phase === 'break' ? 'bg-amber-500 text-slate-950 border-amber-500' : 'bg-slate-50 dark:bg-slate-800 text-slate-600 dark:text-slate-300 border-slate-200 dark:border-slate-700'}">${hi ? 'ब्रेक' : 'Break'}</button>
-                                </div>
-                            </div>
-                        ` : `
-                            <div class="space-y-2.5">
-                                <div class="grid grid-cols-2 sm:grid-cols-12 gap-2">
-                                    <div class="sm:col-span-3 flex items-center gap-1.5">
-                                        <input id="clk-timer-custom-hrs" type="number" min="0" max="12" value="${customHrsVal}" onchange="window.STClockTimer.action('customHM')" aria-label="Hours" class="w-full min-h-[44px] px-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm font-bold tabular-nums" />
-                                        <span class="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">${hi ? 'घंटा' : 'hr'}</span>
-                                    </div>
-                                    <div class="sm:col-span-3 flex items-center gap-1.5">
-                                        <input id="clk-timer-custom-mins" type="number" min="0" max="59" value="${customMinsVal}" onchange="window.STClockTimer.action('customHM')" aria-label="Minutes" class="w-full min-h-[44px] px-2.5 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-sm font-bold tabular-nums" />
-                                        <span class="text-xs font-bold text-slate-500 dark:text-slate-400 shrink-0">${hi ? 'मिनट' : 'min'}</span>
-                                    </div>
-                                    <div class="col-span-2 sm:col-span-6">
-                                        <input type="text" maxlength="60" value="${esc(timerState.customLabel)}" placeholder="${hi ? 'सेशन का नाम (जैसे Physics Revision)' : 'Session label (e.g. Physics Revision)'}" onchange="window.STClockTimer.action('customLabel', this.value)" class="w-full min-h-[44px] px-3 rounded-xl border border-slate-300 dark:border-slate-700 bg-slate-50 dark:bg-slate-800 text-slate-900 dark:text-white text-xs sm:text-sm" />
-                                    </div>
-                                </div>
-                                <div class="flex flex-wrap items-center gap-1.5">
-                                    ${TIMER_CHIPS.map(c => `
-                                        <button type="button" onclick="window.STClockTimer.action('customMinutes', ${c.mins})" class="min-h-[36px] px-2.5 rounded-lg text-xs font-bold border transition cursor-pointer ${curCustomMins === c.mins ? 'bg-indigo-600 text-white border-indigo-600' : 'bg-slate-50 dark:bg-slate-800 text-slate-700 dark:text-slate-300 border-slate-200 dark:border-slate-700'}">
-                                            ${c.label}
-                                        </button>
-                                    `).join('')}
-                                </div>
-                            </div>
-                        `}
+                <!-- Frequently Used Timers (Screenshot 3) -->
+                <div class="space-y-3">
+                    <div class="flex items-center justify-between px-1">
+                        <h4 class="text-xs sm:text-sm font-bold text-slate-500 dark:text-slate-400">${hi ? 'अक्सर उपयोग किए जाने वाले टाइमर' : 'Frequently used timers'}</h4>
+                        ${isSel ? '' : `<button type="button" onclick="window.STClockEngine.openAddTimerPresetModal()" class="text-sm font-bold text-indigo-600 dark:text-indigo-300 hover:underline cursor-pointer px-2 py-1 min-h-[36px]">${hi ? 'जोड़ें' : 'Add'}</button>`}
                     </div>
-
-                    <div class="lg:w-[270px] shrink-0 flex flex-col items-center justify-center p-4 rounded-2xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200/80 dark:border-slate-700/80">
-                        <div id="clk-timer-display" class="text-4xl sm:text-5xl font-black tracking-tight text-slate-900 dark:text-white tabular-nums leading-none">
-                            ${formatTimerMMSS(timerState.remainingSeconds)}
-                        </div>
-                        <div class="w-full h-1.5 rounded-full bg-slate-200 dark:bg-slate-700 overflow-hidden mt-3 mb-3">
-                            <div id="clk-timer-progress-bar" class="h-full bg-indigo-600 dark:bg-indigo-400 transition-all duration-300" style="width:${pct}%"></div>
-                        </div>
-                        <div class="w-full grid grid-cols-2 gap-2">
-                            <button id="clk-timer-start-pause" type="button" onclick="window.STClockTimer.action('toggle')" class="min-h-[44px] px-3 rounded-xl bg-indigo-600 hover:bg-indigo-700 text-white text-xs sm:text-sm font-extrabold shadow-sm transition active:scale-95 cursor-pointer">
-                                ${timerState.running
-                                    ? (hi ? '⏸ रोकें' : '⏸ Pause')
-                                    : (timerState.remainingSeconds < timerState.totalSeconds && timerState.remainingSeconds > 0
-                                        ? (hi ? '▶ जारी रखें' : '▶ Resume')
-                                        : (hi ? '▶ शुरू करें' : '▶ Start'))}
-                            </button>
-                            <button type="button" onclick="window.STClockTimer.action('reset')" class="min-h-[44px] px-3 rounded-xl bg-white dark:bg-slate-900 hover:bg-slate-100 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 border border-slate-300 dark:border-slate-600 text-xs sm:text-sm font-bold transition active:scale-95 cursor-pointer">
-                                ↺ ${hi ? 'रीसेट' : 'Reset'}
-                            </button>
-                        </div>
-                        <div class="mt-2 text-[11px] text-slate-500 dark:text-slate-400 text-center">
-                            🔔 ${alertChannelLabel}
-                        </div>
+                    <div id="st-clock-timers-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+                        ${presetCards}${quickDefaultChips}
                     </div>
                 </div>
-                <div class="pt-3 border-t border-slate-200/70 dark:border-slate-700/70">
-                    ${renderTonePickerBlock('clock-timer', savedTimerTone)}
-                </div>
-                ${(() => {
-                    const savedTimers = (ensureClockData().timers || []).filter(t => t && !t.deleted);
-                    if (!savedTimers.length) return '';
-                    return `
-                        <div class="pt-3 border-t border-slate-200/70 dark:border-slate-700/70 space-y-2">
-                            <div class="flex items-center justify-between">
-                                <h4 class="text-xs sm:text-sm font-extrabold text-slate-800 dark:text-slate-100">🤖 ${hi ? 'सेव्ड / AI स्टडी टाइमर्स' : 'Saved / AI Study Timers'} (${savedTimers.length})</h4>
-                            </div>
-                            <div class="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                                ${savedTimers.map(tm => {
-                                    const minsVal = Math.max(1, Math.round(Number(tm.durationMinutes || (tm.durationSeconds ? tm.durationSeconds / 60 : 25))));
-                                    return `
-                                        <div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/70 border border-slate-200 dark:border-slate-700 flex items-center justify-between gap-2">
-                                            <div class="min-w-0">
-                                                <div class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white truncate">${esc(tm.label || 'Study Timer')}</div>
-                                                <div class="text-[11px] font-bold text-indigo-600 dark:text-indigo-300 tabular-nums">${minsVal} ${hi ? 'मिनट' : 'min'}${tm.status === 'running' ? ' • ▶ Running' : ''}</div>
-                                            </div>
-                                            <div class="flex items-center gap-1.5 shrink-0">
-                                                <button type="button" onclick="window.STClockEngine.runSavedTimer('${esc(tm.id)}')" class="min-h-[36px] px-2.5 rounded-lg bg-indigo-600 hover:bg-indigo-700 text-white text-xs font-extrabold cursor-pointer">▶ ${hi ? 'चलाएं' : 'Start'}</button>
-                                                <button type="button" onclick="window.STClockEngine.deleteSavedTimer('${esc(tm.id)}')" class="min-h-[36px] px-2 rounded-lg bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 text-rose-600 dark:text-rose-300 text-xs font-bold cursor-pointer" title="Delete">🗑️</button>
-                                            </div>
-                                        </div>
-                                    `;
-                                }).join('')}
-                            </div>
-                        </div>
-                    `;
-                })()}
             </div>
         `;
     };
@@ -1821,6 +2013,7 @@
             </div>
         `;
 
+        syncMultiSelectBottomBar(hi);
         updateLiveHeroClock();
         if (!clockLiveInterval) {
             clockLiveInterval = setInterval(updateLiveHeroClock, 1000);
@@ -1966,10 +2159,214 @@
         });
     };
 
+    let pendingConfirmDeleteCb = null;
     window.STClockEngine = {
         setTab(tab) {
+            clockMS.active = false;
+            clockMS.selected.clear();
+            syncMultiSelectBottomBar(isHindi());
             clockSubTab = tab;
             renderClockPage();
+        },
+        enterMultiSelect(kind) {
+            clockMS.active = true;
+            clockMS.kind = kind || 'alarms';
+            clockMS.selected.clear();
+            renderClockPage();
+        },
+        exitMultiSelect() {
+            clockMS.active = false;
+            clockMS.selected.clear();
+            syncMultiSelectBottomBar(isHindi());
+            renderClockPage();
+        },
+        toggleSelectItem(id) {
+            if (clockMS.suppressClickUntil && Date.now() < clockMS.suppressClickUntil) return;
+            const k = String(id);
+            if (clockMS.selected.has(k)) clockMS.selected.delete(k);
+            else clockMS.selected.add(k);
+            renderClockPage();
+        },
+        toggleSelectAll() {
+            const cd = ensureClockData();
+            const src = clockMS.kind === 'timers'
+                ? (cd.timers || []).filter(t => t && !t.deleted)
+                : (clockMS.kind === 'reminders' ? (cd.reminders || []) : (cd.alarms || []));
+            const vis = src.map(x => String(x.id));
+            const allSel = vis.length > 0 && vis.every(id => clockMS.selected.has(id));
+            if (allSel) clockMS.selected.clear();
+            else vis.forEach(id => clockMS.selected.add(id));
+            renderClockPage();
+        },
+        openConfirmDeleteDialog(msgText, onConfirm) {
+            ensureClockModalsExist();
+            const hi = isHindi();
+            pendingConfirmDeleteCb = typeof onConfirm === 'function' ? onConfirm : null;
+            let wrap = document.getElementById('st-clock-confirm-modal-v2192');
+            if (!wrap) {
+                wrap = document.createElement('div');
+                wrap.id = 'st-clock-confirm-modal-v2192';
+                wrap.className = 'fixed inset-0 z-[120] hidden items-center justify-center bg-black/65 backdrop-blur-sm p-4';
+                wrap.onclick = (e) => { if (e.target === wrap) window.STClockEngine.closeConfirmDeleteDialog(); };
+                document.body.appendChild(wrap);
+            }
+            wrap.innerHTML = `
+                <div class="w-full max-w-sm rounded-3xl bg-white dark:bg-[#1f1f23] border border-slate-200 dark:border-slate-700/80 shadow-2xl p-5 sm:p-6 space-y-5">
+                    <div class="space-y-1.5">
+                        <h3 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white">${hi ? 'क्या आप वाकई हटाना चाहते हैं?' : 'Are you sure you want to delete?'}</h3>
+                        <p class="text-xs sm:text-sm text-slate-600 dark:text-slate-300 leading-relaxed">${esc(msgText || (hi ? 'चयनित आइटम हमेशा के लिए हटा दिए जाएंगे।' : 'Selected items will be permanently deleted.'))}</p>
+                    </div>
+                    <div class="grid grid-cols-2 gap-3">
+                        <button type="button" onclick="window.STClockEngine.closeConfirmDeleteDialog()" class="min-h-[44px] rounded-full bg-slate-100 dark:bg-slate-800 hover:bg-slate-200 dark:hover:bg-slate-700 text-slate-800 dark:text-slate-200 font-bold text-sm cursor-pointer">${hi ? 'रद्द करें' : 'Cancel'}</button>
+                        <button type="button" onclick="window.STClockEngine.executeConfirmDeleteDialog()" class="min-h-[44px] rounded-full bg-rose-600 hover:bg-rose-700 text-white font-bold text-sm cursor-pointer">${hi ? 'डिलीट करें' : 'Delete'}</button>
+                    </div>
+                </div>
+            `;
+            wrap.classList.remove('hidden');
+            wrap.classList.add('flex');
+        },
+        closeConfirmDeleteDialog() {
+            pendingConfirmDeleteCb = null;
+            const wrap = document.getElementById('st-clock-confirm-modal-v2192');
+            if (wrap) { wrap.classList.add('hidden'); wrap.classList.remove('flex'); }
+        },
+        executeConfirmDeleteDialog() {
+            const cb = pendingConfirmDeleteCb;
+            this.closeConfirmDeleteDialog();
+            if (typeof cb === 'function') cb();
+        },
+        confirmDeleteSelected() {
+            if (clockMS.selected.size === 0) return;
+            const hi = isHindi();
+            const ids = Array.from(clockMS.selected);
+            const kind = clockMS.kind;
+            const msg = hi
+                ? `क्या आप वाकई ${ids.length} ${kind === 'timers' ? 'टाइमर' : (kind === 'reminders' ? 'रिमाइंडर' : 'अलार्म')} को हमेशा के लिए डिलीट करना चाहते हैं? (रिपीटिंग अलार्म भी पूरा डिलीट हो जाएगा।)`
+                : `Permanently delete ${ids.length} selected ${kind === 'timers' ? 'timer' : (kind === 'reminders' ? 'reminder' : 'alarm')}${ids.length > 1 ? 's' : ''}? Repeating alarms will be completely deleted.`;
+            this.openConfirmDeleteDialog(msg, () => {
+                const cd = ensureClockData();
+                ids.forEach(idStr => {
+                    if (kind === 'timers') {
+                        cd.timers = (cd.timers || []).filter(x => String(x.id) !== idStr);
+                    } else if (kind === 'reminders') {
+                        cd.reminders = (cd.reminders || []).filter(x => String(x.id) !== idStr);
+                    } else {
+                        cd.alarms = (cd.alarms || []).filter(x => String(x.id) !== idStr);
+                    }
+                    if (!Array.isArray(cd.deletedIds)) cd.deletedIds = [];
+                    if (!cd.deletedIds.includes(idStr)) cd.deletedIds.push(idStr);
+                    markClockTombstone(idStr, true);
+                });
+                if (cd.deletedIds && cd.deletedIds.length > 400) cd.deletedIds = cd.deletedIds.slice(-400);
+                clockMS.active = false;
+                clockMS.selected.clear();
+                syncMultiSelectBottomBar(hi);
+                saveAppData(true);
+                renderClockPage();
+                toast(hi ? 'स्थायी रूप से डिलीट किया गया।' : 'Deleted permanently.', 'info');
+            });
+        },
+        pickTimerWheelVal(col, val) {
+            const el = document.getElementById('st-timer-wheel-' + col);
+            if (!el) return;
+            el.dataset.val = String(val);
+            el.scrollTo({ top: Number(val) * 56, behavior: 'smooth' });
+            el.querySelectorAll('.st-timer-wheel-item').forEach(btn => {
+                btn.classList.toggle('active', Number(btn.dataset.tval) === Number(val));
+            });
+            const h = parseInt(document.getElementById('st-timer-wheel-h')?.dataset.val || '0', 10) || 0;
+            const m = parseInt(document.getElementById('st-timer-wheel-m')?.dataset.val || '0', 10) || 0;
+            const s = parseInt(document.getElementById('st-timer-wheel-s')?.dataset.val || '0', 10) || 0;
+            const total = h * 3600 + m * 60 + s;
+            timerState.mode = 'custom';
+            timerState.customMinutes = Math.floor(total / 60);
+            timerState.customSeconds = total % 60;
+            timerState.totalSeconds = total > 0 ? total : 60;
+            timerState.remainingSeconds = total;
+            saveTimerState();
+        },
+        openAddTimerPresetModal() {
+            ensureClockModalsExist();
+            const hi = isHindi();
+            const card = document.getElementById('st-clock-editor-card');
+            card.innerHTML = `
+                <div class="space-y-4 text-sm">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white">${hi ? 'नया टाइमर जोड़ें' : 'Add timer preset'}</h3>
+                        <button type="button" onclick="window.STClockEngine.closeModal()" class="p-1.5 text-slate-400 hover:text-slate-700 cursor-pointer">✕</button>
+                    </div>
+                    <form onsubmit="window.STClockEngine.saveTimerPreset(event)" class="space-y-3">
+                        <div class="grid grid-cols-3 gap-2">
+                            <div>
+                                <label class="block text-xs font-bold text-slate-500 mb-1">${hi ? 'घंटे (H)' : 'Hours (H)'}</label>
+                                <input id="st-tp-h" type="number" min="0" max="99" value="0" class="w-full min-h-[44px] px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-bold text-center tabular-nums">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-500 mb-1">${hi ? 'मिनट (M)' : 'Minutes (M)'}</label>
+                                <input id="st-tp-m" type="number" min="0" max="59" value="25" class="w-full min-h-[44px] px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-bold text-center tabular-nums">
+                            </div>
+                            <div>
+                                <label class="block text-xs font-bold text-slate-500 mb-1">${hi ? 'सेकंड (S)' : 'Seconds (S)'}</label>
+                                <input id="st-tp-s" type="number" min="0" max="59" value="0" class="w-full min-h-[44px] px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-bold text-center tabular-nums">
+                            </div>
+                        </div>
+                        <div>
+                            <label class="block text-xs font-bold text-slate-500 mb-1">${hi ? 'नाम (वैकल्पिक)' : 'Label (optional)'}</label>
+                            <input id="st-tp-label" type="text" maxlength="40" placeholder="${hi ? 'उदा. Physics Revision' : 'e.g. Study / Physics'}" class="w-full min-h-[44px] px-3 rounded-xl bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 font-semibold">
+                        </div>
+                        <div class="grid grid-cols-2 gap-2.5 pt-2">
+                            <button type="button" onclick="window.STClockEngine.closeModal()" class="min-h-[44px] rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold cursor-pointer">${hi ? 'रद्द करें' : 'Cancel'}</button>
+                            <button type="submit" class="min-h-[44px] rounded-full bg-indigo-600 hover:bg-indigo-700 text-white font-bold cursor-pointer">${hi ? 'सेव करें' : 'Save'}</button>
+                        </div>
+                    </form>
+                </div>
+            `;
+            const m = document.getElementById('st-clock-editor-modal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
+        },
+        saveTimerPreset(ev) {
+            if (ev && ev.preventDefault) ev.preventDefault();
+            const h = Math.max(0, Math.min(99, parseInt(document.getElementById('st-tp-h')?.value || '0', 10) || 0));
+            const mn = Math.max(0, Math.min(59, parseInt(document.getElementById('st-tp-m')?.value || '0', 10) || 0));
+            const sc = Math.max(0, Math.min(59, parseInt(document.getElementById('st-tp-s')?.value || '0', 10) || 0));
+            const totalSec = h * 3600 + mn * 60 + sc;
+            if (totalSec <= 0) {
+                toast(isHindi() ? 'कम से कम 1 सेकंड चुनें।' : 'Please enter at least 1 second.', 'warning');
+                return;
+            }
+            const labelRaw = String(document.getElementById('st-tp-label')?.value || '').trim();
+            const label = labelRaw || (totalSec >= 3600 && totalSec % 3600 === 0 ? `${totalSec / 3600}h` : `${Math.max(1, Math.round(totalSec / 60))}m`);
+            const cd = ensureClockData();
+            if (!Array.isArray(cd.timers)) cd.timers = [];
+            const id = 'clk_tmr_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
+            cd.timers.unshift({
+                id, label, durationSeconds: totalSec, durationMinutes: Math.max(1, Math.round(totalSec / 60)),
+                status: 'idle', createdAt: Date.now(), updatedAt: Date.now()
+            });
+            markClockTombstone(id, false);
+            this.closeModal();
+            saveAppData(true);
+            renderClockPage();
+            toast(isHindi() ? 'टाइमर सेव हो गया!' : 'Timer preset added!', 'success');
+        },
+        openTimerToneModal() {
+            ensureClockModalsExist();
+            const hi = isHindi();
+            const card = document.getElementById('st-clock-editor-card');
+            card.innerHTML = `
+                <div class="space-y-4 text-sm">
+                    <div class="flex items-center justify-between">
+                        <h3 class="text-base sm:text-lg font-bold text-slate-900 dark:text-white">${hi ? 'टाइमर रिंगटोन' : 'Timer ringtone'}</h3>
+                        <button type="button" onclick="window.STClockEngine.closeModal()" class="p-1.5 text-slate-400 hover:text-slate-700 cursor-pointer">✕</button>
+                    </div>
+                    ${renderTonePickerBlock('clock-timer', getSavedTimerTone())}
+                    <button type="button" onclick="window.STClockEngine.closeModal()" class="w-full min-h-[44px] rounded-full bg-indigo-600 text-white font-bold cursor-pointer">${hi ? 'हो गया' : 'Done'}</button>
+                </div>
+            `;
+            const m = document.getElementById('st-clock-editor-modal');
+            m.classList.remove('hidden');
+            m.classList.add('flex');
         },
         toggleOverflowMenu(which, ev) {
             if (ev && ev.stopPropagation) ev.stopPropagation();
@@ -2006,6 +2403,7 @@
             this._syncWheelTime();
         },
         openAlarmModal(editId) {
+            if (clockMS.suppressClickUntil && Date.now() < clockMS.suppressClickUntil) return;
             ensureClockModalsExist();
             const cd = ensureClockData();
             const hi = isHindi();
@@ -2102,6 +2500,7 @@
                         </div>
                     </div>
                     <div class="flex items-center gap-2 pt-2">
+                        ${existing ? `<button type="button" onclick="window.STClockEngine.deleteAlarm('${esc(existing.id)}')" aria-label="Delete alarm" class="min-h-[44px] px-4 rounded-full bg-rose-50 dark:bg-rose-950/60 text-rose-600 dark:text-rose-300 border border-rose-200 dark:border-rose-800/70 font-bold cursor-pointer">🗑️</button>` : ''}
                         <button type="button" onclick="window.STClockEngine.closeModal()" class="min-h-[44px] px-5 rounded-full bg-slate-100 dark:bg-slate-800 font-bold cursor-pointer">${hi ? 'रद्द करें' : 'Cancel'}</button>
                         <button type="submit" class="flex-1 min-h-[44px] px-5 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold shadow-sm cursor-pointer">${hi ? 'सेव करें' : 'Save'}</button>
                     </div>
@@ -2179,9 +2578,10 @@
             if (idx >= 0) cd.alarms[idx] = rec;
             else cd.alarms.unshift(rec);
             cd.deletedIds = (cd.deletedIds || []).filter(x => String(x) !== String(rec.id));
+            markClockTombstone(String(rec.id), false);
 
             this.closeModal();
-            saveAppData();
+            saveAppData(true);
             renderClockPage();
             toast(isHindi() ? '⏰ अलार्म सेव और शेड्यूल हो गया!' : '⏰ Alarm saved & scheduled!', 'success');
         },
@@ -2191,31 +2591,48 @@
             const nextMs = computeNextTriggerMs(alarm, false);
             const nextDateObj = nextMs ? new Date(nextMs) : new Date(Date.now() + 86400000);
             const nextIso = `${nextDateObj.getFullYear()}-${String(nextDateObj.getMonth() + 1).padStart(2, '0')}-${String(nextDateObj.getDate()).padStart(2, '0')}`;
-            const prettyDate = nextDateObj.toLocaleDateString(hi ? 'hi-IN' : 'en-IN', { weekday: 'short', day: 'numeric', month: 'short' });
-            const card = document.getElementById('st-clock-editor-card');
-            card.innerHTML = `
-                <div class="space-y-4 text-sm">
-                    <h3 class="text-base sm:text-lg font-black text-slate-900 dark:text-white">${esc(alarm.label || (hi ? 'अलार्म' : 'Alarm'))}</h3>
-                    <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                        ${hi ? `क्या आप इस दोहराए जाने वाले अलार्म को केवल <strong>${esc(prettyDate)}</strong> के लिए बंद करना चाहते हैं?` : `Turn off this repeating alarm only once for <strong>${esc(prettyDate)}</strong>?`}
-                    </p>
-                    <div class="flex flex-col gap-2">
-                        <button type="button" onclick="window.STClockEngine.skipNextAlarm('${esc(alarm.id)}','${esc(nextIso)}')" class="w-full min-h-[46px] px-4 rounded-full bg-indigo-600 hover:bg-indigo-700 text-white font-extrabold text-xs sm:text-sm cursor-pointer active:scale-95 transition">
-                            ${hi ? `केवल ${esc(prettyDate)} के लिए बंद करें` : `Only dismiss once for ${esc(prettyDate)}`}
-                        </button>
-                        <button type="button" onclick="window.STClockEngine.disableAlarmCompletely('${esc(alarm.id)}')" class="w-full min-h-[46px] px-4 rounded-full bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 text-rose-700 dark:text-rose-300 border border-rose-200 dark:border-rose-800 font-extrabold text-xs sm:text-sm cursor-pointer active:scale-95 transition">
-                            ${hi ? 'सभी दोहराए जाने वाले अलार्म बंद करें' : 'Dismiss repeated alarms'}
-                        </button>
-                        <button type="button" onclick="window.STClockEngine.closeModal(); window.renderClockPage();" class="w-full min-h-[42px] px-4 rounded-full bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-xs sm:text-sm cursor-pointer">
+            const tomorrowObj = new Date(Date.now() + 86400000);
+            const isTomorrow = nextDateObj.getFullYear() === tomorrowObj.getFullYear() && nextDateObj.getMonth() === tomorrowObj.getMonth() && nextDateObj.getDate() === tomorrowObj.getDate();
+            const isToday = nextDateObj.getFullYear() === new Date().getFullYear() && nextDateObj.getMonth() === new Date().getMonth() && nextDateObj.getDate() === new Date().getDate();
+            const monthDayStr = nextDateObj.toLocaleDateString(hi ? 'hi-IN' : 'en-US', { month: 'long', day: 'numeric' });
+            const relStr = isTomorrow ? (hi ? 'कल' : 'Tomorrow') : (isToday ? (hi ? 'आज' : 'Today') : nextDateObj.toLocaleDateString(hi ? 'hi-IN' : 'en-US', { weekday: 'long' }));
+            const fullDateLabel = `${monthDayStr} (${relStr})`;
+
+            let sheet = document.getElementById('st-repeat-toggle-sheet-v2192');
+            if (!sheet) {
+                sheet = document.createElement('div');
+                sheet.id = 'st-repeat-toggle-sheet-v2192';
+                sheet.className = 'fixed inset-0 z-[125] hidden items-end justify-center bg-black/60 p-3 sm:p-5';
+                sheet.onclick = (e) => {
+                    if (e.target === sheet) {
+                        window.STClockEngine.closeRepeatToggleSheet();
+                    }
+                };
+                document.body.appendChild(sheet);
+            }
+            sheet.innerHTML = `
+                <div class="w-full max-w-md rounded-[28px] bg-[#242428] text-white shadow-2xl overflow-hidden border border-white/10">
+                    <button type="button" onclick="window.STClockEngine.skipNextAlarm('${esc(alarm.id)}','${esc(nextIso)}'); window.STClockEngine.closeRepeatToggleSheet(true);" class="w-full text-left px-6 py-5 text-[15px] sm:text-base font-medium leading-snug hover:bg-white/5 active:bg-white/10 cursor-pointer transition">
+                        ${hi ? `केवल ${esc(fullDateLabel)} के लिए एक बार बंद करें` : `Only dismiss once for ${esc(fullDateLabel)}`}
+                    </button>
+                    <div class="h-px bg-white/10 mx-5"></div>
+                    <button type="button" onclick="window.STClockEngine.disableAlarmCompletely('${esc(alarm.id)}'); window.STClockEngine.closeRepeatToggleSheet(true);" class="w-full text-left px-6 py-5 text-[15px] sm:text-base font-medium hover:bg-white/5 active:bg-white/10 cursor-pointer transition">
+                        ${hi ? 'सभी दोहराए जाने वाले अलार्म बंद करें' : 'Dismiss repeated alarms'}
+                    </button>
+                    <div class="px-6 pt-2 pb-5 flex justify-center">
+                        <button type="button" onclick="window.STClockEngine.closeRepeatToggleSheet()" class="min-w-[140px] min-h-[44px] px-6 rounded-full text-indigo-300 hover:bg-white/5 text-[15px] font-semibold cursor-pointer transition">
                             ${hi ? 'रद्द करें' : 'Cancel'}
                         </button>
                     </div>
                 </div>
             `;
-            clockModalNeedsRerenderOnClose = true;
-            const m = document.getElementById('st-clock-editor-modal');
-            m.classList.remove('hidden');
-            m.classList.add('flex');
+            sheet.classList.remove('hidden');
+            sheet.classList.add('flex');
+        },
+        closeRepeatToggleSheet(skipRerender) {
+            const sheet = document.getElementById('st-repeat-toggle-sheet-v2192');
+            if (sheet) { sheet.classList.add('hidden'); sheet.classList.remove('flex'); }
+            if (!skipRerender) renderClockPage();
         },
         disableAlarmCompletely(id) {
             const cd = ensureClockData();
@@ -2228,12 +2645,12 @@
             a.enabled = false;
             a.updatedAt = Date.now();
             this.closeModal();
-            saveAppData();
+            saveAppData(true);
             renderClockPage();
         },
         toggleAlarm(id, enabled) {
             const cd = ensureClockData();
-            const a = cd.alarms.find(x => x.id === id);
+            const a = cd.alarms.find(x => String(x.id) === String(id));
             if (!a) return;
             const isRep = Boolean((a.repeatMode === 'cycle14' && Array.isArray(a.cycleDays) && a.cycleDays.length > 0) || (Array.isArray(a.days) && a.days.length > 0));
             if (!enabled && isRep) {
@@ -2247,59 +2664,30 @@
             a.enabled = Boolean(enabled);
             if (enabled) a.skippedDates = [];
             a.updatedAt = Date.now();
-            saveAppData();
+            saveAppData(true);
             renderClockPage();
         },
         openRepeatDeleteDialog(kind, item) {
-            ensureClockModalsExist();
+            // Confirm permanent delete directly via clean OneUI confirmation modal
             const hi = isHindi();
             const titleText = kind === 'alarm' ? (item.label || (hi ? 'अलार्म' : 'Alarm')) : (item.title || (hi ? 'रिमाइंडर' : 'Reminder'));
-            const nextMs = computeNextTriggerMs(item, kind === 'reminder');
-            const nextIso = nextMs
-                ? `${new Date(nextMs).getFullYear()}-${String(new Date(nextMs).getMonth() + 1).padStart(2, '0')}-${String(new Date(nextMs).getDate()).padStart(2, '0')}`
-                : getTodayISO();
-            const card = document.getElementById('st-clock-editor-card');
-            card.innerHTML = `
-                <div class="space-y-4 text-sm">
-                    <div class="flex items-start justify-between gap-2">
-                        <div>
-                            <h3 class="text-base sm:text-lg font-black text-slate-900 dark:text-white">🗑️ ${hi ? 'रिपीटिंग ' + (kind === 'alarm' ? 'अलार्म' : 'रिमाइंडर') + ' हटाएं?' : 'Delete Repeating ' + (kind === 'alarm' ? 'Alarm' : 'Reminder') + '?'}</h3>
-                            <p class="text-xs text-slate-500 dark:text-slate-400 mt-0.5 font-semibold">${esc(titleText)}</p>
-                        </div>
-                        <button type="button" onclick="window.STClockEngine.closeModal()" class="p-1.5 rounded-lg text-slate-400 hover:text-slate-700 cursor-pointer">✕</button>
-                    </div>
-                    <p class="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                        ${hi
-                            ? `क्या आप केवल अगली बार (<strong>${esc(nextIso)}</strong>) को स्किप करना चाहते हैं या इसे हमेशा के लिए हटाना चाहते हैं?`
-                            : `Would you like to skip only the next occurrence (<strong>${esc(nextIso)}</strong>) or delete it permanently?`}
-                    </p>
-                    <div class="flex flex-col gap-2.5 pt-1">
-                        <button type="button" onclick="window.STClockEngine.${kind === 'alarm' ? 'skipNextAlarm' : 'skipNextReminder'}('${esc(item.id)}','${esc(nextIso)}')" class="w-full min-h-[46px] px-4 rounded-xl bg-amber-500 hover:bg-amber-600 text-white font-extrabold text-xs sm:text-sm cursor-pointer active:scale-95 transition">
-                            ⏭️ ${hi ? 'केवल अगली बार स्किप करें (Skip Next Once)' : 'Skip Next Occurrence Once'}
-                        </button>
-                        <button type="button" onclick="window.STClockEngine.${kind === 'alarm' ? 'deleteAlarmPermanent' : 'deleteReminderPermanent'}('${esc(item.id)}')" class="w-full min-h-[46px] px-4 rounded-xl bg-rose-600 hover:bg-rose-700 text-white font-extrabold text-xs sm:text-sm cursor-pointer active:scale-95 transition">
-                            🗑️ ${hi ? 'स्थायी रूप से हटाएं (Delete Permanently)' : 'Delete Permanently'}
-                        </button>
-                        <button type="button" onclick="window.STClockEngine.closeModal()" class="w-full min-h-[42px] px-4 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 font-bold text-xs sm:text-sm cursor-pointer">
-                            ${hi ? 'रद्द करें (Cancel)' : 'Cancel'}
-                        </button>
-                    </div>
-                </div>
-            `;
-            const m = document.getElementById('st-clock-editor-modal');
-            m.classList.remove('hidden');
-            m.classList.add('flex');
+            this.openConfirmDeleteDialog(
+                hi ? `क्या आप वाकई "${titleText}" को हमेशा के लिए डिलीट करना चाहते हैं?` : `Are you sure you want to permanently delete "${titleText}"?`,
+                () => {
+                    if (kind === 'alarm') this.deleteAlarmPermanent(item.id);
+                    else this.deleteReminderPermanent(item.id);
+                }
+            );
         },
         deleteAlarm(id) {
             const cd = ensureClockData();
             const idStr = String(id || '').trim();
             const found = cd.alarms.find(x => String(x.id) === idStr);
-            const isRep = Boolean(found && ((found.repeatMode === 'cycle14' && Array.isArray(found.cycleDays) && found.cycleDays.length > 0) || (Array.isArray(found.days) && found.days.length > 0)));
-            if (found && isRep) {
-                this.openRepeatDeleteDialog('alarm', found);
-                return;
-            }
-            this.deleteAlarmPermanent(idStr);
+            const hi = isHindi();
+            this.openConfirmDeleteDialog(
+                hi ? `क्या आप वाकई "${found?.label || 'इस अलार्म'}" को हमेशा के लिए डिलीट करना चाहते हैं?` : `Are you sure you want to permanently delete "${found?.label || 'this alarm'}"?`,
+                () => this.deleteAlarmPermanent(idStr)
+            );
         },
         skipNextAlarm(id, dateIso) {
             const cd = ensureClockData();
@@ -2311,7 +2699,7 @@
             a.skippedDates = a.skippedDates.slice(-14);
             a.updatedAt = Date.now();
             this.closeModal();
-            saveAppData();
+            saveAppData(true);
             renderClockPage();
             toast(isHindi() ? `⏭️ अगला अलार्म (${dStr}) स्किप किया गया!` : `⏭️ Next alarm (${dStr}) skipped once!`, 'info');
         },
@@ -2321,7 +2709,7 @@
             if (!a) return;
             a.skippedDates = [];
             a.updatedAt = Date.now();
-            saveAppData();
+            saveAppData(true);
             renderClockPage();
             toast(isHindi() ? '✅ स्किप हटाया गया — अलार्म फिर सक्रिय है!' : '✅ Skip cleared — alarm active!', 'success');
         },
@@ -2329,12 +2717,14 @@
             const cd = ensureClockData();
             const idStr = String(id || '').trim();
             cd.alarms = cd.alarms.filter(x => String(x.id) !== idStr);
+            if (!Array.isArray(cd.deletedIds)) cd.deletedIds = [];
             if (idStr && !cd.deletedIds.includes(idStr)) {
                 cd.deletedIds.push(idStr);
-                if (cd.deletedIds.length > 200) cd.deletedIds = cd.deletedIds.slice(-200);
+                if (cd.deletedIds.length > 400) cd.deletedIds = cd.deletedIds.slice(-400);
             }
+            if (idStr) markClockTombstone(idStr, true);
             this.closeModal();
-            saveAppData();
+            saveAppData(true);
             renderClockPage();
             toast(isHindi() ? 'अलार्म स्थायी रूप से हटाया गया।' : 'Alarm deleted permanently.', 'info');
         },
@@ -2512,25 +2902,30 @@
             const cd = ensureClockData();
             const idStr = String(id || '').trim();
             cd.reminders = cd.reminders.filter(x => String(x.id) !== idStr);
+            if (!Array.isArray(cd.deletedIds)) cd.deletedIds = [];
             if (idStr && !cd.deletedIds.includes(idStr)) {
                 cd.deletedIds.push(idStr);
-                if (cd.deletedIds.length > 200) cd.deletedIds = cd.deletedIds.slice(-200);
+                if (cd.deletedIds.length > 400) cd.deletedIds = cd.deletedIds.slice(-400);
             }
+            if (idStr) markClockTombstone(idStr, true);
             this.closeModal();
-            saveAppData();
+            saveAppData(true);
             renderClockPage();
             toast(isHindi() ? 'रिमाइंडर स्थायी रूप से हटाया गया।' : 'Reminder deleted permanently.', 'info');
         },
         runSavedTimer(id) {
+            if (clockMS.suppressClickUntil && Date.now() < clockMS.suppressClickUntil) return;
             const cd = ensureClockData();
             const tm = (cd.timers || []).find(x => x.id === id);
             if (!tm) return;
-            const mins = Math.max(1, Math.min(720, Math.round(Number(tm.durationMinutes || (tm.durationSeconds ? tm.durationSeconds / 60 : 25)))));
+            const totalSec = Math.max(1, Math.round(Number(tm.durationSeconds || (Number(tm.durationMinutes || 25) * 60))));
+            const mins = Math.max(1, Math.round(totalSec / 60));
             timerState.mode = 'custom';
-            timerState.customMinutes = mins;
+            timerState.customMinutes = Math.floor(totalSec / 60);
+            timerState.customSeconds = totalSec % 60;
             timerState.customLabel = String(tm.label || 'Study Timer').slice(0, 60);
-            timerState.totalSeconds = mins * 60;
-            timerState.remainingSeconds = mins * 60;
+            timerState.totalSeconds = totalSec;
+            timerState.remainingSeconds = totalSec;
             timerState.running = true;
             timerState.endTimeMs = Date.now() + timerState.remainingSeconds * 1000;
             tm.status = 'running';
@@ -2539,20 +2934,22 @@
             syncAndroidNativeTimer(true);
             ensureTimerTicker();
             saveTimerState();
-            saveAppData();
+            saveAppData(true);
             syncFloatingTimerPill();
             renderClockPage();
-            toast(isHindi() ? `⏲️ "${timerState.customLabel}" (${mins} मिनट) शुरू हुआ!` : `⏲️ "${timerState.customLabel}" (${mins} min) started!`, 'success');
+            toast(isHindi() ? `⏲️ "${timerState.customLabel}" शुरू हुआ!` : `⏲️ "${timerState.customLabel}" started!`, 'success');
         },
         deleteSavedTimer(id) {
             const cd = ensureClockData();
             const idStr = String(id || '').trim();
             cd.timers = (cd.timers || []).filter(x => String(x.id) !== idStr);
+            if (!Array.isArray(cd.deletedIds)) cd.deletedIds = [];
             if (idStr && !cd.deletedIds.includes(idStr)) {
                 cd.deletedIds.push(idStr);
-                if (cd.deletedIds.length > 200) cd.deletedIds = cd.deletedIds.slice(-200);
+                if (cd.deletedIds.length > 400) cd.deletedIds = cd.deletedIds.slice(-400);
             }
-            saveAppData();
+            if (idStr) markClockTombstone(idStr, true);
+            saveAppData(true);
             renderClockPage();
             toast(isHindi() ? 'टाइमर हटाया गया।' : 'Timer deleted.', 'info');
         },

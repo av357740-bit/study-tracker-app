@@ -110,8 +110,8 @@
 // app-1.js compares this value with the live server (/api/version) and forces
 // a cache-busting reload if a deploy ever leaves an older cached build behind.
 // ============================================================================
-window.ST_APP_VERSION = '2.19.1';
-window.ST_BUILD_ID = '2.19.1';
+window.ST_APP_VERSION = '2.19.2';
+window.ST_BUILD_ID = '2.19.2';
 window.escapeHtml = window.escapeHtml || function(str) {
     return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 };
@@ -268,10 +268,10 @@ var escapeHtml = window.escapeHtml;
 <script src="https://cdn.jsdelivr.net/npm/marked@15.0.7/marked.min.js" async></script>
 
 <!-- Global Polyfills & Safety Guards (Ensures zero ReferenceErrors across all browsers, test runners & contexts) -->
-<script src="/app-1.js?v=2.19.1&b=2238"></script>
+<script src="/app-1.js?v=2.19.2&b=2239"></script>
 
 <!-- Firebase Modular SDK for Persistent Cloud Firestore & Auth (Async module so gstatic network never delays first paint!) -->
-<script type="module" async src="/firebase-boot.js?v=2.19.1&b=2238"></script>
+<script type="module" async src="/firebase-boot.js?v=2.19.2&b=2239"></script>
 
 <!-- Google Fonts (Non-blocking async load with instant fallback) -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1956,7 +1956,89 @@ var escapeHtml = window.escapeHtml;
         border-radius: 18px;
       }
       #page-classmate #classmate-reminders-list > div {
-        border-radius: 18px;
+        border-radius: 22px;
+      }
+      /* v2.19.2: OneUI 3-column Timer Scroll Wheel + Multi-Select Delete bars */
+      .st-timer-wheel-col {
+        height: 168px;
+        overflow-y: auto;
+        scroll-snap-type: y mandatory;
+        -webkit-overflow-scrolling: touch;
+        scrollbar-width: none;
+        padding: 56px 0;
+        mask-image: linear-gradient(to bottom, transparent 0%, black 32%, black 68%, transparent 100%);
+        -webkit-mask-image: linear-gradient(to bottom, transparent 0%, black 32%, black 68%, transparent 100%);
+      }
+      .st-timer-wheel-col::-webkit-scrollbar { display: none; }
+      .st-timer-wheel-item {
+        display: block;
+        width: 100%;
+        height: 56px;
+        line-height: 56px;
+        scroll-snap-align: center;
+        text-align: center;
+        font-variant-numeric: tabular-nums;
+        cursor: pointer;
+        user-select: none;
+        border: 0;
+        background: transparent;
+        transition: color 140ms ease, transform 140ms ease, opacity 140ms ease;
+      }
+      .st-timer-wheel-item.active {
+        font-size: 2.75rem;
+        font-weight: 700;
+        color: #0f172a;
+        opacity: 1;
+      }
+      .dark .st-timer-wheel-item.active {
+        color: #f8fafc;
+      }
+      .st-timer-wheel-item:not(.active) {
+        font-size: 2rem;
+        font-weight: 500;
+        color: #94a3b8;
+        opacity: 0.45;
+      }
+      @media (min-width: 640px) {
+        .st-timer-wheel-item.active { font-size: 3.15rem; }
+        .st-timer-wheel-item:not(.active) { font-size: 2.2rem; }
+      }
+      .st-oneui-select-topbar {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 10px 14px;
+        border-radius: 20px;
+        background: rgba(255, 255, 255, 0.96);
+        border: 1px solid rgba(203, 213, 225, 0.85);
+        box-shadow: 0 4px 18px rgba(15, 23, 42, 0.08);
+        position: sticky;
+        top: 6px;
+        z-index: 40;
+      }
+      .dark .st-oneui-select-topbar {
+        background: rgba(15, 23, 42, 0.96);
+        border-color: rgba(71, 85, 105, 0.65);
+        box-shadow: 0 6px 24px rgba(0, 0, 0, 0.45);
+      }
+      .st-oneui-select-bottombar {
+        position: fixed;
+        left: 0;
+        right: 0;
+        bottom: 0;
+        z-index: 95;
+        display: flex;
+        align-items: center;
+        justify-content: center;
+        padding: 8px 16px calc(8px + env(safe-area-inset-bottom, 0px));
+        background: rgba(255, 255, 255, 0.96);
+        border-top: 1px solid rgba(203, 213, 225, 0.85);
+        backdrop-filter: blur(12px);
+      }
+      .dark .st-oneui-select-bottombar {
+        background: rgba(10, 10, 14, 0.96);
+        border-top-color: rgba(255, 255, 255, 0.12);
       }
     </style>
   </head>
@@ -5696,7 +5778,7 @@ html.dark #classmate-settings-drawer.cm7-drawer{
         </div>
     </div>
 </div>
-<script src="/app-2.js?v=2.19.1&b=2238"></script>
+<script src="/app-2.js?v=2.19.2&b=2239"></script>
 
     <!-- OneSignal SDK (Non-blocking async so it never delays DOMContentLoaded) -->
     <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" async></script>
@@ -5864,11 +5946,11 @@ html.dark #classmate-settings-drawer.cm7-drawer{
         });
     </script>
 
-    <script src="/app-3.js?v=2.19.1&b=2238"></script>
+    <script src="/app-3.js?v=2.19.2&b=2239"></script>
 
-    <script src="/app-4.js?v=2.19.1&b=2238"></script>
+    <script src="/app-4.js?v=2.19.2&b=2239"></script>
 
-    <script src="/clock-notify-engine.js?v=2.19.1&b=2238"></script>
+    <script src="/clock-notify-engine.js?v=2.19.2&b=2239"></script>
 
 
 <!-- FLOATING BOTTOM/TOP PWA INSTALL BANNER -->

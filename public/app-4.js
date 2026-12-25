@@ -8,7 +8,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
             try {
                 const rawAuthStr = localStorage.getItem('study_tracker_auth_user');
                 if (rawAuthStr) loggedInAuthUser = JSON.parse(rawAuthStr);
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+            } catch (_) {}
             const authUserEmail = String(loggedInAuthUser?.email || '').trim().toLowerCase();
             const isExplicitNonOwnerLoggedIn = Boolean(
                 loggedInAuthUser &&
@@ -280,7 +280,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                 if (typeof window.retryLastVerificationMailV300 === 'function') window.retryLastVerificationMailV300();
                             };
                             authErrorBanner.appendChild(retryBtn);
-                        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                        } catch (_) {}
                     }
                 }
                 if (authErrorBanner) authErrorBanner?.classList?.remove('hidden');
@@ -334,7 +334,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                         authTabLogin?.classList?.add(...activeTabClasses);
                     }
                     if (authLoginView) authLoginView?.classList?.remove('hidden');
-                    if (authModalTitle) authModalTitle.textContent = 'AI Study Tracker लॉगिन';
+                    if (authModalTitle) authModalTitle.textContent = 'Study Tracker लॉगिन';
                     if (authModalSubtitle) authModalSubtitle.textContent = 'अपने ईमेल व पासवर्ड (कम से कम 8 अक्षर) से सुरक्षित लॉगिन करें';
                     if (authTabsContainer) authTabsContainer?.classList?.remove('hidden');
                 } else if (currentAuthTab === 'verify') {
@@ -377,7 +377,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                     if (typeof window.syncSettingsAccountLoginPanelV223 === 'function') {
                         window.syncSettingsAccountLoginPanelV223();
                     }
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                } catch (_) {}
 
                 setAuthTab(targetTab);
                 try {
@@ -385,7 +385,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                     if (panelEl && typeof panelEl.scrollIntoView === 'function') {
                         panelEl.scrollIntoView({ behavior: 'smooth', block: 'start' });
                     }
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                } catch (_) {}
                 if (window.lucide) window.lucide.createIcons();
             };
             window.openAuthModal = (preferredTab = 'login', notice = null) => window.showLoginModal(notice, preferredTab);
@@ -403,7 +403,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                     if (typeof window.syncSettingsProfileCardV219 === 'function') {
                         window.syncSettingsProfileCardV219();
                     }
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                } catch (_) {}
             };
 
             window.closeAuthModalAndGoHome = function() {
@@ -544,7 +544,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                             clearInterval(window.__verifyPollTimerV300);
                             window.__verifyPollTimerV300 = null;
                             if (j.sessionToken) {
-                                try { localStorage.setItem('study_tracker_session_token', String(j.sessionToken)); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                                try { localStorage.setItem('study_tracker_session_token', String(j.sessionToken)); } catch (_) {}
                             }
                             const verifiedUser = {
                                 uid: j.uid || j.userId,
@@ -558,7 +558,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                             showAuthSuccess("🎉 बधाई हो! आपका ईमेल लिंक से सत्यापित (Verified) हो चुका है।");
                             await window.handleAuthSuccess(verifiedUser);
                         }
-                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                    } catch (_) {}
                 }, 3500);
             };
 
@@ -918,7 +918,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                     localStorage.removeItem('study_tracker_force_login');
                     localStorage.removeItem('study_tracker_guest_mode');
                     localStorage.setItem('student_onboarding_done', 'true');
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                } catch (_) {}
 
                 if (user.email && !String(user.email).includes('*')) {
                     try { localStorage.setItem('study_tracker_user_full_email_v300', String(user.email).trim()); } catch (_) { /* ignore */ }
@@ -965,7 +965,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                         sessionToken: earlySessionTok || undefined
                     };
                     localStorage.setItem('study_tracker_auth_user', JSON.stringify(earlyAuthPayload));
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                } catch (_) {}
 
                 let localLangNeedsCloudPush = false;
                 const prevLangBeforeAuth = (typeof data !== 'undefined' && data && data.settings && data.settings.language) ? data.settings.language : (localStorage.getItem('studyTrackerLang') || 'hi');
@@ -988,7 +988,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                     try {
                         localStorage.removeItem('study_tracker_durable_pending_write');
                         localStorage.removeItem('study_tracker_pending_tasks_queue');
-                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                    } catch (_) {}
 
                     // v2.18.36: NEVER wipe target account data BEFORE cloud fetch completes!
                     // Preserve any existing fast-boot snapshot for resolvedSyncKey as offline/network fallback.
@@ -1001,7 +1001,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                 savedTargetFastBoot = parsedFb;
                             }
                         }
-                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                    } catch (_) {}
 
                     // v2.19.0 RED LIST #1 FIX: If /api/auth/login already returned pre-hydrated initialStudyData,
                     // apply it IMMEDIATELY so both PC PWA and Android APK recover all cloud data in 0ms without manual backup!
@@ -1021,7 +1021,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                     Object.keys(data).forEach(k => delete data[k]);
                                     Object.assign(data, user.initialStudyData);
                                     if (typeof window.sanitizeAndMigrateClientData === 'function') {
-                                        try { window.sanitizeAndMigrateClientData(data, { isRemote: true }); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                                        try { window.sanitizeAndMigrateClientData(data, { isRemote: true }); } catch (_) {}
                                     }
                                     window.data = data;
                                 }
@@ -1029,12 +1029,12 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                     window.safeSetLocalStorageMainDbV212('pravejStudyTracker', data || user.initialStudyData);
                                 }
                                 if (window.AndroidSync && typeof window.AndroidSync.pushSnapshotJson === 'function') {
-                                    try { window.AndroidSync.pushSnapshotJson(JSON.stringify(data || user.initialStudyData)); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                                    try { window.AndroidSync.pushSnapshotJson(JSON.stringify(data || user.initialStudyData)); } catch (_) {}
                                 }
                                 cloudFetchOk = true;
                                 cloudHadData = true;
                             }
-                        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                        } catch (_) {}
                     }
                     const dataUrl = `/api/user-data/${encodeURIComponent(resolvedSyncKey)}?fresh=1&_ts=${Date.now()}`;
                     for (let loginAttempt = 1; loginAttempt <= (cloudHadData ? 1 : 3); loginAttempt++) {
@@ -1053,13 +1053,6 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                     user.syncKey = serverCanonUid;
                                     user.userId = serverCanonUid;
                                     localStorage.setItem('study_tracker_mcp_user_id', resolvedSyncKey);
-                                    try {
-                                        const storedAuth = JSON.parse(localStorage.getItem('study_tracker_auth_user') || 'null') || {};
-                                        storedAuth.syncKey = serverCanonUid;
-                                        storedAuth.userId = serverCanonUid;
-                                        storedAuth.uid = storedAuth.uid || serverCanonUid;
-                                        localStorage.setItem('study_tracker_auth_user', JSON.stringify(storedAuth));
-                                    } catch (_) { /* storage unavailable */ }
                                     mcpUserId = resolvedSyncKey;
                                 }
                                 serverQuotaFallback = Boolean(dataJson && (dataJson.quotaLimited || dataJson.source === 'quota-limited-fallback' || dataJson.source === 'auto-initialized'));
@@ -1094,7 +1087,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                             Object.keys(data).forEach(k => delete data[k]);
                                             Object.assign(data, dataJson.data);
                                             if (typeof window.sanitizeAndMigrateClientData === 'function') {
-                                                try { window.sanitizeAndMigrateClientData(data, { isRemote: true }); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                                                try { window.sanitizeAndMigrateClientData(data, { isRemote: true }); } catch (_) {}
                                             }
                                             window.data = data;
                                         }
@@ -1107,7 +1100,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                                 if (typeof window.AndroidSync.pushSnapshotJson === 'function') {
                                                     window.AndroidSync.pushSnapshotJson(JSON.stringify({ success: true, data: data || dataJson.data }));
                                                 }
-                                            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                                            } catch (_) {}
                                         }
                                     }
                                 }
@@ -1138,7 +1131,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                         }
                     }
                     if (typeof window.reconnectStudyTrackerSseV217 === 'function') {
-                        try { window.reconnectStudyTrackerSseV217(resolvedSyncKey); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                        try { window.reconnectStudyTrackerSseV217(resolvedSyncKey); } catch (_) {}
                     }
                 }
 
@@ -1206,7 +1199,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                             window.saveFastBootSnapshotV233(data);
                         }
                         if (data.settings?.language && data.settings.language !== prevLangBeforeAuth && typeof window.applyTranslations === 'function') {
-                            try { window.applyTranslations(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                            try { window.applyTranslations(); } catch (_) {}
                         }
                         if (typeof window.computeCollectionHashesV280 === 'function') {
                             window.__lastCollectionHashesV280 = window.computeCollectionHashesV280(data);
@@ -1219,7 +1212,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                             saveData(true);
                         }
                     }
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                } catch (_) {}
 
                 localStorage.removeItem('study_tracker_force_login');
                 localStorage.setItem('student_onboarding_done', 'true');
@@ -1261,7 +1254,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                     if (typeof window.sendDevicePing === 'function' && resolvedSyncKey) {
                         window.sendDevicePing(resolvedSyncKey, myDeviceId, myDeviceName, true);
                     }
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                } catch (_) {}
 
                 // Open or switch real-time SSE & snapshot stream for the newly verified account immediately
                 try {
@@ -1271,22 +1264,22 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                     if (typeof setupFirestoreSnapshotListener === 'function') {
                         setupFirestoreSnapshotListener();
                     }
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                } catch (_) {}
 
                 if (typeof window.renderUserProfileDrawerV300 === 'function') {
-                    try { window.renderUserProfileDrawerV300(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                    try { window.renderUserProfileDrawerV300(); } catch (_) {}
                 }
                 if (typeof window.refreshCurrentView === 'function') {
                     window.refreshCurrentView({ preserveViewport: true, silentSync: true });
                 }
                 if (typeof window.__stHotRefreshActiveViewV248 === 'function') {
-                    try { window.__stHotRefreshActiveViewV248(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                    try { window.__stHotRefreshActiveViewV248(); } catch (_) {}
                 }
                 if (typeof window.STClockEngine !== 'undefined' && typeof window.renderClockPage === 'function' && document.getElementById('page-clock')?.classList?.contains('active')) {
-                    try { window.renderClockPage(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                    try { window.renderClockPage(); } catch (_) {}
                 }
                 if (typeof window.__stStartLiveDeltaProbeV248 === 'function') {
-                    try { window.__stStartLiveDeltaProbeV248(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                    try { window.__stStartLiveDeltaProbeV248(); } catch (_) {}
                 }
                 window.hideAuthModal();
                 return { entered: true, state: 'Verified', syncKey: resolvedSyncKey };
@@ -1554,13 +1547,13 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                     if (sidebarUserAvatarIcon) sidebarUserAvatarIcon.setAttribute('data-lucide', 'user');
                 }
                 if (typeof window.syncSettingsAvatarPhotoV300 === 'function') {
-                    try { window.syncSettingsAvatarPhotoV300(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                    try { window.syncSettingsAvatarPhotoV300(); } catch (_) {}
                 }
                 if (typeof window.syncSettingsProfileCardV219 === 'function') {
-                    try { window.syncSettingsProfileCardV219(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                    try { window.syncSettingsProfileCardV219(); } catch (_) {}
                 }
                 if (typeof window.syncSettingsAccountLoginPanelV223 === 'function') {
-                    try { window.syncSettingsAccountLoginPanelV223(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                    try { window.syncSettingsAccountLoginPanelV223(); } catch (_) {}
                 }
                 if (window.lucide) window.lucide.createIcons();
             };
@@ -1569,18 +1562,18 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
             window.wipeAllAuthAndStudyClientStateV222 = async function() {
                 try {
                     if (typeof window.__firestoreLiveUnsubscribe === 'function') {
-                        try { window.__firestoreLiveUnsubscribe(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                        try { window.__firestoreLiveUnsubscribe(); } catch (_) {}
                         window.__firestoreLiveUnsubscribe = null;
                     }
                     if (window.__studyTrackerSyncEventSource) {
-                        try { window.__studyTrackerSyncEventSource.close(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                        try { window.__studyTrackerSyncEventSource.close(); } catch (_) {}
                         window.__studyTrackerSyncEventSource = null;
                     }
                     window.__studyTrackerSyncSseUid = '';
                     window.__pendingSave = false;
                     window.__pendingSaveUntil = 0;
                     window.__lastLocalWriteTs = 0;
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                } catch (_) {}
 
                 const authAndOwnerKeys = [
                     'study_tracker_auth_user',
@@ -1639,18 +1632,18 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                     'st_last_sync_at_v274'
                 ];
                 authAndOwnerKeys.forEach((k) => {
-                    try { localStorage.removeItem(k); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                    try { localStorage.removeItem(k); } catch (_) {}
                 });
                 // Also sweep any dynamic per-day/per-item ClassMate, slide-card, offline-backup, or durable-pref keys
                 try {
                     const dynamicPrefixes = ['st_v215_', 'study_tracker_cm_', 'st_offline_', 'study_tracker_durable_', 'study_tracker_note_locks_'];
                     Object.keys(localStorage).forEach((lsKey) => {
                         if (dynamicPrefixes.some((p) => lsKey.startsWith(p))) {
-                            try { localStorage.removeItem(lsKey); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                            try { localStorage.removeItem(lsKey); } catch (_) {}
                         }
                     });
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
-                try { sessionStorage.clear(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                } catch (_) {}
+                try { sessionStorage.clear(); } catch (_) {}
                 const rand = Math.random().toString(36).slice(2, 10) + Math.random().toString(36).slice(2, 10);
                 const newGuestId = 'guest_local_' + rand;
                 try {
@@ -1658,18 +1651,18 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                     localStorage.setItem('study_tracker_guest_mode', 'true');
                     localStorage.setItem('study_tracker_mcp_user_id', newGuestId);
                     mcpUserId = newGuestId;
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                } catch (_) {}
 
                 try {
                     if (typeof window.__stClearAuthVaultIdbV230 === 'function') {
                         await window.__stClearAuthVaultIdbV230();
                     }
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                } catch (_) {}
                 try {
                     if (typeof window.clearAllStudyDataIdbV221 === 'function') {
                         await window.clearAllStudyDataIdbV221(false);
                     }
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                } catch (_) {}
 
                 try {
                     if (typeof window.createFreshEmptyStudyDataV300 === 'function') {
@@ -1693,11 +1686,11 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                             webPushSubscriptions: []
                         };
                         if (typeof window.data === 'object' && window.data) {
-                            Object.keys(window.data).forEach((k) => { try { delete window.data[k]; } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); } });
+                            Object.keys(window.data).forEach((k) => { try { delete window.data[k]; } catch (_) {} });
                             Object.assign(window.data, freshGuest);
                         }
                     }
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                } catch (_) {}
 
                 window._pendingAuthUser = null;
                 window.currentUser = null;
@@ -1721,7 +1714,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                             credentials: 'include',
                             body: JSON.stringify({ sessionToken: sessToken })
                         }).catch(() => {});
-                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                    } catch (_) {}
                 }
                 try {
                     if (window.firebaseAuth && (window.fbSignOut || window.firebaseSignOut)) {
@@ -1738,10 +1731,10 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                 }
 
                 if (typeof window.renderHomePage === 'function') {
-                    try { window.renderHomePage(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                    try { window.renderHomePage(); } catch (_) {}
                 }
                 if (typeof window.renderSubjectsPage === 'function') {
-                    try { window.renderSubjectsPage(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                    try { window.renderSubjectsPage(); } catch (_) {}
                 }
                 if (document.getElementById('page-mcp')?.classList.contains('active') && typeof window.renderMcpPage === 'function') {
                     window.renderMcpPage();
@@ -1802,7 +1795,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                             if (!parsedUser.sessionToken && savedToken) {
                                 parsedUser.sessionToken = savedToken;
                             } else if (parsedUser.sessionToken && !savedToken) {
-                                try { localStorage.setItem('study_tracker_session_token', parsedUser.sessionToken); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                                try { localStorage.setItem('study_tracker_session_token', parsedUser.sessionToken); } catch (_) {}
                             }
                             parsedUser.maskedEmail = window.maskEmailAddressV300(parsedUser.maskedEmail || parsedUser.email || '');
                             window.currentUser = parsedUser;
@@ -1831,7 +1824,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                             if (!db.objectStoreNames.contains(AUTH_VAULT_STORE_V230)) {
                                 db.createObjectStore(AUTH_VAULT_STORE_V230);
                             }
-                        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                        } catch (_) {}
                     };
                     req.onsuccess = () => resolve(req.result);
                     req.onerror = () => resolve(null);
@@ -1846,8 +1839,8 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                         try {
                             const tx = db.transaction(AUTH_VAULT_STORE_V230, 'readwrite');
                             tx.objectStore(AUTH_VAULT_STORE_V230).put({ ...payload, savedAt: Date.now() }, 'active_user');
-                            tx.oncomplete = () => { try { db.close(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); } resolve(true); };
-                            tx.onerror = () => { try { db.close(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); } resolve(false); };
+                            tx.oncomplete = () => { try { db.close(); } catch (_) {} resolve(true); };
+                            tx.onerror = () => { try { db.close(); } catch (_) {} resolve(false); };
                         } catch (_) { try { db.close(); } catch (_e) {} resolve(false); }
                     });
                 } catch (_) { return false; }
@@ -1860,8 +1853,8 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                         try {
                             const tx = db.transaction(AUTH_VAULT_STORE_V230, 'readonly');
                             const req = tx.objectStore(AUTH_VAULT_STORE_V230).get('active_user');
-                            req.onsuccess = () => { try { db.close(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); } resolve(req.result || null); };
-                            req.onerror = () => { try { db.close(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); } resolve(null); };
+                            req.onsuccess = () => { try { db.close(); } catch (_) {} resolve(req.result || null); };
+                            req.onerror = () => { try { db.close(); } catch (_) {} resolve(null); };
                         } catch (_) { try { db.close(); } catch (_e) {} resolve(null); }
                     });
                 } catch (_) { return null; }
@@ -1874,8 +1867,8 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                         try {
                             const tx = db.transaction(AUTH_VAULT_STORE_V230, 'readwrite');
                             tx.objectStore(AUTH_VAULT_STORE_V230).delete('active_user');
-                            tx.oncomplete = () => { try { db.close(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); } resolve(true); };
-                            tx.onerror = () => { try { db.close(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); } resolve(false); };
+                            tx.oncomplete = () => { try { db.close(); } catch (_) {} resolve(true); };
+                            tx.onerror = () => { try { db.close(); } catch (_) {} resolve(false); };
                         } catch (_) { try { db.close(); } catch (_e) {} resolve(false); }
                     });
                 } catch (_) { return false; }
@@ -1902,7 +1895,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                     if (typeof navigator !== 'undefined' && navigator.storage && typeof navigator.storage.persist === 'function') {
                         navigator.storage.persist().catch(() => {});
                     }
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                } catch (_) {}
                 if (localStorage.getItem('study_tracker_force_login') === 'true') return;
 
                 // Tier 1: If localStorage lost study_tracker_auth_user (e.g. WebView/PWA refresh/eviction), immediately recover from IndexedDB Auth Vault even while offline!
@@ -1918,9 +1911,9 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                             }
                             if (vaultUser.syncKey) localStorage.setItem('study_tracker_mcp_user_id', vaultUser.syncKey);
                             localStorage.removeItem('study_tracker_guest_mode');
-                        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                        } catch (_) {}
                         if (typeof window.handleAuthSuccess === 'function') {
-                            try { await window.handleAuthSuccess(vaultUser); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                            try { await window.handleAuthSuccess(vaultUser); } catch (_) {}
                         } else {
                             window.currentUser = vaultUser;
                             if (typeof window.updateAuthUI === 'function') window.updateAuthUI(vaultUser);
@@ -1953,11 +1946,11 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                         if (res.authenticated && res.uid) {
                             const renewedToken = String(res.sessionToken || tok || '').trim();
                             if (renewedToken) {
-                                try { localStorage.setItem('study_tracker_session_token', renewedToken); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                                try { localStorage.setItem('study_tracker_session_token', renewedToken); } catch (_) {}
                             }
                             const resolvedSyncKey = String(res.syncKey || res.uid || '').trim();
                             if (resolvedSyncKey && !resolvedSyncKey.startsWith('guest_local_')) {
-                                try { localStorage.setItem('study_tracker_mcp_user_id', resolvedSyncKey); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                                try { localStorage.setItem('study_tracker_mcp_user_id', resolvedSyncKey); } catch (_) {}
                                 pingUidAfterSession = resolvedSyncKey;
                             }
                             pingAuthenticatedAfterSession = true;
@@ -1996,7 +1989,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                             window.__stSaveAuthVaultIdbV230(parsed);
                                         }
                                     }
-                                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                                } catch (_) {}
                                 // v2.18.31: If PC PWA booted with empty/default blank data while authenticated, immediately hydrate from cloud!
                                 try {
                                     const countsNow = (typeof window.computeClientCanonicalCountsV274 === 'function' && window.data)
@@ -2007,7 +2000,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                     if (isDataBlank && resolvedSyncKey && typeof window.pullFreshCloudDataV274 === 'function') {
                                         window.pullFreshCloudDataV274({ userId: resolvedSyncKey, maxRetries: 2, source: 'session_verify_empty_hydrate', forceSaveLocal: true }).catch(() => {});
                                     }
-                                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                                } catch (_) {}
                             }
                         } else if (res.authenticated === false && res.revoked === true) {
                             // Explicitly revoked via password change or manual logout on this token
@@ -2097,7 +2090,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                 try {
                     cachedPlanMode = localStorage.getItem('studyTracker_cachedPlanMode');
                     cachedPlanModeTs = Number(localStorage.getItem('studyTracker_cachedPlanModeUpdatedAt') || 0);
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                } catch (_) {}
                 const locExplicitPlanTs = Number(localSettings.planModeUpdatedAt || 0);
                 const incExplicitPlanTs = Number(incSettings.planModeUpdatedAt || 0);
                 const locPlanTs = Math.max(locExplicitPlanTs, cachedPlanModeTs, (localSettings.planMode && localSettings.planMode !== 'foundation_cycle' ? Number(localSettings.updatedAt || locDataUp || 1) : 0));
@@ -2108,13 +2101,13 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                     try {
                         localStorage.setItem('studyTracker_cachedPlanMode', incSettings.planMode);
                         if (incPlanTs > 0) localStorage.setItem('studyTracker_cachedPlanModeUpdatedAt', String(incPlanTs));
-                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                    } catch (_) {}
                 } else if (effLocalPlanMode) {
                     mergedSettings.planMode = effLocalPlanMode;
                     try {
                         localStorage.setItem('studyTracker_cachedPlanMode', effLocalPlanMode);
                         if (locPlanTs > 0) localStorage.setItem('studyTracker_cachedPlanModeUpdatedAt', String(locPlanTs));
-                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                    } catch (_) {}
                 } else if (incSettings.planMode) {
                     mergedSettings.planMode = incSettings.planMode;
                 }
@@ -2140,7 +2133,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                         cachedStart = validIsoDate(localStorage.getItem('studyTracker_cachedStartDate'));
                         lsExplicitResetTs = Number(localStorage.getItem('studyTracker_startDateExplicitResetAt') || 0);
                     }
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                } catch (_) {}
                 const locStart = validIsoDate(data.appStartDate) || validIsoDate(localSettings.startDate) || validIsoDate(localSettings.appStartDate) || cachedStart;
                 const incStart = validIsoDate(incoming.appStartDate) || validIsoDate(incSettings.startDate) || validIsoDate(incSettings.appStartDate);
                 const locExplicitResetTs = Math.max(Number(localSettings.startDateExplicitResetAt || 0), lsExplicitResetTs);
@@ -2171,20 +2164,20 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                     try {
                         localStorage.setItem('studyTracker_cachedStartDate', effectiveStart);
                         if (maxExplicitResetTs > 0) localStorage.setItem('studyTracker_startDateExplicitResetAt', String(maxExplicitResetTs));
-                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                    } catch (_) {}
                 }
 
                 // 3. Theme, language & studentName sync by timestamp
                 const locThemeTs = Number(localSettings.themeUpdatedAt || localSettings.updatedAt || locDataUp || 0);
                 const incThemeTs = Number(incSettings.themeUpdatedAt || incSettings.updatedAt || incDataUp || 0);
                 let cachedTheme = null;
-                try { cachedTheme = localStorage.getItem('study_tracker_theme'); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                try { cachedTheme = localStorage.getItem('study_tracker_theme'); } catch (_) {}
                 if (incSettings.theme && (incThemeTs > locThemeTs || (!localSettings.theme && !cachedTheme))) {
                     mergedSettings.theme = incSettings.theme;
                     try {
                         localStorage.setItem('study_tracker_theme', incSettings.theme);
                         localStorage.setItem('theme', incSettings.theme);
-                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                    } catch (_) {}
                 } else if (localSettings.theme) {
                     mergedSettings.theme = localSettings.theme;
                 } else if (cachedTheme === 'dark' || cachedTheme === 'light' || cachedTheme === 'system') {
@@ -2200,7 +2193,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                     const rawLsL = (expL === 'en' || expL === 'hi') ? expL : localStorage.getItem('studyTrackerLang');
                     if (rawLsL === 'en' || rawLsL === 'hi') lsLangV234 = rawLsL;
                     lsLangTsV234 = Number(localStorage.getItem('studyTrackerLangUpdatedAt') || 0);
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                } catch (_) {}
                 const localExplicitLangTs = Number(localSettings.languageUpdatedAt || 0);
                 const locLangTs = Math.max(localExplicitLangTs, lsLangV234 ? lsLangTsV234 : 0);
                 const incLangTs = Number(incSettings.languageUpdatedAt || 0);
@@ -2214,14 +2207,14 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                     try {
                         localStorage.setItem('studyTrackerLang', validIncLang);
                         if (incLangTs > 0) localStorage.setItem('studyTrackerLangUpdatedAt', String(incLangTs));
-                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                    } catch (_) {}
                 } else if (effectiveLocLang) {
                     mergedSettings.language = effectiveLocLang;
                     mergedSettings.languageUpdatedAt = Math.max(locLangTs, 0);
                     try {
                         localStorage.setItem('studyTrackerLang', effectiveLocLang);
                         if (locLangTs > 0) localStorage.setItem('studyTrackerLangUpdatedAt', String(locLangTs));
-                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                    } catch (_) {}
                 } else {
                     mergedSettings.language = 'hi';
                     mergedSettings.languageUpdatedAt = 0;
@@ -2909,26 +2902,142 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
 
                 // v2.18.42: Merge selectedRecruitments & rejectedRecruitments cleanly, filter deleted triage tombstones & auto-purge expired entries
                 const tMapTriageMerge = merged.tombstones || {};
-                const filterNotDeletedTriage = (arr) => (Array.isArray(arr) ? arr : []).filter(tr => {
+                const filterNotDeletedTriage = (arr, listType) => (Array.isArray(arr) ? arr : []).filter(tr => {
                     if (!tr || typeof tr !== 'object') return false;
                     const tid = String(tr.id || '').trim();
                     const ts = Number(tr.updatedAt || tr.triagedAt || 0);
-                    const tbA = tid ? tMapTriageMerge['triage_' + tid] : null;
-                    const tbB = tid ? tMapTriageMerge[tid] : null;
-                    if (tbA && tbA.deleted === true && (Number(tbA.deletedAt || 0) === 0 || Number(tbA.deletedAt || 0) >= ts)) return false;
-                    if (tbB && tbB.deleted === true && (Number(tbB.deletedAt || 0) === 0 || Number(tbB.deletedAt || 0) >= ts)) return false;
+                    const tbPrefixed = tid ? (tMapTriageMerge['triage_' + tid] || tMapTriageMerge['triage_' + (listType || tr.triageStatus || '') + '_' + tid]) : null;
+                    if (tbPrefixed && tbPrefixed.deleted === true && (Number(tbPrefixed.deletedAt || 0) === 0 || Number(tbPrefixed.deletedAt || 0) >= ts)) return false;
+                    // CRITICAL FIX v2.19.2: Source otherTasks tombstones (tombstones[task.id]) have .triage='selected'|'rejected'
+                    // and deletedAt === entry.updatedAt. NEVER drop a Selected/Rejected item because of its own source-task tombstone!
+                    const tbPlain = tid ? tMapTriageMerge[tid] : null;
+                    if (tbPlain && tbPlain.deleted === true && !tbPlain.triage && (Number(tbPlain.deletedAt || 0) === 0 || Number(tbPlain.deletedAt || 0) > ts)) return false;
                     return true;
                 });
                 merged.selectedRecruitments = [
-                    ...filterNotDeletedTriage(data.selectedRecruitments),
-                    ...filterNotDeletedTriage(incoming.selectedRecruitments)
+                    ...filterNotDeletedTriage(data.selectedRecruitments, 'selected'),
+                    ...filterNotDeletedTriage(incoming.selectedRecruitments, 'selected')
                 ];
                 merged.rejectedRecruitments = [
-                    ...filterNotDeletedTriage(data.rejectedRecruitments),
-                    ...filterNotDeletedTriage(incoming.rejectedRecruitments)
+                    ...filterNotDeletedTriage(data.rejectedRecruitments, 'rejected'),
+                    ...filterNotDeletedTriage(incoming.rejectedRecruitments, 'rejected')
                 ];
                 if (typeof window !== 'undefined' && typeof window.pruneAndNormalizeTriageListsClientV242 === 'function') {
                     try { window.pruneAndNormalizeTriageListsClientV242(merged); } catch (_) { /* ignore */ }
+                }
+
+                // v2.19.2 CRITICAL FIX: Tombstone-aware union merge for clockData (fixes deleted/disabled alarms coming back!)
+                if ((data && data.clockData) || (incoming && incoming.clockData)) {
+                    const locClk = (data && data.clockData && typeof data.clockData === 'object') ? data.clockData : {};
+                    const incClk = (incoming && incoming.clockData && typeof incoming.clockData === 'object') ? incoming.clockData : {};
+                    const allTombsClk = Object.assign(
+                        {},
+                        (incoming && incoming.tombstones && typeof incoming.tombstones === 'object') ? incoming.tombstones : {},
+                        (data && data.tombstones && typeof data.tombstones === 'object') ? data.tombstones : {}
+                    );
+                    const delClkSet = new Set([
+                        ...(Array.isArray(locClk.deletedIds) ? locClk.deletedIds.map(String) : []),
+                        ...(Array.isArray(incClk.deletedIds) ? incClk.deletedIds.map(String) : [])
+                    ]);
+                    Object.keys(allTombsClk).forEach(tk => {
+                        const tv = allTombsClk[tk];
+                        if (tv && tv.deleted) {
+                            if (tk.startsWith('clock_deleted:')) delClkSet.add(tk.slice('clock_deleted:'.length));
+                            else if (tk.startsWith('clk_')) delClkSet.add(tk);
+                        }
+                    });
+                    const isClkDeleted = (idStr, itemTs) => {
+                        if (delClkSet.has(idStr)) return true;
+                        const tRec = allTombsClk['clock_deleted:' + idStr] || allTombsClk[idStr];
+                        if (tRec && tRec.deleted) {
+                            const dAt = Number(tRec.deletedAt || 0);
+                            if (dAt === 0 || dAt >= itemTs) return true;
+                        }
+                        return false;
+                    };
+                    const mergeClkArr = (locArr, incArr) => {
+                        const map = new Map();
+                        const combined = [
+                            ...(Array.isArray(incArr) ? incArr : []),
+                            ...(Array.isArray(locArr) ? locArr : [])
+                        ];
+                        for (let i = 0; i < combined.length; i++) {
+                            const item = combined[i];
+                            if (!item || !item.id) continue;
+                            const idStr = String(item.id);
+                            const itemTs = Number(item.updatedAt || item.createdAt || 0);
+                            if (item.deleted === true || isClkDeleted(idStr, itemTs)) continue;
+                            const prev = map.get(idStr);
+                            if (!prev) {
+                                map.set(idStr, item);
+                            } else {
+                                const prevTs = Number(prev.updatedAt || prev.createdAt || 0);
+                                if (itemTs > prevTs || (itemTs === prevTs && i >= (Array.isArray(incArr) ? incArr.length : 0))) {
+                                    map.set(idStr, item);
+                                }
+                            }
+                        }
+                        return Array.from(map.values());
+                    };
+                    const locSw = (locClk.stopwatch && typeof locClk.stopwatch === 'object') ? locClk.stopwatch : null;
+                    const incSw = (incClk.stopwatch && typeof incClk.stopwatch === 'object') ? incClk.stopwatch : null;
+                    const mergedSw = (locSw && incSw)
+                        ? (Number(locSw.updatedAt || 0) >= Number(incSw.updatedAt || 0) ? locSw : incSw)
+                        : (locSw || incSw || { running: false, elapsedMs: 0, startedAt: 0, laps: [] });
+                    const locClkSet = (locClk.settings && typeof locClk.settings === 'object') ? locClk.settings : {};
+                    const incClkSet = (incClk.settings && typeof incClk.settings === 'object') ? incClk.settings : {};
+                    const mergedClkSettings = Number(locClkSet.updatedAt || locClk.updatedAt || 0) >= Number(incClkSet.updatedAt || incClk.updatedAt || 0)
+                        ? Object.assign({}, incClkSet, locClkSet)
+                        : Object.assign({}, locClkSet, incClkSet);
+                    merged.clockData = {
+                        alarms: mergeClkArr(locClk.alarms, incClk.alarms),
+                        reminders: mergeClkArr(locClk.reminders, incClk.reminders),
+                        timers: mergeClkArr(locClk.timers, incClk.timers),
+                        stopwatch: mergedSw,
+                        deletedIds: Array.from(delClkSet).slice(-400),
+                        settings: mergedClkSettings,
+                        updatedAt: Math.max(Number(locClk.updatedAt || 0), Number(incClk.updatedAt || 0))
+                    };
+                    merged.tombstones = allTombsClk;
+                }
+
+                // v2.19.2: Tombstone-aware union merge for classMate reminders (Study Alerts)
+                if ((data && data.classMate) || (incoming && incoming.classMate)) {
+                    const locCm = (data && data.classMate && typeof data.classMate === 'object') ? data.classMate : {};
+                    const incCm = (incoming && incoming.classMate && typeof incoming.classMate === 'object') ? incoming.classMate : {};
+                    const delRemSet = new Set([
+                        ...(Array.isArray(locCm.deletedReminderIds) ? locCm.deletedReminderIds.map(String) : []),
+                        ...(Array.isArray(incCm.deletedReminderIds) ? incCm.deletedReminderIds.map(String) : [])
+                    ]);
+                    const remMap = new Map();
+                    const parseTs = (v) => {
+                        if (!v) return 0;
+                        if (typeof v === 'number') return v;
+                        const p = Date.parse(String(v));
+                        return isNaN(p) ? 0 : p;
+                    };
+                    [...(Array.isArray(incCm.reminders) ? incCm.reminders : []), ...(Array.isArray(locCm.reminders) ? locCm.reminders : [])].forEach(r => {
+                        if (!r || !r.id) return;
+                        const rid = String(r.id);
+                        if (delRemSet.has(rid)) return;
+                        const prev = remMap.get(rid);
+                        const rTs = parseTs(r.updatedAt || r.createdAt);
+                        const pTs = prev ? parseTs(prev.updatedAt || prev.createdAt) : -1;
+                        if (!prev || rTs >= pTs) remMap.set(rid, r);
+                    });
+                    const locCmSet = (locCm.settings && typeof locCm.settings === 'object') ? locCm.settings : {};
+                    const incCmSet = (incCm.settings && typeof incCm.settings === 'object') ? incCm.settings : {};
+                    merged.classMate = Object.assign({}, incCm, locCm, {
+                        settings: Number(locCm.updatedAt || 0) >= Number(incCm.updatedAt || 0)
+                            ? Object.assign({}, incCmSet, locCmSet)
+                            : Object.assign({}, locCmSet, incCmSet),
+                        reminders: Array.from(remMap.values()),
+                        deletedReminderIds: Array.from(delRemSet).slice(-400),
+                        dismissedSuggestions: Array.from(new Set([
+                            ...(Array.isArray(locCm.dismissedSuggestions) ? locCm.dismissedSuggestions.map(String) : []),
+                            ...(Array.isArray(incCm.dismissedSuggestions) ? incCm.dismissedSuggestions.map(String) : [])
+                        ])).slice(-400)
+                    });
                 }
 
                 merged.updatedAt = Math.max(Number(data.updatedAt) || 0, Number(incoming.updatedAt) || 0);
@@ -3153,7 +3262,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                         if (typeof window.sanitizeAndMigrateClientData === 'function') { window.sanitizeAndMigrateClientData(data); }
                                         if (typeof window.saveFastBootSnapshotV233 === 'function') { window.saveFastBootSnapshotV233(data); }
                                         if (data?.settings?.language && data.settings.language !== prevLangSnap && typeof window.applyTranslations === 'function') {
-                                            try { window.applyTranslations(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                                            try { window.applyTranslations(); } catch (_) {}
                                         }
                                     }
                                     const savedStr = (typeof window.safeJsonStringify === 'function') ? window.safeJsonStringify(data) : JSON.stringify(data);
@@ -3177,7 +3286,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                         window.__lastCollectionHashesV280 = afterHashesSnap;
                                     }
                                     if (typeof window.initExamStageUpdateBannerV238 === 'function') {
-                                        try { window.initExamStageUpdateBannerV238(false); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                                        try { window.initExamStageUpdateBannerV238(false); } catch (_) {}
                                     }
                                 }
                                 if (typeof window.updateSyncIndicator === 'function') {
@@ -3224,11 +3333,15 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                     const currentLocalStr = (typeof window.safeJsonStringify === 'function') ? window.safeJsonStringify(localData) : JSON.stringify(localData);
 
                     // STEP 1: Pull remote data first ONLY when no local write is waiting to be pushed
-                    // v2.18.48: Reduced cooldown to 2500ms (was 15000ms) so PC PWA <-> Mobile APK live edits arrive immediately!
-                    const hasPendingLocalWrite = Boolean(
-                        window.__pendingSave ||
+                    // v2.19.2: Never let a stale __pushFailed / __pendingSave flag permanently freeze remote pulls!
+                    // __mergeCloudIntoLocal now performs tombstone-aware union merge for clockData, classMate, notes & tasks.
+                    const activeWriteInFlightV2192 = Boolean(
                         (window.__pendingSaveUntil && Date.now() < window.__pendingSaveUntil) ||
                         (window.__lastLocalWriteTs && (Date.now() - window.__lastLocalWriteTs < 2500))
+                    );
+                    const hasPendingLocalWrite = Boolean(
+                        activeWriteInFlightV2192 ||
+                        (window.__pendingSave && !window.__pushFailed && window.__lastLocalWriteTs && (Date.now() - window.__lastLocalWriteTs < 10000))
                     );
                     if (!hasPendingLocalWrite) {
                     try {
@@ -3245,7 +3358,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                     json = earlyJson;
                                     resOk = true;
                                 }
-                            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                            } catch (_) {}
                         }
                         if (!resOk) {
                             const res = await __fetchWithTimeout(`/api/user-data/${cleanUserId}?_ts=${Date.now()}`, {
@@ -3260,9 +3373,9 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                         }
                         if (resOk && json) {
                             const wroteWhileFetching = Boolean(
-                                window.__pendingSave ||
                                 (window.__pendingSaveUntil && Date.now() < window.__pendingSaveUntil) ||
-                                (window.__lastLocalWriteTs && (Date.now() - window.__lastLocalWriteTs < 2500))
+                                (window.__lastLocalWriteTs && (Date.now() - window.__lastLocalWriteTs < 2500)) ||
+                                (window.__pendingSave && !window.__pushFailed && window.__lastLocalWriteTs && (Date.now() - window.__lastLocalWriteTs < 10000))
                             );
                             const isSyncQuotaFallback = Boolean(json.quotaLimited || json.source === 'quota-limited-fallback');
                             if (!wroteWhileFetching && !isSyncQuotaFallback && json && json.data && Object.keys(json.data).length > 0) {
@@ -3294,10 +3407,51 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                                 if (Number(rn.updatedAt || 0) >= Number(ln.updatedAt || 0)) return true;
                                             }
                                         }
+                                        // v2.19.2: Detect remote clockData changes (alarm toggles, skips, deletes, timer edits)
+                                        const locClk = (data && data.clockData && typeof data.clockData === 'object') ? data.clockData : {};
+                                        const remClk = (cloudData && cloudData.clockData && typeof cloudData.clockData === 'object') ? cloudData.clockData : {};
+                                        const locClkDel = new Set(Array.isArray(locClk.deletedIds) ? locClk.deletedIds.map(String) : []);
+                                        if ((Array.isArray(remClk.deletedIds) ? remClk.deletedIds : []).some(id => !locClkDel.has(String(id)))) return true;
+                                        const clkPairs = [['alarms', locClk.alarms, remClk.alarms], ['reminders', locClk.reminders, remClk.reminders], ['timers', locClk.timers, remClk.timers]];
+                                        for (let cp = 0; cp < clkPairs.length; cp++) {
+                                            const lArr = Array.isArray(clkPairs[cp][1]) ? clkPairs[cp][1] : [];
+                                            const rArr = Array.isArray(clkPairs[cp][2]) ? clkPairs[cp][2] : [];
+                                            const lMap = new Map(lArr.map(x => [String(x?.id || ''), x]));
+                                            for (let ri = 0; ri < rArr.length; ri++) {
+                                                const rit = rArr[ri];
+                                                if (!rit || !rit.id) continue;
+                                                const rid = String(rit.id);
+                                                if (locClkDel.has(rid) || locTombs['clock_deleted:' + rid] || locTombs[rid]) continue;
+                                                const lit = lMap.get(rid);
+                                                if (!lit) return true;
+                                                if (Number(rit.updatedAt || 0) > Number(lit.updatedAt || 0)) return true;
+                                            }
+                                        }
+                                        // v2.19.2: Detect remote classMate (Study Alerts) changes & deletions
+                                        const locCm = (data && data.classMate && typeof data.classMate === 'object') ? data.classMate : {};
+                                        const remCm = (cloudData && cloudData.classMate && typeof cloudData.classMate === 'object') ? cloudData.classMate : {};
+                                        const locCmDel = new Set(Array.isArray(locCm.deletedReminderIds) ? locCm.deletedReminderIds.map(String) : []);
+                                        if ((Array.isArray(remCm.deletedReminderIds) ? remCm.deletedReminderIds : []).some(id => !locCmDel.has(String(id)))) return true;
+                                        const lCmArr = Array.isArray(locCm.reminders) ? locCm.reminders : [];
+                                        const rCmArr = Array.isArray(remCm.reminders) ? remCm.reminders : [];
+                                        const lCmMap = new Map(lCmArr.map(x => [String(x?.id || ''), x]));
+                                        for (let ci = 0; ci < rCmArr.length; ci++) {
+                                            const rr = rCmArr[ci];
+                                            if (!rr || !rr.id) continue;
+                                            const rrid = String(rr.id);
+                                            if (locCmDel.has(rrid)) continue;
+                                            const lr = lCmMap.get(rrid);
+                                            if (!lr) return true;
+                                            const rts = Date.parse(String(rr.updatedAt || '')) || Number(rr.updatedAt || 0) || 0;
+                                            const lts = Date.parse(String(lr.updatedAt || '')) || Number(lr.updatedAt || 0) || 0;
+                                            if (rts > lts) return true;
+                                        }
                                         const listPairs = [
                                             [data?.otherTasks, cloudData?.otherTasks],
                                             [data?.exams, cloudData?.exams],
                                             [data?.upcomingRecruitments, cloudData?.upcomingRecruitments],
+                                            [data?.selectedRecruitments, cloudData?.selectedRecruitments],
+                                            [data?.rejectedRecruitments, cloudData?.rejectedRecruitments],
                                             [data?.savedLinks, cloudData?.savedLinks]
                                         ];
                                         for (let p = 0; p < listPairs.length; p++) {
@@ -3338,13 +3492,13 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                         if (typeof window.saveFastBootSnapshotV233 === 'function') { window.saveFastBootSnapshotV233(data); }
                                     }
                                     if (data?.settings?.theme && data.settings.theme !== prevThemeSync && typeof window.applyTheme === 'function') {
-                                        try { window.applyTheme(data.settings.theme); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                                        try { window.applyTheme(data.settings.theme); } catch (_) {}
                                     }
                                     if (data?.settings?.language && data.settings.language !== prevLangSync && typeof window.applyTranslations === 'function') {
-                                        try { window.applyTranslations(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                                        try { window.applyTranslations(); } catch (_) {}
                                     }
                                     if (typeof window.initExamStageUpdateBannerV238 === 'function') {
-                                        try { window.initExamStageUpdateBannerV238(false); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                                        try { window.initExamStageUpdateBannerV238(false); } catch (_) {}
                                     }
                                     const afterHashesSync = (typeof window.computeCollectionHashesV280 === 'function') ? window.computeCollectionHashesV280(data) : null;
                                     window.__lastCollectionHashesV280 = afterHashesSync;
@@ -3458,7 +3612,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                                 }
                                             }, 180);
                                         }
-                                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                                    } catch (_) {}
                                 }
                             } else {
                                 window.__pushFailed = true;
@@ -3509,39 +3663,14 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                 document.addEventListener('visibilitychange', () => { if (!document.hidden) __trigger('visibilitychange'); });
                 window.addEventListener('online', () => __trigger('online'));
                 window.addEventListener('focus', () => __trigger('focus'));
-                const __resolveLiveCanonicalSyncUidV219 = (explicitUid) => {
-                    try {
-                        if (explicitUid && !String(explicitUid).startsWith('guest_local_')) return String(explicitUid).trim();
-                        const authRaw = localStorage.getItem('study_tracker_auth_user');
-                        if (authRaw) {
-                            const parsed = JSON.parse(authRaw);
-                            const authKey = String((parsed && (parsed.syncKey || parsed.userId || parsed.uid)) || '').trim();
-                            if (authKey && !authKey.startsWith('guest_local_')) {
-                                try {
-                                    if (localStorage.getItem('study_tracker_mcp_user_id') !== authKey) {
-                                        localStorage.setItem('study_tracker_mcp_user_id', authKey);
-                                    }
-                                } catch (_) { /* ignore */ }
-                                return authKey;
-                            }
-                        }
-                        const syncKey = (window.getOrCreateSyncKey ? window.getOrCreateSyncKey() : '') || '';
-                        if (syncKey && !String(syncKey).startsWith('guest_local_')) return String(syncKey).trim();
-                        const fallback = String(localStorage.getItem('study_tracker_mcp_user_id') || mcpUserId || '').trim();
-                        return (fallback && !fallback.startsWith('guest_local_')) ? fallback : '';
-                    } catch (_) {
-                        return String(explicitUid || localStorage.getItem('study_tracker_mcp_user_id') || '').trim();
-                    }
-                };
-                window.__resolveLiveCanonicalSyncUidV219 = __resolveLiveCanonicalSyncUidV219;
                 const connectSseWhenOnline = (explicitUid) => {
                     try {
                         if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
                         if (typeof EventSource === 'undefined') return;
-                        const rawSseUid = __resolveLiveCanonicalSyncUidV219(explicitUid);
+                        const rawSseUid = String(explicitUid || localStorage.getItem('study_tracker_mcp_user_id') || mcpUserId || (window.getOrCreateSyncKey ? window.getOrCreateSyncKey() : '') || '').trim();
                         if (!rawSseUid || String(rawSseUid).startsWith('guest_local_')) {
                             if (window.__studyTrackerSyncEventSource) {
-                                try { window.__studyTrackerSyncEventSource.close(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                                try { window.__studyTrackerSyncEventSource.close(); } catch (_) {}
                                 window.__studyTrackerSyncEventSource = null;
                                 window.__studyTrackerSyncSseUid = '';
                             }
@@ -3551,7 +3680,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                             return;
                         }
                         if (window.__studyTrackerSyncEventSource) {
-                            try { window.__studyTrackerSyncEventSource.close(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                            try { window.__studyTrackerSyncEventSource.close(); } catch (_) {}
                             window.__studyTrackerSyncEventSource = null;
                         }
                         const sseUid = encodeURIComponent(rawSseUid);
@@ -3619,7 +3748,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                 if (!patched && document.getElementById('page-mcp')?.classList?.contains('active') && typeof window.loadConnectedDevicesRegistry === 'function') {
                                     window.loadConnectedDevicesRegistry(true);
                                 }
-                            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                            } catch (_) {}
                         });
                         const handleMcpPushRefresh = () => {
                             try {
@@ -3628,7 +3757,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                 if (typeof window.loadSettingsAiKeysList === 'function') window.loadSettingsAiKeysList();
                                 if (typeof window.refreshDevAuditLogsUI === 'function') window.refreshDevAuditLogsUI();
                                 if (typeof window.updateAiCoachHeaderLiveBadgeV217 === 'function') window.updateAiCoachHeaderLiveBadgeV217();
-                            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                            } catch (_) {}
                         };
                         es.addEventListener('mcp_terminated', handleMcpPushRefresh);
                         es.addEventListener('mcp_updated', handleMcpPushRefresh);
@@ -3640,12 +3769,12 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                         const map = JSON.parse(localStorage.getItem('study_tracker_mcp_custom_labels') || '{}');
                                         map[String(msg.keyId)] = String(msg.label).trim();
                                         localStorage.setItem('study_tracker_mcp_custom_labels', JSON.stringify(map));
-                                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                                    } catch (_) {}
                                     if (typeof window.syncRenamedMcpModelEverywhereV219 === 'function') {
                                         window.syncRenamedMcpModelEverywhereV219(msg.keyId, msg.label);
                                     }
                                 }
-                            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                            } catch (_) {}
                             handleMcpPushRefresh();
                         });
                         es.onerror = () => {
@@ -3696,7 +3825,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                             (activeEl.tagName === 'TEXTAREA' || activeEl.tagName === 'INPUT' || activeEl.isContentEditable) &&
                             activeEl.type !== 'checkbox' && activeEl.type !== 'radio' && activeEl.type !== 'button'
                         );
-                        if (document.getElementById('page-notices')?.classList?.contains('active') && !isTypingInFormField && typeof window.renderNoticesPage === 'function') {
+                        if ((document.getElementById('page-notices')?.classList?.contains('active') || document.getElementById('page-notes')?.classList?.contains('active')) && !isTypingInFormField && typeof window.renderNoticesPage === 'function') {
                             window.renderNoticesPage();
                         }
                         if (document.getElementById('page-clock')?.classList?.contains('active') && !isTypingInFormField && typeof window.renderClockPage === 'function') {
@@ -3717,7 +3846,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                         if (typeof window.AndroidSync !== 'undefined' && window.AndroidSync && typeof window.AndroidSync.pushSnapshotJson === 'function' && window.data) {
                             window.AndroidSync.pushSnapshotJson(JSON.stringify({ success: true, data: window.data }));
                         }
-                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                    } catch (_) {}
                 };
 
                 // v2.18.48 RED LIST #1 FIX: 5-second active-tab lightweight version probe (0.4KB, 0 Firestore writes)
@@ -3753,7 +3882,8 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                 }
                             }
                         }
-                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); } finally {
+                    } catch (_) {
+                    } finally {
                         window.__stDeltaProbeBusyV248 = false;
                     }
                 };
@@ -3763,18 +3893,17 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                 // when visible & not scrolling. When SSE disconnects, falls back to 15s checkOnly + instant reconnect!
                 window.__stStartLiveDeltaProbeV248 = function() {
                     if (window.__stLiveDeltaTimerV248) return;
-                    const runDeltaProbeTick = () => {
+                    let __unifiedTickV219 = 0;
+                    window.__stLiveDeltaTimerV248 = setInterval(() => {
                         if (document.hidden) return;
                         if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
                         if (typeof window.isUserActivelyScrollingV309 === 'function' && window.isUserActivelyScrollingV309()) return;
+                        __unifiedTickV219++;
                         const sseHealthy = Boolean(window.__studyTrackerSyncEventSource && window.__studyTrackerSyncEventSource.readyState === 1);
-                        // SSE healthy -> 0 redundant polling; SSE down -> 15s fallback!
-                        if (sseHealthy) return;
-                        window.__stCheckLiveDeltaOnceV248('sse_fallback_15s');
-                    };
-                    window.__stLiveDeltaTimerV248 = (typeof window.registerInterval === 'function')
-                        ? window.registerInterval('st_unified_delta_probe', runDeltaProbeTick, 15000, { pauseWhenHidden: true })
-                        : setInterval(runDeltaProbeTick, 15000);
+                        // SSE healthy -> 45s RAM-only heartbeat (every 3rd 15s tick); SSE down -> 15s fallback!
+                        if (sseHealthy && (__unifiedTickV219 % 3 !== 0)) return;
+                        window.__stCheckLiveDeltaOnceV248(sseHealthy ? 'sse_heartbeat_45s' : 'sse_fallback_15s');
+                    }, 15000);
                 };
                 window.__stStartLiveDeltaProbeV248();
 
@@ -3788,7 +3917,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                             }
                         });
                     }
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                } catch (_) {}
 
                 try {
                     if (typeof BroadcastChannel !== 'undefined') {
@@ -3806,10 +3935,10 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                 if (!activeUidBc || msg.userId !== activeUidBc) return;
                                 if (msg.tabId && msg.tabId === window.__stTabInstanceIdV217) return;
                                 __trigger('same_browser_tab_sync');
-                            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                            } catch (_) {}
                         };
                     }
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                } catch (_) {}
 
                 window.__startSyncFallbackPoll = function () {
                     if (window.__syncPollTimer) return;
@@ -3965,7 +4094,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
             if (!isVerNow && !isOwnerNow) {
                 return '';
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+        } catch (_) {}
         const looksMasked = (v) => {
             const t = String(v == null ? '' : v).trim();
             return !t || t.indexOf('@') === -1 || t.indexOf('*') !== -1;
@@ -4530,7 +4659,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
         try {
             const raw = localStorage.getItem('study_tracker_user_profile_v300');
             if (raw) existing = JSON.parse(raw) || {};
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+        } catch (_) {}
 
         // Enforce immutable joinDate from record (Problem 3 #3: Date of joining is NEVER editable!)
         const recordJoinDate = String(
@@ -4582,7 +4711,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
         try {
             localStorage.setItem('study_tracker_user_profile_v300', JSON.stringify(merged));
             localStorage.setItem('pravejStudyTracker', JSON.stringify(d));
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+        } catch (_) {}
 
         window.renderUserProfileDrawerV300();
         if (typeof window.updateAuthUI === 'function') window.updateAuthUI(window.currentUser);
@@ -4600,7 +4729,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                         body: JSON.stringify({ userId: uid, profile: merged })
                     });
                     if (res.ok) cloudSynced = true;
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                } catch (_) {}
             }
         }
         if (typeof window.showToast === 'function') {
@@ -4771,9 +4900,9 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
             
             window.copyPwaManifestJson = () => {
                 const manifestData = {
-                    "name": "AI Study Tracker - Digital Study Planner",
-                    "short_name": "AI Study Tracker",
-                    "description": "Comprehensive AI Study Tracker, Routine Planner, AI ClassMate, and Syllabus Manager",
+                    "name": "Study Tracker - Digital Study Planner",
+                    "short_name": "Study Tracker",
+                    "description": "Comprehensive Digital Study Tracker, Routine Planner, AI ClassMate, and Syllabus Manager",
                     "start_url": "/",
                     "scope": "/",
                     "id": "/",
@@ -4813,9 +4942,9 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
             }
             window.downloadPwaManifestFile = () => {
                 const manifestData = {
-                    "name": "AI Study Tracker - Digital Study Planner",
-                    "short_name": "AI Study Tracker",
-                    "description": "Comprehensive AI Study Tracker, Routine Planner, AI ClassMate, and Syllabus Manager",
+                    "name": "Study Tracker - Digital Study Planner",
+                    "short_name": "Study Tracker",
+                    "description": "Comprehensive Digital Study Tracker, Routine Planner, AI ClassMate, and Syllabus Manager",
                     "start_url": "/",
                     "scope": "/",
                     "id": "/",
@@ -5080,7 +5209,7 @@ window.triggerPwaInstall = () => {
                     d.classMate.dismissedSuggestions = Array.from(new Set([...d.classMate.dismissedSuggestions.map(String), ...parsedDis.map(String)]));
                 }
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+        } catch (_) {}
 
         const delSet = new Set((d.classMate.deletedReminderIds || []).map(String));
         const tombstones = (d.tombstones && typeof d.tombstones === "object") ? d.tombstones : {};
@@ -5289,7 +5418,7 @@ window.triggerPwaInstall = () => {
         const cm = window.ensureClassMateDataStructureV304();
         cm.dismissedSuggestions = [];
         cm.acceptedSuggestionIds = [];
-        try { localStorage.removeItem("study_tracker_cm_dismissed_sugs_v214"); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+        try { localStorage.removeItem("study_tracker_cm_dismissed_sugs_v214"); } catch (_) {}
         if (typeof window.saveData === "function") window.saveData();
         if (typeof window.renderClassMatePage === "function") window.renderClassMatePage();
     };
@@ -5342,7 +5471,7 @@ window.triggerPwaInstall = () => {
                 osc.stop(endT + 0.02);
                 osc2.stop(endT + 0.02);
             });
-            setTimeout(() => { try { ctx.close(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); } }, 1600);
+            setTimeout(() => { try { ctx.close(); } catch (_) {} }, 1600);
         } catch (_) { /* ignore audio block on headless */ }
     }
 
@@ -5351,7 +5480,7 @@ window.triggerPwaInstall = () => {
         playTonePatternOnce(sel);
         const cm = window.ensureClassMateDataStructureV304();
         if (cm.settings.vibrationEnabled && navigator.vibrate) {
-            try { navigator.vibrate([180, 80, 180]); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+            try { navigator.vibrate([180, 80, 180]); } catch (_) {}
         }
     };
 
@@ -5403,7 +5532,7 @@ window.triggerPwaInstall = () => {
                     })
                 }).catch(() => {});
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+        } catch (_) {}
     }
 
     // --- Deliver Notification (Level 1 / Level 2 / Level 3 + Quiet Hours + Pre-Alert) ---
@@ -5442,7 +5571,7 @@ window.triggerPwaInstall = () => {
         if (level === 1) {
             if (st.soundEnabled) playTonePatternOnce(st.alarmTone || "classic_bell");
             if (st.vibrationEnabled && navigator.vibrate) {
-                try { navigator.vibrate([200, 100, 200]); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                try { navigator.vibrate([200, 100, 200]); } catch (_) {}
             }
             dispatchBrowserOrNativeNotification(reminder, titleText, bodyText, { silent: false, level: 1 });
             return { delivered: true, mode: "level_1_normal", level: 1 };
@@ -5452,7 +5581,7 @@ window.triggerPwaInstall = () => {
         if (level === 2) {
             if (st.soundEnabled) playTonePatternOnce(st.alarmTone || "digital_pulse");
             if (st.vibrationEnabled && navigator.vibrate) {
-                try { navigator.vibrate([350, 120, 350, 120, 350]); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                try { navigator.vibrate([350, 120, 350, 120, 350]); } catch (_) {}
             }
             dispatchBrowserOrNativeNotification(reminder, titleText, bodyText, { silent: false, level: 2, requireInteraction: true });
             return { delivered: true, mode: "level_2_important", level: 2 };
@@ -5476,7 +5605,7 @@ window.triggerPwaInstall = () => {
                     silent: Boolean(opts.silent)
                 }));
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+        } catch (_) {}
 
         try {
             if (typeof Notification !== "undefined" && Notification.permission === "granted") {
@@ -5505,13 +5634,13 @@ window.triggerPwaInstall = () => {
                 } else {
                     const n = new Notification(title, { body, icon: "/icon-192.png", tag: `classmate_${reminder.id}`, silent: Boolean(opts.silent) });
                     n.onclick = () => {
-                        try { window.focus(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                        try { window.focus(); } catch (_) {}
                         const navBtn = document.querySelector('.nav-button[data-page="classmate"]');
                         if (navBtn) navBtn.click();
                     };
                 }
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+        } catch (_) {}
     }
 
     // --- Section 2.3: Full-Screen Level-3 Alarm Modal Engine ---
@@ -5540,7 +5669,7 @@ window.triggerPwaInstall = () => {
         // Play initial tone + start repeating loop every 2.4 seconds for max 5 minutes (300,000 ms)
         if (st.soundEnabled) playTonePatternOnce(st.alarmTone || "classic_bell");
         if (st.vibrationEnabled && navigator.vibrate) {
-            try { navigator.vibrate([500, 200, 500, 200, 500]); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+            try { navigator.vibrate([500, 200, 500, 200, 500]); } catch (_) {}
         }
 
         const loopTimer = setInterval(() => {
@@ -5549,7 +5678,7 @@ window.triggerPwaInstall = () => {
                 playTonePatternOnce(latestCm.settings.alarmTone || "classic_bell");
             }
             if (latestCm.settings.vibrationEnabled && navigator.vibrate) {
-                try { navigator.vibrate([400, 150, 400]); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                try { navigator.vibrate([400, 150, 400]); } catch (_) {}
             }
         }, 2400);
 
@@ -5607,7 +5736,7 @@ window.triggerPwaInstall = () => {
                 if (bridge && typeof bridge.snoozeExactAlarm === "function") {
                     bridge.snoozeExactAlarm(String(target.id), mins);
                 }
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+            } catch (_) {}
             if (typeof saveData === "function") saveData();
             syncReminderWithNativeBridgeAndServer(target, "snooze");
         }
@@ -5664,7 +5793,7 @@ window.triggerPwaInstall = () => {
                 if (bridge && typeof bridge.stopExactAlarm === "function") {
                     bridge.stopExactAlarm(String(target.id));
                 }
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+            } catch (_) {}
             if (typeof saveData === "function") saveData();
             syncReminderWithNativeBridgeAndServer(target, "stop");
         }
@@ -5885,6 +6014,39 @@ window.triggerPwaInstall = () => {
             });
         } catch (_) { /* ignore */ }
 
+        // v2.19.2: Show compact quick-actions strip (Test, Snooze +10m, Shift +30m, Skip Today, Delete) inside Edit Modal
+        try {
+            const dNow = (typeof data !== "undefined" ? data : window.data) || {};
+            const isHiNow = ((dNow.settings && dNow.settings.language) || "hi") !== "en";
+            if (modal) {
+                let qBar = document.getElementById("cm-modal-quick-actions-v2192");
+                const formEl = modal.querySelector("form") || modal.firstElementChild;
+                if (!qBar && formEl) {
+                    qBar = document.createElement("div");
+                    qBar.id = "cm-modal-quick-actions-v2192";
+                    qBar.className = "hidden flex flex-wrap items-center gap-1.5 pt-2 mt-2 border-t border-slate-200 dark:border-slate-700";
+                    formEl.appendChild(qBar);
+                }
+                if (qBar) {
+                    if (existing) {
+                        const safeId = String(existing.id).replace(/'/g, "\\'");
+                        const isRep = existing.repeat && existing.repeat !== "once";
+                        qBar.classList.remove("hidden");
+                        qBar.innerHTML = `
+                            <button type="button" onclick="window.testClassMateReminderByIdV2100('${safeId}')" class="px-2.5 py-2 rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-bold cursor-pointer">🔔 ${isHiNow ? "टेस्ट" : "Test"}</button>
+                            <button type="button" onclick="window.snoozeClassMateReminderByIdV217('${safeId}', 10)" class="px-2.5 py-2 rounded-xl bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 text-xs font-bold cursor-pointer">💤 +10m</button>
+                            <button type="button" onclick="window.shiftClassMateReminderByIdV217('${safeId}', 30)" class="px-2.5 py-2 rounded-xl bg-purple-500/10 text-purple-700 dark:text-purple-300 text-xs font-bold cursor-pointer">🔄 +30m</button>
+                            ${isRep ? `<button type="button" onclick="window.deleteClassMateReminder('${safeId}', 'today'); window.closeClassMateReminderModal();" class="px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer">⏭️ ${isHiNow ? "आज स्किप" : "Skip Today"}</button>` : ""}
+                            <button type="button" onclick="if(window.deleteClassMateReminder('${safeId}', 'permanent')) window.closeClassMateReminderModal();" class="ml-auto px-2.5 py-2 rounded-xl bg-rose-500/15 text-rose-600 dark:text-rose-300 text-xs font-bold cursor-pointer">🗑️ ${isHiNow ? "डिलीट" : "Delete"}</button>
+                        `;
+                    } else {
+                        qBar.classList.add("hidden");
+                        qBar.innerHTML = "";
+                    }
+                }
+            }
+        } catch (_) {}
+
         if (modal) {
             modal?.classList?.remove("hidden");
             modal?.classList?.add("flex");
@@ -5983,6 +6145,15 @@ window.triggerPwaInstall = () => {
             };
             cm.reminders.unshift(savedReminder);
         }
+        if (savedReminder && savedReminder.id) {
+            const sidClean = String(savedReminder.id);
+            if (Array.isArray(cm.deletedReminderIds)) {
+                cm.deletedReminderIds = cm.deletedReminderIds.filter(x => String(x) !== sidClean);
+            }
+            if (d.tombstones && d.tombstones[sidClean]) {
+                delete d.tombstones[sidClean];
+            }
+        }
 
         window.closeClassMateReminderModal();
         if (typeof window.saveData === "function") window.saveData(true);
@@ -6017,7 +6188,8 @@ window.triggerPwaInstall = () => {
         rem.updatedAt = new Date().toISOString();
         if (typeof window.saveData === "function") window.saveData(true);
         else if (typeof saveData === "function") saveData(true);
-        syncReminderWithNativeBridgeAndServer(rem, rem.enabled ? "upsert" : "delete");
+        // v2.19.2 CRITICAL FIX: Use "upsert" with enabled=false so server disables instead of permanently deleting & tombstoning!
+        syncReminderWithNativeBridgeAndServer(rem, "upsert");
         window.renderClassMatePage();
         return rem;
     };
@@ -6055,6 +6227,7 @@ window.triggerPwaInstall = () => {
             if (typeof window.showConfirmationModal === "function") {
                 window.showConfirmationModal(titleText, msgText, () => {
                     window.deleteClassMateReminder(remId, "permanent", { confirmed: true });
+                    if (typeof window.closeClassMateReminderModal === "function") window.closeClassMateReminderModal();
                 });
                 return false;
             }
@@ -6075,7 +6248,7 @@ window.triggerPwaInstall = () => {
         try {
             localStorage.setItem("study_tracker_cm_deleted_ids_v214", JSON.stringify(cm.deletedReminderIds));
             localStorage.setItem("study_tracker_cm_dismissed_sugs_v214", JSON.stringify(cm.dismissedSuggestions));
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+        } catch (_) {}
         if (typeof window.saveData === "function") window.saveData(true);
         else if (typeof saveData === "function") saveData(true);
         if (removed) syncReminderWithNativeBridgeAndServer(removed, "delete_permanent");
@@ -6123,7 +6296,7 @@ window.triggerPwaInstall = () => {
         if (!cm.dismissedSuggestions.includes(normTitleKey)) cm.dismissedSuggestions.push(normTitleKey);
         try {
             localStorage.setItem("study_tracker_cm_dismissed_sugs_v214", JSON.stringify(cm.dismissedSuggestions));
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+        } catch (_) {}
 
         // If user had a different filter tab selected, switch filter to match or 'all' so the newly added reminder is immediately visible
         if (activeFilterType !== "all" && activeFilterType !== sug.type) {
@@ -6202,7 +6375,7 @@ window.triggerPwaInstall = () => {
         }
         try {
             localStorage.setItem("study_tracker_cm_dismissed_sugs_v214", JSON.stringify(cm.dismissedSuggestions));
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+        } catch (_) {}
         if (typeof window.saveData === "function") window.saveData(true);
         else if (typeof saveData === "function") saveData(true);
         syncReminderWithNativeBridgeAndServer({ id: sIdStr, title: sug?.title || "" }, "dismiss_suggestion");
@@ -6276,13 +6449,13 @@ window.triggerPwaInstall = () => {
                 if (typeof bridge.requestBatteryOptimizationExemption === "function") bridge.requestBatteryOptimizationExemption();
                 nativeGranted = true;
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+        } catch (_) {}
 
         let browserPerm = typeof Notification !== "undefined" ? Notification.permission : "unsupported";
         if (typeof Notification !== "undefined" && typeof Notification.requestPermission === "function") {
             try {
                 browserPerm = await Notification.requestPermission();
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+            } catch (_) {}
         }
 
         // Register PWA Web Push subscription if granted
@@ -6298,7 +6471,7 @@ window.triggerPwaInstall = () => {
                         body: JSON.stringify({ userId: syncKey, permission: browserPerm, route: nativeGranted ? "route_a_native" : "route_b_pwa" })
                     }).catch(() => {});
                 }
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+            } catch (_) {}
         }
 
         window.renderClassMatePage();
@@ -6668,7 +6841,7 @@ window.triggerPwaInstall = () => {
                         const cmObj = window.ensureClassMateDataStructureV304();
                         cmObj.settings.customTone = window.STRingtoneEngine.normalizeTone(tone);
                         if (typeof window.saveData === "function") window.saveData(true);
-                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                    } catch (_) {}
                 });
             }
         }
@@ -6762,66 +6935,196 @@ window.triggerPwaInstall = () => {
 
         // Render S9 Compact Badge Reminder Cards for the selected reminder category
         const effectiveFilter = isReminderView ? selectedView : activeFilterType;
+        window.__cmEffectiveFilterV2192 = effectiveFilter;
         const filtered = effectiveFilter === "all" ? allRems : allRems.filter(r => r.type === effectiveFilter);
 
         if (remListEl) {
+            // v2.19.2: OneUI clean card list + long-press multi-select delete mode (matching Alarm & Timer)
+            if (!window.__cmMultiSelectV2192) {
+                window.__cmMultiSelectV2192 = { active: false, selected: new Set(), pressTimer: null, startX: 0, startY: 0, moved: false, suppressClickUntil: 0 };
+            }
+            const ms = window.__cmMultiSelectV2192;
+            const visibleIds = filtered.map(r => String(r.id));
+            // Drop any deleted IDs from selection
+            Array.from(ms.selected).forEach(sid => { if (!visibleIds.includes(sid)) ms.selected.delete(sid); });
+
+            // Render/update sticky selection header & bottom Delete bar inside #page-classmate
+            let selTop = document.getElementById("cm-multiselect-top-bar");
+            let selBot = document.getElementById("cm-multiselect-bottom-bar");
+            if (ms.active) {
+                const allSel = visibleIds.length > 0 && visibleIds.every(id => ms.selected.has(id));
+                if (!selTop) {
+                    selTop = document.createElement("div");
+                    selTop.id = "cm-multiselect-top-bar";
+                    selTop.className = "st-oneui-select-topbar mb-2";
+                    remListEl.parentElement && remListEl.parentElement.insertBefore(selTop, remListEl);
+                }
+                selTop.classList.remove("hidden");
+                selTop.innerHTML = `
+                    <button type="button" onclick="window.cmToggleSelectAllV2192()" aria-label="Select all" class="w-9 h-9 rounded-xl bg-indigo-200 dark:bg-indigo-300 text-slate-900 font-black text-xl flex items-center justify-center cursor-pointer active:scale-95 transition">${allSel ? "−" : "☐"}</button>
+                    <span class="text-base font-bold text-slate-900 dark:text-white tracking-tight">${ms.selected.size} ${isHi ? "चयनित" : "selected"}</span>
+                    <button type="button" onclick="window.cmExitMultiSelectV2192()" aria-label="Close selection" class="w-9 h-9 rounded-full hover:bg-slate-200/70 dark:hover:bg-slate-800 text-slate-700 dark:text-slate-200 text-xl font-bold flex items-center justify-center cursor-pointer">✕</button>
+                `;
+                if (!selBot) {
+                    selBot = document.createElement("div");
+                    selBot.id = "cm-multiselect-bottom-bar";
+                    selBot.className = "st-oneui-select-bottombar";
+                    document.body.appendChild(selBot);
+                }
+                selBot.classList.remove("hidden");
+                selBot.innerHTML = `
+                    <button type="button" onclick="window.cmConfirmDeleteSelectedV2192()" ${ms.selected.size === 0 ? "disabled" : ""} class="flex flex-col items-center justify-center gap-0.5 min-w-[84px] min-h-[48px] text-xs font-bold cursor-pointer ${ms.selected.size === 0 ? "opacity-40 cursor-not-allowed text-slate-400" : "text-slate-800 dark:text-white hover:text-rose-500"}">
+                        <span class="text-xl leading-none">🗑️</span>
+                        <span>${isHi ? "डिलीट" : "Delete"}</span>
+                    </button>
+                `;
+            } else {
+                if (selTop) selTop.classList.add("hidden");
+                if (selBot) selBot.classList.add("hidden");
+            }
+
             if (filtered.length === 0) {
-                remListEl.innerHTML = `<div class="p-5 text-center rounded-xl border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/40">
+                remListEl.innerHTML = `<div class="p-6 text-center rounded-[22px] border border-dashed border-slate-300 dark:border-slate-700 bg-slate-50/50 dark:bg-slate-900/40">
                     <p class="text-xs sm:text-sm font-bold text-slate-700 dark:text-slate-200">${isHi ? "इस श्रेणी में अभी कोई रिमाइंडर नहीं है।" : "No reminders in this category yet."}</p>
-                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">${isHi ? "नया अलार्म जोड़ने के लिए ऊपर दाईं ओर <strong>+</strong> बटन दबाएँ या साइडबार से <strong>✨ ऑटो-सजेस्ट हब</strong> खोलें।" : "Tap the top-right <strong>+</strong> button or open <strong>✨ Auto-Suggest Hub</strong> from the sidebar."}</p>
+                    <p class="text-[11px] text-slate-500 dark:text-slate-400 mt-1">${isHi ? "नया अलर्ट जोड़ने के लिए ऊपर <strong>+</strong> दबाएँ।" : "Tap <strong>+</strong> above to add a study alert."}</p>
                 </div>`;
             } else {
                 const repeatShort = isHi
-                    ? { once: "एक बार", daily: "प्रतिदिन", weekdays: "सप्ताह के दिन", custom: "कस्टम" }
-                    : { once: "Once", daily: "Daily", weekdays: "Weekdays", custom: "Custom" };
+                    ? { once: "एक बार", daily: "रोज़", weekdays: "सोम–शुक्र", custom: "कस्टम", cycle14: "14-दिन साइकिल" }
+                    : { once: "Once", daily: "Every day", weekdays: "Weekdays", custom: "Custom", cycle14: "14-day cycle" };
 
                 remListEl.innerHTML = filtered.map(r => {
-                    const tMeta = CLASSMATE_TYPE_META[r.type] || CLASSMATE_TYPE_META.class_study;
-                    const lMeta = CLASSMATE_LEVEL_META[r.level || 3] || CLASSMATE_LEVEL_META[3];
-                    const isRepeating = r.repeat && r.repeat !== "once";
+                    const rid = String(r.id);
+                    const safeRid = rid.replace(/'/g, "\\'").replace(/"/g, "&quot;");
+                    const isChecked = ms.selected.has(rid);
                     const isSkippedToday = r.skippedDate === getTodayDateStrIST();
-                    const shiftChip = r.shiftedFromTime
-                        ? `<span class="px-1.5 py-0.5 rounded bg-purple-100 dark:bg-purple-950/70 text-purple-700 dark:text-purple-300 text-[10px] font-bold whitespace-nowrap">🔄 ${formatTime12h(r.shiftedFromTime)}→${formatTime12h(r.time)}</span>`
-                        : "";
-                    const snoozeChip = r.snoozeUntil
-                        ? `<span class="px-1.5 py-0.5 rounded bg-amber-100 dark:bg-amber-950/70 text-amber-800 dark:text-amber-300 text-[10px] font-bold whitespace-nowrap">💤 ${formatTime12h(r.snoozeUntil)}</span>`
-                        : "";
-                    const skipChip = isSkippedToday
-                        ? `<span class="px-1.5 py-0.5 rounded bg-slate-200 dark:bg-slate-700 text-slate-700 dark:text-slate-300 text-[10px] font-bold whitespace-nowrap">⏭️ ${isHi ? "आज स्किप" : "Skipped"}</span>`
-                        : "";
-                    const toneChip = (r.customTone && window.STRingtoneEngine && typeof window.STRingtoneEngine.toneBadgeLabel === "function")
-                        ? `<span class="px-1.5 py-0.5 rounded bg-indigo-50 dark:bg-indigo-950/70 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold max-w-[150px] truncate">${window.STRingtoneEngine.toneBadgeLabel(r.customTone).replace(/</g, "&lt;")}</span>`
-                        : "";
+                    const subParts = [];
+                    if (r.title) subParts.push(String(r.title).replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;"));
+                    subParts.push(repeatShort[r.repeat] || (r.date || "Once"));
+                    if (isSkippedToday) subParts.push(isHi ? "आज स्किप" : "Skipped today");
+                    const timeTxt = formatTime12h(r.time);
+                    const tMatch = String(timeTxt || "").match(/^(\d{1,2}:\d{2})\s*(AM|PM)?$/i);
+                    const mainTime = tMatch ? tMatch[1] : timeTxt;
+                    const ampmPart = tMatch && tMatch[2] ? tMatch[2].toUpperCase() : "";
 
-                    return `<div class="cm-compact-badge-card p-2.5 sm:p-3 rounded-xl bg-white dark:bg-slate-900/90 border ${r.enabled ? "border-indigo-200/80 dark:border-slate-700/90" : "border-dashed border-slate-300 dark:border-slate-700 opacity-70"} shadow-xs">
-                        <div class="flex items-center justify-between gap-1.5 flex-wrap">
-                            <div class="flex items-center gap-1.5 flex-wrap min-w-0">
-                                <span class="px-2 py-0.5 rounded-lg bg-indigo-600 text-white text-[11px] font-black tabular-nums whitespace-nowrap shadow-2xs">🕒 ${formatTime12h(r.time)}</span>
-                                <span class="px-2 py-0.5 rounded-md text-[10px] font-extrabold whitespace-nowrap ${tMeta.color}">${tMeta.badge}</span>
-                                <span class="px-1.5 py-0.5 rounded-md text-[10px] font-extrabold whitespace-nowrap ${lMeta.color}">${lMeta.short}</span>
-                                <span class="px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-bold whitespace-nowrap">🔁 ${repeatShort[r.repeat] || "Once"}</span>
-                                <span class="px-1.5 py-0.5 rounded-md bg-slate-100 dark:bg-slate-800 text-slate-500 dark:text-slate-400 text-[10px] font-semibold tabular-nums whitespace-nowrap">📅 ${r.date || getTodayDateStrIST()}</span>
-                                ${toneChip}${shiftChip}${snoozeChip}${skipChip}
+                    return `<div data-cm-card-id="${safeRid}" class="st-clock-oneui-card px-4 py-4 sm:px-5 transition select-none flex items-center justify-between gap-3 ${r.enabled ? "" : "opacity-60"} ${isChecked ? "ring-2 ring-indigo-400 dark:ring-indigo-300" : ""}">
+                        ${ms.active ? `
+                            <button type="button" onclick="event.stopPropagation(); window.cmToggleSelectItemV2192('${safeRid}')" aria-label="Select alert" class="w-6 h-6 rounded-md border-2 shrink-0 flex items-center justify-center cursor-pointer transition ${isChecked ? "bg-indigo-300 border-indigo-300 text-slate-950 font-black" : "border-slate-400 dark:border-slate-500 bg-transparent"}">
+                                ${isChecked ? "✓" : ""}
+                            </button>
+                        ` : ""}
+                        <div class="min-w-0 flex-1 cursor-pointer" onclick="${ms.active ? `window.cmToggleSelectItemV2192('${safeRid}')` : `window.openClassMateReminderModal('${safeRid}')`}">
+                            <div class="flex items-baseline gap-1.5">
+                                <span class="text-[28px] sm:text-3xl font-bold tracking-tight tabular-nums leading-none text-slate-900 dark:text-white">${mainTime}</span>
+                                ${ampmPart ? `<span class="text-xs font-bold text-slate-600 dark:text-slate-300 uppercase">${ampmPart}</span>` : ""}
                             </div>
-                            <button type="button" onclick="window.toggleClassMateReminderEnabled('${r.id}')" class="px-2 py-0.5 rounded-full text-[10px] font-extrabold cursor-pointer whitespace-nowrap shrink-0 ${r.enabled ? "bg-emerald-100 text-emerald-700 dark:bg-emerald-950/80 dark:text-emerald-300 border border-emerald-300 dark:border-emerald-800" : "bg-slate-200 text-slate-600 dark:bg-slate-800 dark:text-slate-400"}">${r.enabled ? (isHi ? "● चालू" : "● ON") : (isHi ? "○ बंद" : "○ OFF")}</button>
+                            <div class="mt-1 text-[12px] sm:text-[13px] font-medium text-slate-600 dark:text-slate-400 truncate">${subParts.join(", ")}</div>
                         </div>
-                        <div class="mt-1.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2">
-                            <div class="min-w-0 flex-1">
-                                <h4 class="text-xs sm:text-sm font-extrabold text-slate-900 dark:text-white leading-snug truncate" title="${String(r.title || "").replace(/"/g, "&quot;")}">${r.title}</h4>
-                                ${r.note ? `<p class="text-[11px] text-slate-500 dark:text-slate-400 truncate mt-0.5">${r.note}</p>` : ""}
-                            </div>
-                            <div class="flex items-center gap-1 flex-wrap shrink-0">
-                                <button type="button" onclick="window.testClassMateReminderByIdV2100('${r.id}')" class="px-2 py-1 rounded-lg bg-amber-500/15 hover:bg-amber-500/25 text-amber-700 dark:text-amber-300 text-[10px] font-extrabold cursor-pointer whitespace-nowrap" title="${isHi ? "टेस्ट अलार्म" : "Test Alarm"}">🔔 ${isHi ? "टेस्ट" : "Test"}</button>
-                                <button type="button" onclick="window.snoozeClassMateReminderByIdV217('${r.id}', 10)" class="px-2 py-1 rounded-lg bg-indigo-500/10 hover:bg-indigo-500/20 text-indigo-700 dark:text-indigo-300 text-[10px] font-extrabold cursor-pointer whitespace-nowrap" title="${isHi ? "10 मिनट स्नूज़ करें" : "Snooze +10m"}">💤 +10m</button>
-                                <button type="button" onclick="window.shiftClassMateReminderByIdV217('${r.id}', 30)" class="px-2 py-1 rounded-lg bg-purple-500/10 hover:bg-purple-500/20 text-purple-700 dark:text-purple-300 text-[10px] font-extrabold cursor-pointer whitespace-nowrap" title="${isHi ? "30 मिनट आगे शिफ्ट करें" : "Shift +30m"}">🔄 +30m</button>
-                                <button type="button" onclick="window.openClassMateReminderModal('${r.id}')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 dark:hover:bg-slate-700 text-slate-700 dark:text-slate-200 text-[10px] font-extrabold cursor-pointer whitespace-nowrap" title="${isHi ? "एडिट करें" : "Edit"}">✏️</button>
-                                ${isRepeating && !isSkippedToday ? `<button type="button" onclick="window.deleteClassMateReminder('${r.id}', 'today')" class="px-2 py-1 rounded-lg bg-slate-100 hover:bg-slate-200 dark:bg-slate-800 text-slate-600 dark:text-slate-300 text-[10px] font-bold cursor-pointer whitespace-nowrap" title="${isHi ? "केवल आज स्किप करें" : "Skip Today"}">⏭️</button>` : ""}
-                                <button type="button" onclick="window.deleteClassMateReminder('${r.id}', 'permanent')" class="px-2 py-1 rounded-lg bg-rose-500/15 hover:bg-rose-500/25 text-rose-600 dark:text-rose-300 text-[10px] font-extrabold cursor-pointer whitespace-nowrap" title="${isHi ? "डिलीट करें" : "Delete"}">🗑️</button>
-                            </div>
-                        </div>
+                        ${ms.active ? "" : `
+                            <label class="relative inline-flex items-center cursor-pointer min-h-[44px] px-0.5 shrink-0" onclick="event.stopPropagation()">
+                                <input type="checkbox" ${r.enabled ? "checked" : ""} onchange="window.toggleClassMateReminderEnabled('${safeRid}')" class="sr-only peer" aria-label="Toggle study alert">
+                                <div class="w-12 h-7 bg-slate-300 dark:bg-slate-700 rounded-full peer peer-checked:bg-indigo-500 after:content-[''] after:absolute after:top-[11px] after:left-[5px] after:bg-white after:rounded-full after:h-[22px] after:w-[22px] after:shadow-sm after:transition-all peer-checked:after:translate-x-5"></div>
+                            </label>
+                        `}
                     </div>`;
                 }).join("");
+
+                // Bind clean long-press (~450ms) delegation once for multi-select (cancels cleanly on scroll)
+                if (!remListEl.dataset.cmLongPressV2192) {
+                    remListEl.dataset.cmLongPressV2192 = "1";
+                    const cancelPress = () => {
+                        const m = window.__cmMultiSelectV2192;
+                        if (m && m.pressTimer) { clearTimeout(m.pressTimer); m.pressTimer = null; }
+                    };
+                    remListEl.addEventListener("pointerdown", (ev) => {
+                        if (ev.target && ev.target.closest && ev.target.closest("label,input,button")) return;
+                        const card = ev.target && ev.target.closest ? ev.target.closest("[data-cm-card-id]") : null;
+                        if (!card) return;
+                        const rid = card.getAttribute("data-cm-card-id");
+                        const m = window.__cmMultiSelectV2192;
+                        if (!rid || !m || m.active) return;
+                        m.startX = ev.clientX || 0;
+                        m.startY = ev.clientY || 0;
+                        m.moved = false;
+                        cancelPress();
+                        m.pressTimer = setTimeout(() => {
+                            m.pressTimer = null;
+                            if (m.moved) return;
+                            try { if (navigator.vibrate) navigator.vibrate(25); } catch (_) {}
+                            m.active = true;
+                            m.suppressClickUntil = Date.now() + 550;
+                            m.selected.clear();
+                            m.selected.add(String(rid));
+                            window.renderClassMatePage();
+                        }, 450);
+                    }, { passive: true });
+                    remListEl.addEventListener("pointermove", (ev) => {
+                        const m = window.__cmMultiSelectV2192;
+                        if (!m || !m.pressTimer) return;
+                        if (Math.hypot((ev.clientX || 0) - m.startX, (ev.clientY || 0) - m.startY) > 10) {
+                            m.moved = true;
+                            cancelPress();
+                        }
+                    }, { passive: true });
+                    remListEl.addEventListener("pointerup", cancelPress, { passive: true });
+                    remListEl.addEventListener("pointercancel", cancelPress, { passive: true });
+                    remListEl.addEventListener("contextmenu", (ev) => {
+                        const card = ev.target && ev.target.closest ? ev.target.closest("[data-cm-card-id]") : null;
+                        if (card) ev.preventDefault();
+                    });
+                }
             }
+        }
+    };
+
+    window.cmToggleSelectItemV2192 = function(rid) {
+        const m = window.__cmMultiSelectV2192;
+        if (!m) return;
+        if (m.suppressClickUntil && Date.now() < m.suppressClickUntil) return;
+        const k = String(rid);
+        if (m.selected.has(k)) m.selected.delete(k); else m.selected.add(k);
+        window.renderClassMatePage();
+    };
+    window.cmToggleSelectAllV2192 = function() {
+        const m = window.__cmMultiSelectV2192;
+        if (!m) return;
+        const cm = window.ensureClassMateDataStructureV304();
+        const f = window.__cmEffectiveFilterV2192 || window.__cmSelectedViewV217 || "all";
+        const vis = (cm.reminders || []).filter(r => f === "all" || r.type === f).map(r => String(r.id));
+        const allSel = vis.length > 0 && vis.every(id => m.selected.has(id));
+        if (allSel) m.selected.clear(); else vis.forEach(id => m.selected.add(id));
+        window.renderClassMatePage();
+    };
+    window.cmExitMultiSelectV2192 = function() {
+        const m = window.__cmMultiSelectV2192;
+        if (m) { m.active = false; m.selected.clear(); }
+        const selBot = document.getElementById("cm-multiselect-bottom-bar");
+        if (selBot) selBot.classList.add("hidden");
+        window.renderClassMatePage();
+    };
+    window.cmConfirmDeleteSelectedV2192 = function() {
+        const m = window.__cmMultiSelectV2192;
+        if (!m || m.selected.size === 0) return;
+        const ids = Array.from(m.selected);
+        const d = (typeof data !== "undefined" ? data : window.data) || {};
+        const isHi = ((d.settings && d.settings.language) || "hi") !== "en";
+        const doDelete = () => {
+            ids.forEach(id => window.deleteClassMateReminder(id, "permanent", { confirmed: true }));
+            window.cmExitMultiSelectV2192();
+        };
+        if (window.STClockEngine && typeof window.STClockEngine.openConfirmDeleteDialog === "function") {
+            window.STClockEngine.openConfirmDeleteDialog(
+                isHi ? `${ids.length} अलर्ट हमेशा के लिए हटाएँ?` : `Are you sure you want to delete ${ids.length} alert${ids.length > 1 ? "s" : ""}?`,
+                doDelete
+            );
+        } else if (typeof window.showConfirmationModal === "function") {
+            window.showConfirmationModal(
+                isHi ? "हमेशा के लिए हटाएँ?" : "Are you sure?",
+                isHi ? `क्या आप वाकई ${ids.length} अलर्ट हमेशा के लिए डिलीट करना चाहते हैं?` : `Are you sure you want to permanently delete ${ids.length} item(s)?`,
+                doDelete
+            );
+        } else {
+            doDelete();
         }
     };
 
@@ -6874,7 +7177,7 @@ window.triggerPwaInstall = () => {
                     }
                 }
             });
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+        } catch (_) {}
     }
 
     // v2.19.0 Performance: 15s minute-precision check (3x fewer wakeups than 5s, zero missed minute triggers!)
@@ -6894,7 +7197,7 @@ window.triggerPwaInstall = () => {
             if (deepAlarmId) {
                 window.onNativeAlarmTriggered(deepAlarmId);
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+        } catch (_) {}
     }, 600);
 
     // Prompt #9 Section 6: the old inline Test handler embedded JSON.stringify() inside a double-quoted
@@ -6926,7 +7229,7 @@ window.triggerPwaInstall = () => {
         if (topMaster) topMaster.checked = cm.settings.enabled;
         if (typeof window.saveData === "function") window.saveData(true);
         if (typeof window.syncClassMateToAndroidBridge === "function") {
-            try { window.syncClassMateToAndroidBridge(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+            try { window.syncClassMateToAndroidBridge(); } catch (_) {}
         }
         window.renderClassMatePage();
         if (typeof window.showToast === "function") {
@@ -6957,7 +7260,7 @@ window.triggerPwaInstall = () => {
             }
             const curRep = repSel ? repSel.value : (rec?.repeat || "daily");
             if (box) box.classList.toggle("hidden", curRep !== "weekdays" && curRep !== "custom" && curRep !== "cycle14");
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+        } catch (_) {}
     };
     window.closeClassMateReminderModalV304 = window.closeClassMateReminderModal;
     window.saveClassMateReminderFromFormV304 = function(ev) {
@@ -7248,9 +7551,6 @@ window.triggerPwaInstall = () => {
                 localStorage.setItem('study_tracker_dev_pin_failed_attempts', '0');
                 localStorage.setItem('study_tracker_dev_pin_lock_until', '0');
                 localStorage.setItem('study_tracker_dev_pin_total_failed', String(json.totalHistoricalFailedAttempts || lockState.totalHistoricalFailed));
-                if (json.devSessionToken) {
-                    try { sessionStorage.setItem('st_dev_session_token', String(json.devSessionToken)); } catch (_) { /* sessionStorage unavailable */ }
-                }
                 return { success: true, totalHistoricalFailedAttempts: json.totalHistoricalFailedAttempts || 0 };
             }
             if (json.lockedUntil) {
@@ -7265,22 +7565,35 @@ window.triggerPwaInstall = () => {
                 failedAttempts: json.failedAttempts,
                 error: json.error || 'गलत डेवलपर पिन!'
             };
-        } catch (err) {
+        } catch (_) {
+            // Offline fallback check with persistent 5-attempt 10-min lock
+            const savedPin = localStorage.getItem('study_tracker_dev_custom_pin') || '1969';
+            if (pin === savedPin) {
+                localStorage.setItem('study_tracker_dev_pin_failed_attempts', '0');
+                localStorage.setItem('study_tracker_dev_pin_lock_until', '0');
+                return { success: true };
+            }
+            const nextFailed = lockState.failedAttempts + 1;
+            const nextTotal = lockState.totalHistoricalFailed + 1;
+            localStorage.setItem('study_tracker_dev_pin_failed_attempts', String(nextFailed));
+            localStorage.setItem('study_tracker_dev_pin_total_failed', String(nextTotal));
+            if (nextFailed >= 5) {
+                const lockUntil = Date.now() + 10 * 60 * 1000;
+                localStorage.setItem('study_tracker_dev_pin_lock_until', String(lockUntil));
+                return {
+                    success: false,
+                    locked: true,
+                    failedAttempts: nextFailed,
+                    error: '5 गलत PIN प्रयास! Dev Mode 10 मिनट के लिए लॉक कर दिया गया है।'
+                };
+            }
             return {
                 success: false,
                 locked: false,
-                error: '⚠️ सर्वर से कनेक्शन नहीं हो सका। सुरक्षा के लिए Dev Mode PIN केवल ऑनलाइन होने पर ही सत्यापित होता है।'
+                failedAttempts: nextFailed,
+                error: `गलत PIN! (${5 - nextFailed} प्रयास शेष, फिर 10 मिनट लॉक)`
             };
         }
-    };
-
-    window.__getDevAuthHeaders = function (extraHeaders) {
-        const hdrs = Object.assign({}, extraHeaders || {});
-        try {
-            const tok = sessionStorage.getItem('st_dev_session_token') || '';
-            if (tok) hdrs['X-Dev-Session'] = tok;
-        } catch (_) { /* sessionStorage unavailable */ }
-        return hdrs;
     };
 
     const setupPinForm = () => {
@@ -7397,7 +7710,7 @@ window.triggerPwaInstall = () => {
     window.copyErrorsOnly = () => {
         const timestamp = new Date().toISOString();
         const currentVersion = (window.ST_APP_VERSION || (typeof CURRENT_APP_VERSION !== 'undefined' ? CURRENT_APP_VERSION : 'unknown'));
-        let errText = `--- AI STUDY TRACKER COLLECTED ERRORS (${collectedErrorsList.length}) ---\n`;
+        let errText = `--- STUDY TRACKER COLLECTED ERRORS (${collectedErrorsList.length}) ---\n`;
         errText += `Timestamp: ${timestamp} | Version: v${currentVersion}\n\n`;
 
         if (collectedErrorsList.length === 0) {
@@ -7460,7 +7773,7 @@ window.triggerPwaInstall = () => {
         const overallPct = scores.length > 0 ? Math.round(scores.reduce((a, b) => a + b, 0) / scores.length) : 100;
 
         let reportText = `========================================================\n`;
-        reportText += `   AI STUDY TRACKER - DEEP DIAGNOSTIC REPORT (v${currentVersion})\n`;
+        reportText += `   STUDY TRACKER - DEEP DIAGNOSTIC REPORT (v${currentVersion})\n`;
         reportText += `========================================================\n`;
         reportText += `Timestamp: ${timestamp}\n`;
         reportText += `App Version: v${currentVersion}\n`;
@@ -7649,7 +7962,7 @@ window.triggerPwaInstall = () => {
             if (Array.isArray(window.__errors)) {
                 window.__errors = window.__errors.filter(e => !/FIRESTORE.*INTERNAL ASSERTION FAILED|Unexpected state|WebSocket closed without opened|ResizeObserver loop|customThemeColors/i.test(String(e?.message || '')));
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+        } catch (_) {}
 
         // Also include any runtime JS errors captured in window.__errors (Section 5 & 6)
         if (Array.isArray(window.__errors) && window.__errors.length > 0) {
@@ -7709,8 +8022,7 @@ window.triggerPwaInstall = () => {
             appendDiagLog('Probing Dev Key Auth (URL + Bearer + Both) & live MCP tools/list...');
             const diagRes = await fetch('/api/dev/diagnostics', {
                 method: 'POST',
-                credentials: 'same-origin',
-                headers: window.__getDevAuthHeaders({ 'Content-Type': 'application/json' }),
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ userId: syncKey, simulateFault: opts.simulateFault || '' })
             });
             if (!diagRes.ok) throw new Error(`Diagnostics endpoint HTTP ${diagRes.status}`);
@@ -7755,8 +8067,7 @@ window.triggerPwaInstall = () => {
             if (!diagJson) {
                 const fallbackDiagRes = await fetch('/api/dev/diagnostics', {
                     method: 'POST',
-                    credentials: 'same-origin',
-                    headers: window.__getDevAuthHeaders({ 'Content-Type': 'application/json' }),
+                    headers: { 'Content-Type': 'application/json' },
                     body: JSON.stringify({ userId: syncKey, simulateFault: opts.simulateFault || '' })
                 });
                 if (fallbackDiagRes.ok) diagJson = await fallbackDiagRes.json();
@@ -7775,7 +8086,7 @@ window.triggerPwaInstall = () => {
                         e => !(e && (e.module === 'Email & OTP Delivery' || /NOT VERIFIED \(config present/i.test(String(e.message || ''))))
                     );
                 }
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+            } catch (_) {}
             const smtpNote = `Real delivery receipt confirmed — ${deliveredCount} email(s) accepted by ${emailArea.provider || 'the mail server'}`;
             testResults['email_otp'] = { status: 'ok', scorePct: 100, message: `✅ 100% OK — ${smtpNote}` };
             appendDiagLog(`Email Delivery Probe: 100% OK (${smtpNote})`);
@@ -7964,7 +8275,7 @@ window.triggerPwaInstall = () => {
     
 
 // =========================================================================
-// 🚀 AI STUDY TRACKER v2.7.1 — MULTI-USER AUTH, 3 COPY BUTTONS, INSTANT TERMINATE, DEV MODE HUB & WIDGET HELPERS
+// 🚀 STUDY TRACKER v2.7.1 — MULTI-USER AUTH, 3 COPY BUTTONS, INSTANT TERMINATE, DEV MODE HUB & WIDGET HELPERS
 // =========================================================================
 (() => {
     // Ensure window.devModeHub and .list properties are ALWAYS defined and arrays (Section 6 fix)
@@ -8111,7 +8422,7 @@ window.triggerPwaInstall = () => {
             });
             const json = await res.json().catch(() => ({}));
             if (!res.ok || !json.success) {
-                window.__stNotifyAlert(json.error || 'AI Key बनाने में त्रुटि हुई।');
+                alert(json.error || 'AI Key बनाने में त्रुटि हुई।');
                 return;
             }
             const origin = getCleanPublishedOrigin();
@@ -8127,7 +8438,7 @@ window.triggerPwaInstall = () => {
             if (window.showToast) window.showToast(`✅ AI Key "${label}" (${json.keyMasked}) बन गई! यह पूरी Key केवल अभी एक बार दिखेगी — तुरंत Copy कर लें।`, 'success');
             window.loadSettingsAiKeysList();
         } catch (err) {
-            window.__stNotifyAlert('नेटवर्क त्रुटि: ' + (err?.message || err));
+            alert('नेटवर्क त्रुटि: ' + (err?.message || err));
         }
     };
 
@@ -8196,7 +8507,7 @@ window.triggerPwaInstall = () => {
     };
 
     window.revokeAiKeyById = async function(keyId, label, btnEl) {
-        if (!(await window.__stConfirmModal(`क्या आप वाकई AI Key "${label}" को स्थायी रूप से Revoke / Terminate करना चाहते हैं?\n\n(यह Key तुरंत लिस्ट से हट जाएगी और दोबारा कनेक्ट होने पर 401 मिलेगा)`, { title: 'AI Key Revoke करें', confirmText: 'हाँ, Revoke करें', danger: true }))) return;
+        if (!confirm(`क्या आप वाकई AI Key "${label}" को स्थायी रूप से Revoke / Terminate करना चाहते हैं?\n\n(यह Key तुरंत लिस्ट से हट जाएगी और दोबारा कनेक्ट होने पर 401 मिलेगा)`)) return;
         // Section 7: Remove from DOM that very second (0ms instant UI removal)!
         try {
             const cardEl = document.getElementById(`settings-key-card-${keyId}`) || document.getElementById(`dev-key-card-${keyId}`) || (btnEl && btnEl.closest('[id^="settings-key-card-"], [id^="dev-key-card-"]'));
@@ -8226,7 +8537,7 @@ window.triggerPwaInstall = () => {
     };
 
     window.triggerPanicRegenerateAllKeys = async function() {
-        if (!(await window.__stConfirmModal('क्या आप अपने अकाउंट की सभी AI Keys और सभी एक्टिव AI सेशन्स को तुरंत बंद (Revoke) करके सूची साफ़ करना चाहते हैं?', { title: '🚨 PANIC BUTTON — सभी Keys Revoke करें', confirmText: 'हाँ, सभी बंद करें', danger: true }))) return;
+        if (!confirm('🚨 PANIC BUTTON — Regenerate / Revoke All Keys:\n\nक्या आप अपने अकाउंट की सभी AI Keys और सभी एक्टिव AI सेशन्स को तुरंत बंद (Revoke) करके सूची साफ़ करना चाहते हैं?')) return;
         // Section 7.4: Immediately clear active keys lists in UI (0ms)!
         const sList = document.getElementById('settings-ai-keys-list');
         if (sList) sList.innerHTML = `<div class="p-3 rounded-xl bg-slate-50 dark:bg-slate-800/40 text-slate-500 text-center">सभी Keys तुरंत Revoke कर दी गईं।</div>`;
@@ -8259,35 +8570,34 @@ window.triggerPwaInstall = () => {
 
     // Section 3: In-App 1-Click Gmail App Password / SMTP Setup Prompt
     window.openInAppSmtpSetupPrompt = async function() {
-        const gmailUser = await window.__stPromptModal('अपना Gmail पता दर्ज करें (जैसे yourname@gmail.com):', { title: '📬 Free Gmail SMTP Setup', type: 'email', placeholder: 'yourname@gmail.com' });
+        const gmailUser = prompt('📬 Real Email Delivery Setup (100% Free Gmail SMTP):\n\nअपना Gmail पता दर्ज करें (जैसे yourname@gmail.com):');
         if (!gmailUser || !gmailUser.includes('@')) return;
-        const appPassword = await window.__stPromptModal('अपना 16-अक्षरों का Google App Password दर्ज करें:\n(Google Account → Security → 2-Step Verification → App passwords):', { title: 'Google App Password', type: 'password', placeholder: '16-character App Password' });
+        const appPassword = prompt('अपना 16-अक्षरों का Google App Password दर्ज करें:\n(Google Account -> Security -> 2-Step Verification -> App passwords से बनाया गया पासवर्ड):');
         if (!appPassword) return;
         try {
             const res = await fetch('/api/auth/smtp-config', {
                 method: 'POST',
-                credentials: 'same-origin',
-                headers: window.__getDevAuthHeaders({ 'Content-Type': 'application/json' }),
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ host: 'smtp.gmail.com', port: 465, user: gmailUser.trim(), pass: appPassword.trim() })
             });
             const json = await res.json().catch(() => ({}));
             if (res.ok && json.success) {
-                window.__stNotifyAlert(json.message || '✅ Gmail SMTP सफलतापूर्वक जुड़ गया! अब Resend दबाने या नया साइन-अप करने पर असली इनबॉक्स में ईमेल आएगा।');
+                alert(json.message || '✅ Gmail SMTP सफलतापूर्वक जुड़ गया! अब Resend दबाने या नया साइन-अप करने पर असली इनबॉक्स में ईमेल आएगा।');
             } else {
-                window.__stNotifyAlert(json.error || 'SMTP सेव करने में त्रुटि।');
+                alert(json.error || 'SMTP सेव करने में त्रुटि।');
             }
         } catch (err) {
-            window.__stNotifyAlert('नेटवर्क त्रुटि: ' + (err?.message || err));
+            alert('नेटवर्क त्रुटि: ' + (err?.message || err));
         }
     };
 
     // v2.7.2 Section 2.3: Private Owner Account Claim Flow (Zero Public User ID Display)
     window.openClaimOwnerPrompt = async function() {
-        const email = await window.__stPromptModal('अपना पंजीकृत Admin Email पता दर्ज करें:', { title: '👑 Owner Data Claim', type: 'email', placeholder: 'admin@example.com' });
+        const email = prompt('👑 पुराना डेटा क्लेम करें (Owner Data Claim):\n\nअपना पंजीकृत Admin Email पता दर्ज करें:');
         if (!email) return;
-        const password = await window.__stPromptModal('अपना सुरक्षित पासवर्ड दर्ज करें (कम से कम 8 अक्षर):', { title: 'सुरक्षित पासवर्ड', type: 'password', placeholder: '••••••••' });
+        const password = prompt('अपना सुरक्षित पासवर्ड दर्ज करें (कम से कम 8 अक्षर):');
         if (!password || password.length < 8) {
-            window.__stNotifyAlert('पासवर्ड कम से कम 8 अक्षरों का होना चाहिए।');
+            alert('पासवर्ड कम से कम 8 अक्षरों का होना चाहिए।');
             return;
         }
         try {
@@ -8299,7 +8609,7 @@ window.triggerPwaInstall = () => {
             });
             const json = await res.json();
             if (!res.ok || !json.success) {
-                window.__stNotifyAlert(json.error || 'Owner क्लेम विफल रहा।');
+                alert(json.error || 'Owner क्लेम विफल रहा।');
                 return;
             }
             if (json.sessionToken) {
@@ -8324,7 +8634,7 @@ window.triggerPwaInstall = () => {
             try {
                 localStorage.setItem('study_tracker_auth_user', JSON.stringify(ownerObj));
                 if (typeof window.__stSaveAuthVaultIdbV230 === 'function') window.__stSaveAuthVaultIdbV230(ownerObj);
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+            } catch (_) {}
             if (typeof window.sendDevicePing === 'function') {
                 window.sendDevicePing(json.userId, localStorage.getItem('study_tracker_device_id') || 'dev_owner', localStorage.getItem('study_tracker_device_name') || 'Device', true);
             }
@@ -8334,7 +8644,7 @@ window.triggerPwaInstall = () => {
                 window.showToast(`👑 आपका मौजूदा डेटा (${maskedId}) बिना किसी बदलाव के आपके ईमेल से जुड़ गया!`, 'success');
             }
         } catch (err) {
-            window.__stNotifyAlert('त्रुटि: ' + (err?.message || err));
+            alert('त्रुटि: ' + (err?.message || err));
         }
     };
 
@@ -8343,7 +8653,7 @@ window.triggerPwaInstall = () => {
         const token = window.__lastPasswordResetToken || (new URLSearchParams(window.location.search).get('token')) || '';
         const newPassword = document.getElementById('auth-reset-new-password-input')?.value || '';
         if (!email || newPassword.length < 8) {
-            window.__stNotifyAlert('कृपया Email और कम से कम 8 अक्षरों का नया पासवर्ड दर्ज करें।');
+            alert('कृपया Email और कम से कम 8 अक्षरों का नया पासवर्ड दर्ज करें।');
             return;
         }
         try {
@@ -8355,26 +8665,26 @@ window.triggerPwaInstall = () => {
             });
             const json = await res.json().catch(() => ({}));
             if (!res.ok || !json.success) {
-                window.__stNotifyAlert(json.error || 'पासवर्ड रीसेट विफल रहा।');
+                alert(json.error || 'पासवर्ड रीसेट विफल रहा।');
                 return;
             }
-            window.__stNotifyAlert(json.message || 'पासवर्ड सफलतापूर्वक बदल दिया गया है और पुराने सेशन लॉगआउट कर दिए गए हैं।');
+            alert(json.message || 'पासवर्ड सफलतापूर्वक बदल दिया गया है और पुराने सेशन लॉगआउट कर दिए गए हैं।');
             document.getElementById('auth-tab-btn-login')?.click();
         } catch (err) {
-            window.__stNotifyAlert('त्रुटि: ' + (err?.message || err));
+            alert('त्रुटि: ' + (err?.message || err));
         }
     };
 
     window.openChangePasswordPrompt = async function() {
         const savedUserRaw = localStorage.getItem('study_tracker_auth_user');
         const savedUser = savedUserRaw ? JSON.parse(savedUserRaw) : null;
-        const email = (window.currentUser && window.currentUser.email) || (savedUser && savedUser.email) || (await window.__stPromptModal('अपना रजिस्टर्ड Email दर्ज करें:', { title: 'पासवर्ड बदलें', type: 'email' })) || '';
+        const email = (window.currentUser && window.currentUser.email) || (savedUser && savedUser.email) || prompt('अपना रजिस्टर्ड Email दर्ज करें:') || '';
         if (!email) return;
-        const oldPassword = await window.__stPromptModal('वर्तमान (पुराना) पासवर्ड दर्ज करें:', { title: 'पुराना पासवर्ड', type: 'password', placeholder: '••••••••' });
+        const oldPassword = prompt('वर्तमान (पुराना) पासवर्ड दर्ज करें:');
         if (!oldPassword) return;
-        const newPassword = await window.__stPromptModal('नया पासवर्ड दर्ज करें (कम से कम 8 अक्षर):', { title: 'नया पासवर्ड', type: 'password', placeholder: '••••••••' });
+        const newPassword = prompt('नया पासवर्ड दर्ज करें (कम से कम 8 अक्षर):');
         if (!newPassword || newPassword.length < 8) {
-            window.__stNotifyAlert('नया पासवर्ड कम से कम 8 अक्षरों का होना चाहिए।');
+            alert('नया पासवर्ड कम से कम 8 अक्षरों का होना चाहिए।');
             return;
         }
         try {
@@ -8386,12 +8696,12 @@ window.triggerPwaInstall = () => {
             });
             const json = await res.json().catch(() => ({}));
             if (!res.ok || !json.success) {
-                window.__stNotifyAlert(json.error || 'पासवर्ड बदलने में त्रुटि।');
+                alert(json.error || 'पासवर्ड बदलने में त्रुटि।');
                 return;
             }
-            window.__stNotifyAlert(json.message || 'पासवर्ड बदल दिया गया है।');
+            alert(json.message || 'पासवर्ड बदल दिया गया है।');
         } catch (err) {
-            window.__stNotifyAlert('त्रुटि: ' + (err?.message || err));
+            alert('त्रुटि: ' + (err?.message || err));
         }
     };
 
@@ -8412,7 +8722,7 @@ window.triggerPwaInstall = () => {
                 }, 80);
                 return;
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+        } catch (_) {}
     };
 
     // Single Source of Truth helper for Upcoming Recruitments
@@ -8516,7 +8826,7 @@ window.triggerPwaInstall = () => {
                     document.execCommand('copy');
                     ta.remove();
                     done();
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                } catch (_) {}
             });
         } else {
             try {
@@ -8529,7 +8839,7 @@ window.triggerPwaInstall = () => {
                 document.execCommand('copy');
                 ta.remove();
                 done();
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+            } catch (_) {}
         }
     };
 
@@ -8606,9 +8916,8 @@ window.triggerPwaInstall = () => {
         try {
             const res = await fetch('/api/dev/keys/create', {
                 method: 'POST',
-                credentials: 'same-origin',
-                headers: window.__getDevAuthHeaders({ 'Content-Type': 'application/json' }),
-                body: JSON.stringify({ userId, label, expiryType, customDays: 7 })
+                headers: { 'Content-Type': 'application/json' },
+                body: JSON.stringify({ userId, label, expiryType, customDays: 7, devSessionVerified: true })
             });
             const json = await res.json().catch(() => ({}));
             const out = document.getElementById('dev-key-once-output');
@@ -8670,8 +8979,7 @@ window.triggerPwaInstall = () => {
         const fetchLogsOnce = async () => {
             const res = await fetch(`/api/dev/audit-logs?_ts=${Date.now()}`, {
                 cache: 'no-store',
-                credentials: 'same-origin',
-                headers: window.__getDevAuthHeaders({ 'Accept': 'application/json', 'Cache-Control': 'no-cache' })
+                headers: { 'Accept': 'application/json', 'Cache-Control': 'no-cache' }
             });
             if (!res.ok) throw new Error(`HTTP ${res.status}`);
             return await res.json();
@@ -8776,27 +9084,24 @@ window.triggerPwaInstall = () => {
     };
 
     window.promptChangeDevModePin = async function() {
-        const oldPin = await window.__stPromptModal('वर्तमान Dev Mode PIN दर्ज करें:', { title: 'Dev Mode PIN बदलें', type: 'password', placeholder: '••••' });
+        const oldPin = prompt('वर्तमान Dev Mode PIN दर्ज करें:');
         if (!oldPin) return;
-        const newPin = await window.__stPromptModal('नया Dev Mode PIN दर्ज करें (कम से कम 4 अंक):', { title: 'नया Dev Mode PIN', type: 'password', placeholder: 'कम से कम 4 अंक' });
+        const newPin = prompt('नया Dev Mode PIN दर्ज करें (कम से कम 4 अंक):');
         if (!newPin || newPin.length < 4) return;
         try {
             const res = await fetch('/api/dev/change-pin', {
                 method: 'POST',
-                credentials: 'same-origin',
-                headers: window.__getDevAuthHeaders({ 'Content-Type': 'application/json' }),
+                headers: { 'Content-Type': 'application/json' },
                 body: JSON.stringify({ oldPin, newPin })
             });
             const json = await res.json().catch(() => ({}));
             if (res.ok && json.success) {
-                try { localStorage.removeItem('study_tracker_dev_custom_pin'); } catch (_) { /* ignore */ }
-                window.__stNotifyAlert(json.message || 'Dev Mode PIN बदल दिया गया है।');
+                localStorage.setItem('study_tracker_dev_custom_pin', newPin);
+                alert(json.message || 'Dev Mode PIN बदल दिया गया है।');
             } else {
-                window.__stNotifyAlert(json.error || 'PIN बदलने में त्रुटि।');
+                alert(json.error || 'PIN बदलने में त्रुटि।');
             }
-        } catch (err) {
-            window.__stNotifyAlert('नेटवर्क त्रुटि — PIN बदलने के लिए ऑनलाइन रहें।');
-        }
+        } catch (_) { /* ignore */ }
     };
 
     // ============================================================================
@@ -8812,7 +9117,7 @@ window.triggerPwaInstall = () => {
             try {
                 const rawAuth = localStorage.getItem('study_tracker_auth_user');
                 if (rawAuth) authUser = JSON.parse(rawAuth);
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+            } catch (_) {}
             const authEmail = String(authUser?.email || '').trim().toLowerCase();
             const isExplicitNonOwner = Boolean(
                 authUser &&
@@ -9091,7 +9396,7 @@ window.triggerPwaInstall = () => {
                 if (document.body.contains(card)) {
                     card.style.opacity = '0';
                     card.style.transform = (typeof window !== 'undefined' && window.innerWidth >= 768) ? 'translateX(36px)' : 'translateY(-16px)';
-                    setTimeout(() => { try { card.remove(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); } }, 220);
+                    setTimeout(() => { try { card.remove(); } catch (_) {} }, 220);
                 }
             }, 10000);
             const closeBtn = card.querySelector('#exam-countdown-close-btn');
@@ -10156,7 +10461,7 @@ window.triggerPwaInstall = () => {
                     if (handle.setPointerCapture && e.pointerId !== undefined) {
                         handle.setPointerCapture(e.pointerId);
                     }
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                } catch (_) {}
                 if (window.__stEdgeBarShrinkTimerV215) clearTimeout(window.__stEdgeBarShrinkTimerV215);
                 if (holdTimer) clearTimeout(holdTimer);
                 // Press & hold (~220ms) expands the bar so user can see and slide it to any corner
@@ -10202,7 +10507,7 @@ window.triggerPwaInstall = () => {
                     if (handle.releasePointerCapture && e.pointerId !== undefined) {
                         handle.releasePointerCapture(e.pointerId);
                     }
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                } catch (_) {}
                 handle.style.transition = "width 0.18s ease, height 0.18s ease, opacity 0.2s ease, box-shadow 0.2s ease, top 0.18s ease, left 0.18s ease";
 
                 const clientX = typeof e.clientX === "number" ? e.clientX : startX;
@@ -10303,7 +10608,7 @@ window.triggerPwaInstall = () => {
                 const dr = document.getElementById("st-edge-notification-drawer-panel");
                 if (h) h.remove();
                 if (dr) dr.remove();
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+            } catch (_) {}
         }, remainingMs);
 
         return handle;
@@ -10380,7 +10685,7 @@ window.triggerPwaInstall = () => {
                             window.mountTranslucentAndroidEdgeBarV215();
                             return null;
                         }
-                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                    } catch (_) {}
                 }
                 // Quietly route extra cards straight to Edge-Bar so startup never stacks 2-4 popups at once!
                 if (visualCardCountV241 >= MAX_STARTUP_VISUAL_CARDS_V241) {
@@ -10400,12 +10705,12 @@ window.triggerPwaInstall = () => {
                 const collapseCardToEdgeBar = (ev) => {
                     if (ev && ev.stopPropagation) ev.stopPropagation();
                     if (dismissStorageKey) {
-                        try { sessionStorage.setItem(dismissStorageKey, "1"); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                        try { sessionStorage.setItem(dismissStorageKey, "1"); } catch (_) {}
                     }
                     card.style.opacity = "0";
                     card.style.transform = "translateX(42px) scale(0.92)";
                     setTimeout(() => {
-                        try { card.remove(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                        try { card.remove(); } catch (_) {}
                         window.mountTranslucentAndroidEdgeBarV215();
                     }, 220);
                 };
@@ -10829,7 +11134,7 @@ window.triggerPwaInstall = () => {
                 try {
                     if (navigator.share) {
                         await navigator.share({
-                            title: `${exp.folderName} — AI Study Tracker Links`,
+                            title: `${exp.folderName} — Study Tracker Links`,
                             text: exp.text
                         });
                         return;
@@ -10850,7 +11155,7 @@ window.triggerPwaInstall = () => {
 
 
     // ==============================================================================
-    // 🛠️ AI STUDY TRACKER v2.7.4 — SERVER-FIRST PULL ENGINE (Section 1.4),
+    // 🛠️ STUDY TRACKER v2.7.4 — SERVER-FIRST PULL ENGINE (Section 1.4),
     //    3X RETRY HONEST SYNC BUTTON, & ONE-CLICK "REPAIR ALL" (Section 3)
     // ==============================================================================
     window.__stClientSyncLogs = window.__stClientSyncLogs || [];
@@ -10876,7 +11181,7 @@ window.triggerPwaInstall = () => {
             if (window.__stClientSyncLogs.length > 50) window.__stClientSyncLogs.length = 50;
             try {
                 localStorage.setItem('st_detailed_sync_logs_v305', JSON.stringify(window.__stClientSyncLogs.slice(0, 25)));
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+            } catch (_) {}
             fetch('/api/sync/logs', {
                 method: 'POST',
                 headers: { 'Content-Type': 'application/json' },
@@ -10885,7 +11190,7 @@ window.triggerPwaInstall = () => {
             if (typeof window.renderMcpSyncIdentityAndLogsBarV305 === 'function') {
                 window.renderMcpSyncIdentityAndLogsBarV305();
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+        } catch (_) {}
     };
 
     window.formatCountDiffSummaryV305 = function(beforeC, afterC) {
@@ -10999,7 +11304,7 @@ window.triggerPwaInstall = () => {
                             const whoJson = await whoRes.json();
                             serverHasItemsCount = window.sumCanonicalItemsV305(whoJson?.counts);
                         }
-                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                    } catch (_) {}
                     if (serverHasItemsCount > 0 || localTotalBefore > 0) {
                         const warnMsg = serverHasItemsCount > 0
                             ? ('सर्वर पर ' + serverHasItemsCount + ' आइटम हैं, पर pull 0 लौटा (User ID: ' + userId + ' → ' + resolvedUserId + ')')
@@ -11086,7 +11391,7 @@ window.triggerPwaInstall = () => {
                     }
                     if (window.__tabRenderCacheV280) delete window.__tabRenderCacheV280.exams;
                     if (typeof window.syncExamFilterBadgesV218 === 'function') {
-                        try { window.syncExamFilterBadgesV218(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                        try { window.syncExamFilterBadgesV218(); } catch (_) {}
                     }
                 }
                 if (window.data && window.data.settings) {
@@ -11102,7 +11407,7 @@ window.triggerPwaInstall = () => {
                             localStorage.setItem('studyTrackerLang', window.data.settings.language);
                             localStorage.setItem('studyTrackerLangUpdatedAt', String(pullDataLangTs));
                         }
-                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                    } catch (_) {}
                 }
                 if (typeof window.saveFastBootSnapshotV233 === 'function' && window.data) {
                     window.saveFastBootSnapshotV233(window.data);
@@ -11162,7 +11467,7 @@ window.triggerPwaInstall = () => {
                     } catch (_) { /* ignore */ }
                 }
                 if (window.data?.settings?.language && window.data.settings.language !== prevLangBeforePull && typeof window.applyTranslations === 'function') {
-                    try { window.applyTranslations(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                    try { window.applyTranslations(); } catch (_) {}
                 }
 
                 const afterCounts = (typeof window.computeClientCanonicalCountsV274 === 'function')
@@ -11303,7 +11608,7 @@ window.triggerPwaInstall = () => {
                     totalItemsReceived: window.sumCanonicalItemsV305(pullRes.afterCounts)
                 })
             }).catch(function() {});
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+        } catch (_) {}
 
         const nowStr = new Date().toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit' });
         const totalRec = pullRes.afterCounts?.upcomingRecruitments ?? 0;
@@ -11382,7 +11687,7 @@ window.triggerPwaInstall = () => {
         if (!isHi && act.toastEn && !isAppOpen) return act.toastEn;
 
         const model = act.model || 'Claude';
-        const shortName = act.shortName || act.entryName || 'AI Study Tracker';
+        const shortName = act.shortName || act.entryName || 'Study Tracker';
         const whatHi = act.whatChangedHi || act.whatChanged || 'अपडेट किया गया';
         const whatEn = act.whatChangedEn || act.whatChanged || 'Updated';
         const dtShort = act.dateTimeShort || (typeof window.formatIstDateTimeFullClientV306 === 'function' ? window.formatIstDateTimeFullClientV306(act.timestampMs || Date.now()).replace(/\/\d{4}/, '') : '');
@@ -11404,14 +11709,14 @@ window.triggerPwaInstall = () => {
             if (msg && typeof window.showUndoRibbonV272 === 'function') {
                 window.showUndoRibbonV272(msg, null, 'info');
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+        } catch (_) {}
         setTimeout(function() {
             try {
                 const bar = document.getElementById('v272-bottom-undo-ribbon');
                 if (bar && !document.querySelector('#v272-bottom-undo-ribbon button[id="v272-undo-action-btn"]')) {
                     bar.style.opacity = '0';
                 }
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+            } catch (_) {}
             window.__aiActivityToastShowingV306 = false;
             if ((window.__aiActivityToastQueueV306 || []).length > 0) {
                 setTimeout(window.processNextAiActivityToastV306, 250);
@@ -11451,7 +11756,7 @@ window.triggerPwaInstall = () => {
         try {
             let payload = null;
             if (ev && typeof ev.data === 'string' && ev.data.trim().startsWith('{')) {
-                try { payload = JSON.parse(ev.data); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                try { payload = JSON.parse(ev.data); } catch (_) {}
             }
             const incomingAct = (payload && (payload.aiActivity || payload.latestAiActivity || (payload.id && payload.model ? payload : null))) || null;
             if (incomingAct && incomingAct.model) {
@@ -11467,7 +11772,7 @@ window.triggerPwaInstall = () => {
                 }
                 if (typeof window.__stSendDesktopNotifV248 === 'function' && !window.AndroidAlarm) {
                     const aiTitle = '🤖 ' + String(incomingAct.model || 'AI / MCP') + ' सिंक अपडेट';
-                    const aiBody = String(incomingAct.workSummary || incomingAct.shortName || 'AI Study Tracker डेटा अपडेट हुआ।');
+                    const aiBody = String(incomingAct.workSummary || incomingAct.shortName || 'Study Tracker डेटा अपडेट हुआ।');
                     window.__stSendDesktopNotifV248(aiTitle, aiBody, { tab: 'mcp', tag: 'ai_' + (incomingAct.id || Date.now()) });
                 }
             }
@@ -11483,7 +11788,7 @@ window.triggerPwaInstall = () => {
                 (window.__stDeviceInstanceIdV217 && payload.sourceDeviceId !== window.__stDeviceInstanceIdV217)
             );
             await window.executeAutoSafePullFromMcpV305('sse_' + (eventType || 'push'), payload?.requestId || null, incomingAct, isRemoteDevicePush);
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+        } catch (_) {}
     };
 
     window.executeAutoSafePullFromMcpV305 = async function(triggerReason, requestId, incomingAiActivity, isRemoteDevicePush) {
@@ -11492,14 +11797,6 @@ window.triggerPwaInstall = () => {
         if (hasActivePendingSave || withinLocalCooldown) {
             if (isRemoteDevicePush) {
                 window.__autoPullQueuedV306 = { triggerReason, requestId, incomingAiActivity, isRemoteDevicePush: true };
-                clearTimeout(window.__autoPullQueuedRetryTimerV219);
-                window.__autoPullQueuedRetryTimerV219 = setTimeout(() => {
-                    const q = window.__autoPullQueuedV306;
-                    if (q) {
-                        window.__autoPullQueuedV306 = null;
-                        window.executeAutoSafePullFromMcpV305(q.triggerReason, q.requestId, q.incomingAiActivity, q.isRemoteDevicePush);
-                    }
-                }, 3000);
             }
             return;
         }
@@ -11509,9 +11806,7 @@ window.triggerPwaInstall = () => {
         }
         window.__autoPullInFlightV305 = true;
         try {
-            const uid = (typeof window.__resolveLiveCanonicalSyncUidV219 === 'function')
-                ? window.__resolveLiveCanonicalSyncUidV219()
-                : (localStorage.getItem('study_tracker_mcp_user_id') || (window.getOrCreateSyncKey ? window.getOrCreateSyncKey() : ''));
+            const uid = localStorage.getItem('study_tracker_mcp_user_id') || (window.getOrCreateSyncKey ? window.getOrCreateSyncKey() : '');
             if (!uid || String(uid).startsWith('guest_local_')) return;
             const prevLatestActId = window.__lastSeenAiActivityIdV306 || (window.__latestAiActivityV306 && window.__latestAiActivityV306.id) || null;
             const pullRes = await window.pullFreshCloudDataV274({
@@ -11559,7 +11854,8 @@ window.triggerPwaInstall = () => {
                 window.updateAiCoachHeaderLiveBadgeV217();
             }
             window.renderMcpSyncIdentityAndLogsBarV305(null, pullRes);
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); } finally {
+        } catch (_) {
+        } finally {
             window.__autoPullInFlightV305 = false;
             if (window.__autoPullQueuedV306) {
                 const nextReq = window.__autoPullQueuedV306;
@@ -11645,7 +11941,7 @@ window.triggerPwaInstall = () => {
                     window.renderMcpSyncIdentityAndLogsBarV305(st, null);
                 }
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+        } catch (_) {}
     };
 
     window.renderMcpSyncIdentityAndLogsBarV305 = function(whoamiData, lastPullRes) {
@@ -11699,7 +11995,7 @@ window.triggerPwaInstall = () => {
                     '📊 Live Counts: <b>' + (counts.subjects || 0) + '</b> Subj • <b>' + (counts.chapters || 0) + '</b> Ch (<b>' + (counts.completedChapters || 0) + '</b> Done) • <b>' + (counts.tasks || 0) + '</b> Tasks • <b>' + (counts.upcomingRecruitments || 0) + '</b> Rec (<b>' + (counts.activeUpcomingRecruitments ?? counts.upcomingRecruitments ?? 0) + '</b> Active) • <b>' + (counts.exams || 0) + '</b> Exams • <b>' + (counts.urls || 0) + '</b> Links • <b>' + (counts.notes || 0) + '</b> Notes' +
                 '</div>' +
                 '<div class="text-[10px] text-slate-400">🔄 Last Diff: ' + diffStr + (recentLog ? (' • Last Log: ' + recentLog.timestampLocal + ' [' + recentLog.status + ']') : '') + '</div>';
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+        } catch (_) {}
     };
 
     // Start Real-Time Auto-Sync listener on boot (deferred slightly for instant first paint), visibility focus, and smart anti-heating poll
@@ -11723,14 +12019,16 @@ window.triggerPwaInstall = () => {
         });
     }
     // v2.19.0: Redundant 10s __autoSyncPollTickV309 consolidated into Unified SSE-Primary engine above (saves CPU/battery/wakeups)!
+    let __pollTickCounterV213 = 0;
     const __autoSyncPollTickV309 = function() {
         if (window.__stResetInProgress) return;
         if (typeof document === 'undefined' || document.visibilityState !== 'visible') return;
         if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
         if (typeof window.isUserActivelyScrollingV309 === 'function' && window.isUserActivelyScrollingV309()) return;
+        __pollTickCounterV213++;
         const sseHealthy = Boolean(window.__studyTrackerSyncEventSource && window.__studyTrackerSyncEventSource.readyState === 1);
-        // Zero redundant polling when live SSE stream is active; 30s fallback only when SSE drops
-        if (sseHealthy) return;
+        // Only run MCP flag check every 90s when SSE is healthy, or every 30s when SSE is down
+        if (sseHealthy && (__pollTickCounterV213 % 3 !== 0)) return;
         window.checkServerMcpAutoSyncFlagV305('realtime_smart_poll');
     };
     if (typeof window.registerInterval === 'function') {
@@ -11809,7 +12107,7 @@ window.triggerPwaInstall = () => {
                 document.body.appendChild(ta);
                 try { ta.focus({ preventScroll: true }); } catch (_) { try { ta.focus(); } catch (_e) {} }
                 ta.select();
-                try { ta.setSelectionRange(0, url.length); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                try { ta.setSelectionRange(0, url.length); } catch (_) {}
                 const ok = document.execCommand('copy');
                 ta.remove();
                 return Boolean(ok);
@@ -11823,7 +12121,7 @@ window.triggerPwaInstall = () => {
             if (url === lastToastUrl && (now - lastToastAt) < 1200) return;
             lastToastUrl = url;
             lastToastAt = now;
-            try { if (navigator.vibrate) navigator.vibrate(18); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+            try { if (navigator.vibrate) navigator.vibrate(18); } catch (_) {}
             if (!nativeHandledToast) {
                 if (typeof window.showNoteCopyToast === 'function') {
                     window.showNoteCopyToast('🔗 लिंक कॉपी हो गया');
@@ -11844,9 +12142,9 @@ window.triggerPwaInstall = () => {
                     try {
                         el.style.backgroundColor = prevBg || '';
                         el.style.borderRadius = prevRad || '';
-                    } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                    } catch (_) {}
                 }, 420);
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+            } catch (_) {}
         };
 
         // isTrustedGesture=true when called inside contextmenu or touchend
@@ -11863,7 +12161,7 @@ window.triggerPwaInstall = () => {
                     nativeHandledToast = true;
                     copiedSync = true;
                 }
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+            } catch (_) {}
 
             if (!copiedSync) {
                 copiedSync = syncExecCommandCopy(url);
@@ -11903,7 +12201,7 @@ window.triggerPwaInstall = () => {
         let activeTouchEndBlockerV241 = null;
         const detachActiveTouchEndBlockerV241 = () => {
             if (activeTouchEndBlockerV241) {
-                try { document.removeEventListener('touchend', activeTouchEndBlockerV241, true); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                try { document.removeEventListener('touchend', activeTouchEndBlockerV241, true); } catch (_) {}
                 activeTouchEndBlockerV241 = null;
             }
         };
@@ -11937,7 +12235,7 @@ window.triggerPwaInstall = () => {
                     const urlToCopy = activeUrl;
                     const wasLongHold = Boolean(urlToCopy && !touchMovedTooFar && heldMs >= TOUCHEND_MIN_HOLD_MS);
                     if (wasLongHold) {
-                        try { ev.preventDefault(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                        try { ev.preventDefault(); } catch (_) {}
                         window.__stLongPressSuppressClickUntilV230 = Date.now() + 1050;
                         if (!copiedForThisPress) {
                             copyLinkNow(urlToCopy, true);
@@ -11955,7 +12253,7 @@ window.triggerPwaInstall = () => {
                 // Moment 1: Immediate feedback + copy attempt at 420ms
                 window.__stLongPressSuppressClickUntilV230 = Date.now() + 1000;
                 flashAnchorFeedback(activeAnchorEl);
-                try { if (navigator.vibrate) navigator.vibrate(15); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                try { if (navigator.vibrate) navigator.vibrate(15); } catch (_) {}
                 copyLinkNow(activeUrl, !isTouch);
             }, HOLD_MS);
         };
@@ -12152,7 +12450,7 @@ window.triggerPwaInstall = () => {
                     if (activeCard) activeCard.classList.add('hidden');
                     if (authCard) authCard.classList.remove('hidden');
                 }
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+            } catch (_) {}
         };
 
         setTimeout(() => {
@@ -12167,7 +12465,7 @@ window.triggerPwaInstall = () => {
                 const isBusy = Boolean(window.__pendingSave || window.__syncRunning);
                 if (!isBusy) return 'clean';
                 if (typeof window.performCloudSync === 'function') {
-                    try { void window.performCloudSync(true); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                    try { void window.performCloudSync(true); } catch (_) {}
                 }
                 const uid = String(localStorage.getItem('study_tracker_mcp_user_id') || '').trim();
                 if (uid && !uid.startsWith('guest_local_') && window.data && typeof fetch === 'function') {
@@ -12193,7 +12491,7 @@ window.triggerPwaInstall = () => {
                 if (window.__pendingSave && typeof window.__stFlushPendingBeforeReloadV226 === 'function') {
                     window.__stFlushPendingBeforeReloadV226();
                 }
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+            } catch (_) {}
         });
     })();
 
@@ -12234,7 +12532,7 @@ window.triggerPwaInstall = () => {
             if (!window.history.state || !window.history.state.stBack) {
                 window.history.replaceState({ stBack: 'exit-guard', depth: 0 }, '', baseUrl());
             }
-        } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+        } catch (_) {}
 
         // Ensure [exit-guard(0, baseUrl()) -> home(1, baseUrl() + '#home')] exists — called ONLY during a genuine Chromium UserActivation gesture!
         const ensureHomeGuardOnGesture = () => {
@@ -12252,7 +12550,7 @@ window.triggerPwaInstall = () => {
                         window.history.pushState({ stBack: 'page', page: activeP, depth: 2 }, '', baseUrl() + '#' + activeP);
                     }
                 }
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+            } catch (_) {}
         };
 
         // v2.18.31: Arm home guard on genuine Chromium UserActivation events (click, touchend, pointerup, keydown) so History Manipulation Intervention NEVER skips our exit-guard!
@@ -12299,7 +12597,7 @@ window.triggerPwaInstall = () => {
                     window.history.pushState({ stBack: 'page', page: targetPage, depth: 2 }, '', baseUrl() + hash);
                 }
                 overlayDepth = 0;
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+            } catch (_) {}
         };
 
         // Hook 2: Called whenever ANY popup/modal/drawer/sub-page opens via user tap
@@ -12318,7 +12616,7 @@ window.triggerPwaInstall = () => {
                     '',
                     baseUrl() + '#' + activeP
                 );
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+            } catch (_) {}
         };
 
         // Hook 3: Called when user closes an overlay via its own ✕ / Cancel button (NOT via Back button)
@@ -12331,7 +12629,7 @@ window.triggerPwaInstall = () => {
                     ignoreNextPopstateCount += 1;
                     window.history.back();
                 }
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+            } catch (_) {}
         };
 
         // Step 1 Helper: Close ONLY the topmost currently visible popup / modal / drawer / sub-page
@@ -12508,7 +12806,7 @@ window.triggerPwaInstall = () => {
                         window.StudyTrackerDesktop.exitApp();
                         return 'exit';
                     }
-                } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                } catch (_) {}
                 return 'exit';
             }
             lastHomeBackPressAtV247 = now;
@@ -12543,8 +12841,8 @@ window.triggerPwaInstall = () => {
                     window.StudyTrackerDesktop.exitApp();
                     return;
                 }
-                try { window.close(); } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
-            } catch (_e) { if (typeof window !== 'undefined' && window.__stLogSoftErr) window.__stLogSoftErr('a4', _e); }
+                try { window.close(); } catch (_) {}
+            } catch (_) {}
         };
 
         // Main Back / Gesture Listener — Popup/Drawer -> Direct Home -> Double-Back Exit

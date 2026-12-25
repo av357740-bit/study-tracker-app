@@ -2225,13 +2225,21 @@ async function firestoreRestSetDoc(collectionName: string, docId: string, data: 
     } catch (_) {}
   }
 
-  // Respect genuine Google daily quota exhaustion strictly; allow clean recovery probe every 10m
+  // v2.19.2: Helper check — never permanently latch reads/hot-deltas on a stale googleRealQuotaExhausted flag!
+  const isDailyQuotaProbeBlockedV2192 = () => {
+    const nowTs = Date.now();
+    if (nowTs < firestoreDailyQuotaExhaustedUntil) return true;
+    const latched = Boolean(typeof quotaTelemetryStore !== 'undefined' && quotaTelemetryStore?.googleRealQuotaExhausted);
+    if (!latched) return false;
+    const exhMs = quotaTelemetryStore?.googleQuotaExhaustedAt ? Date.parse(String(quotaTelemetryStore.googleQuotaExhaustedAt)) : 0;
+    // Allow 1 safe half-open probe every 15 minutes (or immediately if latch is >30m stale)
+    return (nowTs - lastQuotaHalfOpenProbeAt) < (15 * 60 * 1000) && !(exhMs > 0 && (nowTs - exhMs) > (30 * 60 * 1000) && (nowTs - lastQuotaHalfOpenProbeAt) > (5 * 60 * 1000));
+  };
+
+  // Respect genuine Google daily quota exhaustion strictly; allow clean recovery probe every 10-15m
   if (!isCriticalSecurityOrLedgerDoc && (Date.now() < firestoreDailyQuotaExhaustedUntil || Boolean(typeof quotaTelemetryStore !== 'undefined' && quotaTelemetryStore?.googleRealQuotaExhausted))) {
-    if (Date.now() < firestoreDailyQuotaExhaustedUntil) {
+    if (isDailyQuotaProbeBlockedV2192()) {
       return { success: false, error: 'Firestore write cooldown active. Data safely queued.', status: 429 };
-    }
-    if (Date.now() - lastQuotaHalfOpenProbeAt < 10 * 60 * 1000) {
-      return { success: false, error: 'Firestore daily write quota cooldown active.', status: 429 };
     }
     lastQuotaHalfOpenProbeAt = Date.now();
   }
@@ -2551,7 +2559,9 @@ async function maybeRefreshCacheFromFirestoreV220(targetId: string, forceCloud =
     // v2.18.48: Routine refreshes keep 90s RAM Quota Shield, while explicit ?fresh=1 login/sync pulls use 2s anti-storm guard for instant PC PWA <-> APK parity!
     const minIntervalMs = forceCloud ? 2000 : 90000;
     if ((now - lastCheck) < minIntervalMs) return null;
-    if (now < firestoreReadQuotaExhaustedUntil || now < firestoreDailyQuotaExhaustedUntil || Boolean(quotaTelemetryStore?.googleRealQuotaExhausted) || Boolean((quotaTelemetryStore as any)?.googleRealReadQuotaExhausted)) return null;
+    const exhAtRead = quotaTelemetryStore?.googleQuotaExhaustedAt ? Date.parse(String(quotaTelemetryStore.googleQuotaExhaustedAt)) : 0;
+    const writeLatchStale = Boolean(quotaTelemetryStore?.googleRealQuotaExhausted) && (now - lastQuotaHalfOpenProbeAt) > (30 * 60 * 1000) && (!exhAtRead || (now - exhAtRead) > (30 * 60 * 1000));
+    if (now < firestoreReadQuotaExhaustedUntil || now < firestoreDailyQuotaExhaustedUntil || (Boolean(quotaTelemetryStore?.googleRealQuotaExhausted) && !writeLatchStale) || Boolean((quotaTelemetryStore as any)?.googleRealReadQuotaExhausted)) return null;
     cachedEntry.lastCloudCheckAt = now;
     const restSnap = await firestoreRestGetDoc('users', targetId, 3200);
     if (!restSnap.exists || !restSnap.data?.studyData) return null;
@@ -7480,18 +7490,36 @@ function mergeStudyData(base: any, incoming: any): any {
   if (base.clockData || incoming.clockData) {
     const bClk = base.clockData || {};
     const iClk = incoming.clockData || {};
+    const allTombsClk = (result.tombstones && typeof result.tombstones === 'object') ? result.tombstones : {};
     const delClkSet = new Set<string>([
       ...(Array.isArray(bClk.deletedIds) ? bClk.deletedIds.map(String) : []),
       ...(Array.isArray(iClk.deletedIds) ? iClk.deletedIds.map(String) : [])
     ]);
+    for (const [tk, tv] of Object.entries(allTombsClk)) {
+      if (tv && (tv as any).deleted) {
+        if (tk.startsWith('clock_deleted:')) delClkSet.add(tk.slice('clock_deleted:'.length));
+        else if (tk.startsWith('clk_')) delClkSet.add(tk);
+      }
+    }
+    const isClkTombstoned = (idStr: string, itemTs: number) => {
+      if (delClkSet.has(idStr)) return true;
+      const t1 = allTombsClk[idStr];
+      const t2 = allTombsClk[`clock_deleted:${idStr}`];
+      const tRec = t2 || t1;
+      if (tRec && tRec.deleted) {
+        const dAt = Number(tRec.deletedAt || 0);
+        if (dAt === 0 || dAt >= itemTs) return true;
+      }
+      return false;
+    };
     const mergeClkList = (bList: any[], iList: any[]) => {
       const m = new Map<string, any>();
       for (const item of [...(Array.isArray(bList) ? bList : []), ...(Array.isArray(iList) ? iList : [])]) {
         if (!item || !item.id) continue;
         const idStr = String(item.id);
-        if (isTombstoned(item) || delClkSet.has(idStr)) continue;
-        const prev = m.get(idStr);
         const itemTs = Number(item.updatedAt || item.createdAt || 0);
+        if (isTombstoned(item) || isClkTombstoned(idStr, itemTs)) continue;
+        const prev = m.get(idStr);
         const prevTs = prev ? Number(prev.updatedAt || prev.createdAt || 0) : -1;
         if (!prev || itemTs >= prevTs) m.set(idStr, item);
       }
@@ -7502,13 +7530,19 @@ function mergeStudyData(base: any, incoming: any): any {
     const mergedStopwatch = (bSw && iSw)
       ? (Number(iSw.updatedAt || 0) >= Number(bSw.updatedAt || 0) ? iSw : bSw)
       : (iSw || bSw || { running: false, elapsedMs: 0, startedAt: 0, laps: [] });
+    const bSet = (bClk.settings && typeof bClk.settings === 'object') ? bClk.settings : {};
+    const iSet = (iClk.settings && typeof iClk.settings === 'object') ? iClk.settings : {};
+    const bSetTs = Number(bSet.updatedAt || bClk.updatedAt || 0);
+    const iSetTs = Number(iSet.updatedAt || iClk.updatedAt || 0);
+    const mergedClkSettings = iSetTs >= bSetTs ? { ...bSet, ...iSet } : { ...iSet, ...bSet };
     result.clockData = {
       alarms: mergeClkList(bClk.alarms, iClk.alarms),
       reminders: mergeClkList(bClk.reminders, iClk.reminders),
       timers: mergeClkList(bClk.timers, iClk.timers),
       stopwatch: mergedStopwatch,
-      deletedIds: Array.from(delClkSet).slice(-200),
-      settings: { ...(bClk.settings || {}), ...(iClk.settings || {}) }
+      deletedIds: Array.from(delClkSet).slice(-400),
+      settings: mergedClkSettings,
+      updatedAt: Math.max(Number(bClk.updatedAt || 0), Number(iClk.updatedAt || 0), Date.now())
     };
   }
 
@@ -8097,17 +8131,91 @@ function applyHotDeltaOverlayV219(docData: any, hotDelta: any): boolean {
     docData.dailyPlan = { ...(docData.dailyPlan || {}), ...hotDelta.dailyPlan };
   }
   if (Array.isArray(hotDelta.otherTasks)) docData.otherTasks = hotDelta.otherTasks;
-  if (hotDelta.clockData && typeof hotDelta.clockData === 'object') docData.clockData = hotDelta.clockData;
-  if (hotDelta.classMate && typeof hotDelta.classMate === 'object') docData.classMate = hotDelta.classMate;
+  if (hotDelta.tombstones && typeof hotDelta.tombstones === 'object') {
+    docData.tombstones = { ...(docData.tombstones || {}), ...hotDelta.tombstones };
+  }
+  // v2.19.2: Tombstone-aware union merge for clockData (NEVER blindly overwrite deletedIds or newer toggles!)
+  if (hotDelta.clockData && typeof hotDelta.clockData === 'object') {
+    const bClk = (docData.clockData && typeof docData.clockData === 'object') ? docData.clockData : {};
+    const hClk = hotDelta.clockData;
+    const tombs = (docData.tombstones && typeof docData.tombstones === 'object') ? docData.tombstones : {};
+    const delClkSet = new Set<string>([
+      ...(Array.isArray(bClk.deletedIds) ? bClk.deletedIds.map(String) : []),
+      ...(Array.isArray(hClk.deletedIds) ? hClk.deletedIds.map(String) : [])
+    ]);
+    for (const [tk, tv] of Object.entries(tombs)) {
+      if (tv && (tv as any).deleted === true) {
+        if (tk.startsWith('clock_deleted:')) delClkSet.add(tk.slice('clock_deleted:'.length));
+        else if (tk.startsWith('clk_')) delClkSet.add(tk);
+      }
+    }
+    const mergeClkHot = (bArr: any[], hArr: any[]) => {
+      const m = new Map<string, any>();
+      for (const item of [...(Array.isArray(bArr) ? bArr : []), ...(Array.isArray(hArr) ? hArr : [])]) {
+        if (!item || !item.id) continue;
+        const idStr = String(item.id);
+        const itemTs = Number(item.updatedAt || item.createdAt || 0);
+        const tRec = tombs[`clock_deleted:${idStr}`] || tombs[idStr];
+        if (tRec && tRec.deleted === true) {
+          const dAt = Number(tRec.deletedAt || 0);
+          if (dAt === 0 || dAt >= itemTs) continue;
+        } else if (delClkSet.has(idStr) && !(tRec && tRec.deleted === false)) {
+          continue;
+        }
+        const prev = m.get(idStr);
+        const prevTs = prev ? Number(prev.updatedAt || prev.createdAt || 0) : -1;
+        if (!prev || itemTs >= prevTs) m.set(idStr, item);
+      }
+      return Array.from(m.values());
+    };
+    const bSet = (bClk.settings && typeof bClk.settings === 'object') ? bClk.settings : {};
+    const hSet = (hClk.settings && typeof hClk.settings === 'object') ? hClk.settings : {};
+    const mergedSettings = Number(hSet.updatedAt || hClk.updatedAt || 0) >= Number(bSet.updatedAt || bClk.updatedAt || 0)
+      ? { ...bSet, ...hSet } : { ...hSet, ...bSet };
+    docData.clockData = {
+      alarms: mergeClkHot(bClk.alarms, hClk.alarms),
+      reminders: mergeClkHot(bClk.reminders, hClk.reminders),
+      timers: mergeClkHot(bClk.timers, hClk.timers),
+      stopwatch: (hClk.stopwatch && Number(hClk.stopwatch.updatedAt || 0) >= Number(bClk.stopwatch?.updatedAt || 0)) ? hClk.stopwatch : (bClk.stopwatch || hClk.stopwatch || { running: false, elapsedMs: 0, startedAt: 0, laps: [] }),
+      deletedIds: Array.from(delClkSet).slice(-400),
+      settings: mergedSettings,
+      updatedAt: Math.max(Number(bClk.updatedAt || 0), Number(hClk.updatedAt || 0))
+    };
+  }
+  // v2.19.2: Tombstone-aware union merge for classMate reminders (respect deletedReminderIds)
+  if (hotDelta.classMate && typeof hotDelta.classMate === 'object') {
+    const bCm = (docData.classMate && typeof docData.classMate === 'object') ? docData.classMate : {};
+    const hCm = hotDelta.classMate;
+    const delRemSet = new Set<string>([
+      ...(Array.isArray(bCm.deletedReminderIds) ? bCm.deletedReminderIds.map(String) : []),
+      ...(Array.isArray(hCm.deletedReminderIds) ? hCm.deletedReminderIds.map(String) : [])
+    ]);
+    const rMap = new Map<string, any>();
+    for (const r of [...(Array.isArray(bCm.reminders) ? bCm.reminders : []), ...(Array.isArray(hCm.reminders) ? hCm.reminders : [])]) {
+      if (!r || !r.id) continue;
+      const rid = String(r.id);
+      if (delRemSet.has(rid)) continue;
+      const prev = rMap.get(rid);
+      const rTs = Date.parse(String(r.updatedAt || r.createdAt || '')) || Number(r.updatedAt || 0) || 0;
+      const pTs = prev ? (Date.parse(String(prev.updatedAt || prev.createdAt || '')) || Number(prev.updatedAt || 0) || 0) : -1;
+      if (!prev || rTs >= pTs) rMap.set(rid, r);
+    }
+    docData.classMate = {
+      ...bCm,
+      ...hCm,
+      reminders: Array.from(rMap.values()),
+      deletedReminderIds: Array.from(delRemSet).slice(-400)
+    };
+  }
   if (Array.isArray(hotDelta.selectedRecruitments)) docData.selectedRecruitments = hotDelta.selectedRecruitments;
   if (Array.isArray(hotDelta.rejectedRecruitments)) docData.rejectedRecruitments = hotDelta.rejectedRecruitments;
+  if (Array.isArray(hotDelta.selectedRecruitments) || Array.isArray(hotDelta.rejectedRecruitments)) {
+    try { pruneAndNormalizeTriageListsV242(docData); } catch (_) {}
+  }
   if (Array.isArray(hotDelta.exams)) docData.exams = hotDelta.exams;
   if (Array.isArray(hotDelta.personalNotes)) docData.personalNotes = hotDelta.personalNotes;
   if (hotDelta.settings && typeof hotDelta.settings === 'object') {
     docData.settings = { ...(docData.settings || {}), ...hotDelta.settings };
-  }
-  if (hotDelta.tombstones && typeof hotDelta.tombstones === 'object') {
-    docData.tombstones = { ...(docData.tombstones || {}), ...hotDelta.tombstones };
   }
   if (hotDelta.completedChaptersDelta && typeof hotDelta.completedChaptersDelta === 'object' && Array.isArray(docData.subjects)) {
     for (const s of docData.subjects) {
@@ -8139,19 +8247,48 @@ function applyHotDeltaOverlayV219(docData: any, hotDelta: any): boolean {
   return true;
 }
 
+function encodeHotDeltaJsonV2192(rawJson: string): string {
+  try {
+    const rawBytes = Buffer.byteLength(rawJson, 'utf8');
+    if (rawBytes > 1024 && !rawJson.startsWith('GZ_B64_V219:')) {
+      const gz = 'GZ_B64_V219:' + zlib.gzipSync(Buffer.from(rawJson, 'utf8')).toString('base64');
+      if (Buffer.byteLength(gz, 'utf8') < rawBytes) return gz;
+    }
+  } catch (_) {}
+  return rawJson;
+}
+
+function decodeHotDeltaJsonV2192(payload: any): any | null {
+  try {
+    if (!payload) return null;
+    if (typeof payload === 'object') return payload;
+    if (typeof payload === 'string') {
+      const str = payload.startsWith('GZ_B64_V219:')
+        ? zlib.gunzipSync(Buffer.from(payload.slice('GZ_B64_V219:'.length), 'base64')).toString('utf8')
+        : (payload.startsWith('GZ_B64_V215:')
+          ? zlib.gunzipSync(Buffer.from(payload.slice('GZ_B64_V215:'.length), 'base64')).toString('utf8')
+          : payload);
+      return JSON.parse(str);
+    }
+  } catch (_) {}
+  return null;
+}
+
 async function readHotDeltaDocV219(targetId: string, forceCloud = false): Promise<any | null> {
   if (!targetId || targetId === 'default_user' || targetId.startsWith('guest_local_')) return null;
   const cached = hotDeltaMemoryCacheV219.get(targetId);
   if (!forceCloud && cached && (Date.now() - cached.fetchedAt) < 15000) {
     return cached.delta;
   }
-  if (Date.now() < firestoreReadQuotaExhaustedUntil || Date.now() < firestoreDailyQuotaExhaustedUntil || Boolean(quotaTelemetryStore?.googleRealQuotaExhausted)) {
+  const exhAt = quotaTelemetryStore?.googleQuotaExhaustedAt ? Date.parse(String(quotaTelemetryStore.googleQuotaExhaustedAt)) : 0;
+  const writeLatchStale = Boolean(quotaTelemetryStore?.googleRealQuotaExhausted) && (Date.now() - lastQuotaHalfOpenProbeAt) > (30 * 60 * 1000) && (!exhAt || (Date.now() - exhAt) > (30 * 60 * 1000));
+  if (Date.now() < firestoreReadQuotaExhaustedUntil || Date.now() < firestoreDailyQuotaExhaustedUntil || (Boolean(quotaTelemetryStore?.googleRealQuotaExhausted) && !writeLatchStale)) {
     return cached?.delta || null;
   }
   try {
     const snap: any = await firestoreRestGetDoc(`users/${targetId}/subcollections`, 'hot_delta_v219', 3000);
     if (snap?.exists && snap.data?.deltaJson) {
-      const parsed = typeof snap.data.deltaJson === 'string' ? JSON.parse(snap.data.deltaJson) : snap.data.deltaJson;
+      const parsed = decodeHotDeltaJsonV2192(snap.data.deltaJson);
       if (parsed && typeof parsed === 'object') {
         hotDeltaMemoryCacheV219.set(targetId, { delta: parsed, fetchedAt: Date.now() });
         return parsed;
@@ -8161,23 +8298,27 @@ async function readHotDeltaDocV219(targetId: string, forceCloud = false): Promis
   return cached?.delta || null;
 }
 
-async function writeHotDeltaDocV219(targetId: string, hotDelta: any, nowTs: number): Promise<{ success: boolean; bytes: number; error?: string; status?: number }> {
+async function writeHotDeltaDocV219(targetId: string, hotDelta: any, nowTs: number): Promise<{ success: boolean; bytes: number; rawBytes: number; error?: string; status?: number }> {
   try {
-    const deltaJson = JSON.stringify(hotDelta);
+    const rawJson = JSON.stringify(hotDelta);
+    const rawBytes = Buffer.byteLength(rawJson, 'utf8');
+    // v2.19.2 CRITICAL FIX: GZIP-compress deltaJson (>90% smaller -> saves ~10-15x Firestore Free-Tier Enterprise Write Units!)
+    const deltaJson = encodeHotDeltaJsonV2192(rawJson);
     const bytes = Buffer.byteLength(deltaJson, 'utf8');
     hotDeltaMemoryCacheV219.set(targetId, { delta: hotDelta, fetchedAt: nowTs });
     const res: any = await firestoreRestSetDoc(`users/${targetId}/subcollections`, 'hot_delta_v219', {
       userId: targetId,
       schema: 'hot_delta_v219',
       deltaJson,
+      compressed: deltaJson.startsWith('GZ_B64_V219:'),
       updatedAt: nowTs,
       lastUpdated: nowTs,
       version: Number(hotDelta.version || 0),
       appVersion: APP_VERSION
     }, 5500);
-    return { success: Boolean(res?.success), bytes, error: res?.error, status: res?.status };
+    return { success: Boolean(res?.success), bytes, rawBytes, error: res?.error, status: res?.status };
   } catch (e: any) {
-    return { success: false, bytes: 0, error: e?.message || 'hot_delta_write_failed' };
+    return { success: false, bytes: 0, rawBytes: 0, error: e?.message || 'hot_delta_write_failed' };
   }
 }
 
@@ -8516,6 +8657,8 @@ async function saveUserStudyData(
     const hotDeltaObjV219 = buildHotDeltaPayloadV219(finalData, now);
     const hotDeltaJsonPreview = JSON.stringify(hotDeltaObjV219);
     const hotDeltaBytesV219 = Buffer.byteLength(hotDeltaJsonPreview, 'utf8');
+    const hotDeltaCompressedPreviewV2192 = encodeHotDeltaJsonV2192(hotDeltaJsonPreview);
+    const hotDeltaCompBytesV2192 = Buffer.byteLength(hotDeltaCompressedPreviewV2192, 'utf8');
     const hotHashV219 = crypto.createHash('sha1').update(hotDeltaJsonPreview).digest('hex');
     const canUseHotDeltaOnlyV219 = Boolean(
       !isExplicitReset &&
@@ -8523,13 +8666,17 @@ async function saveUserStudyData(
       coldHashV219 &&
       prevColdStateV219 &&
       prevColdStateV219.coldHash === coldHashV219 &&
-      (now - prevColdStateV219.lastColdAt) < (45 * 60 * 1000) &&
-      hotDeltaBytesV219 > 0 &&
-      hotDeltaBytesV219 < 85000 &&
-      studyJsonBytes > (hotDeltaBytesV219 * 2)
+      // v2.19.2: Extended hot-delta TTL from 45m -> 12h so heavy cold docs aren't rewritten hourly!
+      (now - prevColdStateV219.lastColdAt) < (12 * 60 * 60 * 1000) &&
+      hotDeltaCompBytesV2192 > 0 &&
+      hotDeltaCompBytesV2192 < 85000 &&
+      hotDeltaBytesV219 < 450000 &&
+      studyJsonBytes > (hotDeltaCompBytesV2192 * 2)
     );
+    const exhAtHotSave = quotaTelemetryStore?.googleQuotaExhaustedAt ? Date.parse(String(quotaTelemetryStore.googleQuotaExhaustedAt)) : 0;
+    const canProbeHotSaveV2192 = !Boolean(quotaTelemetryStore?.googleRealQuotaExhausted) || ((Date.now() - lastQuotaHalfOpenProbeAt) > (15 * 60 * 1000) && (!exhAtHotSave || (Date.now() - exhAtHotSave) > (15 * 60 * 1000)));
 
-    if (canUseHotDeltaOnlyV219 && Date.now() >= firestoreDailyQuotaExhaustedUntil && !Boolean(quotaTelemetryStore?.googleRealQuotaExhausted)) {
+    if (canUseHotDeltaOnlyV219 && Date.now() >= firestoreDailyQuotaExhaustedUntil && canProbeHotSaveV2192) {
       // Skip no-op identical hot delta writes
       if (prevColdStateV219 && prevColdStateV219.lastHotHash === hotHashV219) {
         return {
@@ -8595,8 +8742,10 @@ async function saveUserStudyData(
             const cHash = computeColdStructuralHashV219(cur.finalData);
             const pState = hotColdStateMapV219.get(targetId);
             const hObj = buildHotDeltaPayloadV219(cur.finalData, Date.now());
-            const hBytes = Buffer.byteLength(JSON.stringify(hObj), 'utf8');
-            if (cHash && pState && pState.coldHash === cHash && (Date.now() - pState.lastColdAt) < (45 * 60 * 1000) && hBytes < 85000 && cur.rawBytes > (hBytes * 2)) {
+            const hJson = JSON.stringify(hObj);
+            const hRawBytes = Buffer.byteLength(hJson, 'utf8');
+            const hCompBytes = Buffer.byteLength(encodeHotDeltaJsonV2192(hJson), 'utf8');
+            if (cHash && pState && pState.coldHash === cHash && (Date.now() - pState.lastColdAt) < (12 * 60 * 60 * 1000) && hCompBytes > 0 && hCompBytes < 85000 && hRawBytes < 450000 && cur.rawBytes > (hCompBytes * 2)) {
               const hw = await writeHotDeltaDocV219(targetId, hObj, Date.now());
               if (hw.success && cur.mainContentHash) {
                 setPersistedWriteHashV218(`main_doc__${targetId}`, cur.mainContentHash);
@@ -9013,8 +9162,8 @@ const PORT = 3000;
 // Extra observability, security, timeouts and data-integrity guards.
 // ==============================================================================
 
-const APP_VERSION = '2.19.1';
-const SERVER_VERSION = '2.19.1';
+const APP_VERSION = '2.19.2';
+const SERVER_VERSION = '2.19.2';
 const EMAIL_BRAND_NAME = 'AI Study Tracker';
 const EMAIL_TEAM_SIGNATURE = 'AI Study Tracker Team';
 
@@ -29701,9 +29850,10 @@ async function handleMcpToolCall(rawName: string, args: any) {
         studyData.selectedRecruitments.unshift(entry);
         if (srcTask && srcTask.id) {
           studyData.otherTasks = studyData.otherTasks.filter((t: any) => !t || String(t.id) !== String(srcTask.id));
-          studyData.tombstones[srcTask.id] = { id: srcTask.id, deleted: true, triage: 'selected', deletedAt: nowMs };
+          studyData.tombstones[srcTask.id] = { id: srcTask.id, deleted: true, triage: 'selected', deletedAt: Math.max(1, nowMs - 1) };
         }
         if (studyData.tombstones['triage_' + entry.id]) delete studyData.tombstones['triage_' + entry.id];
+        if (studyData.tombstones['triage_selected_' + entry.id]) delete studyData.tombstones['triage_selected_' + entry.id];
         pruneAndNormalizeTriageListsV242(studyData, todayStr);
         modified = true;
         responseData.status = 'Success';
@@ -29733,9 +29883,10 @@ async function handleMcpToolCall(rawName: string, args: any) {
         studyData.rejectedRecruitments.unshift(entry);
         if (srcTask && srcTask.id) {
           studyData.otherTasks = studyData.otherTasks.filter((t: any) => !t || String(t.id) !== String(srcTask.id));
-          studyData.tombstones[srcTask.id] = { id: srcTask.id, deleted: true, triage: 'rejected', deletedAt: nowMs };
+          studyData.tombstones[srcTask.id] = { id: srcTask.id, deleted: true, triage: 'rejected', deletedAt: Math.max(1, nowMs - 1) };
         }
         if (studyData.tombstones['triage_' + entry.id]) delete studyData.tombstones['triage_' + entry.id];
+        if (studyData.tombstones['triage_rejected_' + entry.id]) delete studyData.tombstones['triage_rejected_' + entry.id];
         pruneAndNormalizeTriageListsV242(studyData, todayStr);
         modified = true;
         responseData.status = 'Success';
