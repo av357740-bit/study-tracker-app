@@ -1,10 +1,13 @@
 package com.studytracker.app
 
+import android.app.AlarmManager
 import android.app.PendingIntent
 import android.appwidget.AppWidgetManager
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
+import android.net.Uri
+import android.os.Build
 import android.widget.RemoteViews
 import org.json.JSONArray
 import org.json.JSONObject
@@ -54,6 +57,7 @@ object WidgetData {
     private const val KEY_BULLET_STYLE = "bullet_style" // circle | square | diamond | arrow
     private const val KEY_BULLET_SIZE = "bullet_size"   // 60..180 (%)
     private const val KEY_BUSY = "refreshing"
+    const val ACTION_MIDNIGHT_WIDGET_REFRESH = "com.studytracker.app.ACTION_MIDNIGHT_WIDGET_REFRESH"
 
     fun prefs(ctx: Context) = ctx.getSharedPreferences(PREFS, Context.MODE_PRIVATE)
 
@@ -204,7 +208,7 @@ object WidgetData {
             .putInt(KEY_TEXTSCALE, 100)
             .putString(KEY_BULLET_STYLE, "circle")
             .putInt(KEY_BULLET_SIZE, 100)
-        for (k in arrayOf("day", "exam", "recruit", "other", "progress", "today", "todaytask", "clock")) {
+        for (k in arrayOf("day", "exam", "recruit", "other", "progress", "today", "todaytask", "clock", "currentaffairs")) {
             ed.remove("text_scale_$k")
             ed.remove("bullet_style_$k")
             ed.remove("bullet_size_$k")
@@ -257,7 +261,7 @@ object WidgetData {
         return "$base/api/user-data/" + URLEncoder.encode(key, "UTF-8")
     }
 
-    /** Fetch the latest data from the AI Study Tracker server. Returns true on success. */
+    /** Fetch the latest data from the Study Tracker server. Returns true on success. */
     fun refresh(ctx: Context, forceFresh: Boolean = false): Boolean {
         val urlStr = endpoint(ctx) ?: return false
         return try {
@@ -311,7 +315,8 @@ object WidgetData {
             try {
                 SmartNotificationEngine.scheduleClockItems(ctx)
                 ReminderScheduler.reschedule(ctx)
-            } catch (_e: Exception) { SafeLog.w("WidgetData", _e) }
+            } catch (_: Exception) {
+            }
             true
         } catch (_: Exception) {
             false
@@ -342,8 +347,8 @@ object WidgetData {
     private fun findTodayPlanObj(data: JSONObject?): JSONObject? {
         val plans = data?.optJSONObject("dailyPlan") ?: return null
         val today = todayStr()
+        // v2.19.4: NEVER fall back to yesterday's plan (-1) after midnight — that showed yesterday's completedSubjects as today's!
         plans.optJSONObject(today)?.let { return it }
-        for (k in neighbourDates()) plans.optJSONObject(k)?.let { return it }
         val keys = plans.keys()
         while (keys.hasNext()) {
             val k = keys.next()
@@ -579,13 +584,24 @@ object WidgetData {
         try {
             // 1. upcoming priority other tasks (tomorrow .. 3 days ahead)
             val others = arr(root, "otherTasks")
+            val todayIso = todayStr()
             for (i in 0 until others.length()) {
                 val t = others.optJSONObject(i) ?: continue
+                if (t.optBoolean("isExamForm", false)) continue
+                if (t.optBoolean("deleted", false)) continue
                 if (!t.optBoolean("priority", false)) continue
-                if (t.optString("status", "") == "Completed") continue
+                val st = t.optString("status", "Pending")
+                if (st == "Deleted") continue
+                val isRepP = t.optBoolean("isRepeating", false)
+                val doneP = if (isRepP) {
+                    t.optString("lastCompletedDate", "").take(10) == todayIso
+                } else {
+                    st == "Completed" || t.optBoolean("completed", false) || t.optBoolean("isCompleted", false)
+                }
+                if (doneP) continue
                 val d = t.optString("date", "")
                 if (d.length < 10) continue
-                val days = daysBetween(todayStr(), d.substring(0, 10)) ?: continue
+                val days = daysBetween(todayIso, d.substring(0, 10)) ?: continue
                 if (days < 1 || days > 3) continue
                 val id = t.optString("id", "")
                 if (!seen.add("p|$id")) continue
@@ -762,13 +778,14 @@ object WidgetData {
                         }
                         hit
                     }
-                    val doneToday = t.optString("lastCompletedDate", "") == today
+                    val doneToday = t.optString("lastCompletedDate", "").take(10) == today ||
+                        (t.optString("completedDate", "").take(10) == today && (st == "Completed" || t.optBoolean("completed", false) || t.optBoolean("isCompleted", false)))
                     onDay to doneToday
                 } else {
-                    val taskDate = t.optString("date", "")
-                    val completedDate = t.optString("completedDate", "")
-                    val isForToday = taskDate == today || (st == "Completed" && completedDate == today)
-                    val isDone = st == "Completed"
+                    val taskDate = t.optString("date", "").take(10)
+                    val completedDate = t.optString("completedDate", "").take(10)
+                    val isDone = st == "Completed" || t.optBoolean("completed", false) || t.optBoolean("isCompleted", false)
+                    val isForToday = taskDate == today || (isDone && completedDate == today)
                     (isForToday && (st == "Pending" || isDone)) to isDone
                 }
                 if (!showAndDone.first) continue
@@ -782,15 +799,17 @@ object WidgetData {
                 val t = postponed.optJSONObject(i) ?: continue
                 if (t.optBoolean("isExamForm", false)) continue
                 if (t.optBoolean("deleted", false)) continue
-                if (t.optString("date", "") != today) continue
+                if (t.optString("date", "").take(10) != today) continue
                 val st = t.optString("status", "Pending")
                 if (st == "Deleted") continue
-                if (st != "Pending" && st != "Completed") continue
+                val isDonePost = st == "Completed" || t.optBoolean("completed", false) || t.optBoolean("isCompleted", false)
+                if (st != "Pending" && !isDonePost) continue
                 val id = t.optString("id", "")
                 if (!seen.add(id)) continue
-                out.add(RowItem(t.optString("description", "Task"), st == "Completed", "other", id))
+                out.add(RowItem(t.optString("description", "Task"), isDonePost, "other", id))
             }
-        } catch (_e: Exception) { SafeLog.w("WidgetData", _e) }
+        } catch (e: Exception) {
+        }
         return out
     }
 
@@ -830,7 +849,8 @@ object WidgetData {
         try {
             out.addAll(todayStudyRows(ctx))
             out.addAll(otherTasksTodayRows(ctx))
-        } catch (_e: Exception) { SafeLog.w("WidgetData", _e) }
+        } catch (e: Exception) {
+        }
         return out
     }
 
@@ -851,13 +871,22 @@ object WidgetData {
     fun otherRows(ctx: Context): List<RowItem> {
         val out = ArrayList<RowItem>()
         val tasks = arr(study(ctx), "otherTasks")
+        val today = todayStr()
         for (i in 0 until tasks.length()) {
             val t = tasks.optJSONObject(i) ?: continue
             if (t.optBoolean("isExamForm", false)) continue
             if (t.optBoolean("deleted", false)) continue
             val st = t.optString("status", "Pending")
             if (st == "Deleted") continue
-            out.add(RowItem(t.optString("description", "Task"), st == "Completed", "other", t.optString("id", "")))
+            val isRep = t.optBoolean("isRepeating", false)
+            // v2.19.4: Repeating daily tasks MUST reset to pending at 12:00 AM unless completed today!
+            val isDone = if (isRep) {
+                t.optString("lastCompletedDate", "").take(10) == today ||
+                    (t.optString("completedDate", "").take(10) == today && (st == "Completed" || t.optBoolean("completed", false) || t.optBoolean("isCompleted", false)))
+            } else {
+                st == "Completed" || t.optBoolean("completed", false) || t.optBoolean("isCompleted", false)
+            }
+            out.add(RowItem(t.optString("description", "Task"), isDone, "other", t.optString("id", "")))
         }
         return out
     }
@@ -1022,7 +1051,8 @@ object WidgetData {
                 val sYmd = validYmd(yr, mon, d1) ?: return@let
                 return ParsedExamDate(sYmd, sYmd, prettyDate(sYmd), false)
             }
-        } catch (_e: Exception) { SafeLog.w("WidgetData", _e) }
+        } catch (_: Exception) {
+        }
         return null
     }
 
@@ -1231,7 +1261,8 @@ object WidgetData {
                 .remove(KEY_TS)
                 .putBoolean(KEY_BUSY, false)
                 .apply()
-        } catch (_e: Exception) { SafeLog.w("WidgetData", _e) }
+        } catch (e: Exception) {
+        }
     }
 
     /**
@@ -1249,8 +1280,10 @@ object WidgetData {
             updateAllWidgets(ctx)
             try {
                 ReminderScheduler.clearForReset(ctx)
-            } catch (_e: Exception) { SafeLog.w("WidgetData", _e) }
-        } catch (_e: Exception) { SafeLog.w("WidgetData", _e) }
+            } catch (_: Exception) {
+            }
+        } catch (_: Exception) {
+        }
     }
 
     /** Tick a task from the widget: GET the data, flip it, POST it back. */
@@ -1362,7 +1395,8 @@ object WidgetData {
                 try {
                     val wrapped = JSONObject().put("success", true).put("data", root)
                     prefs(ctx).edit().putString(KEY_JSON, wrapped.toString()).putLong(KEY_TS, System.currentTimeMillis()).commit()
-                } catch (_e: Exception) { SafeLog.w("WidgetData", _e) }
+                } catch (e: Exception) {
+                }
             }
             ok
         } catch (e: Exception) {
@@ -1414,7 +1448,8 @@ object WidgetData {
                     if (d != null) return (d + 1).coerceAtLeast(1)
                 }
             }
-        } catch (_e: Exception) { SafeLog.w("WidgetData", _e) }
+        } catch (e: Exception) {
+        }
         return 1
     }
 
@@ -1508,6 +1543,73 @@ object WidgetData {
      * data that was just fetched actually reaches the screen, and so a refresh
      * can never loop back into the update receiver.
      */
+    /** Returns the validated http/https URL configured for the Today's Current Affairs widget, or "". */
+    fun currentAffairsUrl(ctx: Context): String {
+        return try {
+            val raw = study(ctx)?.optJSONObject("currentAffairsWidget")?.optString("url", "")?.trim().orEmpty()
+            if (raw.startsWith("https://", ignoreCase = true) || raw.startsWith("http://", ignoreCase = true)) raw else ""
+        } catch (_: Exception) {
+            ""
+        }
+    }
+
+    /** Returns the display title for the Today's Current Affairs widget. */
+    fun currentAffairsTitle(ctx: Context): String {
+        return try {
+            study(ctx)?.optJSONObject("currentAffairsWidget")?.optString("title", "")?.trim()
+                ?.ifBlank { "आज का करंट अफेयर" } ?: "आज का करंट अफेयर"
+        } catch (_: Exception) {
+            "आज का करंट अफेयर"
+        }
+    }
+
+    /** Safe browser PendingIntent using ACTION_VIEW, FLAG_ACTIVITY_NEW_TASK, FLAG_IMMUTABLE, and unique requestCode. */
+    fun openUrlPendingIntent(ctx: Context, url: String): PendingIntent? {
+        val clean = url.trim()
+        if (!(clean.startsWith("https://", ignoreCase = true) || clean.startsWith("http://", ignoreCase = true))) return null
+        return try {
+            val i = Intent(Intent.ACTION_VIEW, Uri.parse(clean)).apply {
+                addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
+            }
+            PendingIntent.getActivity(
+                ctx,
+                clean.hashCode(),
+                i,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+        } catch (_: Exception) {
+            null
+        }
+    }
+
+    /** Schedules an automatic midnight refresh (00:00:05 local time) so all widgets roll over at 12:00 AM. */
+    fun scheduleMidnightWidgetRefresh(ctx: Context) {
+        try {
+            val app = ctx.applicationContext
+            val am = app.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+            val cal = Calendar.getInstance().apply {
+                add(Calendar.DAY_OF_YEAR, 1)
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 5)
+                set(Calendar.MILLISECOND, 0)
+            }
+            val i = Intent(app, SmartNotifReceiver::class.java).setAction(ACTION_MIDNIGHT_WIDGET_REFRESH)
+            val pi = PendingIntent.getBroadcast(
+                app,
+                7799,
+                i,
+                PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+            )
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.M) {
+                am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
+            } else {
+                am.set(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
+            }
+        } catch (_: Exception) {
+        }
+    }
+
     fun updateAllWidgets(ctx: Context) {
         val mgr = AppWidgetManager.getInstance(ctx)
         val classes = listOf(
@@ -1518,7 +1620,8 @@ object WidgetData {
             ProgressWidgetProvider::class.java,
             TodayWidgetProvider::class.java,
             TodayTaskWidgetProvider::class.java,
-            ClockWidgetProvider::class.java
+            ClockWidgetProvider::class.java,
+            CurrentAffairsWidgetProvider::class.java
         )
         val renders: List<(Context, Int) -> RemoteViews> = listOf(
             WidgetRenderer::day,
@@ -1528,7 +1631,8 @@ object WidgetData {
             WidgetRenderer::progress,
             WidgetRenderer::today,
             WidgetRenderer::todayTask,
-            WidgetRenderer::clock
+            WidgetRenderer::clock,
+            WidgetRenderer::currentAffairs
         )
         for (i in classes.indices) {
             // a failure in one widget class must never stop the others
@@ -1544,7 +1648,8 @@ object WidgetData {
                     }
                     try {
                         mgr.notifyAppWidgetViewDataChanged(ids, R.id.w_list)
-                    } catch (_e: Exception) { SafeLog.w("WidgetData", _e) }
+                    } catch (e: Exception) {
+                    }
                 }
             } catch (e: Exception) {
                 // ignore - keep updating the remaining widgets
@@ -1568,10 +1673,12 @@ object WidgetData {
         }
         updateAllWidgets(ctx)
         try {
+            scheduleMidnightWidgetRefresh(ctx)
             ReminderScheduler.reschedule(ctx)
             SmartNotificationEngine.scheduleClockItems(ctx)
             SmartNotificationEngine.evaluateBackgroundAlerts(ctx)
-        } catch (_e: Exception) { SafeLog.w("WidgetData", _e) }
+        } catch (e: Exception) {
+        }
     }
 
     /** "2 min ago" style text shown next to the refresh icon on every widget. */
@@ -1607,8 +1714,7 @@ object WidgetData {
             if (st == "Recruitment Completed" || st == "Not Qualified" || resSt == "Not Qualified") continue
             val parsed = parseExamDateRange(e) ?: continue
             val days = daysBetween(today, parsed.startYmd) ?: continue
-            val cur = best
-            if (days >= 0 && (cur == null || days < cur)) best = days
+            if (days >= 0 && (best == null || days < best!!)) best = days
         }
         return best
     }
@@ -1627,8 +1733,7 @@ object WidgetData {
             if (d.length < 10) d = r.optString("examDate", "")
             if (d.length < 10) continue
             val days = daysBetween(today, d.substring(0, 10)) ?: continue
-            val cur = best
-            if (days >= 0 && (cur == null || days < cur)) best = days
+            if (days >= 0 && (best == null || days < best!!)) best = days
         }
         return best
     }

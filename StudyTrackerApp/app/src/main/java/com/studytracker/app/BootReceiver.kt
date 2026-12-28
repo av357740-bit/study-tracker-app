@@ -21,12 +21,28 @@ class BootReceiver : BroadcastReceiver() {
                     try {
                         AlarmNotifier.ensureChannel(ctx.applicationContext)
                         SmartNotificationEngine.ensureChannels(ctx.applicationContext)
-                    } catch (_e: Exception) { SafeLog.w("BootReceiver", _e) }
+                    } catch (e: Exception) {
+                    }
                     try {
                         ReminderScheduler.reschedule(ctx.applicationContext)
                         SmartNotificationEngine.scheduleClockItems(ctx.applicationContext)
                         SmartNotificationEngine.schedulePeriodicWatcher(ctx.applicationContext)
-                    } catch (_e: Exception) { SafeLog.w("BootReceiver", _e) }
+                        WidgetData.scheduleMidnightWidgetRefresh(ctx.applicationContext)
+                        WidgetData.updateAllWidgets(ctx.applicationContext)
+                    } catch (e: Exception) {
+                    }
+                }
+                Intent.ACTION_DATE_CHANGED,
+                Intent.ACTION_TIME_CHANGED,
+                Intent.ACTION_TIMEZONE_CHANGED -> {
+                    try {
+                        val app = ctx.applicationContext
+                        WidgetData.updateAllWidgets(app)
+                        WidgetData.scheduleMidnightWidgetRefresh(app)
+                        SmartNotificationEngine.scheduleClockItems(app)
+                        ReminderScheduler.reschedule(app)
+                    } catch (e: Exception) {
+                    }
                 }
                 else -> {
                 }

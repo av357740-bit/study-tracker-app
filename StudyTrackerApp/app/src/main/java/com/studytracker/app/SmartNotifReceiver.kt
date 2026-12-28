@@ -17,12 +17,18 @@ class SmartNotifReceiver : BroadcastReceiver() {
                     SmartNotificationEngine.sendSmartNotification(
                         app,
                         "morningPlan",
-                        "🔔 AI Study Tracker Background Test Passed!",
+                        "🔔 Study Tracker Background Test Passed!",
                         "बधाई! आपका ऐप बंद होने पर भी Smart Notifications सही काम कर रही हैं।",
                         "clock",
                         "test_${System.currentTimeMillis() / 1000}",
                         bypassLimits = true
                     )
+                } else if (intent?.action == WidgetData.ACTION_MIDNIGHT_WIDGET_REFRESH) {
+                    WidgetData.refresh(app)
+                    WidgetData.updateAllWidgets(app)
+                    WidgetData.scheduleMidnightWidgetRefresh(app)
+                    SmartNotificationEngine.scheduleClockItems(app)
+                    ReminderScheduler.reschedule(app)
                 } else {
                     WidgetData.refresh(app)
                     SmartNotificationEngine.evaluateBackgroundAlerts(app)
@@ -30,8 +36,10 @@ class SmartNotifReceiver : BroadcastReceiver() {
                     SmartNotificationEngine.scheduleSmartAlarmWindows(app)
                     ReminderScheduler.reschedule(app)
                     WidgetData.updateAllWidgets(app)
+                    WidgetData.scheduleMidnightWidgetRefresh(app)
                 }
-            } catch (_e: Exception) { SafeLog.w("SmartNotifReceiver", _e) } finally {
+            } catch (_: Exception) {
+            } finally {
                 pending.finish()
             }
         }.start()

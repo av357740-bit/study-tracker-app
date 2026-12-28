@@ -40,6 +40,20 @@
 
 ---
 
+### 🚨 RED LIST #2 — Postponed Chapter अगले रूटीन दिन वापस न आना और हमेशा Chapter 1 चुना जाना
+- **Recurrence Count (दोहराव संख्या):** `2` (पहले `v2.18.37` में Priority 1 डाला गया → फिर `v2.19.3 (b=2241)` तक फिर टूटा)
+- **मूल कारण:**
+  1. `public/app-2.js` (`getOrGenerateDailyPlan`) में अगर किसी सब्जेक्ट का कोई नॉन-पोस्टपोंड चैप्टर (`plan.tasks[subjectId]`) पहले से मौजूद था, तो कोड `else { return; }` करके **सीधे Priority 1 (`postponedChapters`) को स्किप** कर देता था।
+  2. `server.ts` (`mergeStudyData`) और `public/app-4.js` (`mergeList`) में केवल `status !== 'Postpone'` जाँचा गया (`'Postponed'` छूट गया), और पुराने `'Not Started'` स्नैपशॉट के मामूली `updatedAt` बंप से `'Postpone'` मिटकर `Not Started` हो जाता था, जिससे `postponedChapters` फ़िल्टर उसे स्थायी हटा देता था।
+  3. तीनों जगह (`public/app-2.js:13125`, `server.ts:4048`, `server.ts:4282`) `availableChapters[0]` हार्डकोडेड था — इसलिए हमेशा **Chapter 1** ही आता था!
+- **अनिवार्य रोकथाम नियम:**
+  1. `getOrGenerateDailyPlan` में कोई भी नॉन-पोस्टपोंड स्लॉट रखने से **पहले** पिछले दिन का कोई भी `postponedChapters` (ID या नाम से) जाँचकर **हमेशा पहले लागू** करें व सटीक `postponeNote` सुरक्षित रखें।
+  2. क्लाइंट व सर्वर मर्ज में `Postpone`/`Postponed` दोनों संभालें और बिना नए `explicitlyUndoneAt > postponedAt` या `completedAt > postponedAt` के कभी `Postpone` → `Not Started` न करें।
+  3. जब कोई Postponed चैप्टर न हो, तो `[0]` की जगह `dateStr + '|' + subjectId` सीडेड रैंडम पिकर इस्तेमाल करें ताकि हर दिन व सब्जेक्ट पर विविध चैप्टर आए और PC↔Phone समान रहें।
+- **स्थिति:** ✅ `v2.19.3 (b=2242)` में स्थायी फिक्स व लाइव VM परीक्षण से सत्यापित।
+
+---
+
 ## ❌ Mistake #1 — OAuth पॉपअप लाइव न होना और बिना डिप्लॉय चेतावनी के काम पूरा बताना
 - **दिनांक व समय:** `2026-12-06 • 02:48 PST (16:18 IST)`
 - **क्या गलती हुई:** `/oauth/authorize` में Bearer API Key जोड़ी गई लेकिन लाइव डोमेन `prstudytracker.ai.studio` पुराने `v2.18.39` पर ही चल रहा था, और फॉर्म `action` में प्रोडक्शन ओरिजिन हार्डकोडेड था।
@@ -159,6 +173,23 @@
 - **साक्ष्य:** यूज़र स्क्रीनशॉट `/public/assets/aistudio/image_f5de826d.png`।
 - **रोकथाम नियम:** किसी भी डायनेमिक कार्ड (`li`) पर छोटा फिक्स्ड `max-height` न रखें (`max-height: 1200px; height: auto;`), और `flex` बच्चों पर `min-w-0` + `flex-shrink-0` व कॉम्पैक्ट `line-clamp-2` नोट पट्टी रखें ताकि मोबाइल व PC दोनों पर कभी ओवरलैप न हो।
 - **स्थिति:** ✅ `v2.19.3 (b=2241)` में फिक्स व सत्यापित।
+
+---
+
+## ❌ Mistake #15 — Career Full-Screen में सभी हेडर/बॉटम नेव दिखना और PC पर Half-Screen स्क्रॉल गैप
+- **दिनांक व समय:** `2026-12-27 • 04:22 PST`
+- **क्या गलती हुई:** Career Full-Screen मोड में `#career-right-panel` का `z-index: 9999` `#mobile-bottom-nav (99999)` से नीचे था, सभी ऊपरी हेडर/सर्च/AI स्ट्रिप खुले रहते थे और दो `Close` बटन दिखते थे; PC पर `md:h-[calc(100vh-130px)]` हार्डकोड रहने से स्क्रॉल करने पर नीचे खाली जगह छूटकर हाफ़-पेज दिखता था।
+- **साक्ष्य:** यूज़र स्क्रीनशॉट `/public/assets/aistudio/Screenshot_20261227_174719_9d045970.jpg`।
+- **रोकथाम नियम:** Full-Screen में `body.career-fullscreen-active` से सभी हेडर/साइडबार/बॉटम नेव छुपाएं और `z-index: 100010` + एक ही कॉम्पैक्ट टॉप बार रखें; PC सामान्य स्क्रॉल में `career-header-collapsed` होने पर `#exams-layout-container` को `calc(100dvh - 24px)` तक फैलाएं।
+- **स्थिति:** ✅ `v2.19.3 (b=2242)` में फिक्स व सत्यापित।
+
+---
+
+## ❌ Mistake #16 — डेली रिपीटिंग टास्क रीसेट न होना, MCP में डिलीट अलार्म दिखना, Study Alerts में Upcoming भर्ती आना और Android विजेट मिडनाइट लैग
+- **दिनांक व समय:** `2026-12-27 • 19:45 PST`
+- **क्या गलती हुई:** (1) `renderTaskItemHTML` (`public/app-2.js`) में `isRepeating` टास्क की `lastCompletedDate` जाँचे बिना कच्चे `status === 'Completed'` से उसे हमेशा Completed दिखाया गया, और `server.ts`/`app-4.js` के `lastResetDate === todayStr && isDoneFlag` से आधी रात के बाद रीसेट अटक रहा था; (2) MCP डिलीट केवल `tombstones[id]` लिखता था (`clock_deleted:` नहीं), `get_all_study_data`/`manage_clock_*` टॉमबस्टोन फ़िल्टर नहीं करते थे, `saveAppData(true)` सक्रिय सिंक में ड्रॉप हो जाता था और स्टॉपवॉच सिंक नहीं होता था; (3) Study Alerts के ऑटो-सजेशन `otherTasks.isExamForm` (Upcoming) से बनते थे और `manage_classmate_reminders` में Selected-only सर्वर गार्ड नहीं था; (4) Android `WidgetData.kt` में `findTodayPlanObj` कल के प्लान (`-1`) पर गिर जाता था, `otherRows` में रिपीटिंग रीसेट नहीं था और 12:00 AM अलार्म रिफ़्रेश नहीं था।
+- **रोकथाम नियम:** हर रिपीटिंग टास्क की Completed स्थिति केवल `todayStr` डेट मैच पर ही मानें; हर MCP रीड/लिस्ट/डिलीट में दोनों टॉमबस्टोन की (`id` + `clock_deleted:id`) जाँच व लेखन करें; Study Alerts ऑटो-सजेशन व निर्माण केवल `selectedRecruitments` (Govt/Private) या सामान्य पर्सनल रिमाइंडर तक सीमित रखें; और Android विजेट में कभी कल के प्लान का फ़ॉलबैक न रखें + `ACTION_MIDNIGHT_WIDGET_REFRESH` अलार्म लगाएँ।
+- **स्थिति:** ✅ `v2.19.4 (b=2243)` / Android `v10 (2.19.4)` में फिक्स।
 
 
 

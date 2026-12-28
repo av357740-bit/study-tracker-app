@@ -27,42 +27,41 @@ import androidx.core.content.ContextCompat
  */
 class StudyTrackerApp : Application() {
 
-    private val refreshExecutor = java.util.concurrent.Executors.newSingleThreadExecutor()
-
-    // Throttle: many triggers in a row (screen-on + foreground + network) must not
-    // hammer the server or drain battery.
+    // Throttle: many triggers in a row (foreground + network + ...) must not
+    // hammer the server.
     @Volatile private var lastAutoRefresh = 0L
-    private val minGapMs = 30_000L
+    private val minGapMs = 15_000L
 
-    private fun autoRefresh(ctx: Context, pending: BroadcastReceiver.PendingResult? = null) {
-        val now = System.currentTimeMillis()
-        if (now - lastAutoRefresh < minGapMs) {
-            try { pending?.finish() } catch (_e: Exception) { SafeLog.w("StudyTrackerApp", _e) }
-            return
-        }
-        lastAutoRefresh = now
-        val appCtx = ctx.applicationContext
+    private fun autoRefresh(ctx: Context) {
         try {
-            refreshExecutor.execute {
+            val now = System.currentTimeMillis()
+            if (now - lastAutoRefresh < minGapMs) return
+            lastAutoRefresh = now
+            Thread {
                 try {
-                    WidgetData.refreshAndUpdate(appCtx)
+                    WidgetData.refreshAndUpdate(ctx.applicationContext)
                 } catch (e: Exception) {
-                    android.util.Log.w("StudyTrackerApp", "Widget refresh failed", e)
-                } finally {
-                    try { pending?.finish() } catch (_e: Exception) { SafeLog.w("StudyTrackerApp", _e) }
+                    // ignore - widgets keep their last good state
                 }
-            }
+            }.start()
         } catch (e: Exception) {
-            android.util.Log.w("StudyTrackerApp", "Executor submit failed", e)
-            try { pending?.finish() } catch (_e: Exception) { SafeLog.w("StudyTrackerApp", _e) }
         }
     }
 
-    /** Trigger 1: the phone screen turns on (throttled through shared executor). */
+    /** Trigger 1 (kept from before): the phone screen turns on. */
     private val screenOnReceiver = object : BroadcastReceiver() {
         override fun onReceive(c: Context, i: Intent?) {
             if (i?.action != Intent.ACTION_SCREEN_ON) return
-            autoRefresh(c, goAsync())
+            val pending = goAsync()
+            Thread {
+                try {
+                    WidgetData.refreshAndUpdate(c.applicationContext)
+                } catch (e: Exception) {
+                    // ignore - widgets keep their last good state
+                } finally {
+                    pending.finish()
+                }
+            }.start()
         }
     }
 
@@ -100,20 +99,24 @@ class StudyTrackerApp : Application() {
             } catch (e: Exception) {
                 try {
                     registerReceiver(screenOnReceiver, filter)
-                } catch (_e: Exception) { SafeLog.w("StudyTrackerApp", _e) }
+                } catch (e2: Exception) {
+                }
             }
-        } catch (_e: Exception) { SafeLog.w("StudyTrackerApp", _e) }
+        } catch (e: Exception) {
+        }
 
         // Trigger 2: foreground.
         try {
             registerActivityLifecycleCallbacks(activityCallbacks)
-        } catch (_e: Exception) { SafeLog.w("StudyTrackerApp", _e) }
+        } catch (e: Exception) {
+        }
 
         // Trigger 3: network available again.
         try {
             val cm = getSystemService(Context.CONNECTIVITY_SERVICE) as? ConnectivityManager
             cm?.registerDefaultNetworkCallback(networkCallback)
-        } catch (_e: Exception) { SafeLog.w("StudyTrackerApp", _e) }
+        } catch (e: Exception) {
+        }
 
         // Initialize Smart Notification Channels, periodic watcher & Clock alarms
         try {
@@ -121,6 +124,8 @@ class StudyTrackerApp : Application() {
             SmartNotificationEngine.ensureChannels(this)
             SmartNotificationEngine.schedulePeriodicWatcher(this)
             SmartNotificationEngine.scheduleClockItems(this)
-        } catch (_e: Exception) { SafeLog.w("StudyTrackerApp", _e) }
+            WidgetData.scheduleMidnightWidgetRefresh(this)
+        } catch (_: Exception) {
+        }
     }
 }

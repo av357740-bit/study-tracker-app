@@ -118,10 +118,16 @@
             if (typeof window.saveData === 'function') {
                 window.saveData(true);
             }
-            if (urgentSync && typeof window.performCloudSync === 'function' && !window.__syncRunning) {
-                setTimeout(() => {
-                    try { window.performCloudSync(true); } catch (_) {}
-                }, 180);
+            if (urgentSync && typeof window.performCloudSync === 'function') {
+                if (window.__syncRunning) {
+                    // v2.19.4: Never drop an urgent delete/toggle sync while another sync is in flight!
+                    window.__pendingSave = true;
+                    window.__syncNeedsRerun = true;
+                } else {
+                    setTimeout(() => {
+                        try { window.performCloudSync(true); } catch (_) {}
+                    }, 120);
+                }
             }
         } catch (_) {}
         syncAllToAndroid();
@@ -3046,6 +3052,9 @@
                 swRunning = true;
                 tickStopwatchDisplay();
             }
+            const cd = ensureClockData();
+            cd.stopwatch = { running: swRunning, elapsedMs: swElapsedMs, startedAt: swStartEpoch, laps: swLaps.slice(0, 50), updatedAt: Date.now() };
+            saveAppData(true);
             renderClockPage();
         },
         swLap() {
@@ -3053,6 +3062,9 @@
             const totalMs = getStopwatchCurrentMs();
             const prevTotal = swLaps.length > 0 ? swLaps[0].totalMs : 0;
             swLaps.unshift({ num: swLaps.length + 1, lapMs: totalMs - prevTotal, totalMs });
+            const cd = ensureClockData();
+            cd.stopwatch = { running: swRunning, elapsedMs: swElapsedMs, startedAt: swStartEpoch, laps: swLaps.slice(0, 50), updatedAt: Date.now() };
+            saveAppData(true);
             renderClockPage();
         },
         swReset() {
@@ -3061,6 +3073,9 @@
             swStartEpoch = 0;
             swLaps = [];
             if (swRafId) cancelAnimationFrame(swRafId);
+            const cd = ensureClockData();
+            cd.stopwatch = { running: false, elapsedMs: 0, startedAt: 0, laps: [], updatedAt: Date.now() };
+            saveAppData(true);
             renderClockPage();
         },
         swCopyLaps() {

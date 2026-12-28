@@ -16,6 +16,7 @@
     <string name="w_today">Today\'s Plan</string>
     <string name="w_todaytask">Today\'s Task</string>
     <string name="w_clock">Clock &amp; Next Alarm</string>
+    <string name="w_current_affairs">Today\'s Current Affairs</string>
     <string name="launch_url">https://prstudytracker.ai.studio/#home</string>
     <string name="cd_settings">Widget settings</string>
     <string name="btn_refresh_only">Refresh widgets now</string>

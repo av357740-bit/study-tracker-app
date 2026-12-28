@@ -2531,7 +2531,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                     mergedItem.lastResetDate = day;
                                 }
                                 mergedItem.updatedAt = Math.max(exUp, inUp, maxDoneAt);
-                            } else if (isActualChapterItem && (exIsCompletedChapter || itIsCompletedChapter) && it.status !== 'Postpone' && ex.status !== 'Postpone') {
+                            } else if (isActualChapterItem && (exIsCompletedChapter || itIsCompletedChapter) && !(it.status === 'Postpone' || it.status === 'Postponed') && !(ex.status === 'Postpone' || ex.status === 'Postponed')) {
                                 mergedItem.status = 'Completed';
                                 mergedItem.completed = true;
                                 mergedItem.isCompleted = true;
@@ -2540,6 +2540,54 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                 mergedItem.explicitlyUndoneAt = 0;
                                 mergedItem.dateCompleted = it.dateCompleted || ex.dateCompleted || day;
                                 mergedItem.revisions = (Array.isArray(it.revisions) && it.revisions.length > 0) ? it.revisions : (ex.revisions || []);
+                            }
+                            // v2.19.3 (b=2242) RED LIST #2: Protect Postponed chapters from being wiped to 'Not Started' by stale unrelated updatedAt bumps!
+                            if (isActualChapterItem && !explicitChapterUndo && !explicitRedoComplete) {
+                                const exIsP = (typeof isPostponed === 'function' ? isPostponed(ex.status) : (ex.status === 'Postpone' || ex.status === 'Postponed'));
+                                const itIsP = (typeof isPostponed === 'function' ? isPostponed(it.status) : (it.status === 'Postpone' || it.status === 'Postponed'));
+                                if (exIsP && itIsP) {
+                                    const exPTs = Math.max(Number(ex.postponedAt || 0), exUp);
+                                    const itPTs = Math.max(Number(it.postponedAt || 0), inUp);
+                                    const pWin = itPTs >= exPTs ? it : ex;
+                                    const pLose = itPTs >= exPTs ? ex : it;
+                                    mergedItem.status = 'Postpone';
+                                    mergedItem.completed = false;
+                                    mergedItem.postponedAt = Math.max(exPTs, itPTs);
+                                    mergedItem.postponedDate = pWin.postponedDate || pLose.postponedDate || day;
+                                    const pNote = String(pWin.postponeNote || pWin.notes || pLose.postponeNote || pLose.notes || '').trim();
+                                    if (pNote) {
+                                        mergedItem.postponeNote = pNote;
+                                        if (!mergedItem.notes) mergedItem.notes = pNote;
+                                    }
+                                } else if (exIsP && (!it.status || it.status === 'Not Started' || it.status === 'Pending')) {
+                                    const exPTs = Math.max(Number(ex.postponedAt || 0), 0);
+                                    const itResetTs = Number(it.explicitlyUndoneAt || 0);
+                                    if (!(itResetTs > exPTs && it.explicitlyUndone === true)) {
+                                        mergedItem.status = 'Postpone';
+                                        mergedItem.completed = false;
+                                        mergedItem.postponedAt = exPTs || exUp || Date.now();
+                                        if (ex.postponedDate) mergedItem.postponedDate = ex.postponedDate;
+                                        const pNote = String(ex.postponeNote || ex.notes || '').trim();
+                                        if (pNote) {
+                                            mergedItem.postponeNote = pNote;
+                                            if (!mergedItem.notes) mergedItem.notes = pNote;
+                                        }
+                                    }
+                                } else if (itIsP && (!ex.status || ex.status === 'Not Started' || ex.status === 'Pending')) {
+                                    const itPTs = Math.max(Number(it.postponedAt || 0), 0);
+                                    const exResetTs = Number(ex.explicitlyUndoneAt || 0);
+                                    if (!(exResetTs > itPTs && ex.explicitlyUndone === true)) {
+                                        mergedItem.status = 'Postpone';
+                                        mergedItem.completed = false;
+                                        mergedItem.postponedAt = itPTs || inUp || Date.now();
+                                        if (it.postponedDate) mergedItem.postponedDate = it.postponedDate;
+                                        const pNote = String(it.postponeNote || it.notes || '').trim();
+                                        if (pNote) {
+                                            mergedItem.postponeNote = pNote;
+                                            if (!mergedItem.notes) mergedItem.notes = pNote;
+                                        }
+                                    }
+                                }
                             }
                             if (exUp === inUp && !explicitChapterUndo && !explicitRedoComplete) {
                                 const exPostp = (typeof isPostponed === 'function' ? isPostponed(ex.status) : (ex.status === 'Postpone' || ex.status === 'Postponed'));
@@ -2552,7 +2600,7 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                     const isRep = Boolean(ex.isRepeating || it.isRepeating);
                                     const exDoneToday = String(ex.lastCompletedDate || ex.completedDate || '').slice(0, 10) === day;
                                     const itDoneToday = String(it.lastCompletedDate || it.completedDate || '').slice(0, 10) === day;
-                                    if (!isRep || exDoneToday || itDoneToday || ex.lastResetDate === day || it.lastResetDate === day) {
+                                    if (!isRep || exDoneToday || itDoneToday) {
                                         mergedItem.status = 'Completed';
                                         mergedItem.completed = true;
                                         mergedItem.isCompleted = true;
@@ -2562,6 +2610,12 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                             mergedItem.lastCompletedDate = day;
                                             mergedItem.lastResetDate = day;
                                         }
+                                    } else {
+                                        mergedItem.status = 'Pending';
+                                        mergedItem.completed = false;
+                                        mergedItem.isCompleted = false;
+                                        mergedItem.completedDate = null;
+                                        mergedItem.lastCompletedDate = null;
                                     }
                                 }
                             }
@@ -2782,6 +2836,13 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                         ].map(x => String(x))))
                     });
                 }
+                if ((data.currentAffairsWidget && typeof data.currentAffairsWidget === 'object') || (incoming.currentAffairsWidget && typeof incoming.currentAffairsWidget === 'object')) {
+                    const locCa = (data.currentAffairsWidget && typeof data.currentAffairsWidget === 'object') ? data.currentAffairsWidget : null;
+                    const incCa = (incoming.currentAffairsWidget && typeof incoming.currentAffairsWidget === 'object') ? incoming.currentAffairsWidget : null;
+                    const locCaTs = Number(locCa?.updatedAt || 0);
+                    const incCaTs = Number(incCa?.updatedAt || 0);
+                    merged.currentAffairsWidget = incCaTs >= locCaTs ? (incCa || locCa) : (locCa || incCa);
+                }
                 if (Array.isArray(data.urls) || Array.isArray(incoming.urls) || Array.isArray(incoming.urlsTree) || Array.isArray(incoming.savedLinks) || Array.isArray(incoming.flatUrls)) {
                     const mergeUrlNodes = (localNodes, incNodes) => {
                         const baseMerged = mergeList(localNodes, incNodes, u => String(u.id || (u.title ? `title_${u.title}` : (u.name ? `name_${u.name}` : `url_${Math.random()}`))).toLowerCase().trim());
@@ -2853,15 +2914,29 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                     window.reconcileClientBookmarks(merged);
                 }
 
-                // Preserve postponedChapters (filtered to chapters still marked Postpone) & otherTaskHistory
+                // Preserve postponedChapters (keep newest timestamp & non-empty note, filtered to chapters still marked Postpone) & otherTaskHistory
                 const postpMap = new Map();
                 [...(data.postponedChapters || []), ...(incoming.postponedChapters || [])].forEach(p => {
-                    if (p && p.subjectId && p.chapterId) postpMap.set(`${p.subjectId}__${p.chapterId}`, p);
+                    if (p && p.subjectId && p.chapterId) {
+                        const pk = `${p.subjectId}__${p.chapterId}`;
+                        const prev = postpMap.get(pk);
+                        const pTs = Number(p.postponedAt || p.updatedAt || 0);
+                        const prevTs = Number(prev?.postponedAt || prev?.updatedAt || 0);
+                        if (!prev || pTs >= prevTs) {
+                            postpMap.set(pk, Object.assign({}, prev || {}, p, { note: String(p.note || prev?.note || '').trim() }));
+                        } else if (!prev.note && p.note) {
+                            prev.note = String(p.note).trim();
+                        }
+                    }
                 });
                 merged.postponedChapters = Array.from(postpMap.values()).filter(p => {
                     const s = (merged.subjects || []).find(x => x.id === p.subjectId);
                     const c = s ? (s.chapters || []).find(x => x.id === p.chapterId) : null;
-                    return c ? (typeof isPostponed === 'function' ? isPostponed(c.status) : (c.status === 'Postpone' || c.status === 'Postponed')) : false;
+                    if (c && (typeof isPostponed === 'function' ? isPostponed(c.status) : (c.status === 'Postpone' || c.status === 'Postponed'))) {
+                        if (!p.note && (c.postponeNote || c.notes)) p.note = String(c.postponeNote || c.notes).trim();
+                        return true;
+                    }
+                    return false;
                 });
 
                 if (typeof window !== 'undefined' && typeof window.deduplicateRecruitmentTasksClientV219 === 'function') {
@@ -5347,34 +5422,35 @@ window.triggerPwaInstall = () => {
             });
         });
 
-        // 3. Scan Active Upcoming Recruitments / Form Last Dates (otherTasks.isExamForm + upcomingRecruitments)
-        const formTasks = (Array.isArray(d.otherTasks) ? d.otherTasks : []).filter(t =>
-            t && t.isExamForm && !t.deleted && t.status !== "Completed" && t.status !== "Deleted" && !t.isExpired && !t.isMissedRecruitment
+        // 3. v2.19.4: Scan ONLY SELECTED Career Recruitments (Govt OR Private) — NEVER Upcoming Recruitments (otherTasks.isExamForm) or Rejected!
+        const selectedRecs = Array.isArray(d.selectedRecruitments) ? d.selectedRecruitments : [];
+        const rejectedNames = new Set(
+            (Array.isArray(d.rejectedRecruitments) ? d.rejectedRecruitments : [])
+                .map(r => String(r?.title || r?.name || r?.description || "").toLowerCase().trim())
+                .filter(Boolean)
         );
-        const extraRecs = typeof window.getCanonicalRecruitmentItemsV304 === "function"
-            ? window.getCanonicalRecruitmentItemsV304(d)
-            : (Array.isArray(d.upcomingRecruitments) ? d.upcomingRecruitments : []);
-        const combinedRecs = [...formTasks, ...extraRecs];
         const seenRecKeys = new Set();
         const validRecs = [];
-        combinedRecs.forEach(rec => {
+        selectedRecs.forEach(rec => {
             if (!rec || rec.deleted || rec.status === "Completed" || rec.status === "Deleted" || rec.isExpired || rec.isMissedRecruitment) return;
-            const rawName = String(rec.description || rec.name || rec.title || rec.subject || "").trim();
+            const rawName = String(rec.title || rec.name || rec.postName || rec.description || "").trim();
             if (!rawName) return;
-            const lastDate = String(rec.formEndDate || rec.lastDate || rec.endDate || rec.deadline || rec.date || "").slice(0, 10);
+            if (rejectedNames.has(rawName.toLowerCase())) return;
+            const lastDate = String(rec.formEndDate || rec.lastDate || rec.applyEndDate || rec.endDate || rec.deadline || rec.examDate || "").slice(0, 10);
             if (!lastDate || !/^\d{4}-\d{2}-\d{2}$/.test(lastDate) || lastDate < todayStr) return;
             const dedupeKey = `${rawName.toLowerCase().slice(0, 30)}|${lastDate}`;
             if (seenRecKeys.has(dedupeKey)) return;
             seenRecKeys.add(dedupeKey);
-            validRecs.push({ rec, rawName, lastDate });
+            const sectorLabel = String(rec.jobSector || rec.sector || "govt").toLowerCase() === "private" ? "Private Selected" : "Govt Selected";
+            validRecs.push({ rec, rawName, lastDate, sectorLabel });
         });
         validRecs.sort((a, b) => a.lastDate.localeCompare(b.lastDate));
-        validRecs.slice(0, 4).forEach(({ rec, rawName, lastDate }, idx) => {
-            const rawLegacyId = `sug_form_${rec.id || rawName.replace(/\s+/g, "_").slice(0, 24)}`;
-            const sugId = sanitizeClassMateSugIdV215(`sug_form_${rec.id || idx}_${rawName.slice(0, 20)}`);
+        validRecs.slice(0, 4).forEach(({ rec, rawName, lastDate, sectorLabel }, idx) => {
+            const rawLegacyId = `sug_sel_${rec.id || rawName.replace(/\s+/g, "_").slice(0, 24)}`;
+            const sugId = sanitizeClassMateSugIdV215(`sug_sel_${rec.id || idx}_${rawName.slice(0, 20)}`);
             const shortName = rawName.split("—")[0].split("(")[0].trim();
-            const titleHi = `${shortName} form की last date (${lastDate}) से पहले फॉर्म भरें!`;
-            const titleEn = `Apply for ${shortName} before last date (${lastDate})!`;
+            const titleHi = `${shortName} (${sectorLabel}) की अंतिम तिथि (${lastDate})!`;
+            const titleEn = `${shortName} (${sectorLabel}) deadline (${lastDate})!`;
             const title = isHi ? titleHi : titleEn;
             if (isSugHandled(sugId, rawLegacyId, titleHi) || isSugHandled(sugId, rawLegacyId, titleEn)) return;
             suggestions.push({
@@ -5387,7 +5463,7 @@ window.triggerPwaInstall = () => {
                 time: "08:00",
                 repeat: "once",
                 level: 2,
-                reason: isHi ? `Form Last-Date (${lastDate}) — डेडलाइन अलर्ट` : `Form Last-Date (${lastDate}) — Deadline Alert`
+                reason: isHi ? `${sectorLabel} (${lastDate}) — डेडलाइन अलर्ट` : `${sectorLabel} (${lastDate}) — Deadline Alert`
             });
         });
 
@@ -6264,6 +6340,10 @@ window.triggerPwaInstall = () => {
         } catch (_) {}
         if (typeof window.saveData === "function") window.saveData(true);
         else if (typeof saveData === "function") saveData(true);
+        if (window.__syncRunning) {
+            window.__pendingSave = true;
+            window.__syncNeedsRerun = true;
+        }
         if (removed) syncReminderWithNativeBridgeAndServer(removed, "delete_permanent");
         window.renderClassMatePage();
         if (typeof window.showToast === "function") {

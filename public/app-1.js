@@ -118,7 +118,7 @@ window.data = window.data || {
     postponedChapters: [],
     tombstones: {},
     gamification: { xp: 0, level: 1, streak: 0, badges: [], completedHistory: [] },
-    settings: { studentName: 'Student', dailyTargetHours: 8, planMode: (typeof localStorage !== 'undefined' && ['foundation_cycle', 'railway_cycle', 'custom_cycle'].includes(String(localStorage.getItem('studyTracker_cachedPlanMode') || '').trim())) ? String(localStorage.getItem('studyTracker_cachedPlanMode')).trim() : 'foundation_cycle', language: (typeof localStorage !== 'undefined' && (localStorage.getItem('studyTrackerLangExplicitV236') || localStorage.getItem('studyTrackerLang')) === 'en') ? 'en' : 'hi', theme: 'system', appVersion: (window.ST_APP_VERSION || '2.19.3') },
+    settings: { studentName: 'Student', dailyTargetHours: 8, planMode: (typeof localStorage !== 'undefined' && ['foundation_cycle', 'railway_cycle', 'custom_cycle'].includes(String(localStorage.getItem('studyTracker_cachedPlanMode') || '').trim())) ? String(localStorage.getItem('studyTracker_cachedPlanMode')).trim() : 'foundation_cycle', language: (typeof localStorage !== 'undefined' && (localStorage.getItem('studyTrackerLangExplicitV236') || localStorage.getItem('studyTrackerLang')) === 'en') ? 'en' : 'hi', theme: 'system', appVersion: (window.ST_APP_VERSION || '2.19.4') },
     updatedAt: 0,
     version: 1
 };
@@ -638,7 +638,7 @@ window.prewarmOfflinePwaCacheV273 = async function () {
     try {
         if (typeof caches === 'undefined' || !caches.open) return false;
         if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
-        const cache = await caches.open('study-tracker-shell-v2.19.3-b2241');
+        const cache = await caches.open('study-tracker-shell-v2.19.4-b2243');
         const coreUrls = [
             '/',
             '/index.html',
@@ -646,12 +646,12 @@ window.prewarmOfflinePwaCacheV273 = async function () {
             '/icon-192.png',
             '/icon-512.png',
             '/apple-touch-icon.png',
-            '/app-1.js?v=2.19.3&b=2241',
-            '/app-2.js?v=2.19.3&b=2241',
-            '/app-3.js?v=2.19.3&b=2241',
-            '/app-4.js?v=2.19.3&b=2241',
-            '/clock-notify-engine.js?v=2.19.3&b=2241',
-            '/firebase-boot.js?v=2.19.3&b=2241'
+            '/app-1.js?v=2.19.4&b=2243',
+            '/app-2.js?v=2.19.4&b=2243',
+            '/app-3.js?v=2.19.4&b=2243',
+            '/app-4.js?v=2.19.4&b=2243',
+            '/clock-notify-engine.js?v=2.19.4&b=2243',
+            '/firebase-boot.js?v=2.19.4&b=2243'
         ];
         await Promise.allSettled(coreUrls.map(function (u) {
             return fetch(u, { cache: 'no-cache' }).then(function (resp) {

@@ -4045,7 +4045,20 @@ function generateServerDailyPlan(studyData: any, targetDateStr = getIstDateStr()
       const availUnused = avail.filter((c: any) => !usedChIdsExisting.has(String(c.id)));
       if (availUnused.length > 0) {
         const postp = pickBestPostponedChapter(subject.id, availUnused);
-        const targetCh = postp || availUnused[0];
+        let targetCh = postp;
+        if (!targetCh) {
+          if (availUnused.length === 1) {
+            targetCh = availUnused[0];
+          } else {
+            const seedStr = `${targetDateStr}|${subject.id}`;
+            let h = 2166136261;
+            for (let si = 0; si < seedStr.length; si++) {
+              h ^= seedStr.charCodeAt(si);
+              h = Math.imul(h, 16777619);
+            }
+            targetCh = availUnused[Math.abs(h) % availUnused.length];
+          }
+        }
         const exactPostpNote = postp ? resolvePostponedNoteForCh(subject.id, targetCh) : '';
         existingPlan.tasks[subject.id] = {
           id: targetCh.id,
@@ -4279,7 +4292,20 @@ function generateServerDailyPlan(studyData: any, targetDateStr = getIstDateStr()
         return bTs - aTs;
       });
       const postponed = postponedCandidates[0] || null;
-      const targetCh = postponed || availableChapters[0];
+      let targetCh = postponed;
+      if (!targetCh) {
+        if (availableChapters.length === 1) {
+          targetCh = availableChapters[0];
+        } else {
+          const seedStr = `${targetDateStr}|${subject.id}`;
+          let h = 2166136261;
+          for (let si = 0; si < seedStr.length; si++) {
+            h ^= seedStr.charCodeAt(si);
+            h = Math.imul(h, 16777619);
+          }
+          targetCh = availableChapters[Math.abs(h) % availableChapters.length];
+        }
+      }
       const matchedEntry = postponed ? getPostpEntryFresh(targetCh) : null;
       const exactPostpNote = postponed
         ? String(matchedEntry?.note || targetCh.postponeNote || targetCh.notes || '').trim()
@@ -4415,7 +4441,7 @@ function ensureTodayPlanSynced(studyData: any, explicitDateStr?: string): { plan
       t.frequency = computeTaskFrequency(true, t.repeatDays);
       const lastDoneDay = String(t.lastCompletedDate || t.completedDate || t.dateCompleted || '').slice(0, 10);
       const isCurrentlyDoneFlag = (t.status === 'Completed' || t.completed === true || t.isCompleted === true);
-      if (lastDoneDay === todayStr || markedInTodayPlan || (isCurrentlyDoneFlag && t.lastResetDate === todayStr)) {
+      if (lastDoneDay === todayStr || markedInTodayPlan) {
         t.status = 'Completed';
         t.completed = true;
         t.isCompleted = true;
@@ -4426,6 +4452,8 @@ function ensureTodayPlanSynced(studyData: any, explicitDateStr?: string): { plan
         t.status = 'Pending';
         t.completed = false;
         t.isCompleted = false;
+        t.lastCompletedDate = null;
+        t.completedDate = null;
         t.lastResetDate = todayStr;
         completedAdded = true;
       } else {
@@ -4958,7 +4986,6 @@ function sanitizeAndMigrateStudyData(data: any): any {
         const isDoneFlag = (t.completed === true || t.isCompleted === true || String(t.status || '').toLowerCase() === 'completed');
         const completedToday = (String(t.lastCompletedDate || '').slice(0, 10) === todayStr) ||
           (String(t.completedDate || '').slice(0, 10) === todayStr && isDoneFlag) ||
-          (t.lastResetDate === todayStr && isDoneFlag) ||
           inTodayCompletedList;
         if (completedToday) {
           t.status = 'Completed';
@@ -4971,6 +4998,8 @@ function sanitizeAndMigrateStudyData(data: any): any {
           t.status = 'Pending';
           t.completed = false;
           t.isCompleted = false;
+          t.lastCompletedDate = null;
+          t.completedDate = null;
           t.lastResetDate = todayStr;
         }
       } else {
@@ -7545,6 +7574,11 @@ function mergeStudyData(base: any, incoming: any): any {
       updatedAt: Math.max(Number(bClk.updatedAt || 0), Number(iClk.updatedAt || 0), Date.now())
     };
   }
+  if ((base.currentAffairsWidget && typeof base.currentAffairsWidget === 'object') || (incoming.currentAffairsWidget && typeof incoming.currentAffairsWidget === 'object')) {
+    const bCa = (base.currentAffairsWidget && typeof base.currentAffairsWidget === 'object') ? base.currentAffairsWidget : null;
+    const iCa = (incoming.currentAffairsWidget && typeof incoming.currentAffairsWidget === 'object') ? incoming.currentAffairsWidget : null;
+    result.currentAffairsWidget = Number(iCa?.updatedAt || 0) >= Number(bCa?.updatedAt || 0) ? (iCa || bCa) : (bCa || iCa);
+  }
 
   if (Array.isArray(incoming.subjects) && incoming.subjects.length > 0) {
     const subjMap = new Map();
@@ -7622,7 +7656,7 @@ function mergeStudyData(base: any, incoming: any): any {
                 delete result.completedChaptersLedger[`${sKeyLow}__id__${cIdLow}`];
                 if (cNmLow) delete result.completedChaptersLedger[`${sKeyLow}__name__${cNmLow}`];
               }
-            } else if ((chapterRedoDoneWins || existWasDone || incWasDone) && c.status !== 'Postpone') {
+            } else if ((chapterRedoDoneWins || existWasDone || incWasDone) && !isPostponedStatus(c.status) && !isPostponedStatus(existCh.status)) {
               mergedCh.status = 'Completed';
               mergedCh.completed = true;
               mergedCh.immutableCompleted = true;
@@ -7631,7 +7665,7 @@ function mergeStudyData(base: any, incoming: any): any {
               if (chMaxDoneAt > 0) mergedCh.completedAt = chMaxDoneAt;
               mergedCh.dateCompleted = c.dateCompleted || existCh.dateCompleted || getIstDateStr();
               mergedCh.revisions = (Array.isArray(c.revisions) && c.revisions.length > 0) ? c.revisions : (existCh.revisions || []);
-            } else if (c.status === 'Postpone' || c.status === 'Postponed') {
+            } else if (isPostponedStatus(c.status)) {
               const incPostpTs = Math.max(Number(c.postponedAt || 0), chIncUp);
               const exPostpTs = Math.max(Number(existCh.postponedAt || 0), chExistUp);
               if (incPostpTs >= exPostpTs || !isPostponedStatus(existCh.status)) {
@@ -7639,17 +7673,25 @@ function mergeStudyData(base: any, incoming: any): any {
                 mergedCh.completed = false;
                 mergedCh.postponedAt = incPostpTs || Date.now();
                 mergedCh.postponedDate = c.postponedDate || existCh.postponedDate || getIstDateStr();
-                if (c.postponeNote !== undefined && String(c.postponeNote).trim()) mergedCh.postponeNote = c.postponeNote;
-                else if (c.notes !== undefined && String(c.notes).trim()) mergedCh.postponeNote = c.notes;
-                if (c.notes !== undefined) mergedCh.notes = c.notes;
+                const mergedPNote = String(c.postponeNote || c.notes || existCh.postponeNote || existCh.notes || '').trim();
+                if (mergedPNote) mergedCh.postponeNote = mergedPNote;
+                if (c.notes !== undefined && String(c.notes).trim()) mergedCh.notes = c.notes;
+                else if (existCh.notes && !mergedCh.notes) mergedCh.notes = existCh.notes;
               }
-            } else if (isPostponedStatus(existCh.status) && (!c.status || c.status === 'Not Started') && chIncUp <= chExistUp) {
-              mergedCh.status = 'Postpone';
-              mergedCh.completed = false;
-              mergedCh.postponedAt = Number(existCh.postponedAt || chExistUp || Date.now());
-              if (existCh.postponedDate) mergedCh.postponedDate = existCh.postponedDate;
-              if (existCh.postponeNote && !mergedCh.postponeNote) mergedCh.postponeNote = existCh.postponeNote;
-              if (existCh.notes && !mergedCh.notes) mergedCh.notes = existCh.notes;
+            } else if (isPostponedStatus(existCh.status) && (!c.status || c.status === 'Not Started' || c.status === 'Pending')) {
+              const exPTs = Number(existCh.postponedAt || 0);
+              const incResetTs = Number(c.explicitlyUndoneAt || 0);
+              if (!(incResetTs > exPTs && c.explicitlyUndone === true)) {
+                mergedCh.status = 'Postpone';
+                mergedCh.completed = false;
+                mergedCh.postponedAt = exPTs || chExistUp || Date.now();
+                if (existCh.postponedDate) mergedCh.postponedDate = existCh.postponedDate;
+                const keepPNote = String(existCh.postponeNote || existCh.notes || c.postponeNote || c.notes || '').trim();
+                if (keepPNote) {
+                  mergedCh.postponeNote = keepPNote;
+                  if (!mergedCh.notes) mergedCh.notes = keepPNote;
+                }
+              }
             } else if (chIncUp === chExistUp && c.status && c.status !== existCh.status && c.status !== 'Not Started') {
               mergedCh.status = c.status;
               if (c.notes !== undefined) mergedCh.notes = c.notes;
@@ -8110,6 +8152,7 @@ function buildHotDeltaPayloadV219(d: any, nowTs: number): any {
     exams: Array.isArray(d?.exams) ? d.exams : [],
     personalNotes: Array.isArray(d?.personalNotes) ? d.personalNotes : [],
     settings: d?.settings || null,
+    currentAffairsWidget: d?.currentAffairsWidget || null,
     tombstones: compactTombstones,
     completedChaptersDelta
   };
@@ -8216,6 +8259,11 @@ function applyHotDeltaOverlayV219(docData: any, hotDelta: any): boolean {
   if (Array.isArray(hotDelta.personalNotes)) docData.personalNotes = hotDelta.personalNotes;
   if (hotDelta.settings && typeof hotDelta.settings === 'object') {
     docData.settings = { ...(docData.settings || {}), ...hotDelta.settings };
+  }
+  if (hotDelta.currentAffairsWidget && typeof hotDelta.currentAffairsWidget === 'object') {
+    const bCaTs = Number(docData.currentAffairsWidget?.updatedAt || 0);
+    const hCaTs = Number(hotDelta.currentAffairsWidget?.updatedAt || 0);
+    if (hCaTs >= bCaTs) docData.currentAffairsWidget = hotDelta.currentAffairsWidget;
   }
   if (hotDelta.completedChaptersDelta && typeof hotDelta.completedChaptersDelta === 'object' && Array.isArray(docData.subjects)) {
     for (const s of docData.subjects) {
@@ -9166,8 +9214,8 @@ const PORT = 3000;
 // Extra observability, security, timeouts and data-integrity guards.
 // ==============================================================================
 
-const APP_VERSION = '2.19.3';
-const SERVER_VERSION = '2.19.3';
+const APP_VERSION = '2.19.4';
+const SERVER_VERSION = '2.19.4';
 const EMAIL_BRAND_NAME = 'AI Study Tracker';
 const EMAIL_TEAM_SIGNATURE = 'AI Study Tracker Team';
 
@@ -16120,18 +16168,28 @@ function buildClassMateAutoSuggestionsServerV304(studyData: any): any[] {
     });
   }
 
-  // 3. Form last-date auto-suggestions (sorted by nearest deadline first)
-  const forms = (Array.isArray(studyData.otherTasks) ? studyData.otherTasks : [])
-    .filter((t) => t && t.isExamForm && t.status !== 'Completed' && t.status !== 'Deleted' && !t.isExpired && !t.isMissedRecruitment)
-    .sort((a, b) => String(a.formEndDate || a.endDate || a.lastDate || '9999').localeCompare(String(b.formEndDate || b.endDate || b.lastDate || '9999')));
-  for (const rec of forms) {
-    const rawName = String(rec.description || rec.name || rec.title || '').trim();
-    const lastDate = String(rec.formEndDate || rec.endDate || rec.lastDate || rec.deadline || rec.date || '').slice(0, 10);
+  // 3. v2.19.4: Study Alerts ONLY for SELECTED Career Recruitments (Govt OR Private) — NEVER Upcoming Recruitments or Rejected!
+  const rejectedNamesSrv = new Set(
+    (Array.isArray(studyData.rejectedRecruitments) ? studyData.rejectedRecruitments : [])
+      .map((r: any) => String(r?.title || r?.name || r?.description || '').toLowerCase().trim())
+      .filter(Boolean)
+  );
+  const selectedRecs = (Array.isArray(studyData.selectedRecruitments) ? studyData.selectedRecruitments : [])
+    .filter((rec: any) => {
+      if (!rec || rec.deleted || rec.status === 'Completed' || rec.status === 'Deleted' || rec.isExpired || rec.isMissedRecruitment) return false;
+      const nm = String(rec.title || rec.name || rec.postName || rec.description || '').toLowerCase().trim();
+      return Boolean(nm && !rejectedNamesSrv.has(nm));
+    })
+    .sort((a: any, b: any) => String(a.formEndDate || a.lastDate || a.applyEndDate || a.endDate || '9999').localeCompare(String(b.formEndDate || b.lastDate || b.applyEndDate || b.endDate || '9999')));
+  for (const rec of selectedRecs) {
+    const rawName = String(rec.title || rec.name || rec.postName || rec.description || '').trim();
+    const lastDate = String(rec.formEndDate || rec.lastDate || rec.applyEndDate || rec.endDate || rec.deadline || rec.examDate || '').slice(0, 10);
     if (!rawName || !lastDate || lastDate < todayStr) continue;
-    const sugId = `sug_form_${rec.id || rawName.slice(0, 24)}`.replace(/[^a-zA-Z0-9_-]/g, '_');
+    const sugId = `sug_sel_${rec.id || rawName.slice(0, 24)}`.replace(/[^a-zA-Z0-9_-]/g, '_');
     if (dismissed.has(sugId) || existingRefIds.has(sugId)) continue;
     const shortName = rawName.split('—')[0].split('(')[0].trim();
-    const title = `${shortName} form की last date (${lastDate})`;
+    const sectorLabel = String(rec.jobSector || rec.sector || 'govt').toLowerCase() === 'private' ? 'Private Selected' : 'Govt Selected';
+    const title = `${shortName} (${sectorLabel}) की अंतिम तिथि (${lastDate})`;
     if (existingTitles.has(title.toLowerCase()) || dismissed.has('title_' + title.toLowerCase().trim())) continue;
     suggestions.push({
       id: sugId,
@@ -16142,7 +16200,7 @@ function buildClassMateAutoSuggestionsServerV304(studyData: any): any[] {
       time: '08:00',
       repeat: 'once',
       level: 2,
-      reason: `Form Last-Date (${lastDate}) — आख़िरी तारीख अलर्ट`
+      reason: `${sectorLabel} (${lastDate}) — आख़िरी तारीख अलर्ट`
     });
     if (suggestions.filter((s) => s.type === 'form_last_date').length >= 6) break;
   }
@@ -16473,6 +16531,7 @@ const USER_TIER_TOOLS = new Set<string>([
   'manage_clock_timers',
   'manage_clock_stopwatch',
   'manage_clock_settings',
+  'manage_current_affairs_widget',
   'separate_govt_private_recruitments',
   'update_upcoming_recruitment',
   'update_upcoming_exam_form',
@@ -23280,6 +23339,20 @@ const MCP_TOOLS = [
     }
   },
   {
+    "name": "manage_current_affairs_widget",
+    "description": "View, set, or clear the daily URL for the Android Home-Screen Widget 'आज का करंट अफेयर' (Today's Current Affairs). Clicking the widget opens the saved official http/https URL directly in the phone browser while displaying only today's date and the title.",
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string" },
+        "action": { "type": "string", "enum": ["get", "set", "clear"], "description": "Action to perform: 'get' (default), 'set' (save new daily URL), or 'clear'." },
+        "url": { "type": "string", "description": "Official http:// or https:// website URL to open when the widget is tapped (required for action='set')." },
+        "title": { "type": "string", "description": "Optional display title override (default: 'आज का करंट अफेयर')." },
+        "date": { "type": "string", "description": "Optional YYYY-MM-DD date string (widget always displays live today's date)." }
+      }
+    }
+  },
+  {
     "name": "separate_govt_private_recruitments",
     "description": "MANDATORY FIRST-STEP CAREER SECTOR AUDIT & AUTO-SEPARATOR: Inspects all Upcoming, Selected, Rejected, and Applied Career entries to ensure Government Jobs & Entrance/Degree forms (jobSector='govt') and Private Company Jobs (jobSector='private') are strictly separated with ZERO mixing. Call with action='fix' on first Career check.",
     "inputSchema": {
@@ -24339,12 +24412,14 @@ async function handleMcpToolCall(rawName: string, args: any) {
             notesCount: (studyData.personalNotes || []).length,
             foldersCount: (studyData.folders || []).length,
             urlsCount: countBookmarkLinksRecursive(studyData.urls || []),
-            clockAlarmsCount: Array.isArray(studyData.clockData?.alarms) ? studyData.clockData.alarms.length : 0,
-            clockRemindersCount: Array.isArray(studyData.clockData?.reminders) ? studyData.clockData.reminders.length : 0,
-            clockTimersCount: Array.isArray(studyData.clockData?.timers) ? studyData.clockData.timers.length : 0,
-            classMateRemindersCount: Array.isArray(studyData.classMate?.reminders) ? studyData.classMate.reminders.length : 0
+            clockAlarmsCount: Array.isArray(studyData.clockData?.alarms) ? studyData.clockData.alarms.filter((a: any) => a && a.id && !(studyData.clockData?.deletedIds || []).map(String).includes(String(a.id)) && !studyData.tombstones?.[`clock_deleted:${a.id}`]?.deleted && !studyData.tombstones?.[String(a.id)]?.deleted).length : 0,
+            clockRemindersCount: Array.isArray(studyData.clockData?.reminders) ? studyData.clockData.reminders.filter((r: any) => r && r.id && !(studyData.clockData?.deletedIds || []).map(String).includes(String(r.id)) && !studyData.tombstones?.[`clock_deleted:${r.id}`]?.deleted && !studyData.tombstones?.[String(r.id)]?.deleted).length : 0,
+            clockTimersCount: Array.isArray(studyData.clockData?.timers) ? studyData.clockData.timers.filter((t: any) => t && t.id && !(studyData.clockData?.deletedIds || []).map(String).includes(String(t.id)) && !studyData.tombstones?.[`clock_deleted:${t.id}`]?.deleted && !studyData.tombstones?.[String(t.id)]?.deleted).length : 0,
+            classMateRemindersCount: Array.isArray(studyData.classMate?.reminders) ? studyData.classMate.reminders.length : 0,
+            currentAffairsWidgetConfigured: Boolean(studyData.currentAffairsWidget?.url)
           },
           settings: studyData.settings || {},
+          currentAffairsWidget: studyData.currentAffairsWidget || null,
           todayPlan: studyData.todayPlan || {},
           mandatoryAiInstructions: getAiInstructionsPayloadV217(studyData),
           tip: "Use include=['settings','subjects','tasks','exams','selectedRecruitments','notes','dailyPlan','urls','clock','classmate'] or full=true or subjectName='polity' to view complete records without truncation."
@@ -24382,10 +24457,33 @@ async function handleMcpToolCall(rawName: string, args: any) {
           fullPayload.todayPlan = studyData.todayPlan || {};
         }
         if (!includeList || includeList.includes('clock') || includeList.includes('clockdata') || includeList.includes('alarms') || includeList.includes('timers')) {
-          fullPayload.clockData = studyData.clockData || { alarms: [], reminders: [], timers: [], deletedIds: [], settings: {} };
+          const rawClk = studyData.clockData || { alarms: [], reminders: [], timers: [], deletedIds: [], settings: {} };
+          const clkDelSet = new Set((Array.isArray(rawClk.deletedIds) ? rawClk.deletedIds : []).map(String));
+          const clkTombs = (studyData.tombstones && typeof studyData.tombstones === 'object') ? studyData.tombstones : {};
+          const keepClk = (it: any) => {
+            if (!it || !it.id) return false;
+            const idS = String(it.id);
+            const itTs = Number(it.updatedAt || it.createdAt || 0);
+            const tr = clkTombs[`clock_deleted:${idS}`] || clkTombs[idS];
+            if (tr && tr.deleted === true) {
+              const dAt = Number(tr.deletedAt || 0);
+              if (dAt === 0 || dAt >= itTs) return false;
+            }
+            if (clkDelSet.has(idS) && !(tr && tr.deleted === false)) return false;
+            return true;
+          };
+          fullPayload.clockData = {
+            ...rawClk,
+            alarms: (Array.isArray(rawClk.alarms) ? rawClk.alarms : []).filter(keepClk),
+            reminders: (Array.isArray(rawClk.reminders) ? rawClk.reminders : []).filter(keepClk),
+            timers: (Array.isArray(rawClk.timers) ? rawClk.timers : []).filter(keepClk)
+          };
         }
         if (!includeList || includeList.includes('classmate') || includeList.includes('reminders')) {
           fullPayload.classMate = studyData.classMate || { reminders: [], suggestions: [], settings: {} };
+        }
+        if (!includeList || includeList.includes('currentaffairs') || includeList.includes('current_affairs') || includeList.includes('widget')) {
+          fullPayload.currentAffairsWidget = studyData.currentAffairsWidget || null;
         }
         responseData.data = fullPayload;
       }
@@ -27961,6 +28059,29 @@ async function handleMcpToolCall(rawName: string, args: any) {
         responseData.masterEnabled = nextVal;
         responseData.message = `Study Alerts & Class Schedules master switch is now ${nextVal ? 'ON' : 'OFF (all alerts paused)'}.`;
       } else if (act === 'create' || act === 'add' || act === 'edit' || act === 'update' || act === 'shift') {
+        // v2.19.4 HARD GUARD: Recruitment-linked Study Alerts are ONLY allowed for SELECTED Career Recruitments (Govt OR Private)!
+        const proposedTitle = String(args.title || '').trim();
+        const proposedNote = String(args.note || '').trim();
+        const proposedType = String(args.type || '').toLowerCase().trim();
+        const proposedSrcRef = String(args.sourceRefId || '').toLowerCase().trim();
+        const checkText = `${proposedTitle} ${proposedNote}`.toLowerCase();
+        const normRecName = (v: any): string => String(v?.title || v?.name || v?.postName || v?.description || '').split('—')[0].split('(')[0].toLowerCase().trim();
+        const selectedArr = (Array.isArray(studyData.selectedRecruitments) ? studyData.selectedRecruitments : []).filter((r: any) => r && !r.deleted && r.status !== 'Deleted');
+        const selectedNames: string[] = selectedArr.map((r: any) => normRecName(r)).filter((x: string) => x.length >= 3);
+        const selectedIds = new Set<string>(selectedArr.map((r: any) => `sug_sel_${r.id || String(r.title || r.name || '').slice(0, 24)}`.replace(/[^a-zA-Z0-9_-]/g, '_').toLowerCase()));
+        const rejectedNames: string[] = (Array.isArray(studyData.rejectedRecruitments) ? studyData.rejectedRecruitments : []).map((r: any) => normRecName(r)).filter((x: string) => x.length >= 3);
+        const upcomingNames: string[] = (Array.isArray(studyData.otherTasks) ? studyData.otherTasks : []).filter((t: any) => t && t.isExamForm && t.status !== 'Deleted').map((t: any) => normRecName(t)).filter((x: string) => x.length >= 3);
+        const matchesAny = (list: string[]): boolean => list.some((nm: string) => Boolean(nm) && checkText.includes(nm));
+        const matchesSelected = matchesAny(selectedNames) || (proposedSrcRef.startsWith('sug_sel_') && selectedIds.has(proposedSrcRef));
+        const isRecType = ['form_last_date', 'recruitment', 'job_alert', 'job_deadline'].includes(proposedType) || proposedSrcRef.startsWith('sug_form_');
+        if ((act === 'create' || act === 'add') && !matchesSelected && (matchesAny(rejectedNames) || matchesAny(upcomingNames) || isRecType)) {
+          if (matchesAny(rejectedNames)) {
+            return toolError('BLOCKED_REJECTED_RECRUITMENT', 'Study Alerts CANNOT be created for Rejected Career Recruitments. Only SELECTED recruitments (Govt or Private) are allowed.');
+          }
+          if (matchesAny(upcomingNames) || isRecType) {
+            return toolError('BLOCKED_NON_SELECTED_RECRUITMENT', 'Study Alerts for recruitments/forms can ONLY be created for items inside SELECTED Recruitments (Govt or Private) — NEVER for Upcoming Recruitments (otherTasks.isExamForm). Generic study reminders remain allowed.');
+          }
+        }
         const remId = resolvedCmId || ('cm_mcp_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6));
         const existingIdx = (cm.reminders || []).findIndex((r: any) => String(r.id) === remId);
         const prev = existingIdx >= 0 ? cm.reminders[existingIdx] : null;
@@ -28116,6 +28237,23 @@ async function handleMcpToolCall(rawName: string, args: any) {
       }
       if (!Array.isArray(studyData.clockData.alarms)) studyData.clockData.alarms = [];
       if (!Array.isArray(studyData.clockData.deletedIds)) studyData.clockData.deletedIds = [];
+      // v2.19.4: Always filter tombstoned/deleted IDs before ANY list/read/write so connected AI never sees deleted alarms!
+      {
+        const delSetA = new Set((studyData.clockData.deletedIds || []).map(String));
+        const tObjA = (studyData.tombstones && typeof studyData.tombstones === 'object') ? studyData.tombstones : {};
+        studyData.clockData.alarms = studyData.clockData.alarms.filter((it: any) => {
+          if (!it || !it.id) return false;
+          const idS = String(it.id);
+          const itTs = Number(it.updatedAt || it.createdAt || 0);
+          const tr = tObjA[`clock_deleted:${idS}`] || tObjA[idS];
+          if (tr && tr.deleted === true) {
+            const dAt = Number(tr.deletedAt || 0);
+            if (dAt === 0 || dAt >= itTs) return false;
+          }
+          if (delSetA.has(idS) && !(tr && tr.deleted === false)) return false;
+          return true;
+        });
+      }
       const alarms = studyData.clockData.alarms;
       const resolvedAlarmId = String(args.alarmId || args.id || '').trim();
       if (act === 'add' || act === 'create' || act === 'edit' || act === 'update') {
@@ -28188,9 +28326,11 @@ async function handleMcpToolCall(rawName: string, args: any) {
         const before = alarms.length;
         studyData.clockData.alarms = alarms.filter((a: any) => String(a.id) !== idStr);
         if (idStr) {
+          const delNow = Date.now();
           if (!studyData.clockData.deletedIds.includes(idStr)) studyData.clockData.deletedIds.push(idStr);
           if (!studyData.tombstones || typeof studyData.tombstones !== 'object') studyData.tombstones = {};
-          studyData.tombstones[idStr] = { deleted: true, deletedAt: Date.now() };
+          studyData.tombstones[idStr] = { id: idStr, type: 'clock', deleted: true, deletedAt: delNow };
+          studyData.tombstones[`clock_deleted:${idStr}`] = { id: idStr, type: 'clock', deleted: true, deletedAt: delNow };
         }
         modified = studyData.clockData.alarms.length !== before;
         responseData.deleted = modified;
@@ -28206,6 +28346,22 @@ async function handleMcpToolCall(rawName: string, args: any) {
       }
       if (!Array.isArray(studyData.clockData.reminders)) studyData.clockData.reminders = [];
       if (!Array.isArray(studyData.clockData.deletedIds)) studyData.clockData.deletedIds = [];
+      {
+        const delSetR = new Set((studyData.clockData.deletedIds || []).map(String));
+        const tObjR = (studyData.tombstones && typeof studyData.tombstones === 'object') ? studyData.tombstones : {};
+        studyData.clockData.reminders = studyData.clockData.reminders.filter((it: any) => {
+          if (!it || !it.id) return false;
+          const idS = String(it.id);
+          const itTs = Number(it.updatedAt || it.createdAt || 0);
+          const tr = tObjR[`clock_deleted:${idS}`] || tObjR[idS];
+          if (tr && tr.deleted === true) {
+            const dAt = Number(tr.deletedAt || 0);
+            if (dAt === 0 || dAt >= itTs) return false;
+          }
+          if (delSetR.has(idS) && !(tr && tr.deleted === false)) return false;
+          return true;
+        });
+      }
       const reminders = studyData.clockData.reminders;
       const resolvedClkRemId = String(args.reminderId || args.id || '').trim();
       if (act === 'add' || act === 'create' || act === 'edit' || act === 'update') {
@@ -28284,9 +28440,11 @@ async function handleMcpToolCall(rawName: string, args: any) {
         const before = reminders.length;
         studyData.clockData.reminders = reminders.filter((r: any) => String(r.id) !== idStr);
         if (idStr) {
+          const delNow = Date.now();
           if (!studyData.clockData.deletedIds.includes(idStr)) studyData.clockData.deletedIds.push(idStr);
           if (!studyData.tombstones || typeof studyData.tombstones !== 'object') studyData.tombstones = {};
-          studyData.tombstones[idStr] = { deleted: true, deletedAt: Date.now() };
+          studyData.tombstones[idStr] = { id: idStr, type: 'clock', deleted: true, deletedAt: delNow };
+          studyData.tombstones[`clock_deleted:${idStr}`] = { id: idStr, type: 'clock', deleted: true, deletedAt: delNow };
         }
         modified = studyData.clockData.reminders.length !== before;
         responseData.deleted = modified;
@@ -28302,6 +28460,22 @@ async function handleMcpToolCall(rawName: string, args: any) {
       }
       if (!Array.isArray(studyData.clockData.timers)) studyData.clockData.timers = [];
       if (!Array.isArray(studyData.clockData.deletedIds)) studyData.clockData.deletedIds = [];
+      {
+        const delSetT = new Set((studyData.clockData.deletedIds || []).map(String));
+        const tObjT = (studyData.tombstones && typeof studyData.tombstones === 'object') ? studyData.tombstones : {};
+        studyData.clockData.timers = studyData.clockData.timers.filter((it: any) => {
+          if (!it || !it.id) return false;
+          const idS = String(it.id);
+          const itTs = Number(it.updatedAt || it.createdAt || 0);
+          const tr = tObjT[`clock_deleted:${idS}`] || tObjT[idS];
+          if (tr && tr.deleted === true) {
+            const dAt = Number(tr.deletedAt || 0);
+            if (dAt === 0 || dAt >= itTs) return false;
+          }
+          if (delSetT.has(idS) && !(tr && tr.deleted === false)) return false;
+          return true;
+        });
+      }
       const timers = studyData.clockData.timers;
       const resolvedTimerId = String(args.timerId || args.id || '').trim();
       if (act === 'add' || act === 'create' || act === 'edit' || act === 'update') {
@@ -28359,9 +28533,11 @@ async function handleMcpToolCall(rawName: string, args: any) {
         const before = timers.length;
         studyData.clockData.timers = timers.filter((t: any) => String(t.id) !== idStr);
         if (idStr) {
+          const delNow = Date.now();
           if (!studyData.clockData.deletedIds.includes(idStr)) studyData.clockData.deletedIds.push(idStr);
           if (!studyData.tombstones || typeof studyData.tombstones !== 'object') studyData.tombstones = {};
-          studyData.tombstones[idStr] = { deleted: true, deletedAt: Date.now() };
+          studyData.tombstones[idStr] = { id: idStr, type: 'clock', deleted: true, deletedAt: delNow };
+          studyData.tombstones[`clock_deleted:${idStr}`] = { id: idStr, type: 'clock', deleted: true, deletedAt: delNow };
         }
         modified = studyData.clockData.timers.length !== before;
         responseData.deleted = modified;
@@ -28472,6 +28648,39 @@ async function handleMcpToolCall(rawName: string, args: any) {
       }
       responseData.action = act;
       responseData.settings = st;
+    } else if (normalizedName === 'manage_current_affairs_widget') {
+      const act = String(args.action || 'get').toLowerCase();
+      if (act === 'set' || act === 'update') {
+        const rawUrl = String(args.url || '').trim();
+        let parsedUrl: URL | null = null;
+        try { parsedUrl = new URL(rawUrl); } catch (_) { parsedUrl = null; }
+        if (!parsedUrl || (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:')) {
+          return toolError('INVALID_URL', 'Please provide a valid official http:// or https:// URL for Today\'s Current Affairs widget.');
+        }
+        const safeTitle = String(args.title || studyData.currentAffairsWidget?.title || 'आज का करंट अफेयर').trim().slice(0, 80) || 'आज का करंट अफेयर';
+        const safeDate = /^\d{4}-\d{2}-\d{2}$/.test(String(args.date || '')) ? String(args.date) : getIstDateStr();
+        studyData.currentAffairsWidget = {
+          url: parsedUrl.toString(),
+          title: safeTitle,
+          date: safeDate,
+          updatedAt: Date.now(),
+          updatedBy: String(authCtx?.aiModel || 'AI / MCP')
+        };
+        modified = true;
+        responseData.message = `Updated Today's Current Affairs widget URL (${safeDate}) successfully.`;
+      } else if (act === 'clear' || act === 'delete') {
+        studyData.currentAffairsWidget = {
+          url: '',
+          title: 'आज का करंट अफेयर',
+          date: getIstDateStr(),
+          updatedAt: Date.now(),
+          updatedBy: String(authCtx?.aiModel || 'AI / MCP')
+        };
+        modified = true;
+        responseData.message = 'Cleared Today\'s Current Affairs widget URL.';
+      }
+      responseData.action = act;
+      responseData.currentAffairsWidget = studyData.currentAffairsWidget || { url: '', title: 'आज का करंट अफेयर', date: getIstDateStr(), updatedAt: 0 };
     } else if (normalizedName === 'separate_govt_private_recruitments') {
       const act = String(args.action || 'fix').toLowerCase();
       const applyFix = act !== 'audit';
@@ -30559,14 +30768,15 @@ async function handleMcpToolCall(rawName: string, args: any) {
         triageSafetyGuard: 'You may freely read Selected/Rejected via get_selected_rejected_recruitments(jobSector="govt"|"private"|"all") and enrich Selected details via update_selected, but moving/restoring/deleting items requires explicitUserRequest: true (only when user explicitly instructs).'
       };
       responseData.clockAndClassMateRules = {
-        rule: 'MANDATORY: Study Tracker has its own 5-Tab Official Clock (Alarms, Reminders, Study Timers, Stopwatch, Settings) AND a separate "Study Alerts & Class Schedules" page (formerly AI ClassMate), synced live across PC PWA and Android APK. Both support 7-Day Weekly AND 14-Day Routine Cycle (repeatMode="cycle14", cycleDays=[0..13]). Whenever the user asks to set, view, edit, toggle, skip, or delete an alarm, reminder, timer, stopwatch, clock setting, or study alert, ALWAYS use Study Tracker MCP tools — NEVER fall back to Android system clock or confuse Study Alerts with Official Clock!',
+        rule: 'MANDATORY: Study Tracker has its own 5-Tab Official Clock (Alarms, Reminders, Study Timers, Stopwatch, Settings) AND a separate "Study Alerts & Class Schedules" page (formerly AI ClassMate), synced live across PC PWA and Android APK. Both support 7-Day Weekly AND 14-Day Routine Cycle (repeatMode="cycle14", cycleDays=[0..13]). Whenever the user asks to set, view, edit, toggle, skip, or delete an alarm, reminder, timer, stopwatch, clock setting, or study alert, ALWAYS use Study Tracker MCP tools — NEVER fall back to Android system clock or confuse Study Alerts with Official Clock! CRITICAL STUDY ALERT RULE (v2.19.4): Create recruitment-linked Study Alerts ONLY for items inside SELECTED Career Recruitments (Govt OR Private) — NEVER for Upcoming Recruitments (otherTasks.isExamForm) or Rejected entries! Generic personal study reminders remain allowed.',
         tools: {
           clockAlarms: 'manage_clock_alarms (list, add, edit, toggle, skip_next, undo_skip, delete_permanent — supports 7-day & 14-day cycle)',
           clockReminders: 'manage_clock_reminders (list, add, edit, toggle, skip_next, undo_skip, delete_permanent — supports 7-day & 14-day cycle)',
           clockTimers: 'manage_clock_timers (list, add, edit, start, pause, reset, toggle, delete)',
           clockStopwatch: 'manage_clock_stopwatch (status, start, pause, lap, reset, save_to_notes)',
           clockSettings: 'manage_clock_settings (get, update — format24h, defaultSnooze, vibration, gradualVolume, defaultTone)',
-          studyAlertsAndClassSchedules: 'manage_classmate_reminders (list, create/add, edit/update/shift, toggle, master_toggle, snooze, skip_today, stop, delete, accept/reject suggestions — supports 7-day & 14-day cycle)',
+          currentAffairsWidget: 'manage_current_affairs_widget (get, set, clear — daily URL for Android "आज का करंट अफेयर" home-screen widget)',
+          studyAlertsAndClassSchedules: 'manage_classmate_reminders (list, create/add, edit/update/shift, toggle, master_toggle, snooze, skip_today, stop, delete, accept/reject suggestions — recruitment alerts ONLY for Selected Govt/Private jobs!)',
           govtPrivateSeparator: 'separate_govt_private_recruitments (audit, fix — mandatory first-step Govt vs Private separation)'
         }
       };
@@ -31411,7 +31621,7 @@ app.post(['/api/mcp', '/api/mcp/sse', '/mcp', '/mcp/sse', '/sse', '/messages', '
 
     let negotiatedHttpProto = requestedProto;
     // v2.19.0: Mandatory FIRST-STEP Govt/Private separation + Full 5-Tab Official Clock + Study Alerts & Class Schedules (7-day & 14-day cycle) + Dual-Sector Career rules
-    const MCP_SERVER_INSTRUCTIONS_V229 = 'Study Tracker v2.19.0 MCP server for personal study routine (7-Day Weekly + 14-Day Routine Cycle), daily tasks, subjects, chapters, 5-Tab Official Clock (manage_clock_alarms, manage_clock_reminders, manage_clock_timers, manage_clock_stopwatch, manage_clock_settings — full view/add/edit/toggle/skip_next/delete), separate Study Alerts & Class Schedules (manage_classmate_reminders — with master_toggle & 14-day cycle), and strictly isolated Dual-Sector Career tracking. MANDATORY FIRST-STEP CAREER RULE: Whenever you inspect or update Career/Jobs/Recruitments, ALWAYS follow the user\'s System Instructions ("🤖 AI Instructions" note via get_ai_instructions + live Kabir Eligibility without saving personal info to AI memory) AND call separate_govt_private_recruitments(action="fix") first if sectors were mixed. STRICT SECTOR ROUTING (ZERO MIXING): Put Government Jobs + Entrance/Degree forms (SSC, Railway, Police, D.El.Ed, B.Ed, CTET, ITI, Polytechnic) ONLY in Government Jobs via add_upcoming_exam_form / manage_exams_and_ai_updates (jobSector="govt"). Put Private Company Jobs / Corporate Apprenticeships / Private Skill Programs ONLY in Private Jobs via add_private_job / manage_private_jobs (jobSector="private") with mandatory Salary/CTC and authentic official company career URLs. IMPORTANT CLOCK RULE: Never confuse Official Clock with Study Alerts & Class Schedules, and NEVER fall back to Android system clock — always use Study Tracker MCP Clock/Alert tools directly. For any career/job/entrance search, call check_job_aggregator_urls across ALL subfolders of "🤖 AI Instructions" AND search broader authentic portals across the web. Always include Salary/Pay Scale/CTC, keep Govt & Private strictly isolated, never re-add Rejected entries, and never add fee-charging private scams.';
+    const MCP_SERVER_INSTRUCTIONS_V229 = 'Study Tracker v2.19.4 MCP server for personal study routine (7-Day Weekly + 14-Day Routine Cycle), daily tasks, subjects, chapters, 5-Tab Official Clock (manage_clock_alarms, manage_clock_reminders, manage_clock_timers, manage_clock_stopwatch, manage_clock_settings — full view/add/edit/toggle/skip_next/delete), separate Study Alerts & Class Schedules (manage_classmate_reminders — with master_toggle & 14-day cycle), Today\'s Current Affairs Android widget (manage_current_affairs_widget — get/set/clear daily official URL), and strictly isolated Dual-Sector Career tracking. MANDATORY FIRST-STEP CAREER RULE: Whenever you inspect or update Career/Jobs/Recruitments, ALWAYS follow the user\'s System Instructions ("🤖 AI Instructions" note via get_ai_instructions + live Kabir Eligibility without saving personal info to AI memory) AND call separate_govt_private_recruitments(action="fix") first if sectors were mixed. CRITICAL STUDY ALERT RULE: Create recruitment-linked Study Alerts ONLY for SELECTED Career Recruitments (Govt OR Private) — NEVER for Upcoming Recruitments (otherTasks.isExamForm) or Rejected entries! Generic personal study reminders remain allowed. STRICT SECTOR ROUTING (ZERO MIXING): Put Government Jobs + Entrance/Degree forms (SSC, Railway, Police, D.El.Ed, B.Ed, CTET, ITI, Polytechnic) ONLY in Government Jobs via add_upcoming_exam_form / manage_exams_and_ai_updates (jobSector="govt"). Put Private Company Jobs / Corporate Apprenticeships / Private Skill Programs ONLY in Private Jobs via add_private_job / manage_private_jobs (jobSector="private") with mandatory Salary/CTC and authentic official company career URLs. IMPORTANT CLOCK RULE: Never confuse Official Clock with Study Alerts & Class Schedules, and NEVER fall back to Android system clock — always use Study Tracker MCP Clock/Alert tools directly. For any career/job/entrance search, call check_job_aggregator_urls across ALL subfolders of "🤖 AI Instructions" AND search broader authentic portals across the web. Always include Salary/Pay Scale/CTC, keep Govt & Private strictly isolated, never re-add Rejected entries, and never add fee-charging private scams.';
 
     const writeFinalHttpRpc = (payload: any, httpStatusCode = 200) => {
       if (res.headersSent) return;

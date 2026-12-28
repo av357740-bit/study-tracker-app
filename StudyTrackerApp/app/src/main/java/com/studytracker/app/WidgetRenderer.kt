@@ -131,7 +131,7 @@ object WidgetRenderer {
     private fun noData(ctx: Context, v: RemoteViews, kind: String, appWidgetId: Int = 0): Boolean {
         if (WidgetData.hasData(ctx)) return false
         big(ctx, v, "No data yet", kind, WHITE, appWidgetId)
-        sub(ctx, v, "Open AI Study Tracker and sign in once", kind)
+        sub(ctx, v, "Open Study Tracker and sign in once", kind)
         empty(ctx, v, "No data yet - open the app and sign in once", kind)
         return true
     }
@@ -362,6 +362,48 @@ object WidgetRenderer {
         WidgetData.openAppPendingIntent(ctx, "clock")?.let {
             v.setOnClickPendingIntent(R.id.w_root, it)
         }
+        return v
+    }
+
+    // ----------------------------------------------------- Today's Current Affairs (9th Widget)
+    fun currentAffairs(ctx: Context, appWidgetId: Int = 0): RemoteViews {
+        val kind = "currentaffairs"
+        val v = RemoteViews(ctx.packageName, R.layout.widget_current_affairs)
+        val (minW, minH) = WidgetData.widgetSize(ctx, appWidgetId)
+        val isCompact = minW in 1..155 || minH in 1..85
+        v.setInt(R.id.w_root, "setBackgroundResource", cardRes(ctx))
+
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            val basePadDp = when (WidgetData.cardDensity(ctx)) {
+                "compact" -> 8
+                "large" -> 18
+                else -> 14
+            }
+            val padPx = dp(ctx, if (isCompact) basePadDp.coerceAtMost(8) else basePadDp)
+            v.setViewPadding(R.id.w_root, padPx, padPx, padPx, padPx)
+        }
+
+        val title = WidgetData.currentAffairsTitle(ctx)
+        val url = WidgetData.currentAffairsUrl(ctx)
+        v.setTextViewText(R.id.w_ca_title, title)
+        v.setTextViewText(
+            R.id.w_ca_hint,
+            if (url.isNotEmpty()) "Today's Current Affairs · Tap to open ↗" else "Link not set · Update via AI / MCP"
+        )
+        v.setTextColor(R.id.w_ca_hint, if (url.isNotEmpty()) HIGHLIGHT else 0xFFCBD5E1.toInt())
+
+        size(v, R.id.w_ca_date, ctx, if (isCompact) 9.5f else 11f, kind)
+        size(v, R.id.w_ca_title, ctx, if (isCompact) 16f else 20f, kind)
+        size(v, R.id.w_ca_hint, ctx, if (isCompact) 9f else 10f, kind)
+        size(v, R.id.w_credit, ctx, 7f, kind)
+        v.setViewVisibility(R.id.w_credit, if (isCompact) View.GONE else View.VISIBLE)
+
+        val openPi = if (url.isNotEmpty()) {
+            WidgetData.openUrlPendingIntent(ctx, url)
+        } else {
+            WidgetData.openAppPendingIntent(ctx, "home")
+        }
+        openPi?.let { v.setOnClickPendingIntent(R.id.w_root, it) }
         return v
     }
 }

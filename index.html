@@ -110,8 +110,8 @@
 // app-1.js compares this value with the live server (/api/version) and forces
 // a cache-busting reload if a deploy ever leaves an older cached build behind.
 // ============================================================================
-window.ST_APP_VERSION = '2.19.3';
-window.ST_BUILD_ID = '2.19.3';
+window.ST_APP_VERSION = '2.19.4';
+window.ST_BUILD_ID = '2.19.4';
 window.escapeHtml = window.escapeHtml || function(str) {
     return String(str ?? '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;').replace(/'/g, '&#39;');
 };
@@ -268,10 +268,10 @@ var escapeHtml = window.escapeHtml;
 <script src="https://cdn.jsdelivr.net/npm/marked@15.0.7/marked.min.js" async></script>
 
 <!-- Global Polyfills & Safety Guards (Ensures zero ReferenceErrors across all browsers, test runners & contexts) -->
-<script src="/app-1.js?v=2.19.3&b=2241"></script>
+<script src="/app-1.js?v=2.19.4&b=2243"></script>
 
 <!-- Firebase Modular SDK for Persistent Cloud Firestore & Auth (Async module so gstatic network never delays first paint!) -->
-<script type="module" async src="/firebase-boot.js?v=2.19.3&b=2241"></script>
+<script type="module" async src="/firebase-boot.js?v=2.19.4&b=2243"></script>
 
 <!-- Google Fonts (Non-blocking async load with instant fallback) -->
 <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -1883,6 +1883,30 @@ var escapeHtml = window.escapeHtml;
       #page-exams .exam-card-safe {
         contain: layout style;
       }
+      /* v2.19.3: Career PC full-height layout (no half-screen gap when scrolling without full screen!) */
+      @media (min-width: 769px) {
+        #page-exams.active #exams-layout-container {
+          height: calc(100dvh - 102px) !important;
+          min-height: 460px;
+        }
+        body.career-header-collapsed #page-exams.active #exams-layout-container {
+          height: calc(100dvh - 24px) !important;
+        }
+        body.career-header-collapsed main {
+          padding-top: 10px !important;
+          padding-bottom: 10px !important;
+        }
+        #page-exams.active #career-right-panel {
+          min-height: 0 !important;
+          height: 100% !important;
+          overflow: hidden !important;
+        }
+        #page-exams.active #exams-list-container {
+          flex: 1 1 auto !important;
+          min-height: 0 !important;
+          overflow-y: auto !important;
+        }
+      }
       @media (max-width: 768px) {
         #career-sector-switcher-bar {
           padding-top: 6px !important;
@@ -1892,6 +1916,56 @@ var escapeHtml = window.escapeHtml;
           padding: 6px 10px !important;
           gap: 6px !important;
         }
+      }
+
+      /* v2.19.3 (b=2242): TRUE Full-Screen Career Reader Mode (Mobile + PC — hides ALL chrome & bottom nav!) */
+      body.career-fullscreen-active {
+        overflow: hidden !important;
+      }
+      body.career-fullscreen-active #app-top-header,
+      body.career-fullscreen-active #sidebar,
+      body.career-fullscreen-active #mobile-bottom-nav,
+      body.career-fullscreen-active #mobile-bottom-nav-filler,
+      body.career-fullscreen-active #career-page-heading-row,
+      body.career-fullscreen-active #career-sticky-bars-wrap,
+      body.career-fullscreen-active #exam-last-ai-update-strip,
+      body.career-fullscreen-active #ai-updates-all-panel {
+        display: none !important;
+      }
+      body.career-fullscreen-active #career-right-panel[data-exams-fullscreen="true"] {
+        position: fixed !important;
+        inset: 0 !important;
+        width: 100vw !important;
+        height: 100dvh !important;
+        max-height: 100dvh !important;
+        z-index: 100010 !important;
+        border: none !important;
+        border-radius: 0 !important;
+        margin: 0 !important;
+        padding: 0 !important;
+        display: flex !important;
+        flex-direction: column !important;
+        overflow: hidden !important;
+        background: #f8fafc !important;
+      }
+      .dark body.career-fullscreen-active #career-right-panel[data-exams-fullscreen="true"] {
+        background: #0f172a !important;
+      }
+      body.career-fullscreen-active #exams-list-container {
+        flex: 1 1 auto !important;
+        height: 100% !important;
+        min-height: 0 !important;
+        max-height: none !important;
+        overflow-y: auto !important;
+        padding: 0 12px calc(28px + env(safe-area-inset-bottom, 0px)) 12px !important;
+      }
+      @media (min-width: 769px) {
+        body.career-fullscreen-active #exams-list-container {
+          padding: 0 24px 32px 24px !important;
+        }
+      }
+      body.career-fullscreen-active #exams-fs-topbar {
+        padding-top: calc(10px + env(safe-area-inset-top, 0px)) !important;
       }
 
       /* v2.19.1: Official Clock OneUI-inspired calm lavender/slate cards & wheel picker */
@@ -2815,7 +2889,7 @@ html.dark #classmate-settings-drawer.cm7-drawer{
 </div>
 
             <div id="page-exams" class="page">
-                <div id="exams-layout-container" class="flex flex-col gap-0 min-h-0 h-auto md:h-[calc(100vh-130px)] pb-20 md:pb-0 w-full max-w-full overflow-x-hidden relative">
+                <div id="exams-layout-container" class="flex flex-col gap-0 min-h-0 h-auto md:h-[calc(100dvh-102px)] pb-20 md:pb-0 w-full max-w-full overflow-x-hidden relative">
                     <div id="exams-sidebar-overlay" class="fixed inset-0 bg-black/50 z-[60] hidden backdrop-blur-sm transition-opacity"></div>
 
                     <!-- Sidebar Drawer -->
@@ -5793,7 +5867,7 @@ html.dark #classmate-settings-drawer.cm7-drawer{
         </div>
     </div>
 </div>
-<script src="/app-2.js?v=2.19.3&b=2241"></script>
+<script src="/app-2.js?v=2.19.4&b=2243"></script>
 
     <!-- OneSignal SDK (Non-blocking async so it never delays DOMContentLoaded) -->
     <script src="https://cdn.onesignal.com/sdks/web/v16/OneSignalSDK.page.js" async></script>
@@ -5961,11 +6035,11 @@ html.dark #classmate-settings-drawer.cm7-drawer{
         });
     </script>
 
-    <script src="/app-3.js?v=2.19.3&b=2241"></script>
+    <script src="/app-3.js?v=2.19.4&b=2243"></script>
 
-    <script src="/app-4.js?v=2.19.3&b=2241"></script>
+    <script src="/app-4.js?v=2.19.4&b=2243"></script>
 
-    <script src="/clock-notify-engine.js?v=2.19.3&b=2241"></script>
+    <script src="/clock-notify-engine.js?v=2.19.4&b=2243"></script>
 
 
 <!-- FLOATING BOTTOM/TOP PWA INSTALL BANNER -->

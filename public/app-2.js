@@ -55,11 +55,11 @@ document.addEventListener('DOMContentLoaded', () => {
             if (typeof caches !== 'undefined' && caches.keys) {
                 caches.keys().then(keys => {
                     keys.forEach(k => {
-                        if (k !== 'study-tracker-shell-v2.19.3-b2241') caches.delete(k).catch(() => {});
+                        if (k !== 'study-tracker-shell-v2.19.4-b2243') caches.delete(k).catch(() => {});
                     });
                 }).catch(() => {});
             }
-            const swUrl = '/sw.js?v=2.19.3&b=2241';
+            const swUrl = '/sw.js?v=2.19.4&b=2243';
             const reloadOnceForFreshAppV242 = (targetVer) => {
                 try {
                     const key = 'st_auto_reloaded_ver_v242';
@@ -161,13 +161,30 @@ document.addEventListener('DOMContentLoaded', () => {
         "current-affairs": ["1. National Affairs & Govt Schemes","2. International Summits & Treaties","3. Economy, Banking & GDP Updates","4. Sports Tournaments & Winners","5. Awards, Honors & Person in News","6. Science, Defence & Space Tech","7. Books, Authors & Important Days","8. State Initiatives & Indices Rankings"]
     };
 
-    const CURRENT_APP_VERSION = (typeof window !== 'undefined' && window.ST_APP_VERSION) ? String(window.ST_APP_VERSION) : "2.19.3";
+    const CURRENT_APP_VERSION = (typeof window !== 'undefined' && window.ST_APP_VERSION) ? String(window.ST_APP_VERSION) : "2.19.4";
     if (typeof window !== 'undefined') window.CURRENT_APP_VERSION = CURRENT_APP_VERSION; // Also compatible with legacy changelog check: const CURRENT_APP_VERSION_LEGACY = "20.9.1 (v2.9.1)"; // v3.0.0: Exam Full-Screen Reader Mode, Instant Day/Count Stability, Unified AI/MCP Hub, 238 Links Auto-Recovery, SMTP/Firebase Email Multi-Tier & 12 Backend Stability Guards
     // DPT feature completely removed in Fix Prompt #8
     const REVISION_EXCLUDED_SUBJECTS =['static-gk', 'संविधान-articles', 'maths-formulas'];
     
     // Updates Logic (Auto-limits to 10 in UI with realistic past dates)
     const updateNotes = {
+        "2.19.4": {
+            date: "2026-12-27",
+            popupLines: [
+                "डेली रिपीटिंग Other Tasks अब ठीक रात 12:00 बजे स्वतः Pending हो जाएंगे (2 दिन पहले पूरे किए टास्क कभी अटकेंगे नहीं)।",
+                "MCP में डिलीट अलार्म/रिमाइंडर/टाइमर स्थायी रूप से छिपेंगे, Study Alerts केवल Selected भर्तियों के लिए ही बनेंगे, और नया 'आज का करंट अफेयर' Android होम-स्क्रीन विजेट (9वाँ विजेट) जोड़ा गया।"
+            ],
+            popupLinesEn: [
+                "Daily repeating Other Tasks now auto-reset to Pending cleanly at 12:00 AM midnight (never stuck Completed from prior days).",
+                "Deleted alarms/reminders/timers now stay permanently hidden from connected AI (MCP), Study Alerts only fire for Selected recruitments, and new 'Today's Current Affairs' Android home-screen widget (9th widget) added."
+            ],
+            features: [
+                { "title": "डेली रिपीटिंग टास्क 12:00 AM रीसेट 🔄🕛", "note": "क्लाइंट (renderTaskItemHTML, reconcileTodayCompletedTasks, otherTasksForToday), सर्वर रोलओवर और मर्ज से पुराने Completed अटकने की समस्या हमेशा के लिए ठीक।" },
+                { "title": "कनेक्टेड AI (MCP) स्थायी डिलीट सिंक 🗑️🤖", "note": "अलार्म, रिमाइंडर, टाइमर व स्टॉपवॉच डिलीट करने पर अब दोनों टॉमबस्टोन की सेव होती हैं, get_all_study_data और manage_clock_* टॉमबस्टोन फ़िल्टर करते हैं, और सक्रिय सिंक में अर्जेंट डिलीट कभी ड्रॉप नहीं होता।" },
+                { "title": "Study Alerts: केवल Selected भर्तियाँ 🎯🔔", "note": "Upcoming Recruitment या Rejected से ऑटो-सजेशन/अलर्ट बनाना बंद कर दिया गया। सर्वर व क्लाइंट दोनों पर केवल Selected (Govt + Private) और सामान्य पर्सनल रिमाइंडर की अनुमति है।" },
+                { "title": "Android विजेट फिक्स + नया 'आज का करंट अफेयर' विजेट 📰📱", "note": "पुराने 8 विजेट्स से कल के प्लान का फ़ॉलबैक हटाकर आधी रात 12:00 AM ऑटो-रिफ़्रेश अलार्म जोड़ा गया। नया 9वाँ विजेट लाइव तारीख और मोटे अक्षरों में शीर्षक दिखाता है (URL छिपा रहता है, टैप पर सीधे ब्राउज़र में खुलता है) — manage_current_affairs_widget MCP टूल सहित।" }
+            ]
+        },
         "2.19.3": {
             date: "2026-12-25",
             popupLines: [
@@ -3589,22 +3606,23 @@ let allCharts = {};
             const isDeletedForToday = task.deletedInstances && task.deletedInstances.includes(todayStr);
 
             if (shouldRepeatToday && !isDeletedForToday) {
-                if (task.lastCompletedDate && task.lastCompletedDate < todayStr) {
-                    // Reset if completed previously
+                const lastDoneDay = String(task.lastCompletedDate || '').slice(0, 10);
+                const compDoneDay = String(task.completedDate || '').slice(0, 10);
+                const taskDay = String(task.date || '').slice(0, 10);
+                const isDoneFlag = Boolean(task.status === 'Completed' || task.completed === true || task.isCompleted === true);
+                const doneTodayExact = (lastDoneDay === todayStr) || (compDoneDay === todayStr && isDoneFlag);
+                if (!doneTodayExact && (isDoneFlag || (lastDoneDay && lastDoneDay < todayStr) || (compDoneDay && compDoneDay < todayStr))) {
+                    // v2.19.4: Authoritative 12:00 AM reset for daily/repeating Other Tasks
                     task.status = 'Pending';
                     task.completed = false;
                     task.isCompleted = false;
+                    task.completedDate = null;
+                    task.lastCompletedDate = null;
                     task.date = todayStr;
                     task.lastResetDate = todayStr;
-                } else if (task.date < todayStr && task.status === 'Pending') {
+                    task.updatedAt = Date.now();
+                } else if (taskDay && taskDay < todayStr && !doneTodayExact) {
                     // Bring forward if missed
-                    task.date = todayStr;
-                    task.lastResetDate = todayStr;
-                } else if (task.status === 'Completed' && task.completedDate !== todayStr) {
-                    // Safety reset
-                    task.status = 'Pending';
-                    task.completed = false;
-                    task.isCompleted = false;
                     task.date = todayStr;
                     task.lastResetDate = todayStr;
                 }
@@ -5882,21 +5900,21 @@ let allCharts = {};
         const isHindi = window.isAppHindiModeV306();
         if (window.__isExamsListFullScreen) {
             document.body?.classList?.remove('career-header-collapsed');
+            document.body?.classList?.add('career-fullscreen-active');
             targetEl.setAttribute('data-exams-fullscreen', 'true');
-            targetEl.style.cssText = 'position: fixed !important; inset: 0 !important; width: 100vw !important; height: 100dvh !important; max-height: 100dvh !important; z-index: 9999 !important; background: var(--bg-card-solid, #0f172a) !important; padding: 10px 12px 80px 12px !important; overflow-y: auto !important; margin: 0 !important; border-radius: 0 !important;';
-            if (!document.documentElement?.classList?.contains('dark')) {
-                targetEl.style.background = '#f8fafc';
-            }
+            targetEl.style.cssText = '';
             const listInner = document.getElementById('exams-list-container');
             if (listInner && listInner !== targetEl) {
-                listInner.style.maxHeight = 'calc(100dvh - 150px)';
-                listInner.style.overflowY = 'auto';
+                listInner.style.maxHeight = '';
+                listInner.style.overflowY = '';
+                listInner.scrollTop = 0;
             }
             if (btn) {
                 btn.innerHTML = `<span class="text-sm leading-none">✕</span> <span id="exams-fullscreen-toggle-label">${isHindi ? 'बंद करें (Exit)' : 'Exit Full Screen'}</span>`;
                 btn.className = 'px-3.5 py-2 rounded-xl text-xs font-extrabold border border-rose-300 dark:border-rose-700 bg-rose-600 text-white hover:bg-rose-700 transition-all flex items-center gap-1.5 shadow-md shrink-0 cursor-pointer active:scale-95';
             }
         } else {
+            document.body?.classList?.remove('career-fullscreen-active');
             targetEl.removeAttribute('data-exams-fullscreen');
             targetEl.style.cssText = '';
             const listInner = document.getElementById('exams-list-container');
@@ -5941,18 +5959,18 @@ let allCharts = {};
         }[filterKey] || { title: 'Exams', icon: 'list', color: 'text-indigo-600 dark:text-indigo-400' };
 
         return `
-            <div class="sticky top-0 z-30 -mx-2.5 sm:-mx-4 px-2.5 sm:px-4 py-2 mb-3 bg-slate-50/95 dark:bg-slate-900/95 backdrop-blur-sm border-b border-gray-200 dark:border-gray-800 flex items-center justify-between gap-2 flex-wrap sm:flex-nowrap">
-                <h2 class="text-base sm:text-xl font-bold flex items-center gap-2 ${tabMeta.color} min-w-0 truncate">
-                    <i data-lucide="${tabMeta.icon}" class="w-5 h-5 shrink-0"></i>
+            <div id="exams-fs-topbar" class="sticky top-0 z-30 -mx-3 md:-mx-6 px-3 md:px-6 py-2.5 mb-3 bg-white dark:bg-slate-900 border-b border-gray-200 dark:border-gray-800 flex items-center justify-between gap-2 shadow-sm">
+                <h2 class="text-sm sm:text-lg font-bold flex items-center gap-2 ${tabMeta.color} min-w-0 truncate">
+                    <i data-lucide="${tabMeta.icon}" class="w-4 h-4 sm:w-5 sm:h-5 shrink-0"></i>
                     <span class="truncate">${tabMeta.title}</span>
                 </h2>
-                <div class="flex items-center gap-2 shrink-0 w-full sm:w-auto justify-end">
-                    <select id="exam-fullscreen-sort-select" aria-label="Sort Career Items" onchange="window.setExamSortMode(this.value)" class="flex-1 sm:flex-none max-w-[230px] min-h-[38px] px-2.5 py-1.5 text-xs font-bold bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer shadow-xs">
+                <div class="flex items-center gap-2 shrink-0">
+                    <select id="exam-fullscreen-sort-select" aria-label="Sort Career Items" onchange="window.setExamSortMode(this.value)" class="max-w-[155px] sm:max-w-[230px] min-h-[34px] sm:min-h-[38px] px-2 py-1 text-[11px] sm:text-xs font-bold bg-slate-50 dark:bg-slate-800 border border-slate-300 dark:border-slate-700 rounded-xl text-slate-800 dark:text-slate-100 outline-none focus:ring-2 focus:ring-indigo-500 cursor-pointer">
                         ${sortOpts.map(o => `<option value="${o.value}" ${o.value === curSort ? 'selected' : ''}>${o.label}</option>`).join('')}
                     </select>
-                    <button type="button" onclick="window.toggleExamsListFullScreen(true)" class="exams-fs-close-btn min-h-[38px] px-3 py-1.5 rounded-xl text-xs font-extrabold bg-rose-600 hover:bg-rose-700 text-white border border-rose-400/50 shadow-sm flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-95" title="Close Full Screen">
-                        <i data-lucide="arrow-left" class="w-4 h-4"></i>
-                        <span>Close</span>
+                    <button type="button" onclick="window.toggleExamsListFullScreen(true)" class="exams-fs-close-btn min-h-[34px] sm:min-h-[38px] px-2.5 sm:px-3 py-1 rounded-xl text-xs font-extrabold bg-rose-600 hover:bg-rose-700 text-white shadow-sm flex items-center gap-1 shrink-0 cursor-pointer active:scale-95" title="Close Full Screen">
+                        <i data-lucide="x" class="w-4 h-4"></i>
+                        <span class="hidden sm:inline">${isHindi ? 'बंद करें' : 'Exit'}</span>
                     </button>
                 </div>
             </div>
@@ -6385,14 +6403,12 @@ let allCharts = {};
             <div class="flex justify-between items-center gap-2 flex-wrap sm:flex-nowrap">
                 <div class="flex items-center justify-between w-full sm:w-auto gap-2 min-w-0">
                     <h2 class="text-lg sm:text-2xl font-bold flex items-center gap-2 ${accentHeadingCls} min-w-0 truncate"><i data-lucide="${isPrivateSector ? 'building-2' : 'file-signature'}" class="w-5 h-5 shrink-0"></i> <span class="truncate">${isPrivateSector ? (isHindi ? 'प्राइवेट जॉब ओपनिंग्स (Private Openings)' : 'Private Job Openings') : (isHindi ? 'अपकमिंग रिक्रूटमेंट (Upcoming Recruitment)' : 'Upcoming Recruitment')}</span></h2>
-                    ${window.__isExamsListFullScreen ? `<button type="button" onclick="window.toggleExamsListFullScreen(true)" class="exams-fs-close-btn sm:hidden px-3 py-1.5 rounded-xl text-xs font-extrabold bg-rose-600 hover:bg-rose-700 text-white border border-rose-400/50 shadow-md flex items-center gap-1.5 shrink-0 cursor-pointer active:scale-95" title="Close Full Screen"><i data-lucide="arrow-left" class="w-3.5 h-3.5"></i><span>Close</span><span class="text-xs leading-none">✕</span></button>` : ''}
                 </div>
                 <div class="flex items-center gap-1.5 sm:gap-2 shrink-0">
                     <button id="share-all-exam-forms-btn" class="px-2.5 sm:px-4 py-1.5 sm:py-2 bg-blue-100 text-blue-600 dark:bg-blue-900/50 dark:text-blue-300 text-xs sm:text-sm font-bold rounded-lg shadow-sm hover:bg-blue-200 dark:hover:bg-blue-800 transition-colors flex items-center gap-1 shrink-0" title="Share All">
                         <i data-lucide="share-2" class="w-3.5 h-3.5"></i> <span class="hidden sm:inline">${isHindi ? 'सभी शेयर करें' : 'Share All'}</span>
                     </button>
                     <button id="add-exam-form-btn-tab" class="px-2.5 sm:px-4 py-1.5 sm:py-2 ${accentBtnCls} text-white text-xs sm:text-sm font-bold rounded-lg shadow-sm transition-transform active:scale-95 whitespace-nowrap shrink-0">${isPrivateSector ? (isHindi ? '+ प्राइवेट जॉब जोड़ें' : '+ Add Private Job') : (isHindi ? '+ नई भर्ती जोड़ें' : '+ Add Recruitment')}</button>
-                    ${window.__isExamsListFullScreen ? `<button type="button" onclick="window.toggleExamsListFullScreen(true)" class="exams-fs-close-btn hidden sm:flex px-3.5 py-2 rounded-xl text-xs sm:text-sm font-extrabold bg-rose-600 hover:bg-rose-700 text-white border border-rose-400/50 shadow-md items-center gap-1.5 shrink-0 cursor-pointer active:scale-95" title="Close Full Screen"><i data-lucide="arrow-left" class="w-4 h-4"></i><span>Close</span><span class="text-xs leading-none">✕</span></button>` : ''}
                 </div>
             </div>
             <!-- Universal Counter & Last Updated Stats -->
@@ -11210,6 +11226,11 @@ let allCharts = {};
                 floatNewBtn.classList.toggle('hidden', pageId !== 'home');
                 floatNewBtn.classList.toggle('flex', pageId === 'home');
             }
+            if (pageId !== 'exams' && window.__isExamsListFullScreen && typeof window.toggleExamsListFullScreen === 'function') {
+                window.toggleExamsListFullScreen(true);
+            } else if (pageId !== 'exams') {
+                document.body?.classList?.remove('career-fullscreen-active');
+            }
             if (pageId !== 'clock' && window.STClockEngine && typeof window.STClockEngine.exitMultiSelect === 'function') {
                 const barClk = document.getElementById('st-clock-multiselect-top-bar') || document.getElementById('st-clock-multiselect-bottom-bar');
                 if (barClk) { try { window.STClockEngine.exitMultiSelect(); } catch (_) { barClk.remove(); } }
@@ -13018,16 +13039,45 @@ let allCharts = {};
                             return;
                         }
                     } else {
-                        existingTask.id = chap.id;
-                        existingTask.taskId = chap.id;
-                        existingTask.chapterId = chap.id;
-                        existingTask.subjectName = subject.name;
-                        existingTask.chapterName = chap.name;
-                        existingTask.customName = `${subject.name}: ${chap.name}`;
-                        existingTask.status = 'Pending';
-                        existingTask.completed = false;
-                        usedChapterIds.push(chap.id);
-                        return; // Valid pending task exists, do not overwrite
+                        // v2.19.3 (b=2242) RED LIST #2 FIX: NEVER blindly keep a non-postponed chapter when this subject has a postponed chapter from a prior day!
+                        const normChPureLocal = (nm) => String(nm || '').replace(/^\d+[\.\s\-]+/, '').replace(/\(.*?\)/g, '').replace(/[।.,\-:;]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
+                        const hasPriorPostponed = (() => {
+                            const cands = [];
+                            (data.postponedChapters || []).forEach(entry => {
+                                if (!entry || String(entry.subjectId || '').toLowerCase() !== String(subjectId).toLowerCase()) return;
+                                let cObj = entry.chapterId ? getChapterByIds(subjectId, entry.chapterId) : null;
+                                if (!cObj && entry.chapterName) {
+                                    const targetPure = normChPureLocal(entry.chapterName);
+                                    cObj = targetPure ? (subject.chapters || []).find(cc => cc && normChPureLocal(cc.name) === targetPure) : null;
+                                }
+                                if (!cObj || cObj.status === 'Completed') return;
+                                const pd = String(cObj.postponedDate || entry.dateAdded || '').slice(0, 10);
+                                if (pd && pd === dateStr) return;
+                                cands.push({ ch: cObj, ts: Number(entry.postponedAt || entry.updatedAt || cObj.postponedAt || cObj.updatedAt || 0) });
+                            });
+                            (subject.chapters || []).forEach(cObj => {
+                                if (!cObj || !isPostponed(cObj.status) || cObj.status === 'Completed') return;
+                                const pd = String(cObj.postponedDate || '').slice(0, 10);
+                                if (pd && pd === dateStr) return;
+                                cands.push({ ch: cObj, ts: Number(cObj.postponedAt || cObj.updatedAt || 0) });
+                            });
+                            return cands.length > 0;
+                        })();
+                        if (hasPriorPostponed && !plan.completedSubjects.includes(subjectId)) {
+                            delete plan.tasks[subjectId];
+                            // Fall through to Strict Priority 1 below so the postponed chapter (with its exact note!) ALWAYS wins!
+                        } else {
+                            existingTask.id = chap.id;
+                            existingTask.taskId = chap.id;
+                            existingTask.chapterId = chap.id;
+                            existingTask.subjectName = subject.name;
+                            existingTask.chapterName = chap.name;
+                            existingTask.customName = `${subject.name}: ${chap.name}`;
+                            existingTask.status = 'Pending';
+                            existingTask.completed = false;
+                            usedChapterIds.push(chap.id);
+                            return; // Valid pending task exists and no postponed chapter waiting
+                        }
                     }
                 }
             }
@@ -13081,11 +13131,16 @@ let allCharts = {};
             let postponementNote = null;
             let isTargetPostponed = false;
 
-            // --- v2.18.37 STRICT PRIORITY 1: POSTPONED CHAPTERS FIRST (LATEST POSTPONED WINS + EXACT SAVED NOTE PRESERVED!) ---
+            // --- v2.19.3 (b=2242) RED LIST #2 STRICT PRIORITY 1: POSTPONED CHAPTERS FIRST (ID OR NAME MATCH + LATEST WINS + EXACT NOTE PRESERVED!) ---
+            const normChPureP1 = (nm) => String(nm || '').replace(/^\d+[\.\s\-]+/, '').replace(/\(.*?\)/g, '').replace(/[।.,\-:;]/g, '').toLowerCase().replace(/\s+/g, ' ').trim();
             const postponedCandidateMap = new Map();
             (data.postponedChapters || []).forEach(entry => {
-                if (!entry || entry.subjectId !== subjectId || !entry.chapterId) return;
-                const chapter = getChapterByIds(subjectId, entry.chapterId);
+                if (!entry || String(entry.subjectId || '').toLowerCase() !== String(subjectId).toLowerCase()) return;
+                let chapter = entry.chapterId ? getChapterByIds(subjectId, entry.chapterId) : null;
+                if (!chapter && entry.chapterName) {
+                    const tp = normChPureP1(entry.chapterName);
+                    chapter = tp ? (subject.chapters || []).find(cc => cc && normChPureP1(cc.name) === tp) : null;
+                }
                 if (!chapter || chapter.status === 'Completed' || usedChapterIds.includes(chapter.id)) return;
                 const ts = Number(entry.postponedAt || entry.updatedAt || chapter.postponedAt || chapter.updatedAt || 0);
                 const resolvedNote = String(entry.note || chapter.postponeNote || chapter.notes || '').trim();
@@ -13095,7 +13150,7 @@ let allCharts = {};
                 }
             });
             (subject.chapters || []).forEach(c => {
-                if (!c || !isPostponed(c.status) || usedChapterIds.includes(c.id)) return;
+                if (!c || !isPostponed(c.status) || c.status === 'Completed' || usedChapterIds.includes(c.id)) return;
                 const ts = Number(c.postponedAt || c.updatedAt || 0);
                 const resolvedNote = String(c.postponeNote || c.notes || '').trim();
                 const prev = postponedCandidateMap.get(c.id);
@@ -13113,7 +13168,7 @@ let allCharts = {};
                 isTargetPostponed = true;
             }
 
-            // --- PRIORITY 2: NEXT UNCOMPLETED CHAPTER (ONLY WHEN NO POSTPONED CHAPTERS EXIST FOR THIS SUBJECT) ---
+            // --- PRIORITY 2: RANDOM UNCOMPLETED CHAPTER (seeded per date+subject so it NEVER always picks Chapter 1, yet stays consistent across PC & Mobile today!) ---
             if (!targetChapter) {
                 const availableChapters = subject.chapters.filter(c => 
                     c.status !== 'Completed' && 
@@ -13122,7 +13177,17 @@ let allCharts = {};
                 );
                 
                 if (availableChapters.length > 0) {
-                    targetChapter = availableChapters[0];
+                    if (availableChapters.length === 1) {
+                        targetChapter = availableChapters[0];
+                    } else {
+                        const seedStr = `${dateStr}|${subjectId}`;
+                        let h = 2166136261;
+                        for (let si = 0; si < seedStr.length; si++) {
+                            h ^= seedStr.charCodeAt(si);
+                            h = Math.imul(h, 16777619);
+                        }
+                        targetChapter = availableChapters[Math.abs(h) % availableChapters.length];
+                    }
                 }
             }
 
@@ -13224,7 +13289,7 @@ let allCharts = {};
                 isTaskInCompletedList(task) ||
                 String(task.completedDate || '').slice(0, 10) === todayStr ||
                 String(task.lastCompletedDate || '').slice(0, 10) === todayStr ||
-                ((task.status === 'Completed' || task.completed === true || task.isCompleted === true) && String(task.date || '').slice(0, 10) === todayStr)
+                (!task.isRepeating && (task.status === 'Completed' || task.completed === true || task.isCompleted === true) && String(task.date || '').slice(0, 10) === todayStr)
             );
 
             if (task.isRepeating) {
@@ -13503,6 +13568,20 @@ let allCharts = {};
                     ? (String(t.lastCompletedDate || '').slice(0, 10) === todayStr || String(t.completedDate || '').slice(0, 10) === todayStr)
                     : (String(t.completedDate || t.date || '').slice(0, 10) === todayStr)
             );
+            if (!doneToday && t.isRepeating && isFlaggedCompleted) {
+                // v2.19.4: Clear stale prior-day completion flags on repeating Other Tasks after midnight
+                t.status = 'Pending';
+                t.completed = false;
+                t.isCompleted = false;
+                t.completedDate = null;
+                t.lastCompletedDate = null;
+                t.lastResetDate = todayStr;
+                dp.completedTasks = dp.completedTasks.filter(ct => !(
+                    ct && ct.type === 'other' &&
+                    (ct.id === t.id || (tDescLower && String(ct.description || '').toLowerCase().trim() === tDescLower))
+                ));
+                return;
+            }
             if (doneToday) {
                 t.status = 'Completed';
                 t.completed = true;
@@ -13771,11 +13850,17 @@ let allCharts = {};
                 item.completed !== true
             );
             const isOtherDoneToday = !isItemExplicitlyUndone && Boolean(
-                item.status === 'Completed' ||
-                item.completed === true ||
-                item.isCompleted === true ||
-                (item.isRepeating && String(item.lastCompletedDate || '').slice(0, 10) === todayNowStr) ||
-                String(item.completedDate || '').slice(0, 10) === todayNowStr
+                item.isRepeating
+                    ? (
+                        String(item.lastCompletedDate || '').slice(0, 10) === todayNowStr ||
+                        (String(item.completedDate || '').slice(0, 10) === todayNowStr && (item.status === 'Completed' || item.completed === true || item.isCompleted === true))
+                    )
+                    : (
+                        item.status === 'Completed' ||
+                        item.completed === true ||
+                        item.isCompleted === true ||
+                        String(item.completedDate || '').slice(0, 10) === todayNowStr
+                    )
             );
             let bgColor = isOtherDoneToday
                 ? 'bg-emerald-50 dark:bg-emerald-900/30 border-l-4 border-emerald-500 shadow-sm'
@@ -14194,7 +14279,7 @@ let allCharts = {};
             const doneTodayTab = !isTaskUndoneTab && (
                 String(task.completedDate || '').slice(0, 10) === todayStr ||
                 String(task.lastCompletedDate || '').slice(0, 10) === todayStr ||
-                ((task.status === 'Completed' || task.completed === true) && String(task.date || '').slice(0, 10) === todayStr)
+                (!task.isRepeating && (task.status === 'Completed' || task.completed === true || task.isCompleted === true) && String(task.date || '').slice(0, 10) === todayStr)
             );
             if (task.isRepeating) {
                 const matchesTodayTab = (window.stRoutineCycleV219 && typeof window.stRoutineCycleV219.matchesRepeatSchedule === 'function')
