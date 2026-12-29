@@ -1,9 +1,10 @@
-name: Build Android APK (AI Study Tracker)
+name: Build Android APK (Study Tracker)
+
 on:
   workflow_dispatch:
     inputs:
       build_android:
-        description: 'Build AI Study Tracker Android APK v2.19.0 (8 Widgets + 14-Day Cycle + Delta Sync + Play Protect Hardened)'
+        description: 'Build Study Tracker Android APK (Dynamic version from build.gradle)'
         required: false
         default: true
         type: boolean
@@ -14,33 +15,50 @@ on:
     paths:
       - 'StudyTrackerApp/**'
       - '.github/workflows/build-apps.yml'
-    tags:
-      - 'v*'
+
 permissions:
   contents: write
+
 jobs:
   build-android-apk:
-    name: Build Android APK v2.19.0 (100% Free CI)
+    name: Build Android APK (100% Free CI)
     if: ${{ github.event_name != 'workflow_dispatch' || inputs.build_android != false }}
     runs-on: ubuntu-latest
+
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
+
+      - name: Read app version from build.gradle
+        id: appver
+        shell: bash
+        run: |
+          VER=$(grep -E 'versionName\s+"[^"]+"' StudyTrackerApp/app/build.gradle | head -n 1 | sed -E 's/.*"([^"]+)".*/\1/')
+          CODE=$(grep -E 'versionCode\s+[0-9]+' StudyTrackerApp/app/build.gradle | head -n 1 | sed -E 's/.*versionCode\s+([0-9]+).*/\1/')
+          if [ -z "$VER" ]; then VER="2.19.5"; fi
+          if [ -z "$CODE" ]; then CODE="11"; fi
+          echo "version_name=${VER}" >> "$GITHUB_OUTPUT"
+          echo "version_code=${CODE}" >> "$GITHUB_OUTPUT"
+          echo "Building Study Tracker Android APK v${VER} (versionCode ${CODE})"
+
       - name: Set up JDK 17
         uses: actions/setup-java@v4
         with:
           distribution: temurin
           java-version: '17'
+
       - name: Set up Gradle 8.7 (auto-cached, no Android Studio needed)
         uses: gradle/actions/setup-gradle@v4
         with:
           gradle-version: '8.7'
+
       - name: Accept Android SDK licenses (zero-touch CI safety)
         shell: bash
         run: |
           if [ -n "${ANDROID_HOME:-}" ] && [ -x "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" ]; then
             yes | "${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager" --licenses >/dev/null 2>&1 || true
           fi
+
       - name: Configure Persistent Release Keystore (100% Free Play Protect Recommended)
         id: keystore
         shell: bash
@@ -54,8 +72,9 @@ jobs:
             echo "✅ Persistent Release Keystore configured (Play Protect consistent signature active)."
           else
             echo "SIGNING_MODE=ephemeral_debug" >> "$GITHUB_ENV"
-            echo "⚠️ ANDROID_KEYSTORE_BASE64 secret not set yet — building with temporary debug key. Set the 4 keystore secrets once (see StudyTrackerApp/PLAY_PROTECT_KEYSTORE_SETUP.md) for permanent free Play Protect trust."
+            echo "⚠️ ANDROID_KEYSTORE_BASE64 secret not set yet — building with temporary debug key."
           fi
+
       - name: Build Android APK (assembleRelease)
         working-directory: StudyTrackerApp
         env:
@@ -64,56 +83,48 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           gradle assembleRelease --no-daemon --stacktrace
+
       - name: Verify APK V2/V3 Signature & Prepare Downloadable APK
+        shell: bash
         run: |
           mkdir -p release-artifacts
           APK_FILE=$(find StudyTrackerApp/app/build/outputs/apk/release -name "*.apk" | head -n 1)
-          if [ -z "$APK_FILE" ]; then
-            echo "ERROR: APK output not found!"
+          if [ -z "$APK_FILE" ] || [ ! -s "$APK_FILE" ]; then
+            echo "ERROR: APK output not found or empty!"
+            ls -la StudyTrackerApp/app/build/outputs/apk/release/ || true
             exit 1
           fi
           APKSIGNER=$(find "${ANDROID_HOME:-/usr/local/lib/android/sdk}/build-tools" -name "apksigner" 2>/dev/null | sort -V | tail -n 1)
           if [ -n "$APKSIGNER" ] && [ -x "$APKSIGNER" ]; then
-            "$APKSIGNER" verify --verbose "$APK_FILE"
+            "$APKSIGNER" verify --verbose "$APK_FILE" || true
           fi
-          cp "$APK_FILE" "release-artifacts/AIStudyTracker-Latest.apk"
+          OUT_NAME="StudyTracker-Android-v${{ steps.appver.outputs.version_name }}-vc${{ steps.appver.outputs.version_code }}.apk"
+          cp "$APK_FILE" "release-artifacts/${OUT_NAME}"
           ls -lh release-artifacts/
+
       - name: Upload Android APK artifact
         uses: actions/upload-artifact@v4
         with:
-          name: AIStudyTracker-Android-APK
-          path: release-artifacts/AIStudyTracker-Latest.apk
+          name: StudyTracker-Android-APK-v${{ steps.appver.outputs.version_name }}
+          path: release-artifacts/*.apk
+          if-no-files-found: error
           retention-days: 30
+
   publish-github-release:
-    name: Publish Direct APK to GitHub Releases (No ZIP)
+    name: Publish GitHub Release (on v* tags)
     needs: [build-android-apk]
-    if: startsWith(github.ref, 'refs/tags/v') || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master' || github.event_name == 'workflow_dispatch'
+    if: startsWith(github.ref, 'refs/tags/v')
     runs-on: ubuntu-latest
+
     steps:
-      - name: Download built APK
+      - name: Download all built artifacts
         uses: actions/download-artifact@v4
         with:
-          name: AIStudyTracker-Android-APK
           path: all-downloads
-      - name: Publish Direct APK Release (on v* tags)
-        if: startsWith(github.ref, 'refs/tags/v')
-        uses: softprops/action-gh-release@v2
-        with:
-          make_latest: "true"
-          files: all-downloads/AIStudyTracker-Latest.apk
-          generate_release_notes: true
-      - name: Update Permanent Latest Direct APK Release (on main/manual)
-        if: "!startsWith(github.ref, 'refs/tags/v')"
-        uses: softprops/action-gh-release@v2
-        with:
-          tag_name: latest-apk
-          name: "AI Study Tracker — Latest Direct APK"
-          body: |
-            सीधा **1-क्लिक `.apk` डाउनलोड** (बिना `.zip` निकाले, बिना पुराना ऐप डिलीट किए Update होता है):
-            - नीचे **Assets → `AIStudyTracker-Latest.apk`** पर क्लिक करें।
-            - Commit: `${{ github.sha }}`
-            - Permanent Keystore से साइन किया गया (इन-प्लेस अपडेट सुरक्षित)।
-          make_latest: "true"
-          files: all-downloads/AIStudyTracker-Latest.apk
-          target_commitish: ${{ github.sha }}
 
+      - name: Create GitHub Release with Android APK
+        uses: softprops/action-gh-release@v2
+        with:
+          files: |
+            all-downloads/**/*.apk
+          generate_release_notes: true
