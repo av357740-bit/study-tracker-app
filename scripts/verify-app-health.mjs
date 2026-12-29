@@ -758,13 +758,18 @@ async function main() {
             indexHtml.includes('id="settings-panel-install"') &&
             !indexHtml.includes('id="page-analytics"') &&
             !indexHtml.includes('id="page-install"') &&
-            indexHtml.includes('id="chatbot-mode-bar"') &&
+            indexHtml.includes('id="askai-history-sidebar"') &&
+            indexHtml.includes('id="askai-new-chat-btn"') &&
+            indexHtml.includes('id="askai-history-search"') &&
+            indexHtml.includes('id="sidebar-ask-ai-btn"') &&
+            !indexHtml.includes('id="chatbot-mode-bar"') &&
+            indexHtml.includes('data-translate="automation_nav"') &&
             app3Js.includes('/api/chat/stream') &&
             app3Js.includes('ask-ai-copy-reply-btn') &&
             app2Js.includes('scheduleExactMidnightCheckV244') &&
             app2Js.includes('mcp-career-automation-prompts');
         record(
-            '10e. Career Hub + Settings Consolidation + Home AI Card + Yenchat v2 + Midnight Rollover',
+            '10e. Career Hub + Settings Consolidation + Home AI Card + Minimal Ask AI + Automation + Midnight Rollover',
             chatV2Ok && v244UiOk,
             `chatV2=${chatV2Ok}, uiHooks=${v244UiOk}`
         );

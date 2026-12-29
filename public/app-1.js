@@ -118,7 +118,7 @@ window.data = window.data || {
     postponedChapters: [],
     tombstones: {},
     gamification: { xp: 0, level: 1, streak: 0, badges: [], completedHistory: [] },
-    settings: { studentName: 'Student', dailyTargetHours: 8, planMode: (typeof localStorage !== 'undefined' && ['foundation_cycle', 'railway_cycle', 'custom_cycle'].includes(String(localStorage.getItem('studyTracker_cachedPlanMode') || '').trim())) ? String(localStorage.getItem('studyTracker_cachedPlanMode')).trim() : 'foundation_cycle', language: (typeof localStorage !== 'undefined' && (localStorage.getItem('studyTrackerLangExplicitV236') || localStorage.getItem('studyTrackerLang')) === 'en') ? 'en' : 'hi', theme: 'system', appVersion: (window.ST_APP_VERSION || '2.19.5') },
+    settings: { studentName: 'Student', dailyTargetHours: 8, planMode: (typeof localStorage !== 'undefined' && ['foundation_cycle', 'railway_cycle', 'custom_cycle'].includes(String(localStorage.getItem('studyTracker_cachedPlanMode') || '').trim())) ? String(localStorage.getItem('studyTracker_cachedPlanMode')).trim() : 'foundation_cycle', language: (typeof localStorage !== 'undefined' && (localStorage.getItem('studyTrackerLangExplicitV236') || localStorage.getItem('studyTrackerLang')) === 'en') ? 'en' : 'hi', theme: 'system', appVersion: (window.ST_APP_VERSION || '2.19.7') },
     updatedAt: 0,
     version: 1
 };
@@ -638,7 +638,7 @@ window.prewarmOfflinePwaCacheV273 = async function () {
     try {
         if (typeof caches === 'undefined' || !caches.open) return false;
         if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
-        const cache = await caches.open('study-tracker-shell-v2.19.5-b2244');
+        const cache = await caches.open('study-tracker-shell-v2.19.7-b2247');
         const coreUrls = [
             '/',
             '/index.html',
@@ -646,12 +646,12 @@ window.prewarmOfflinePwaCacheV273 = async function () {
             '/icon-192.png',
             '/icon-512.png',
             '/apple-touch-icon.png',
-            '/app-1.js?v=2.19.5&b=2244',
-            '/app-2.js?v=2.19.5&b=2244',
-            '/app-3.js?v=2.19.5&b=2244',
-            '/app-4.js?v=2.19.5&b=2244',
-            '/clock-notify-engine.js?v=2.19.5&b=2244',
-            '/firebase-boot.js?v=2.19.5&b=2244'
+            '/app-1.js?v=2.19.7&b=2247',
+            '/app-2.js?v=2.19.7&b=2247',
+            '/app-3.js?v=2.19.7&b=2247',
+            '/app-4.js?v=2.19.7&b=2247',
+            '/clock-notify-engine.js?v=2.19.7&b=2247',
+            '/firebase-boot.js?v=2.19.7&b=2247'
         ];
         await Promise.allSettled(coreUrls.map(function (u) {
             return fetch(u, { cache: 'no-cache' }).then(function (resp) {
@@ -1429,15 +1429,27 @@ window.pruneAndNormalizeTriageListsClientV242 = function (targetData, referenceD
     d.selectedRecruitments = selectedItems;
     d.rejectedRecruitments = rejectedItems;
 
-    // Remove any Upcoming Recruitment in otherTasks matching an active triaged item
-    if (Array.isArray(d.otherTasks) && (selectedItems.length > 0 || rejectedItems.length > 0)) {
+    // Remove any Upcoming Recruitment in otherTasks matching an active triaged item OR tombstoned (even when triage lists are empty)
+    if (Array.isArray(d.otherTasks)) {
         const allTriaged = selectedItems.concat(rejectedItems);
+        const tbAll = (d.tombstones && typeof d.tombstones === 'object') ? d.tombstones : {};
         d.otherTasks = d.otherTasks.filter(function (t) {
             if (!t || !t.isExamForm) return true;
             if (t.status === 'Completed' || t.isFilled === true || t.applied === true) return true;
             const tId = String(t.id || '').trim();
+            const tLow = tId.toLowerCase();
+            const tUp = Number(t.updatedAt || 0);
             const tTitle = String(t.description || t.name || t.title || '').trim();
             const tNorm = normTitleFn(tTitle);
+            const tbId = (tId && tbAll[tId]) || (tLow && tbAll[tLow]);
+            if (tbId && tbId.deleted === true && tbId.status !== 'Completed' && tbId.type !== 'examFormFilled' && (Number(tbId.deletedAt || 0) === 0 || Number(tbId.deletedAt || 0) >= tUp || tbId.triage === 'selected' || tbId.triage === 'rejected')) {
+                return false;
+            }
+            const tbTitle = (tNorm && tNorm.length >= 4) ? tbAll['rec_title_' + tNorm] : null;
+            if (tbTitle && tbTitle.deleted === true && (Number(tbTitle.deletedAt || 0) === 0 || Number(tbTitle.deletedAt || 0) >= tUp)) {
+                return false;
+            }
+            if (allTriaged.length === 0) return true;
             const tAdvt = normAdvtFn(t.advtNo || '');
             const tSec = (typeof window.normalizeJobSectorClientV244 === 'function')
                 ? window.normalizeJobSectorClientV244(t.jobSector || t.sector)
@@ -3357,6 +3369,24 @@ window.renderDevPerfReportPanelV280 = async function() {
                         window.data.todayPlan = delta.todayPlan;
                     }
                 }
+                // v2.19.6: Merge delta.tombstones FIRST so triage pruning and task/alarm filtering always see latest deletes!
+                if (delta.tombstones && typeof delta.tombstones === 'object') {
+                    const mergedTb = Object.assign({}, window.data.tombstones || {});
+                    Object.entries(delta.tombstones).forEach(function ([tk, tv]) {
+                        if (!tv || typeof tv !== 'object') return;
+                        const prev = mergedTb[tk];
+                        if (!prev || typeof prev !== 'object') {
+                            mergedTb[tk] = tv;
+                            return;
+                        }
+                        const prevTs = Math.max(Number(prev.deletedAt || 0), Number(prev.revivedAt || 0));
+                        const incTs = Math.max(Number(tv.deletedAt || 0), Number(tv.revivedAt || 0));
+                        if (incTs > prevTs || (incTs === prevTs && tv.deleted === true)) {
+                            mergedTb[tk] = tv;
+                        }
+                    });
+                    window.data.tombstones = mergedTb;
+                }
                 // v2.19.5: Tombstone-aware OR-Set UNION merge for selectedRecruitments & rejectedRecruitments (never wipe with empty [])
                 if (Array.isArray(delta.selectedRecruitments) || Array.isArray(delta.rejectedRecruitments)) {
                     const existingSel = Array.isArray(window.data.selectedRecruitments) ? window.data.selectedRecruitments : [];
@@ -3392,43 +3422,26 @@ window.renderDevPerfReportPanelV280 = async function() {
                 if (typeof window.applyNoteLockLedgerV216 === 'function') {
                     window.applyNoteLockLedgerV216(window.data);
                 }
-                if (delta.tombstones && typeof delta.tombstones === 'object') {
-                    const mergedTb = Object.assign({}, window.data.tombstones || {});
-                    Object.entries(delta.tombstones).forEach(function ([tk, tv]) {
-                        if (!tv || typeof tv !== 'object') return;
-                        const prev = mergedTb[tk];
-                        if (!prev || typeof prev !== 'object') {
-                            mergedTb[tk] = tv;
-                            return;
-                        }
-                        const prevTs = Math.max(Number(prev.deletedAt || 0), Number(prev.revivedAt || 0));
-                        const incTs = Math.max(Number(tv.deletedAt || 0), Number(tv.revivedAt || 0));
-                        if (incTs > prevTs || (incTs === prevTs && tv.deleted === true)) {
-                            mergedTb[tk] = tv;
-                        }
-                    });
-                    window.data.tombstones = mergedTb;
-                }
+                const tbNowShared = (window.data.tombstones && typeof window.data.tombstones === 'object') ? window.data.tombstones : {};
+                const notTombstonedDelta = function (t) {
+                    if (!t || t.deleted === true || String(t.status || '').toLowerCase() === 'deleted') return false;
+                    const tid = String(t.id || '').trim();
+                    const tlow = tid.toLowerCase();
+                    const tUp = Number(t.updatedAt || 0);
+                    const tb = (tid && tbNowShared[tid]) || (tlow && tbNowShared[tlow]);
+                    if (tb && tb.deleted === true && tb.status !== 'Completed' && tb.type !== 'examFormFilled' && (Number(tb.deletedAt || 0) === 0 || Number(tb.deletedAt || 0) >= tUp || tb.triage === 'selected' || tb.triage === 'rejected')) return false;
+                    if (t.isExamForm) {
+                        const rawN = String(t.description || t.name || t.title || '').trim();
+                        const normN = (typeof window.normalizeRecruitmentExamNameClientV213 === 'function')
+                            ? window.normalizeRecruitmentExamNameClientV213(rawN)
+                            : rawN.toLowerCase().replace(/[^a-z0-9\u0900-\u097f]+/g, ' ').trim();
+                        const tbT = normN && normN.length >= 4 ? tbNowShared['rec_title_' + normN] : null;
+                        if (tbT && tbT.deleted === true && (Number(tbT.deletedAt || 0) === 0 || Number(tbT.deletedAt || 0) >= tUp)) return false;
+                    }
+                    return true;
+                };
                 if (Array.isArray(delta.nonFormTasks) || Array.isArray(delta.recruitments)) {
                     const curOther = Array.isArray(window.data.otherTasks) ? window.data.otherTasks : [];
-                    const tbNow = (window.data.tombstones && typeof window.data.tombstones === 'object') ? window.data.tombstones : {};
-                    const notTombstonedDelta = function (t) {
-                        if (!t || t.deleted === true || String(t.status || '').toLowerCase() === 'deleted') return false;
-                        const tid = String(t.id || '').trim();
-                        const tlow = tid.toLowerCase();
-                        const tUp = Number(t.updatedAt || 0);
-                        const tb = (tid && tbNow[tid]) || (tlow && tbNow[tlow]);
-                        if (tb && tb.deleted === true && tb.status !== 'Completed' && tb.type !== 'examFormFilled' && (Number(tb.deletedAt || 0) === 0 || Number(tb.deletedAt || 0) >= tUp)) return false;
-                        if (t.isExamForm) {
-                            const rawN = String(t.description || t.name || t.title || '').trim();
-                            const normN = (typeof window.normalizeRecruitmentExamNameClientV213 === 'function')
-                                ? window.normalizeRecruitmentExamNameClientV213(rawN)
-                                : rawN.toLowerCase().replace(/[^a-z0-9\u0900-\u097f]+/g, ' ').trim();
-                            const tbT = normN && normN.length >= 4 ? tbNow['rec_title_' + normN] : null;
-                            if (tbT && tbT.deleted === true && (Number(tbT.deletedAt || 0) === 0 || Number(tbT.deletedAt || 0) >= tUp)) return false;
-                        }
-                        return true;
-                    };
                     const keptNonForm = (Array.isArray(delta.nonFormTasks)
                         ? delta.nonFormTasks
                         : curOther.filter(function (t) { return t && !t.isExamForm; })).filter(notTombstonedDelta);
@@ -3436,7 +3449,32 @@ window.renderDevPerfReportPanelV280 = async function() {
                         ? delta.recruitments
                         : curOther.filter(function (t) { return t && t.isExamForm; })).filter(notTombstonedDelta);
                     window.data.otherTasks = keptNonForm.concat(keptRec);
+                } else if (Array.isArray(window.data.otherTasks)) {
+                    window.data.otherTasks = window.data.otherTasks.filter(notTombstonedDelta);
                 }
+                // v2.19.6: Always prune Today's Plan & dailyPlan[today] otherTasks against tombstones so deleted tasks never linger on PC!
+                try {
+                    const localTodayPrune = (typeof window.getLocalDateString === 'function')
+                        ? window.getLocalDateString()
+                        : new Date().toISOString().slice(0, 10);
+                    if (window.data.todayPlan && Array.isArray(window.data.todayPlan.otherTasks)) {
+                        window.data.todayPlan.otherTasks = window.data.todayPlan.otherTasks.filter(notTombstonedDelta);
+                    }
+                    if (window.data.dailyPlan && window.data.dailyPlan[localTodayPrune]) {
+                        const dpTodayPrune = window.data.dailyPlan[localTodayPrune];
+                        if (Array.isArray(dpTodayPrune.otherTasks)) {
+                            dpTodayPrune.otherTasks = dpTodayPrune.otherTasks.filter(notTombstonedDelta);
+                        }
+                        if (Array.isArray(dpTodayPrune.completedTasks)) {
+                            dpTodayPrune.completedTasks = dpTodayPrune.completedTasks.filter(function (ct) {
+                                if (!ct || ct.type !== 'other') return true;
+                                const cid = String(ct.id || '').trim();
+                                const tbC = cid && (tbNowShared[cid] || tbNowShared[cid.toLowerCase()]);
+                                return !(tbC && tbC.deleted === true && tbC.status !== 'Completed');
+                            });
+                        }
+                    }
+                } catch (_) { /* ignore */ }
                 if (Array.isArray(delta.folders)) {
                     const existingFolders = Array.isArray(window.data.folders) ? window.data.folders : [];
                     const folderMap = new Map();
@@ -3506,6 +3544,10 @@ window.renderDevPerfReportPanelV280 = async function() {
                         settings: Object.assign({}, locClkD.settings || {}, incClkD.settings || {}),
                         updatedAt: Math.max(Number(locClkD.updatedAt || 0), Number(incClkD.updatedAt || 0))
                     };
+                    // v2.19.6: Immediately sync Clock engine & localStorage after delta clockData merge so deleted alarms never linger on PC!
+                    if (window.STClockEngine && typeof window.STClockEngine.syncFromCloud === 'function') {
+                        try { window.STClockEngine.syncFromCloud(); } catch (_) { /* ignore */ }
+                    }
                 }
                 window.data.version = Number(json.version || window.data.version || 1);
                 window.data.updatedAt = Number(json.updatedAt || Date.now());
@@ -3800,10 +3842,100 @@ window.pruneAiUpdatesToMax5ClientV219 = function (srcData) {
 // ==============================================================================
 // 🛡️ v2.18.20 — STUCK OVERLAY & SCROLL-LOCK SELF-HEALER (ZERO POLLING)
 // ==============================================================================
+window.ST_DRAWER_PAIRS_V2196 = [
+    ['exams-sidebar', 'exams-sidebar-overlay'],
+    ['subjects-sidebar', 'subjects-sidebar-overlay'],
+    ['classmate-sidebar', 'classmate-sidebar-overlay'],
+    ['notes-sidebar', 'notes-sidebar-overlay'],
+    ['clock-sidebar', 'clock-sidebar-overlay']
+];
+
+window.__stPortalDrawerToBodyV2196 = function (el, zIndex) {
+    if (!el || typeof document === 'undefined' || !document.body) return el;
+    if (el.parentElement !== document.body) {
+        try { document.body.appendChild(el); } catch (_) {}
+    }
+    if (zIndex) {
+        el.style.zIndex = String(zIndex);
+    }
+    return el;
+};
+
+window.stOpenDrawerV2196 = function (sbId, ovId) {
+    try {
+        // Close any other open drawer first to prevent stacked dim overlays
+        (window.ST_DRAWER_PAIRS_V2196 || []).forEach(function (pair) {
+            if (pair[0] !== sbId) window.stCloseDrawerV2196(pair[0], pair[1]);
+        });
+        var ov = document.getElementById(ovId);
+        var sb = document.getElementById(sbId);
+        if (!sb) return false;
+        if (ov) {
+            window.__stPortalDrawerToBodyV2196(ov, 100020);
+            ov.classList.remove('hidden', 'opacity-0', 'pointer-events-none');
+            ov.style.position = 'fixed';
+            ov.style.inset = '0';
+            ov.style.display = 'block';
+            ov.style.visibility = 'visible';
+            ov.style.opacity = '1';
+            ov.style.pointerEvents = 'auto';
+        }
+        window.__stPortalDrawerToBodyV2196(sb, 100021);
+        sb.classList.remove('hidden', '-translate-x-full');
+        sb.classList.add('st-drawer-open');
+        sb.style.position = 'fixed';
+        sb.style.top = '0';
+        sb.style.left = '0';
+        sb.style.bottom = '0';
+        sb.style.visibility = 'visible';
+        sb.style.opacity = '1';
+        sb.style.pointerEvents = 'auto';
+        sb.style.transform = 'translate3d(0, 0, 0)';
+        if (typeof lucide !== 'undefined' && lucide.createIcons) {
+            try { lucide.createIcons(); } catch (_) {}
+        }
+        return true;
+    } catch (_) {
+        return false;
+    }
+};
+
+window.stCloseDrawerV2196 = function (sbId, ovId) {
+    try {
+        var ov = document.getElementById(ovId);
+        var sb = document.getElementById(sbId);
+        if (sb) {
+            sb.classList.add('-translate-x-full');
+            sb.classList.remove('st-drawer-open');
+            sb.style.visibility = 'hidden';
+            sb.style.opacity = '0';
+            sb.style.pointerEvents = 'none';
+            sb.style.transform = 'translate3d(-110%, 0, 0)';
+        }
+        if (ov) {
+            ov.classList.add('hidden');
+            ov.classList.remove('flex');
+            ov.style.display = '';
+            ov.style.visibility = '';
+            ov.style.opacity = '';
+            ov.style.pointerEvents = '';
+        }
+        return true;
+    } catch (_) {
+        return false;
+    }
+};
+
+window.stCloseAllDrawersV2196 = function () {
+    (window.ST_DRAWER_PAIRS_V2196 || []).forEach(function (pair) {
+        window.stCloseDrawerV2196(pair[0], pair[1]);
+    });
+};
+
 window.ensureNoStuckOverlaysV220 = function () {
     try {
         if (typeof document === 'undefined' || !document.body) return;
-        var openModal = document.querySelector('.modal-backdrop.flex, #auth-modal.flex, #note-reader-overlay, #add-note-modal, #note-lock-password-modal:not(.hidden), #live-exam-updates-modal.flex');
+        var openModal = document.querySelector('.modal-backdrop.flex, #auth-modal.flex, #note-reader-overlay, #add-note-modal, #note-lock-password-modal:not(.hidden), #live-exam-updates-modal.flex, #chatbot-window:not(.hidden)');
         if (!openModal) {
             if (document.body.style.overflow === 'hidden') {
                 document.body.style.overflow = '';
@@ -3812,18 +3944,14 @@ window.ensureNoStuckOverlaysV220 = function () {
                 document.documentElement.style.overflow = '';
             }
         }
-        var overlayPairs = [
-            ['exams-sidebar-overlay', 'exams-sidebar-panel'],
-            ['subjects-sidebar-overlay', 'subjects-sidebar-panel'],
-            ['classmate-sidebar-overlay', 'classmate-sidebar-panel'],
-            ['notes-sidebar-overlay', 'notes-sidebar-panel']
-        ];
-        overlayPairs.forEach(function (pair) {
-            var ov = document.getElementById(pair[0]);
-            var panel = document.getElementById(pair[1]);
+        (window.ST_DRAWER_PAIRS_V2196 || []).forEach(function (pair) {
+            var sb = document.getElementById(pair[0]);
+            var ov = document.getElementById(pair[1]);
             if (ov && !ov.classList.contains('hidden')) {
-                var panelHidden = !panel || panel.classList.contains('-translate-x-full') || panel.classList.contains('hidden');
-                if (panelHidden) ov.classList.add('hidden');
+                var panelHidden = !sb || sb.classList.contains('-translate-x-full') || sb.classList.contains('hidden') || sb.style.visibility === 'hidden';
+                if (panelHidden) {
+                    window.stCloseDrawerV2196(pair[0], pair[1]);
+                }
             }
         });
     } catch (_) {}
@@ -3832,6 +3960,7 @@ if (typeof document !== 'undefined' && document.addEventListener && !window.__st
     window.__stOverlayEscapeGuardV220 = true;
     document.addEventListener('keydown', function (ev) {
         if (ev && ev.key === 'Escape') {
+            if (typeof window.stCloseAllDrawersV2196 === 'function') window.stCloseAllDrawersV2196();
             setTimeout(window.ensureNoStuckOverlaysV220, 40);
         }
     }, { passive: true });

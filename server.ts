@@ -9275,8 +9275,9 @@ const PORT = 3000;
 // Extra observability, security, timeouts and data-integrity guards.
 // ==============================================================================
 
-const APP_VERSION = '2.19.5';
-const SERVER_VERSION = '2.19.5';
+const APP_VERSION = '2.19.7';
+const SERVER_VERSION = '2.19.7';
+const APP_BUILD_ID = '2.19.7-b2247';
 const EMAIL_BRAND_NAME = 'AI Study Tracker';
 const EMAIL_TEAM_SIGNATURE = 'AI Study Tracker Team';
 
@@ -12971,7 +12972,7 @@ app.get('/api/version', (req, res) => {
     success: true,
     version: APP_VERSION,
     appVersion: APP_VERSION,
-    buildId: APP_VERSION,
+    buildId: APP_BUILD_ID,
     serverVersion: SERVER_VERSION,
     manifestVersion: MANIFEST_VERSION,
     toolCount,
@@ -15089,8 +15090,13 @@ ${inProcessList.length > 0 ? inProcessList.join('\n') : '- कोई प्र�
 
 let _sharedGeminiClient: GoogleGenAI | null = null;
 let _sharedGeminiApiKey = '';
+let _sharedDecisionsClient: GoogleGenAI | null = null;
+let _sharedDecisionsApiKey = '';
 const geminiModelCooldownUntil = new Map<string, number>();
 let geminiSearchToolCooldownUntil = 0;
+let geminiMapsToolCooldownUntil = 0;
+let geminiDecisionCooldownUntil = 0;
+let geminiEmbeddingCooldownUntil = 0;
 
 function getSharedGeminiClient(): GoogleGenAI | null {
   const apiKey = (process.env.GEMINI_API_KEY || '').trim();
@@ -15103,6 +15109,21 @@ function getSharedGeminiClient(): GoogleGenAI | null {
     _sharedGeminiApiKey = apiKey;
   }
   return _sharedGeminiClient;
+}
+
+// Dedicated v1beta client for Decisions API (gemini-decision-2 requires apiVersion: "v1beta" on @google/genai >= 3.2.0)
+function getSharedDecisionsClient(): GoogleGenAI | null {
+  const apiKey = (process.env.GEMINI_API_KEY || '').trim();
+  if (!apiKey) return null;
+  if (!_sharedDecisionsClient || _sharedDecisionsApiKey !== apiKey) {
+    _sharedDecisionsClient = new GoogleGenAI({
+      apiKey,
+      apiVersion: 'v1beta',
+      httpOptions: { headers: { 'User-Agent': 'aistudio-build' } }
+    });
+    _sharedDecisionsApiKey = apiKey;
+  }
+  return _sharedDecisionsClient;
 }
 
 function decodeXmlEntitiesBasic(str: string): string {
@@ -15315,13 +15336,62 @@ function classifyGeminiApiError(err: any): {
   return { kind: 'transient', httpStatus: 503, retryAfterSeconds: 15, rawMessage: parsedMsg };
 }
 
-const YENCHAT_PRIMARY_MODELS_V244 = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite'];
+// Free-tier model pools (zero paid-only models: NO carbon/neon/argon)
+// Ordered by measured live latency so chat responds in ~1.5-2.5s while auto-rotating on 429/timeout
+const YENCHAT_PRIMARY_MODELS_V244 = ['gemini-3.5-flash-lite', 'gemini-helium', 'gemini-4-hydrogen'];
+const YENCHAT_FREE_FAST_POOL_V248 = ['gemini-3.5-flash-lite', 'gemini-helium', 'gemini-4-hydrogen'];
+const YENCHAT_FREE_SMART_POOL_V248 = ['gemini-3.5-flash-lite', 'gemini-helium', 'gemini-4-hydrogen'];
+const YENCHAT_GROUNDED_MODEL_V248 = 'gemini-helium';
+const YENCHAT_DECISION_MODEL_V248 = 'gemini-decision-2';
+const YENCHAT_EMBEDDING_MODEL_V248 = 'gemini-embedding-2';
 
-function resolveYenchatModeV244(requestedMode: any, message: string): 'quick' | 'tutor' | 'career' | 'web_search' {
+type YenchatModeV248 = 'quick' | 'tutor' | 'career' | 'web_search' | 'maps_local';
+
+// Bounded in-memory embedding cache (saves free quota & speeds up semantic matching)
+const _embeddingVectorCacheV248 = new Map<string, { vec: number[]; ts: number }>();
+const EMBEDDING_CACHE_TTL_MS = 30 * 60 * 1000;
+const EMBEDDING_CACHE_MAX_SIZE = 300;
+
+function cosineSimilarityV248(a: number[], b: number[]): number {
+  if (!a.length || !b.length || a.length !== b.length) return 0;
+  let dot = 0;
+  let normA = 0;
+  let normB = 0;
+  for (let i = 0; i < a.length; i++) {
+    dot += a[i] * b[i];
+    normA += a[i] * a[i];
+    normB += b[i] * b[i];
+  }
+  const denom = Math.sqrt(normA) * Math.sqrt(normB);
+  return denom > 0 ? dot / denom : 0;
+}
+
+function getCachedEmbeddingV248(textKey: string): number[] | null {
+  const entry = _embeddingVectorCacheV248.get(textKey);
+  if (!entry) return null;
+  if (Date.now() - entry.ts > EMBEDDING_CACHE_TTL_MS) {
+    _embeddingVectorCacheV248.delete(textKey);
+    return null;
+  }
+  return entry.vec;
+}
+
+function setCachedEmbeddingV248(textKey: string, vec: number[]): void {
+  if (_embeddingVectorCacheV248.size >= EMBEDDING_CACHE_MAX_SIZE) {
+    const oldestKey = _embeddingVectorCacheV248.keys().next().value;
+    if (oldestKey) _embeddingVectorCacheV248.delete(oldestKey);
+  }
+  _embeddingVectorCacheV248.set(textKey, { vec, ts: Date.now() });
+}
+
+function resolveYenchatModeV244(requestedMode: any, message: string): YenchatModeV248 {
   const req = String(requestedMode || '').toLowerCase().trim();
-  if (req === 'quick' || req === 'tutor' || req === 'career' || req === 'web_search') return req;
+  if (req === 'quick' || req === 'tutor' || req === 'career' || req === 'web_search' || req === 'maps_local') return req;
   const lowerMsg = String(message || '').trim().toLowerCase();
   const isAppOrDev = Boolean(lowerMsg.match(/\b(developer|creator|pravej|pr_ahmad|who made|who built|yenchat|study tracker)\b|डेवलपर|किसने बनाया|परवेज|इस ऐप/));
+  if (!isAppOrDev && lowerMsg.match(/\b(near me|nearby|directions?|route|distance|how far|library|coaching|exam centre|exam center|hospital|station|restaurant|hotel|map|address|where is)\b|पास में|नजदीक|दूरी|रास्ता|मैप|पता|कहाँ है|सेंटर कहाँ|लाइब्रेरी|कोचिंग/)) {
+    return 'maps_local';
+  }
   if (!isAppOrDev && lowerMsg.match(/\b(news|current affairs?|world|latest|result|admit card|notification|vacancy|weather|price|rate|gold|petrol|score|match|who is|minister|president|internet|web search|google|2026|2027)\b|समाचार|खबर|ताजा|करंट अफेयर|भर्ती|मौसम|स्कोर|कौन है|खोज/)) {
     return 'web_search';
   }
@@ -15334,29 +15404,286 @@ function resolveYenchatModeV244(requestedMode: any, message: string): 'quick' | 
   return 'quick';
 }
 
-function buildYenchatSystemInstructionV244(summaryContext: string, chatMode: 'quick' | 'tutor' | 'career' | 'web_search'): string {
+// Fast 0-output-token calibrated routing via Gemini Decision 2 (apiVersion: "v1beta")
+async function smartRouteWithDecision2V248(
+  message: string,
+  history: any[]
+): Promise<{
+  mode: YenchatModeV248;
+  needsSemanticMatch: boolean;
+  needsDeepThinking: boolean;
+  complexityScore: number;
+  confidence: number;
+  usedDecision2: boolean;
+} | null> {
+  if (geminiDecisionCooldownUntil > Date.now()) return null;
+  const decisionsAi = getSharedDecisionsClient();
+  if (!decisionsAi) return null;
+  const trimmed = String(message || '').trim();
+  if (trimmed.length < 4) return null;
+
+  try {
+    const recentContext = Array.isArray(history) && history.length > 0
+      ? history.slice(-2).map((h: any) => `${h?.role === 'model' ? 'Assistant' : 'User'}: ${String(h?.text || '').slice(0, 160)}`).join('\n')
+      : '';
+    const payloadText = recentContext ? `Recent context:\n${recentContext}\n\nLatest user message:\n${trimmed.slice(0, 1200)}` : trimmed.slice(0, 1200);
+
+    const decisionPromise = (decisionsAi as any).decisions.create({
+      model: YENCHAT_DECISION_MODEL_V248,
+      input: payloadText,
+      questions: {
+        route: {
+          type: 'choice',
+          instructions: 'Which backend assistant capability best serves the latest user message?',
+          criteria: {
+            quick: 'Short factual answer, greeting, simple definition, developer info, or casual chat.',
+            tutor: 'Step-by-step explanation, math/reasoning problem, concept comparison, study strategy, or syllabus plan.',
+            career: 'Government or private job query, eligibility, salary, resume, exam recruitment, or application advice.',
+            web_search: 'Current events, today news, latest exam notifications/results, live prices, weather, or 2026+ facts.',
+            maps_local: 'Nearby places, libraries, coaching centers, exam center locations, addresses, routes, or distances.',
+            other: 'Anything outside the above categories.'
+          }
+        },
+        needs_semantic_study_match: {
+          type: 'noul',
+          instructions: 'Does answering this message benefit from searching the user\'s saved personal study notes, subjects, chapters, tasks, or recruitments?',
+          criteria: {
+            true_description: 'Refers to my notes, my plan, my chapters, my exams, my jobs, what I studied, or personalized study advice.',
+            false_description: 'General world question, greeting, math trick, or external news with no link to saved user records.'
+          }
+        },
+        complexity: {
+          type: 'score',
+          instructions: 'How much reasoning depth does this message require?',
+          criteria: [
+            'Simple direct lookup or one-line answer.',
+            'Standard explanation or moderate reasoning.',
+            'Complex multi-step problem, deep comparison, or full strategy.'
+          ]
+        }
+      }
+    });
+    const timeoutPromise = new Promise<null>((_, reject) => setTimeout(() => reject(new Error('DECISION_TIMEOUT')), 1100));
+    const result: any = await Promise.race([decisionPromise, timeoutPromise]);
+    const answers = result?.answers;
+    if (!answers) return null;
+
+    const routeAns = answers.route;
+    const semanticAns = answers.needs_semantic_study_match;
+    const compAns = answers.complexity;
+
+    let mappedMode: YenchatModeV248 = 'quick';
+    let confidence = 0;
+    if (routeAns?.type === 'choice') {
+      confidence = Number(routeAns.confidence || 0);
+      const picked = String(routeAns.choice || 'quick');
+      if (picked === 'quick' || picked === 'tutor' || picked === 'career' || picked === 'web_search' || picked === 'maps_local') {
+        mappedMode = picked;
+      }
+    }
+    const needsSemanticMatch = semanticAns?.type === 'noul' ? Number(semanticAns.noul || 0) >= 0.55 : false;
+    const complexityScore = compAns?.type === 'score' ? Number(compAns.score || 0) : 0;
+    const needsDeepThinking = complexityScore >= 1.25 || mappedMode === 'tutor' || mappedMode === 'career';
+
+    return {
+      mode: mappedMode,
+      needsSemanticMatch,
+      needsDeepThinking,
+      complexityScore,
+      confidence,
+      usedDecision2: true
+    };
+  } catch (err: any) {
+    const info = classifyGeminiApiError(err);
+    if (info.kind === 'quota_exhausted' || info.kind === 'rate_limited') {
+      geminiDecisionCooldownUntil = Date.now() + Math.max(info.retryAfterSeconds, 60) * 1000;
+    } else if (info.kind === 'model_not_found' || info.kind === 'api_key_invalid') {
+      geminiDecisionCooldownUntil = Date.now() + 10 * 60 * 1000;
+    }
+    return null;
+  }
+}
+
+// Semantic ranking over user's saved study items via gemini-embedding-2 (cached cosine similarity)
+async function findSemanticStudyMatchesV248(
+  ai: GoogleGenAI,
+  studyData: any,
+  userQuery: string
+): Promise<string> {
+  if (!studyData || geminiEmbeddingCooldownUntil > Date.now()) return '';
+  const query = String(userQuery || '').trim().slice(0, 400);
+  if (query.length < 4) return '';
+
+  const candidates: Array<{ label: string; text: string }> = [];
+  const personalNotes = Array.isArray(studyData.personalNotes) ? studyData.personalNotes.filter((n: any) => n && !n.isLocked && !n.locked) : [];
+  for (const n of personalNotes.slice(0, 12)) {
+    const t = String(n?.title || n?.heading || 'Note').trim();
+    const c = String(n?.content || '').replace(/\s+/g, ' ').trim().slice(0, 260);
+    if (t || c) candidates.push({ label: `Note: ${t}`, text: `${t} — ${c}` });
+  }
+  const subjects = Array.isArray(studyData.subjects) ? studyData.subjects : [];
+  for (const s of subjects.slice(0, 8)) {
+    const chNames = (Array.isArray(s?.chapters) ? s.chapters : []).slice(0, 10).map((c: any) => `${c?.name || ''}${c?.status === 'Postpone' || c?.status === 'Postponed' ? ' [Postponed]' : c?.completed || c?.status === 'Completed' ? ' [Done]' : ''}`).filter(Boolean).join(', ');
+    if (s?.name) candidates.push({ label: `Subject: ${s.name}`, text: `${s.name}: ${chNames}` });
+  }
+  const selectedRecs = Array.isArray(studyData.selectedRecruitments) ? studyData.selectedRecruitments : [];
+  for (const r of selectedRecs.slice(0, 8)) {
+    const name = String(r?.name || '').trim();
+    if (name) {
+      candidates.push({
+        label: `Selected Recruitment: ${name}`,
+        text: `${name} (${normalizeJobSectorServerV244(r?.jobSector)}) Last date: ${r?.lastDate || 'TBD'} ${String(r?.qualification || r?.salary || '').slice(0, 120)}`
+      });
+    }
+  }
+  if (candidates.length === 0) return '';
+
+  try {
+    const limited = candidates.slice(0, 12);
+    const queryKey = `Q:${query.toLowerCase()}`;
+    const embedSingle = async (txt: string): Promise<number[] | null> => {
+      const resp: any = await Promise.race([
+        ai.models.embedContent({
+          model: YENCHAT_EMBEDDING_MODEL_V248,
+          contents: txt
+        }),
+        new Promise<any>((_, reject) => setTimeout(() => reject(new Error('EMBED_TIMEOUT')), 1800))
+      ]);
+      const vals = resp?.embeddings?.[0]?.values;
+      return Array.isArray(vals) && vals.length > 0 ? vals : null;
+    };
+
+    let queryVec = getCachedEmbeddingV248(queryKey);
+    const jobs: Array<Promise<void>> = [];
+    if (!queryVec) {
+      jobs.push(embedSingle(query).then((v) => {
+        if (v) { queryVec = v; setCachedEmbeddingV248(queryKey, v); }
+      }));
+    }
+
+    const candVecs: Array<number[] | null> = limited.map((c) => getCachedEmbeddingV248(`C:${c.text.slice(0, 240)}`));
+    let uncachedCount = 0;
+    for (let i = 0; i < limited.length; i++) {
+      if (!candVecs[i] && uncachedCount < 8) {
+        uncachedCount++;
+        const key = `C:${limited[i].text.slice(0, 240)}`;
+        const txt = limited[i].text.slice(0, 280);
+        const idx = i;
+        jobs.push(embedSingle(txt).then((v) => {
+          if (v) { candVecs[idx] = v; setCachedEmbeddingV248(key, v); }
+        }));
+      }
+    }
+
+    if (jobs.length > 0) {
+      await Promise.all(jobs);
+    }
+
+    if (!queryVec || !queryVec.length) return '';
+    const scored = limited
+      .map((c, idx) => ({ label: c.label, text: c.text, score: candVecs[idx] ? cosineSimilarityV248(queryVec!, candVecs[idx]!) : 0 }))
+      .filter((x) => x.score >= 0.45)
+      .sort((a, b) => b.score - a.score)
+      .slice(0, 5);
+
+    if (scored.length === 0) return '';
+    return `SEMANTICALLY MATCHED USER RECORDS (via ${YENCHAT_EMBEDDING_MODEL_V248}):\n${scored.map((x, i) => `${i + 1}. [${x.label}] ${x.text}`).join('\n')}`;
+  } catch (err: any) {
+    const info = classifyGeminiApiError(err);
+    if (info.kind === 'quota_exhausted' || info.kind === 'rate_limited') {
+      geminiEmbeddingCooldownUntil = Date.now() + Math.max(info.retryAfterSeconds, 90) * 1000;
+    } else if (info.kind === 'model_not_found' || info.kind === 'api_key_invalid') {
+      geminiEmbeddingCooldownUntil = Date.now() + 10 * 60 * 1000;
+    }
+    return '';
+  }
+}
+
+function buildInteractionsHistoryInputV248(history: any[], message: string): any {
+  const safeMsg = String(message || '').slice(0, 4000);
+  if (!Array.isArray(history) || history.length === 0) return safeMsg;
+  const turns: any[] = [];
+  for (const h of history.slice(-8)) {
+    const txt = String(h?.text || '').slice(0, 2500).trim();
+    if (!txt) continue;
+    if (h?.role === 'user') {
+      turns.push({ type: 'user_input', content: [{ type: 'text', text: txt }] });
+    } else if (h?.role === 'model') {
+      turns.push({ type: 'model_output', content: [{ type: 'text', text: txt }] });
+    }
+  }
+  if (turns.length === 0) return safeMsg;
+  turns.push({ type: 'user_input', content: [{ type: 'text', text: safeMsg }] });
+  return turns;
+}
+
+function extractInteractionSourcesV248(steps: any[]): Array<{ title: string; url: string; kind?: 'web' | 'maps' }> {
+  const byUrl = new Map<string, { title: string; url: string; kind?: 'web' | 'maps' }>();
+  if (!Array.isArray(steps)) return [];
+  for (const step of steps) {
+    if (step?.type === 'google_maps_result') {
+      for (const res of step.result ?? []) {
+        for (const place of res.places ?? []) {
+          if (place?.url && !byUrl.has(place.url)) {
+            byUrl.set(place.url, { title: String(place.name || place.url).slice(0, 70), url: place.url, kind: 'maps' });
+          }
+        }
+      }
+    } else if (step?.type === 'model_output') {
+      for (const block of step.content ?? []) {
+        if (block?.type === 'text') {
+          for (const ann of block.annotations ?? []) {
+            if (ann?.type === 'place_citation' && ann.url && !byUrl.has(ann.url)) {
+              byUrl.set(ann.url, { title: String(ann.name || ann.url).slice(0, 70), url: ann.url, kind: 'maps' });
+            } else if (ann?.type === 'url_citation' && ann.url && !byUrl.has(ann.url)) {
+              byUrl.set(ann.url, { title: String(ann.title || ann.url).slice(0, 70), url: ann.url, kind: 'web' });
+            }
+          }
+        }
+      }
+    }
+  }
+  return Array.from(byUrl.values()).slice(0, 6);
+}
+
+function getValidThinkingLevelForModelV248(modelName: string, deep: boolean): string | undefined {
+  if (modelName === 'gemini-3.5-flash-lite') return deep ? 'low' : 'minimal';
+  if (modelName === 'gemini-helium') return deep ? 'medium' : 'low';
+  if (modelName === 'gemini-4-hydrogen') return deep ? 'medium' : 'low';
+  return undefined;
+}
+
+function formatSourcesMarkdownV248(sources: Array<{ title: string; url: string; kind?: 'web' | 'maps' }>): string {
+  if (!Array.isArray(sources) || sources.length === 0) return '';
+  const hasMaps = sources.some((s) => s.kind === 'maps');
+  const heading = hasMaps ? '\n\n**📍 Places / Links:**\n' : '\n\n**🔗 Sources:**\n';
+  return heading + sources.map((s) => `- [${String(s.title || s.url).replace(/[\[\]]/g, '')}](${s.url})`).join('\n');
+}
+
+function buildYenchatSystemInstructionV244(summaryContext: string, chatMode: YenchatModeV248): string {
   const modeDirectives: Record<string, string> = {
-    quick: 'MODE: ⚡ QUICK — Give a super crisp, accurate, direct answer in 2-4 sentences or 3 tight bullets (30-80 words). Zero fluff.',
-    tutor: 'MODE: 🧠 TUTOR — Explain clearly step-by-step like a friendly exam coach with formulas, examples, or 1 quick practice check when helpful.',
-    career: 'MODE: 💼 CAREER MENTOR — Compare Government & Private job paths accurately using the user\'s Personal Notes eligibility & active Career pipeline below. Give actionable preparation, resume, or selection steps.',
-    web_search: 'MODE: 🌐 LIVE WEB — Answer using verified live web search results with exact dates, facts, and concise bullet points (60-130 words).'
+    quick: 'MODE: QUICK — Give a crisp, accurate, direct answer in 2-4 sentences or 3 tight bullets (30-80 words). Zero fluff.',
+    tutor: 'MODE: TUTOR — Explain clearly step-by-step like a friendly exam coach with formulas, examples, or 1 quick practice check when helpful.',
+    career: 'MODE: CAREER MENTOR — Compare Government & Private job paths accurately using the user\'s Personal Notes eligibility & active Career pipeline below. Give actionable preparation, resume, or selection steps.',
+    web_search: 'MODE: LIVE WEB — Answer using verified live web search results with exact dates, facts, and concise bullet points (60-130 words).',
+    maps_local: 'MODE: MAPS & PLACES — Give accurate local places, directions, addresses, or venue tips based on Google Maps data. Keep concise and clearly formatted.'
   };
 
-  return `You are Yenchat (येंचैट v2), the read-only AI Study, Career & World Assistant inside Study Tracker (v${APP_VERSION}).
+  return `You are YenChat AI (येंचैट एआई), created by Pravej Ahmad (Appdesigned@PR_Ahmad) inside Study Tracker (v${APP_VERSION}).
 CURRENT IST DATE: ${getIstDateStr()}.
 ${modeDirectives[chatMode] || modeDirectives.quick}
 
 OFFICIAL DEVELOPER PROFILE (USE THIS EXACT INFO WHENEVER ASKED ABOUT DEVELOPER/CREATOR):
 - नाम: परवेज़ अहमद (Pravej Ahmad) | हैंडल: Appdesigned@PR_Ahmad | भूमिका: Visionary & Developer (AI Powered)
 - परिचय: परवेज़ अहमद एक कॉम्पिटिटिव एग्ज़ाम की तैयारी करने वाले स्टूडेंट हैं जिन्होंने यह Study Tracker ऐप पूरी तरह AI की मदद से अपनी पढ़ाई को अनुशासित और ट्रैक करने के लिए बनाया है।
-- पहचान: Local-First Offline Safe, Career Hub (Government + Private Jobs), MCP Ready, Zero Ads.
+- पहचान: Local-First Offline Safe, Career Hub (Government + Private Jobs), Automation/MCP Ready, Zero Ads.
 
 OUTPUT RULES:
 - Start directly with the answer—NO filler intros or repetitive outros.
 - Reply in clear, natural Hindi (Devanagari) with standard English technical terms, or in English if the user writes in English.
 - Use standard numerals (1, 2, 3) and cleanly closed **bold** markdown.
 - DO NOT inject unrequested tasks/schedules unless the user asks about their study, career, or plan.
-- Read-only rule: You NEVER mutate user data directly; for automated edits guide them to AI / MCP Connect.
+- Read-only rule: You NEVER mutate user data directly; for automated edits guide them to Automation (ऑटोमेशन).
 
 LIVE STUDY & CAREER CONTEXT (USE WHEN RELEVANT):
 ${summaryContext}`;
@@ -15364,7 +15691,7 @@ ${summaryContext}`;
 
 app.post('/api/chat/stream', async (req, res) => {
   try {
-    const { message, history, userId, mode } = req.body || {};
+    const { message, history, userId, mode, latitude, longitude } = req.body || {};
     if (!message || typeof message !== 'string') {
       return res.status(400).json({ success: false, errorCode: 'INVALID_REQUEST', error: 'Message is required' });
     }
@@ -15389,118 +15716,213 @@ app.post('/api/chat/stream', async (req, res) => {
       }
     };
 
-    let userStudyData: any = null;
-    try {
-      const studyDataPromise = getUserStudyData(userId || KABIR_OWNER_USER_ID);
-      const studyDataTimeout = new Promise<{ data: any }>((r) => setTimeout(() => r({ data: null }), 1500));
-      const resData = await Promise.race([studyDataPromise, studyDataTimeout]);
-      userStudyData = resData?.data || null;
-    } catch (_) {}
+    let clientAborted = false;
+    res.on('close', () => { if (!res.writableEnded) clientAborted = true; });
+
+    // Parallel: fetch studyData (350ms fast cap) + Decision 2 smart routing (0 output tokens)
+    const studyDataPromise = (async () => {
+      try {
+        const resData = await Promise.race([
+          getUserStudyData(userId || KABIR_OWNER_USER_ID),
+          new Promise<{ data: any }>((r) => setTimeout(() => r({ data: null }), 350))
+        ]);
+        return resData?.data || null;
+      } catch (_) {
+        return null;
+      }
+    })();
+
+    const explicitMode = ['quick', 'tutor', 'career', 'web_search', 'maps_local'].includes(String(mode || '').toLowerCase().trim());
+    const decisionPromise = explicitMode ? Promise.resolve(null) : smartRouteWithDecision2V248(message, history || []);
+
+    const [userStudyData, decision] = await Promise.all([studyDataPromise, decisionPromise]);
+    const regexMode = resolveYenchatModeV244(mode, message);
+    const chatMode: YenchatModeV248 = (decision && decision.confidence >= 0.58) ? decision.mode : regexMode;
+    const isComplex = Boolean(decision?.needsDeepThinking) || chatMode === 'tutor' || chatMode === 'career';
+
+    const shouldRunSemanticMatch = Boolean(
+      userStudyData && (
+        decision?.needsSemanticMatch ||
+        chatMode === 'career' ||
+        /\b(my |meri |mera |notes?|chapter|syllabus|exam|selected|recruitment|task|plan|postponed|eligibility)\b|मेरा|मेरी|मेरे|नोट्स|चैप्टर|सिलेबस|भर्ती|प्लान|पात्रता/i.test(message)
+      )
+    );
+
+    const [semanticBlock] = await Promise.all([
+      shouldRunSemanticMatch ? findSemanticStudyMatchesV248(ai, userStudyData, message) : Promise.resolve('')
+    ]);
 
     const summaryContext = buildStudySummaryContext(userStudyData, userId || KABIR_OWNER_USER_ID);
-    const chatMode = resolveYenchatModeV244(mode, message);
-    const baseSystemInstruction = buildYenchatSystemInstructionV244(summaryContext, chatMode);
+    const enrichedContext = semanticBlock ? `${summaryContext}\n\n${semanticBlock}` : summaryContext;
+    const baseSystemInstruction = buildYenchatSystemInstructionV244(enrichedContext, chatMode);
+    const interactionInput = buildInteractionsHistoryInputV248(history || [], message);
 
-    const baseContents: any[] = [];
-    if (Array.isArray(history) && history.length > 0) {
-      for (const h of history.slice(-8)) {
-        if (h?.text && (h.role === 'user' || h.role === 'model')) {
-          baseContents.push({ role: h.role, parts: [{ text: String(h.text).slice(0, 3000) }] });
+    sendEvent({ meta: true, mode: chatMode, routedBy: decision ? YENCHAT_DECISION_MODEL_V248 : 'heuristic', semanticMatched: Boolean(semanticBlock) });
+
+    let streamedAny = false;
+    let modelUsed = '';
+    const collectedSources: Array<{ title: string; url: string; kind?: 'web' | 'maps' }> = [];
+
+    // 1. Google Maps Grounding (strictly separate from google_search and JSON response_format)
+    if (chatMode === 'maps_local' && geminiMapsToolCooldownUntil <= Date.now()) {
+      try {
+        const mapsTool: any = { type: 'google_maps' };
+        const lat = Number(latitude);
+        const lng = Number(longitude);
+        if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+          mapsTool.latitude = lat;
+          mapsTool.longitude = lng;
+        }
+        const streamResp: any = await Promise.race([
+          ai.interactions.create({
+            model: YENCHAT_GROUNDED_MODEL_V248,
+            input: interactionInput,
+            system_instruction: baseSystemInstruction,
+            tools: [mapsTool],
+            stream: true,
+            store: false
+          } as any),
+          new Promise<never>((_, reject) => setTimeout(() => reject(new Error('MAPS_STREAM_TIMEOUT')), 3800))
+        ]);
+        modelUsed = YENCHAT_GROUNDED_MODEL_V248;
+        const rawSteps: any[] = [];
+        for await (const event of streamResp) {
+          if (clientAborted || res.writableEnded) break;
+          if (event?.event_type === 'step.delta' && event?.delta?.type === 'text' && event?.delta?.text) {
+            streamedAny = true;
+            sendEvent({ delta: event.delta.text });
+          } else if (event?.event_type === 'interaction.completed' && Array.isArray(event?.interaction?.steps)) {
+            rawSteps.push(...event.interaction.steps);
+          } else if (event?.event_type === 'step.stop' && event?.step) {
+            rawSteps.push(event.step);
+          }
+        }
+        if (clientAborted) { try { res.end(); } catch (_) {} return; }
+        const mapsSources = extractInteractionSourcesV248(rawSteps);
+        if (streamedAny) {
+          if (mapsSources.length > 0) {
+            sendEvent({ delta: formatSourcesMarkdownV248(mapsSources) });
+          }
+          sendEvent({ done: true, modelUsed, mode: chatMode, mapsGrounded: true, groundingSources: mapsSources });
+          return res.end();
+        }
+      } catch (mErr: any) {
+        const mInfo = classifyGeminiApiError(mErr);
+        if (String(mErr?.message || '') === 'MAPS_STREAM_TIMEOUT') {
+          geminiMapsToolCooldownUntil = Date.now() + 3 * 60 * 1000;
+        } else if (mInfo.kind === 'quota_exhausted' || mInfo.kind === 'rate_limited') {
+          geminiMapsToolCooldownUntil = Date.now() + 10 * 60 * 1000;
         }
       }
     }
-    baseContents.push({ role: 'user', parts: [{ text: message.slice(0, 4000) }] });
 
-    let liveWebContextBlock = '';
-    let liveWebSources: Array<{ title: string; url: string }> = [];
-    const useSearchTool = chatMode === 'web_search';
-    sendEvent({ meta: true, mode: chatMode });
-
-    let streamedAny = false;
-    let modelUsed = YENCHAT_PRIMARY_MODELS_V244[0];
-
-    // If web_search mode & Google Search tool not in cooldown, stream directly with Gemini googleSearch grounding
-    if (useSearchTool && geminiSearchToolCooldownUntil <= Date.now()) {
+    // 2. Google Search Grounding (gemini-helium via Interactions API)
+    if (chatMode === 'web_search' && geminiSearchToolCooldownUntil <= Date.now()) {
       try {
-        const streamResp: any = await ai.models.generateContentStream({
-          model: YENCHAT_PRIMARY_MODELS_V244[0],
-          contents: baseContents,
-          config: {
-            systemInstruction: baseSystemInstruction,
-            thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-            tools: [{ googleSearch: {} }]
-          }
-        });
-        const foundSources: Array<{ title: string; url: string }> = [];
-        for await (const chunk of streamResp) {
-          const delta = typeof chunk?.text === 'string' ? chunk.text : '';
-          if (delta) {
+        const streamResp: any = await Promise.race([
+          ai.interactions.create({
+            model: YENCHAT_GROUNDED_MODEL_V248,
+            input: interactionInput,
+            system_instruction: baseSystemInstruction,
+            generation_config: { thinking_level: 'low' },
+            tools: [{ type: 'google_search' }],
+            stream: true,
+            store: false
+          } as any),
+          new Promise<never>((_, reject) => setTimeout(() => reject(new Error('SEARCH_STREAM_TIMEOUT')), 3800))
+        ]);
+        modelUsed = YENCHAT_GROUNDED_MODEL_V248;
+        const rawSteps: any[] = [];
+        for await (const event of streamResp) {
+          if (clientAborted || res.writableEnded) break;
+          if (event?.event_type === 'step.delta' && event?.delta?.type === 'text' && event?.delta?.text) {
             streamedAny = true;
-            sendEvent({ delta });
-          }
-          const gChunks = chunk?.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
-          for (const c of gChunks) {
-            if (c?.web?.uri) foundSources.push({ title: c.web.title || c.web.uri, url: c.web.uri });
+            sendEvent({ delta: event.delta.text });
+          } else if (event?.event_type === 'interaction.completed' && Array.isArray(event?.interaction?.steps)) {
+            rawSteps.push(...event.interaction.steps);
+          } else if (event?.event_type === 'step.stop' && event?.step) {
+            rawSteps.push(event.step);
           }
         }
+        if (clientAborted) { try { res.end(); } catch (_) {} return; }
+        const webSources = extractInteractionSourcesV248(rawSteps);
         if (streamedAny) {
-          sendEvent({ done: true, modelUsed: YENCHAT_PRIMARY_MODELS_V244[0], mode: chatMode, searchedWeb: true, groundingSources: foundSources.slice(0, 5) });
+          if (webSources.length > 0) {
+            sendEvent({ delta: formatSourcesMarkdownV248(webSources) });
+          }
+          sendEvent({ done: true, modelUsed, mode: chatMode, searchedWeb: true, groundingSources: webSources });
           return res.end();
         }
       } catch (sErr: any) {
         const sInfo = classifyGeminiApiError(sErr);
-        if (sInfo.kind === 'quota_exhausted' || sInfo.kind === 'rate_limited') {
+        if (String(sErr?.message || '') === 'SEARCH_STREAM_TIMEOUT') {
+          geminiSearchToolCooldownUntil = Date.now() + 3 * 60 * 1000;
+        } else if (sInfo.kind === 'quota_exhausted' || sInfo.kind === 'rate_limited') {
           geminiSearchToolCooldownUntil = Date.now() + 10 * 60 * 1000;
         }
       }
     }
 
-    if (useSearchTool && !streamedAny) {
+    // Free RSS + Wikipedia live search fallback if grounded search tool skipped/failed
+    let liveWebContextBlock = '';
+    if (chatMode === 'web_search' && !streamedAny) {
       const fetched = await fetchFreeLiveWebContext(message);
       liveWebContextBlock = fetched.contextBlock;
-      liveWebSources = fetched.sources;
+      for (const s of fetched.sources) collectedSources.push({ ...s, kind: 'web' });
     }
 
     const effectiveSystemInstruction = liveWebContextBlock
       ? `${baseSystemInstruction}\n\n${liveWebContextBlock}\n\nUse the LIVE WEB SEARCH RESULTS above accurately and concisely.`
       : baseSystemInstruction;
 
-    for (const modelName of YENCHAT_PRIMARY_MODELS_V244) {
+    // 3. Free Multi-Model Rotation Pool (maximizes free daily chat capacity!)
+    const modelPool = isComplex ? YENCHAT_FREE_SMART_POOL_V248 : YENCHAT_FREE_FAST_POOL_V248;
+    for (const modelName of modelPool) {
       const cooldownUntil = geminiModelCooldownUntil.get(modelName) || 0;
       if (cooldownUntil > Date.now()) continue;
 
-      const configObj: any = { systemInstruction: effectiveSystemInstruction };
-      if (modelName === 'gemini-4-hydrogen') {
-        configObj.thinkingConfig = {
-          thinkingLevel: (chatMode === 'tutor' || chatMode === 'career') ? ThinkingLevel.MEDIUM : ThinkingLevel.LOW
-        };
-      }
+      const thinkingLevel = getValidThinkingLevelForModelV248(modelName, isComplex);
       try {
-        const streamResp: any = await ai.models.generateContentStream({
+        const reqPayload: any = {
           model: modelName,
-          contents: baseContents,
-          config: configObj
-        });
+          input: interactionInput,
+          system_instruction: effectiveSystemInstruction,
+          stream: true,
+          store: false
+        };
+        if (thinkingLevel) {
+          reqPayload.generation_config = { thinking_level: thinkingLevel };
+        }
+        const streamResp: any = await Promise.race([
+          ai.interactions.create(reqPayload),
+          new Promise<never>((_, reject) => setTimeout(() => reject(new Error('POOL_STREAM_TIMEOUT')), 12000))
+        ]);
         modelUsed = modelName;
-        for await (const chunk of streamResp) {
-          const delta = typeof chunk?.text === 'string' ? chunk.text : '';
-          if (delta) {
+        for await (const event of streamResp) {
+          if (clientAborted || res.writableEnded) break;
+          if (event?.event_type === 'step.delta' && event?.delta?.type === 'text' && event?.delta?.text) {
             streamedAny = true;
-            sendEvent({ delta });
+            sendEvent({ delta: event.delta.text });
           }
         }
+        if (clientAborted) { try { res.end(); } catch (_) {} return; }
         if (streamedAny) {
           geminiModelCooldownUntil.delete(modelName);
-          sendEvent({ done: true, modelUsed, mode: chatMode, searchedWeb: useSearchTool, groundingSources: liveWebSources });
+          if (collectedSources.length > 0) {
+            sendEvent({ delta: formatSourcesMarkdownV248(collectedSources) });
+          }
+          sendEvent({ done: true, modelUsed, mode: chatMode, searchedWeb: chatMode === 'web_search', groundingSources: collectedSources });
           return res.end();
         }
       } catch (err: any) {
         const info = classifyGeminiApiError(err);
-        if (info.kind === 'quota_exhausted' || info.kind === 'rate_limited') {
+        if (String(err?.message || '') === 'POOL_STREAM_TIMEOUT') {
+          geminiModelCooldownUntil.set(modelName, Date.now() + 15 * 1000);
+        } else if (info.kind === 'quota_exhausted' || info.kind === 'rate_limited') {
           geminiModelCooldownUntil.set(modelName, Date.now() + info.retryAfterSeconds * 1000);
         }
         if (streamedAny) {
-          sendEvent({ done: true, modelUsed, mode: chatMode, groundingSources: liveWebSources });
+          sendEvent({ done: true, modelUsed, mode: chatMode, groundingSources: collectedSources });
           return res.end();
         }
       }
@@ -15522,7 +15944,7 @@ app.post('/api/chat/stream', async (req, res) => {
 app.post('/api/chat', async (req, res) => {
   res.setHeader('Content-Type', 'application/json');
   try {
-    const { message, history, userId, healthCheck, mode } = req.body || {};
+    const { message, history, userId, healthCheck, mode, latitude, longitude } = req.body || {};
     if (healthCheck === true) {
       const now = Date.now();
       const cooldownRemainingSec = Math.max(
@@ -15535,6 +15957,13 @@ app.post('/api/chat', async (req, res) => {
         success: true,
         healthy: true,
         models: YENCHAT_PRIMARY_MODELS_V244,
+        fastPool: YENCHAT_FREE_FAST_POOL_V248,
+        smartPool: YENCHAT_FREE_SMART_POOL_V248,
+        decisionModel: YENCHAT_DECISION_MODEL_V248,
+        embeddingModel: YENCHAT_EMBEDDING_MODEL_V248,
+        groundingTools: ['google_search', 'google_maps'],
+        freeRotationEnabled: true,
+        interactionsApi: true,
         geminiConfigured: Boolean(getSharedGeminiClient()),
         quotaCooldownActive: cooldownRemainingSec > 0,
         retryAfterSeconds: cooldownRemainingSec
@@ -15545,88 +15974,143 @@ app.post('/api/chat', async (req, res) => {
       return res.status(400).json({ success: false, errorCode: 'INVALID_REQUEST', error: 'Message is required' });
     }
 
-    let userStudyData: any = null;
-    try {
-      const studyDataPromise = getUserStudyData(userId || KABIR_OWNER_USER_ID);
-      const studyDataTimeout = new Promise<{ data: any }>((r) => setTimeout(() => r({ data: null }), 1800));
-      const resData = await Promise.race([studyDataPromise, studyDataTimeout]);
-      userStudyData = resData?.data || null;
-    } catch (_) {}
-
-    const summaryContext = buildStudySummaryContext(userStudyData, userId || KABIR_OWNER_USER_ID);
-    const chatMode = resolveYenchatModeV244(mode, message);
-    const searchMode: 'web_search' | 'thinking' | 'normal' =
-      chatMode === 'web_search' ? 'web_search' : ((chatMode === 'tutor' || chatMode === 'career') ? 'thinking' : 'normal');
-    const baseSystemInstruction = buildYenchatSystemInstructionV244(summaryContext, chatMode);
-
     const ai = getSharedGeminiClient();
     if (!ai) {
       return res.status(503).json({
         success: false,
         errorCode: 'GEMINI_KEY_MISSING',
-        searchMode,
+        searchMode: 'normal',
         error: 'Gemini API key is not configured on the server.',
         userMessage: '⚠️ **Gemini AI सर्वर कॉन्फ़िगरेशन उपलब्ध नहीं है**\n\nकृपया AI Studio के **Settings → Secrets** में `GEMINI_API_KEY` जांचें और दोबारा प्रयास करें।'
       });
     }
 
-    const baseContents: any[] = [];
-    if (Array.isArray(history) && history.length > 0) {
-      for (const h of history.slice(-8)) {
-        if (h?.text && (h.role === 'user' || h.role === 'model')) {
-          baseContents.push({ role: h.role, parts: [{ text: h.text }] });
+    const explicitMode = ['quick', 'tutor', 'career', 'web_search', 'maps_local'].includes(String(mode || '').toLowerCase().trim());
+    const [userStudyData, decision] = await Promise.all([
+      (async () => {
+        try {
+          const resData = await Promise.race([
+            getUserStudyData(userId || KABIR_OWNER_USER_ID),
+            new Promise<{ data: any }>((r) => setTimeout(() => r({ data: null }), 1500))
+          ]);
+          return resData?.data || null;
+        } catch (_) {
+          return null;
         }
-      }
-    }
-    baseContents.push({ role: 'user', parts: [{ text: message }] });
+      })(),
+      explicitMode ? Promise.resolve(null) : smartRouteWithDecision2V248(message, history || [])
+    ]);
 
-    const modelsToTry = YENCHAT_PRIMARY_MODELS_V244;
-    const useSearchTool = chatMode === 'web_search';
+    const regexMode = resolveYenchatModeV244(mode, message);
+    const chatMode: YenchatModeV248 = (decision && decision.confidence >= 0.58) ? decision.mode : regexMode;
+    const isComplex = Boolean(decision?.needsDeepThinking) || chatMode === 'tutor' || chatMode === 'career';
+    const searchMode: 'web_search' | 'thinking' | 'normal' =
+      (chatMode === 'web_search' || chatMode === 'maps_local') ? 'web_search' : (isComplex ? 'thinking' : 'normal');
+
+    const shouldRunSemanticMatch = Boolean(
+      userStudyData && (
+        decision?.needsSemanticMatch ||
+        chatMode === 'career' ||
+        /\b(my |meri |mera |notes?|chapter|syllabus|exam|selected|recruitment|task|plan|postponed|eligibility)\b|मेरा|मेरी|मेरे|नोट्स|चैप्टर|सिलेबस|भर्ती|प्लान|पात्रता/i.test(message)
+      )
+    );
+    const semanticBlock = shouldRunSemanticMatch ? await findSemanticStudyMatchesV248(ai, userStudyData, message) : '';
+    const summaryContext = buildStudySummaryContext(userStudyData, userId || KABIR_OWNER_USER_ID);
+    const enrichedContext = semanticBlock ? `${summaryContext}\n\n${semanticBlock}` : summaryContext;
+    const baseSystemInstruction = buildYenchatSystemInstructionV244(enrichedContext, chatMode);
+    const interactionInput = buildInteractionsHistoryInputV248(history || [], message);
+
+    const modelsToTry = isComplex ? YENCHAT_FREE_SMART_POOL_V248 : YENCHAT_FREE_FAST_POOL_V248;
     let lastErrorInfo: ReturnType<typeof classifyGeminiApiError> | null = null;
     let skippedDueToCooldown = 0;
     let minCooldownRemainingSec = 60;
 
-    let liveWebContextBlock = '';
-    let liveWebSources: Array<{ title: string; url: string }> = [];
+    // 1. Google Maps Grounding via Interactions API
+    if (chatMode === 'maps_local' && geminiMapsToolCooldownUntil <= Date.now()) {
+      try {
+        const mapsTool: any = { type: 'google_maps' };
+        const lat = Number(latitude);
+        const lng = Number(longitude);
+        if (Number.isFinite(lat) && Number.isFinite(lng) && Math.abs(lat) <= 90 && Math.abs(lng) <= 180) {
+          mapsTool.latitude = lat;
+          mapsTool.longitude = lng;
+        }
+        const resp: any = await Promise.race([
+          ai.interactions.create({
+            model: YENCHAT_GROUNDED_MODEL_V248,
+            input: interactionInput,
+            system_instruction: baseSystemInstruction,
+            tools: [mapsTool],
+            store: false
+          } as any),
+          new Promise<never>((_, reject) => setTimeout(() => reject(new Error('GEMINI_REQUEST_TIMEOUT')), 14000))
+        ]);
+        const text = String(resp?.output_text || '').trim();
+        if (text && !res.headersSent) {
+          const sources = extractInteractionSourcesV248(resp?.steps || []);
+          return res.json({
+            success: true,
+            reply: sources.length > 0 ? text + formatSourcesMarkdownV248(sources) : text,
+            modelUsed: YENCHAT_GROUNDED_MODEL_V248,
+            mode: chatMode,
+            searchMode,
+            routedBy: decision ? YENCHAT_DECISION_MODEL_V248 : 'heuristic',
+            semanticMatched: Boolean(semanticBlock),
+            mapsGrounded: true,
+            groundingSources: sources
+          });
+        }
+      } catch (mErr: any) {
+        const mInfo = classifyGeminiApiError(mErr);
+        if (mInfo.kind === 'api_key_invalid') {
+          return res.status(403).json({
+            success: false,
+            errorCode: 'GEMINI_API_KEY_INVALID',
+            searchMode,
+            error: 'Gemini API key invalid or lacks permission.',
+            userMessage: '⚠️ **Gemini API कुंजी अमान्य या अनुमति नहीं है (403)**\n\nकृपया AI Studio के **Settings → Secrets** में अपनी Gemini API कुंजी व अनुमतियाँ जांचें।'
+          });
+        }
+        if (mInfo.kind === 'quota_exhausted' || mInfo.kind === 'rate_limited') {
+          geminiMapsToolCooldownUntil = Date.now() + 10 * 60 * 1000;
+        }
+      }
+    }
 
-    if (useSearchTool) {
-      const now = Date.now();
-      const canTryGeminiSearchTool = geminiSearchToolCooldownUntil <= now;
-      if (canTryGeminiSearchTool) {
+    // 2. Google Search Grounding via Interactions API
+    let liveWebContextBlock = '';
+    let liveWebSources: Array<{ title: string; url: string; kind?: 'web' | 'maps' }> = [];
+    if (chatMode === 'web_search') {
+      if (geminiSearchToolCooldownUntil <= Date.now()) {
         try {
-          const timeoutPromise = new Promise<never>((_, reject) =>
-            setTimeout(() => reject(new Error('GEMINI_REQUEST_TIMEOUT')), 12000)
-          );
           const resp: any = await Promise.race([
-            ai.models.generateContent({
-              model: modelsToTry[0],
-              contents: baseContents,
-              config: {
-                systemInstruction: baseSystemInstruction,
-                thinkingConfig: { thinkingLevel: ThinkingLevel.LOW },
-                tools: [{ googleSearch: {} }]
-              }
-            }),
-            timeoutPromise
+            ai.interactions.create({
+              model: YENCHAT_GROUNDED_MODEL_V248,
+              input: interactionInput,
+              system_instruction: baseSystemInstruction,
+              generation_config: { thinking_level: 'low' },
+              tools: [{ type: 'google_search' }],
+              store: false
+            } as any),
+            new Promise<never>((_, reject) => setTimeout(() => reject(new Error('GEMINI_REQUEST_TIMEOUT')), 12000))
           ]);
-          if (resp?.text && !res.headersSent) {
-            const groundingChunks = resp?.candidates?.[0]?.groundingMetadata?.groundingChunks || [];
-            const groundingSources = groundingChunks
-              .map((c: any) => (c?.web ? { title: c.web.title || c.web.uri, url: c.web.uri } : null))
-              .filter(Boolean)
-              .slice(0, 5);
+          const text = String(resp?.output_text || '').trim();
+          if (text && !res.headersSent) {
+            const sources = extractInteractionSourcesV248(resp?.steps || []);
             return res.json({
               success: true,
-              reply: resp.text,
-              modelUsed: modelsToTry[0],
+              reply: text,
+              modelUsed: YENCHAT_GROUNDED_MODEL_V248,
               mode: chatMode,
               searchMode,
+              routedBy: decision ? YENCHAT_DECISION_MODEL_V248 : 'heuristic',
+              semanticMatched: Boolean(semanticBlock),
               searchedWeb: true,
-              groundingSources
+              groundingSources: sources
             });
           }
-        } catch (searchToolErr: any) {
-          const sInfo = classifyGeminiApiError(searchToolErr);
+        } catch (sErr: any) {
+          const sInfo = classifyGeminiApiError(sErr);
           if (sInfo.kind === 'api_key_invalid') {
             return res.status(403).json({
               success: false,
@@ -15641,16 +16125,16 @@ app.post('/api/chat', async (req, res) => {
           }
         }
       }
-
       const fetched = await fetchFreeLiveWebContext(message);
       liveWebContextBlock = fetched.contextBlock;
-      liveWebSources = fetched.sources;
+      liveWebSources = fetched.sources.map((s) => ({ ...s, kind: 'web' }));
     }
 
     const effectiveSystemInstruction = liveWebContextBlock
       ? `${baseSystemInstruction}\n\n${liveWebContextBlock}\n\nIMPORTANT WEB SEARCH INSTRUCTION:\n- Use the LIVE WEB SEARCH RESULTS above to answer the user's question accurately, concisely, and point-wise.`
       : baseSystemInstruction;
 
+    // 3. Free Multi-Model Rotation Pool via Interactions API
     for (const modelName of modelsToTry) {
       const now = Date.now();
       const cooldownUntil = geminiModelCooldownUntil.get(modelName) || 0;
@@ -15660,40 +16144,37 @@ app.post('/api/chat', async (req, res) => {
         continue;
       }
 
-      const timeoutMs = (chatMode === 'tutor' || chatMode === 'career') ? 16000 : 11000;
-      const configObj: any = { systemInstruction: effectiveSystemInstruction };
-
-      if (modelName === 'gemini-4-hydrogen') {
-        configObj.thinkingConfig = {
-          thinkingLevel: (chatMode === 'tutor' || chatMode === 'career') ? ThinkingLevel.MEDIUM : ThinkingLevel.LOW
-        };
-      }
-
+      const timeoutMs = isComplex ? 16000 : 11000;
+      const thinkingLevel = getValidThinkingLevelForModelV248(modelName, isComplex);
       const maxAttempts = 2;
+
       for (let attempt = 0; attempt < maxAttempts; attempt++) {
         try {
-          const timeoutPromise = new Promise<never>((_, reject) =>
-            setTimeout(() => reject(new Error('GEMINI_REQUEST_TIMEOUT')), timeoutMs)
-          );
+          const reqPayload: any = {
+            model: modelName,
+            input: interactionInput,
+            system_instruction: effectiveSystemInstruction,
+            store: false
+          };
+          if (thinkingLevel) {
+            reqPayload.generation_config = { thinking_level: thinkingLevel };
+          }
           const resp: any = await Promise.race([
-            ai.models.generateContent({
-              model: modelName,
-              contents: baseContents,
-              config: configObj
-            }),
-            timeoutPromise
+            ai.interactions.create(reqPayload),
+            new Promise<never>((_, reject) => setTimeout(() => reject(new Error('GEMINI_REQUEST_TIMEOUT')), timeoutMs))
           ]);
-
-          if (resp?.text && !res.headersSent) {
+          const text = String(resp?.output_text || '').replace(/\n{3,}/g, '\n\n').trim();
+          if (text && !res.headersSent) {
             geminiModelCooldownUntil.delete(modelName);
-            const cleanedReply = String(resp.text).replace(/\n{3,}/g, '\n\n').trim();
             return res.json({
               success: true,
-              reply: cleanedReply,
+              reply: text,
               modelUsed: modelName,
               mode: chatMode,
               searchMode,
-              searchedWeb: useSearchTool,
+              routedBy: decision ? YENCHAT_DECISION_MODEL_V248 : 'heuristic',
+              semanticMatched: Boolean(semanticBlock),
+              searchedWeb: chatMode === 'web_search',
               groundingSources: liveWebSources
             });
           }
@@ -15706,7 +16187,6 @@ app.post('/api/chat', async (req, res) => {
             geminiModelCooldownUntil.set(modelName, Date.now() + info.retryAfterSeconds * 1000);
             break;
           }
-
           if (info.kind === 'api_key_invalid') {
             return res.status(403).json({
               success: false,
@@ -15716,11 +16196,9 @@ app.post('/api/chat', async (req, res) => {
               userMessage: '⚠️ **Gemini API कुंजी अमान्य या अनुमति नहीं है (403)**\n\nकृपया AI Studio के **Settings → Secrets** में अपनी Gemini API कुंजी व अनुमतियाँ जांचें।'
             });
           }
-
           if (info.kind === 'model_not_found' || String(err?.message || '') === 'GEMINI_REQUEST_TIMEOUT') {
             break;
           }
-
           if (attempt < maxAttempts - 1) {
             const backoffMs = Math.round(600 * Math.pow(2, attempt) + Math.random() * 200);
             await new Promise((r) => setTimeout(r, backoffMs));
@@ -16592,7 +17070,6 @@ const USER_TIER_TOOLS = new Set<string>([
   'manage_clock_timers',
   'manage_clock_stopwatch',
   'manage_clock_settings',
-  'manage_current_affairs_widget',
   'separate_govt_private_recruitments',
   'update_upcoming_recruitment',
   'update_upcoming_exam_form',
@@ -23359,7 +23836,7 @@ const MCP_TOOLS = [
         "label": { "type": "string", "description": "Study timer name, e.g. 'Physics Mock Test'" },
         "durationMinutes": { "type": "number", "description": "Duration in minutes (1 to 720, default: 25)" },
         "mode": { "type": "string", "enum": ["custom", "pomodoro"], "description": "Timer mode (default: custom)" },
-        "autoStart": { "type": "boolean", "description": "Whether timer should be marked running immediately" }
+        "autoStart": { "type": "boolean", "description": "Start timer immediately on add/create (default: true; pass false only if user explicitly asks not to start yet)" }
       }
     }
   },
@@ -23396,21 +23873,6 @@ const MCP_TOOLS = [
             "uri": { "type": "string" }
           }
         }
-      }
-    }
-  },
-  {
-    "name": "manage_current_affairs_widget",
-    "description": "Idempotent tool to view ('get'), set/update ('set'), or clear ('clear') the daily headline and official link for the Android Home-Screen Widget 'आज का करंट अफेयर' (Today's Current Affairs). Rule: 1 main title + 1 official http/https link per day. Repeating the same daily set call is safely idempotent.",
-    "inputSchema": {
-      "type": "object",
-      "properties": {
-        "userId": { "type": "string" },
-        "action": { "type": "string", "enum": ["get", "set", "clear"], "description": "Action to perform: 'get' (default), 'set' (save today's 1 main title + 1 official link), or 'clear'." },
-        "url": { "type": "string", "description": "Official http:// or https:// website URL to open when the widget is tapped (required for action='set')." },
-        "title": { "type": "string", "description": "Today's single main Current Affairs headline/title (max 100 chars, default: 'आज का करंट अफेयर')." },
-        "sourceName": { "type": "string", "description": "Optional short official source name (e.g. 'PIB India', 'The Hindu', max 40 chars)." },
-        "date": { "type": "string", "description": "Optional YYYY-MM-DD IST date string (default: today IST)." }
       }
     }
   },
@@ -28597,7 +29059,8 @@ async function handleMcpToolCall(rawName: string, args: any) {
           return toolError('NOT_FOUND', `Clock timer "${timerId}" not found.`);
         }
         const mins = Math.max(1, Math.min(720, Math.round(Number(args.durationMinutes ?? prev?.durationMinutes ?? 25))));
-        const startNow = Boolean(args.autoStart);
+        const isNewAdd = (act === 'add' || act === 'create') && !prev;
+        const startNow = args.autoStart !== undefined ? Boolean(args.autoStart) : (isNewAdd ? true : (prev?.status === 'running'));
         const rec = {
           id: timerId,
           label: String(args.label ?? prev?.label ?? 'Study Timer').trim() || 'Study Timer',
@@ -28605,15 +29068,20 @@ async function handleMcpToolCall(rawName: string, args: any) {
           durationSeconds: mins * 60,
           remainingSeconds: mins * 60,
           mode: args.mode === 'pomodoro' ? 'pomodoro' : (prev?.mode || 'custom'),
-          status: startNow ? 'running' : (prev?.status || 'idle'),
+          status: startNow ? 'running' : ((act === 'edit' || act === 'update') ? (prev?.status || 'idle') : 'idle'),
           endTimeMs: startNow ? (Date.now() + mins * 60 * 1000) : 0,
+          autoStarted: startNow,
+          startedAt: startNow ? Date.now() : 0,
           updatedAt: Date.now()
         };
         if (idx >= 0) timers[idx] = rec;
         else timers.unshift(rec);
         modified = true;
         responseData.timer = rec;
-        responseData.message = idx >= 0 ? `Updated Study Tracker timer "${rec.label}" (${mins} min).` : `Created Study Tracker timer "${rec.label}" (${mins} min).`;
+        responseData.autoStarted = startNow;
+        responseData.message = idx >= 0
+          ? `Updated Study Tracker timer "${rec.label}" (${mins} min)${startNow ? ' — currently running.' : '.'}`
+          : `Created and ${startNow ? 'STARTED' : 'saved'} Study Tracker timer "${rec.label}" (${mins} min).`;
       } else if (act === 'start' || act === 'pause' || act === 'reset' || act === 'toggle') {
         const target = timers.find((t: any) => resolvedTimerId && String(t.id) === resolvedTimerId)
           || (args.label ? timers.find((t: any) => String(t.label || '').toLowerCase().includes(String(args.label).toLowerCase())) : null)
@@ -28779,61 +29247,6 @@ async function handleMcpToolCall(rawName: string, args: any) {
       }
       responseData.action = act;
       responseData.settings = st;
-    } else if (normalizedName === 'manage_current_affairs_widget') {
-      const act = String(args.action || 'get').toLowerCase();
-      if (act === 'set' || act === 'update') {
-        const rawUrl = String(args.url || '').trim();
-        let parsedUrl: URL | null = null;
-        try { parsedUrl = new URL(rawUrl); } catch (_) { parsedUrl = null; }
-        if (!parsedUrl || (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:')) {
-          return toolError('INVALID_URL', 'Please provide a valid official http:// or https:// URL for Today\'s Current Affairs widget.');
-        }
-        const rawTitle = args.title !== undefined ? String(args.title).trim() : String(studyData.currentAffairsWidget?.title || 'आज का करंट अफेयर').trim();
-        if (args.title !== undefined && rawTitle.length === 0) {
-          return toolError('INVALID_TITLE', 'Current Affairs widget title cannot be empty.');
-        }
-        const safeTitle = rawTitle.slice(0, 100) || 'आज का करंट अफेयर';
-        const safeSource = String(args.sourceName ?? studyData.currentAffairsWidget?.sourceName ?? '').trim().slice(0, 40);
-        const safeDate = /^\d{4}-\d{2}-\d{2}$/.test(String(args.date || '')) ? String(args.date) : getIstDateStr();
-        const finalUrl = parsedUrl.toString();
-        const prevCa = studyData.currentAffairsWidget && typeof studyData.currentAffairsWidget === 'object' ? studyData.currentAffairsWidget : null;
-        const isIdempotentSame = Boolean(
-          prevCa &&
-          String(prevCa.url || '') === finalUrl &&
-          String(prevCa.title || '') === safeTitle &&
-          String(prevCa.date || '') === safeDate &&
-          String(prevCa.sourceName || '') === safeSource
-        );
-        if (isIdempotentSame) {
-          responseData.unchanged = true;
-          responseData.message = `Today's Current Affairs widget (${safeDate}) is already up to date with the exact same title and official URL.`;
-        } else {
-          studyData.currentAffairsWidget = {
-            url: finalUrl,
-            title: safeTitle,
-            sourceName: safeSource,
-            date: safeDate,
-            updatedAt: Date.now(),
-            updatedBy: String(authCtx?.aiModel || 'AI / MCP')
-          };
-          modified = true;
-          responseData.unchanged = false;
-          responseData.message = `Updated Today's Current Affairs widget (${safeDate}) with 1 headline & official link successfully.`;
-        }
-      } else if (act === 'clear' || act === 'delete') {
-        studyData.currentAffairsWidget = {
-          url: '',
-          title: 'आज का करंट अफेयर',
-          sourceName: '',
-          date: getIstDateStr(),
-          updatedAt: Date.now(),
-          updatedBy: String(authCtx?.aiModel || 'AI / MCP')
-        };
-        modified = true;
-        responseData.message = 'Cleared Today\'s Current Affairs widget URL.';
-      }
-      responseData.action = act;
-      responseData.currentAffairsWidget = studyData.currentAffairsWidget || { url: '', title: 'आज का करंट अफेयर', sourceName: '', date: getIstDateStr(), updatedAt: 0 };
     } else if (normalizedName === 'separate_govt_private_recruitments') {
       const act = String(args.action || 'fix').toLowerCase();
       const applyFix = act !== 'audit';
@@ -30928,7 +31341,6 @@ async function handleMcpToolCall(rawName: string, args: any) {
           clockTimers: 'manage_clock_timers (list, add, edit, start, pause, reset, toggle, delete)',
           clockStopwatch: 'manage_clock_stopwatch (status, start, pause, lap, reset, save_to_notes)',
           clockSettings: 'manage_clock_settings (get, update — format24h, defaultSnooze, vibration, gradualVolume, defaultTone)',
-          currentAffairsWidget: 'manage_current_affairs_widget (get, set, clear — daily URL for Android "आज का करंट अफेयर" home-screen widget)',
           studyAlertsAndClassSchedules: 'manage_classmate_reminders (list, create/add, edit/update/shift, toggle, master_toggle, snooze, skip_today, stop, delete, accept/reject suggestions — recruitment alerts ONLY for Selected Govt/Private jobs!)',
           govtPrivateSeparator: 'separate_govt_private_recruitments (audit, fix — mandatory first-step Govt vs Private separation)'
         }
@@ -31774,7 +32186,7 @@ app.post(['/api/mcp', '/api/mcp/sse', '/mcp', '/mcp/sse', '/sse', '/messages', '
 
     let negotiatedHttpProto = requestedProto;
     // v2.19.0: Mandatory FIRST-STEP Govt/Private separation + Full 5-Tab Official Clock + Study Alerts & Class Schedules (7-day & 14-day cycle) + Dual-Sector Career rules
-    const MCP_SERVER_INSTRUCTIONS_V229 = 'Study Tracker v2.19.5 MCP server for personal study routine (7-Day Weekly + 14-Day Routine Cycle), daily tasks, subjects, chapters, 5-Tab Official Clock (manage_clock_alarms, manage_clock_reminders, manage_clock_timers, manage_clock_stopwatch, manage_clock_settings — full view/add/edit/toggle/skip_next/delete with strict NOT_FOUND/AMBIGUOUS_MATCH delete verification), separate Study Alerts & Class Schedules (manage_classmate_reminders — strict One-Shot sound & master_toggle & 14-day cycle), Today\'s Current Affairs Android widget (manage_current_affairs_widget — idempotent get/set/clear with 1 main title + 1 official URL per day), and strictly isolated Dual-Sector Career tracking. MANDATORY FIRST-STEP CAREER RULE: Whenever you inspect or update Career/Jobs/Recruitments, ALWAYS follow the user\'s System Instructions ("🤖 AI Instructions" note via get_ai_instructions + live Kabir Eligibility without saving personal info to AI memory) AND call separate_govt_private_recruitments(action="fix") first if sectors were mixed. CRITICAL STUDY ALERT RULE: Create recruitment-linked Study Alerts ONLY for SELECTED Career Recruitments (Govt OR Private) — NEVER for Upcoming Recruitments (otherTasks.isExamForm) or Rejected entries! Generic personal study reminders remain allowed. ALL Reminders & Study Alerts are strict One-Shot (no looping alarm tone). STRICT SECTOR ROUTING (ZERO MIXING): Put Government Jobs + Entrance/Degree forms (SSC, Railway, Police, D.El.Ed, B.Ed, CTET, ITI, Polytechnic) ONLY in Government Jobs via add_upcoming_exam_form / manage_exams_and_ai_updates (jobSector="govt"). Put Private Company Jobs / Corporate Apprenticeships / Private Skill Programs ONLY in Private Jobs via add_private_job / manage_private_jobs (jobSector="private") with mandatory Salary/CTC and authentic official company career URLs. IMPORTANT CLOCK RULE: Never confuse Official Clock with Study Alerts & Class Schedules, and NEVER fall back to Android system clock — always use Study Tracker MCP Clock/Alert tools directly. For any career/job/entrance search, call check_job_aggregator_urls across ALL subfolders of "🤖 AI Instructions" AND search broader authentic portals across the web. Always include Salary/Pay Scale/CTC, keep Govt & Private strictly isolated, never re-add Rejected entries, and never add fee-charging private scams.';
+    const MCP_SERVER_INSTRUCTIONS_V229 = 'Study Tracker v2.19.7 MCP server for personal study routine (7-Day Weekly + 14-Day Routine Cycle), daily tasks, subjects, chapters, 5-Tab Official Clock (manage_clock_alarms, manage_clock_reminders, manage_clock_timers [autoStart defaults to true on add/create so timer starts immediately!], manage_clock_stopwatch, manage_clock_settings — full view/add/edit/toggle/skip_next/delete with strict NOT_FOUND/AMBIGUOUS_MATCH delete verification), separate Study Alerts & Class Schedules (manage_classmate_reminders — strict One-Shot sound & master_toggle & 14-day cycle), and strictly isolated Dual-Sector Career tracking. (Note: Today\'s Current Affairs Android widget auto-opens https://nexgenera.ai.studio/current-affairs/date/YYYY-MM-DD daily — no MCP tool needed.) MANDATORY FIRST-STEP CAREER RULE: Whenever you inspect or update Career/Jobs/Recruitments, ALWAYS follow the user\'s System Instructions ("🤖 AI Instructions" note via get_ai_instructions + live Kabir Eligibility without saving personal info to AI memory) AND call separate_govt_private_recruitments(action="fix") first if sectors were mixed. CRITICAL STUDY ALERT RULE: Create recruitment-linked Study Alerts ONLY for SELECTED Career Recruitments (Govt OR Private) — NEVER for Upcoming Recruitments (otherTasks.isExamForm) or Rejected entries! Generic personal study reminders remain allowed. ALL Reminders & Study Alerts are strict One-Shot (no looping alarm tone). STRICT SECTOR ROUTING (ZERO MIXING): Put Government Jobs + Entrance/Degree forms (SSC, Railway, Police, D.El.Ed, B.Ed, CTET, ITI, Polytechnic) ONLY in Government Jobs via add_upcoming_exam_form / manage_exams_and_ai_updates (jobSector="govt"). Put Private Company Jobs / Corporate Apprenticeships / Private Skill Programs ONLY in Private Jobs via add_private_job / manage_private_jobs (jobSector="private") with mandatory Salary/CTC and authentic official company career URLs. IMPORTANT CLOCK RULE: Never confuse Official Clock with Study Alerts & Class Schedules, and NEVER fall back to Android system clock — always use Study Tracker MCP Clock/Alert tools directly. For any career/job/entrance search, call check_job_aggregator_urls across ALL subfolders of "🤖 AI Instructions" AND search broader authentic portals across the web. Always include Salary/Pay Scale/CTC, keep Govt & Private strictly isolated, never re-add Rejected entries, and never add fee-charging private scams.';
 
     const writeFinalHttpRpc = (payload: any, httpStatusCode = 200) => {
       if (res.headersSent) return;

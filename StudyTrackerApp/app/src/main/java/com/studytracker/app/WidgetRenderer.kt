@@ -389,13 +389,9 @@ object WidgetRenderer {
         v.setTextViewText(R.id.w_ca_title, title)
         v.setTextViewText(
             R.id.w_ca_hint,
-            if (url.isNotEmpty()) {
-                if (sourceName.isNotEmpty()) "$sourceName · Tap to open ↗" else "Today's Current Affairs · Tap to open ↗"
-            } else {
-                "Link not set · Update via AI / MCP"
-            }
+            if (sourceName.isNotEmpty()) "$sourceName · Tap to read full page ↗" else "Today's Current Affairs · Tap to open ↗"
         )
-        v.setTextColor(R.id.w_ca_hint, if (url.isNotEmpty()) HIGHLIGHT else 0xFFCBD5E1.toInt())
+        v.setTextColor(R.id.w_ca_hint, HIGHLIGHT)
 
         size(v, R.id.w_ca_date, ctx, if (isCompact) 9.5f else 11f, kind)
         size(v, R.id.w_ca_title, ctx, if (isCompact) 16f else 20f, kind)

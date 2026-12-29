@@ -512,7 +512,7 @@ class WebAppActivity : AppCompatActivity() {
         "today", "todaytask" -> listOf("Today's Task", "Today's Plan", "Today", "Home")
         "clock" -> listOf("Clock")
         "classmate", "notices" -> listOf("AI ClassMate", "ClassMate", "Notices")
-        "mcp" -> listOf("AI / MCP Connect", "AI/MCP")
+        "mcp" -> listOf("Automation", "ऑटोमेशन", "AI / MCP Connect", "AI/MCP")
         else -> emptyList()
     }
 
@@ -853,12 +853,21 @@ class WebAppActivity : AppCompatActivity() {
         fun scheduleTimer(seconds: Int, title: String?, notes: String?): Boolean {
             return try {
                 AlarmNotifier.ensureChannel(this@WebAppActivity)
-                ReminderScheduler.scheduleStudyTimer(
+                val ok = ReminderScheduler.scheduleStudyTimer(
                     this@WebAppActivity,
                     seconds,
                     title.orEmpty(),
                     notes.orEmpty()
                 )
+                if (ok && seconds > 0) {
+                    TimerOverlayService.startOrUpdate(
+                        this@WebAppActivity,
+                        title.orEmpty().ifBlank { "Study Timer" },
+                        seconds,
+                        wantOverlay = true
+                    )
+                }
+                ok
             } catch (_: Exception) {
                 false
             }
@@ -867,7 +876,49 @@ class WebAppActivity : AppCompatActivity() {
         @JavascriptInterface
         fun cancelTimer(): Boolean {
             return try {
+                TimerOverlayService.stop(this@WebAppActivity)
                 ReminderScheduler.cancelStudyTimer(this@WebAppActivity)
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        @JavascriptInterface
+        fun hasOverlayPermission(): Boolean {
+            return try { TimerOverlayService.canDrawOverlays(this@WebAppActivity) } catch (_: Exception) { false }
+        }
+
+        @JavascriptInterface
+        fun openOverlayPermission(): Boolean {
+            return try {
+                TimerOverlayService.openOverlayPermissionSettings(this@WebAppActivity)
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        @JavascriptInterface
+        fun startFloatingTimerOverlay(seconds: Int, title: String?): Boolean {
+            return try {
+                if (seconds <= 0) return false
+                TimerOverlayService.startOrUpdate(
+                    this@WebAppActivity,
+                    title.orEmpty().ifBlank { "Study Timer" },
+                    seconds,
+                    wantOverlay = true
+                )
+                true
+            } catch (_: Exception) {
+                false
+            }
+        }
+
+        @JavascriptInterface
+        fun stopFloatingTimerOverlay(): Boolean {
+            return try {
+                TimerOverlayService.stop(this@WebAppActivity)
+                true
             } catch (_: Exception) {
                 false
             }
@@ -1174,6 +1225,18 @@ class WebAppActivity : AppCompatActivity() {
               },
               cancelTimer: function(){
                 try{ return bridge() && bridge().cancelTimer ? !!bridge().cancelTimer() : false; }catch(e){ return false; }
+              },
+              hasOverlayPermission: function(){
+                try{ return bridge() && bridge().hasOverlayPermission ? !!bridge().hasOverlayPermission() : false; }catch(e){ return false; }
+              },
+              openOverlayPermission: function(){
+                try{ return bridge() && bridge().openOverlayPermission ? !!bridge().openOverlayPermission() : false; }catch(e){ return false; }
+              },
+              startFloatingTimerOverlay: function(sec, title){
+                try{ return bridge() && bridge().startFloatingTimerOverlay ? !!bridge().startFloatingTimerOverlay(Number(sec)||0, String(title||'')) : false; }catch(e){ return false; }
+              },
+              stopFloatingTimerOverlay: function(){
+                try{ return bridge() && bridge().stopFloatingTimerOverlay ? !!bridge().stopFloatingTimerOverlay() : false; }catch(e){ return false; }
               }
             };
             // one re-schedule per page load (the reminder list may have changed)

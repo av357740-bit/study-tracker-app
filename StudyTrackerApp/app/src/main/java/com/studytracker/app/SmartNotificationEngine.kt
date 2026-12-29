@@ -69,7 +69,7 @@ object SmartNotificationEngine {
                 Triple(CH_FORMS, "Form Last Date Urgent Alerts", NotificationManager.IMPORTANCE_HIGH),
                 Triple(CH_JOBS, "New Govt & Private Job Alerts", NotificationManager.IMPORTANCE_HIGH),
                 Triple(CH_STUDY, "Daily Study Plan, Streak & Pending Nudge", NotificationManager.IMPORTANCE_HIGH),
-                Triple(CH_AI, "AI / MCP Model Sync Alerts", NotificationManager.IMPORTANCE_DEFAULT)
+                Triple(CH_AI, "Automation Model Sync Alerts", NotificationManager.IMPORTANCE_DEFAULT)
             )
             for ((id, name, imp) in defs) {
                 if (nm.getNotificationChannel(id) == null) {
@@ -95,6 +95,7 @@ object SmartNotificationEngine {
                 .apply()
             scheduleClockItems(ctx)
             WidgetData.updateAllWidgets(ctx)
+            WidgetData.notifyListWidgetsChangedFast(ctx)
         } catch (_: Exception) {
         }
     }
@@ -447,7 +448,7 @@ object SmartNotificationEngine {
                 val lastNotifiedAiId = prefs(app).getString(KEY_LAST_AI_NOTIF_ID, "") ?: ""
                 val ageMs = System.currentTimeMillis() - aiTs
                 if (aiId.isNotBlank() && aiId != lastNotifiedAiId && aiTs > 0L && ageMs in 0L..(2L * 3600L * 1000L)) {
-                    val modelName = latestAi.optString("model", latestAi.optString("aiModel", "AI / MCP")).ifBlank { "AI / MCP" }
+                    val modelName = latestAi.optString("model", latestAi.optString("aiModel", "Automation")).ifBlank { "Automation" }
                     val summary = latestAi.optString("workSummary", latestAi.optString("shortName", "डेटा सिंक अपडेट पूरा हुआ।")).ifBlank { "डेटा सिंक अपडेट पूरा हुआ।" }
                     val sent = sendSmartNotification(
                         app,

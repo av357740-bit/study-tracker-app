@@ -1,17 +1,17 @@
-// Service worker for Study Tracker PWA v2.19.5 (Instant Cache-First Versioned JS + SWR CDN/Firebase Cache + Fresh HTML Priority + Live Cloud API + Desktop Notification Deep-Link)
-const CACHE_NAME = 'study-tracker-shell-v2.19.5-b2244';
+// Service worker for Study Tracker PWA v2.19.7 (b=2247: Instant Cache-First Versioned JS + SWR CDN/Firebase Cache + Fresh HTML Priority + Live Cloud API + Desktop Notification Deep-Link)
+const CACHE_NAME = 'study-tracker-shell-v2.19.7-b2247';
 const SHELL_ASSETS = [
   '/',
   '/manifest.json',
   '/icon-192.png',
   '/icon-512.png',
   '/favicon.png',
-  '/app-1.js?v=2.19.5&b=2244',
-  '/app-2.js?v=2.19.5&b=2244',
-  '/app-3.js?v=2.19.5&b=2244',
-  '/app-4.js?v=2.19.5&b=2244',
-  '/clock-notify-engine.js?v=2.19.5&b=2244',
-  '/firebase-boot.js?v=2.19.5&b=2244'
+  '/app-1.js?v=2.19.7&b=2247',
+  '/app-2.js?v=2.19.7&b=2247',
+  '/app-3.js?v=2.19.7&b=2247',
+  '/app-4.js?v=2.19.7&b=2247',
+  '/clock-notify-engine.js?v=2.19.7&b=2247',
+  '/firebase-boot.js?v=2.19.7&b=2247'
 ];
 
 const TRUSTED_CDN_HOSTS = new Set([
@@ -132,9 +132,9 @@ self.addEventListener('fetch', event => {
     return;
   }
 
-  // 3. Versioned app JS bundles (/app-*.js?v=...&b=..., /firebase-boot.js?v=...&b=...) & static icons:
-  // Immutable per build -> Cache-First (0ms on refresh; automatically busts on every version deploy!)
-  const isVersionedBundle = /^\/(app-[1234]|clock-notify-engine|firebase-boot)\.js$/i.test(url.pathname) && url.search.includes('v=');
+  // 3. Versioned app JS bundles (/app-*.js?v=...&b=..., /clock-notify-engine.js?v=...&b=..., /firebase-boot.js?v=...&b=...) & static icons:
+  // Immutable per build -> Cache-First (0ms on refresh; automatically busts on every version/build deploy!)
+  const isVersionedBundle = /^\/(app-[1234]|clock-notify-engine|firebase-boot)\.js$/i.test(url.pathname) && url.search.includes('v=') && url.search.includes('b=');
   const isStaticAsset = /\.(png|ico|svg|webp|woff2?)$/i.test(url.pathname) || url.pathname === '/manifest.json';
   if (isVersionedBundle || isStaticAsset) {
     event.respondWith(

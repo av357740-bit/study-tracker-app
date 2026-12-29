@@ -55,11 +55,11 @@ document.addEventListener('DOMContentLoaded', () => {
             if (typeof caches !== 'undefined' && caches.keys) {
                 caches.keys().then(keys => {
                     keys.forEach(k => {
-                        if (k !== 'study-tracker-shell-v2.19.5-b2244') caches.delete(k).catch(() => {});
+                        if (k !== 'study-tracker-shell-v2.19.7-b2247') caches.delete(k).catch(() => {});
                     });
                 }).catch(() => {});
             }
-            const swUrl = '/sw.js?v=2.19.5&b=2244';
+            const swUrl = '/sw.js?v=2.19.7&b=2247';
             const reloadOnceForFreshAppV242 = (targetVer) => {
                 try {
                     const key = 'st_auto_reloaded_ver_v242';
@@ -87,13 +87,15 @@ document.addEventListener('DOMContentLoaded', () => {
                         const vRes = await fetch('/api/version', { cache: 'no-store' });
                         const vJson = vRes.ok ? await vRes.json() : null;
                         const serverVer = String(vJson?.version || vJson?.appVersion || '').trim();
+                        const serverBuild = String(vJson?.buildId || serverVer).trim();
                         const loadedVer = String(window.ST_APP_VERSION || '').trim();
-                        if (serverVer && loadedVer && serverVer !== loadedVer) {
+                        const loadedBuild = String(window.ST_BUILD_ID || loadedVer).trim();
+                        if ((serverVer && loadedVer && serverVer !== loadedVer) || (serverBuild && loadedBuild && serverBuild !== loadedBuild)) {
                             if (typeof caches !== 'undefined' && caches.keys) {
                                 const ks = await caches.keys().catch(() => []);
                                 await Promise.all(ks.map(k => caches.delete(k).catch(() => {})));
                             }
-                            reloadOnceForFreshAppV242(serverVer);
+                            reloadOnceForFreshAppV242(`${serverVer}_${serverBuild}`);
                         }
                     } catch (_) {}
                 } catch (_) {
@@ -161,13 +163,48 @@ document.addEventListener('DOMContentLoaded', () => {
         "current-affairs": ["1. National Affairs & Govt Schemes","2. International Summits & Treaties","3. Economy, Banking & GDP Updates","4. Sports Tournaments & Winners","5. Awards, Honors & Person in News","6. Science, Defence & Space Tech","7. Books, Authors & Important Days","8. State Initiatives & Indices Rankings"]
     };
 
-    const CURRENT_APP_VERSION = (typeof window !== 'undefined' && window.ST_APP_VERSION) ? String(window.ST_APP_VERSION) : "2.19.5";
+    const CURRENT_APP_VERSION = (typeof window !== 'undefined' && window.ST_APP_VERSION) ? String(window.ST_APP_VERSION) : "2.19.7";
     if (typeof window !== 'undefined') window.CURRENT_APP_VERSION = CURRENT_APP_VERSION; // Also compatible with legacy changelog check: const CURRENT_APP_VERSION_LEGACY = "20.9.1 (v2.9.1)"; // v3.0.0: Exam Full-Screen Reader Mode, Instant Day/Count Stability, Unified AI/MCP Hub, 238 Links Auto-Recovery, SMTP/Firebase Email Multi-Tier & 12 Backend Stability Guards
     // DPT feature completely removed in Fix Prompt #8
     const REVISION_EXCLUDED_SUBJECTS =['static-gk', 'संविधान-articles', 'maths-formulas'];
     
     // Updates Logic (Auto-limits to 10 in UI with realistic past dates)
     const updateNotes = {
+        "2.19.7": {
+            date: "2026-12-29",
+            popupLines: [
+                "Clock पेज का नया लेआउट अब फ्रेश कैश-बस्ट (v2.19.7 • b=2246) के साथ तुरंत दिखेगा — पुराना कैश अपने-आप साफ़ होगा और Dark/Light दोनों मोड में साफ़ दिखेगा।",
+                "AI / MCP Connect का नाम बदलकर Automation / ऑटोमेशन किया गया, PC साइडबार में ग्लोइंग Ask AI जोड़ा गया, और Ask AI को बिल्कुल साफ़ ChatGPT/Gemini-स्टाइल (New Chat + Search + History, Justified उत्तर, Send/Stop & Copy) में री-डिज़ाइन किया गया।"
+            ],
+            popupLinesEn: [
+                "Clock page now loads fresh with build b=2246 cache-busting (auto-clearing old poisoned Canvas/PWA cache) and verified Dark & Light mode contrast.",
+                "Renamed AI / MCP Connect to Automation (ऑटोमेशन), added a glowing Ask AI item to the PC sidebar only, and redesigned Ask AI into a clean ChatGPT/Gemini-style interface with New Chat/Search/History, justified replies, faster streaming, and only Send/Stop & Copy controls."
+            ],
+            features: [
+                { "title": "Clock कैश-बस्ट स्थायी फिक्स (v2.19.7 • b=2246) ⏰🔄", "note": "Service Worker कैश और buildId जांच अब हर बिल्ड पर पुरानी फ़ाइल को स्वतः हटाती है ताकि Canvas व PWA पर हमेशा नया Clock पेज दिखे।" },
+                { "title": "AI / MCP Connect → Automation (ऑटोमेशन) ⚙️", "note": "डेस्कटॉप साइडबार, मोबाइल बॉटम नेव, ट्रांसलेशन और अलर्ट टेक्स्ट में अंग्रेज़ी के लिए 'Automation' व हिंदी के लिए 'ऑटोमेशन' लागू किया गया।" },
+                { "title": "PC साइडबार में ग्लोइंग Ask AI ✨🖥️", "note": "डेस्कटॉप/लैपटॉप पर Ask AI मुख्य बाएँ साइडबार में हल्के ग्लो के साथ जोड़ा गया है और पुराना फ़्लोटिंग बटन केवल डेस्कटॉप पर छुपाया गया है; मोबाइल पर पहले जैसा ही रहेगा।" },
+                { "title": "नया मिनिमल Ask AI + हिस्ट्री साइडबार व तेज़ स्ट्रीमिंग 💬⚡", "note": "PC व मोबाइल दोनों पर New chat, Search व History list वाला साइडबार, दोनों किनारों से बराबर (justify) AI उत्तर, कम समय में स्ट्रीमिंग और केवल Send/Stop व Copy बटन।" }
+            ]
+        },
+        "2.19.6": {
+            date: "2026-12-29",
+            popupLines: [
+                "Ask AI अब असली फुल-पेज स्क्रीन में खुलेगा (क्लिपिंग बग फिक्स) और Subjects/Study Alerts/Exams/Notes/Clock के सभी 3-लाइन साइडबार बिना अटकने या डिम स्क्रीन बग के चलेंगे।",
+                "Clock पेज अब Subjects व Study Alerts जैसा फुल-स्क्रीन + 3-लाइन साइडबार है, जिसमें सभी 5 टैब पर ऊपर Live Time, Date और Next Alarm बैनर दिखेगा + तेज़ Career स्क्रॉल व AI टाइमर फ़्लोटिंग बबल।"
+            ],
+            popupLinesEn: [
+                "Ask AI now opens truly full-screen (clipping bug fixed) and all 3-line slide-over sidebars (Subjects, Study Alerts, Exams, Notes, Clock) open cleanly with zero stuck dim screen.",
+                "Clock page redesigned to match Subjects & Study Alerts with a 3-line sidebar, full-screen tabs, and persistent top live Time/Date/Next Alarm banner across all 5 tabs, plus smooth Career scroll & AI timer floating overlay."
+            ],
+            features: [
+                { "title": "Ask AI फुल-पेज कंटेनर फिक्स 💬🖥️", "note": "#chatbot-window को contain: layout वाले बटन कंटेनर से निकालकर सीधे <body> पर मूव किया गया — अब मोबाइल व PC दोनों पर पूरा फुल-पेज चैट (max-w-4xl सेंटर्ड) बिना कटे खुलेगा।" },
+                { "title": "Clock 3-लाइन साइडबार + Live Top Banner (सभी 5 टैब) ⏰☰", "note": "Alarms, Reminders, Timer, Stopwatch और Settings अब Subjects व Study Alerts जैसे 3-लाइन साइडबार से फुल-स्क्रीन खुलेंगे और हर टैब पर ऊपर Live समय, तारीख व अगला अलार्म दिखेगा।" },
+                { "title": "Subjects व सभी 3-लाइन साइडबार डिम-स्क्रीन बग फिक्स 🧭🛡️", "note": "सभी 5 ड्रॉअर्स (Subjects, Study Alerts, Exams, Notes, Clock) को document.body पोर्टल व सटीक z-index दिया गया — 2-3 बार क्लिक करने पर भी स्क्रीन बिना साइडबार के कभी डिम नहीं फंसेगी।" },
+                { "title": "Extra-Red-List PC ↔ Mobile सिंक + Career स्मूथ स्क्रॉल 🔄🚀", "note": "delta.tombstones Triage प्रूनिंग से पहले मर्ज होगा, Today's Plan व डिलीट Alarm सही से साफ होंगे, rAF-coalesced रेंडरिंग व 150ms डिबाउंस्ड सर्च से Career स्क्रॉल स्मूथ रहेगा।" },
+                { "title": "Current Affairs ऑटो लिंक + AI टाइमर & Android 15 विजेट्स 📰⏱️", "note": "अनावश्यक Current Affairs MCP टूल हटाया गया (68 टूल), विजेट रोज़ IST तारीख वाला लिंक खोलेगा। AI टाइमर autoStart: true के साथ साइलेंट Chronometer नोटिफिकेशन व ऑप्शनल फ़्लोटिंग बबल में दिखेगा।" }
+            ]
+        },
         "2.19.5": {
             date: "2026-12-29",
             popupLines: [
@@ -1239,7 +1276,7 @@ document.addEventListener('DOMContentLoaded', () => {
             "lectures_tab_desc": "Show Lectures option in Today's Plan", "enable_revisions_desc": "Show/hide Revision tasks",
             "fill_form_tab_desc": "Show Exam Fill Form tab on Dashboard", "other_tasks_tab_desc": "Show checklist & Other Tasks tab",
             "missed_chapters_toggle_title": "Missed Chapters", "missed_chapters_toggle_desc": "Show/hide missed chapters on Dashboard",
-            "open_ai_mcp_hub": "🤖 Open Unified AI / MCP Hub", "ai_mcp_hub_desc": "All AI Connection Keys, 3-button Copy Box, Expiry Control & Multi-Device MCP connections are unified in the AI/MCP tab."
+            "automation_nav": "Automation", "open_ai_mcp_hub": "🤖 Open Automation Hub", "ai_mcp_hub_desc": "All AI Connection Keys, 3-button Copy Box, Expiry Control & Multi-Device connections are unified in the Automation tab."
         },
         hi: {
             "physics": "भौतिकी", "polity": "राजनीति", "chemistry": "रसायन विज्ञान", "hindi": "हिंदी",
@@ -1327,7 +1364,7 @@ document.addEventListener('DOMContentLoaded', () => {
             "lectures_tab_desc": "Today's Plan में Lectures का विकल्प दिखाएं", "enable_revisions_desc": "रिवीजन टास्क दिखाएं/छिपाएं",
             "fill_form_tab_desc": "डैशबोर्ड पर एग्जाम फॉर्म भरने वाला टैब दिखाएं", "other_tasks_tab_desc": "चेकलिस्ट और अन्य कार्य वाला टैब दिखाएं",
             "missed_chapters_toggle_title": "छूटे हुए अध्याय (Missed Chapters)", "missed_chapters_toggle_desc": "डैशबोर्ड पर छूटे हुए अध्याय दिखाएं/छिपाएं",
-            "open_ai_mcp_hub": "🤖 Unified AI / MCP Hub खोलें", "ai_mcp_hub_desc": "सभी AI Connection Keys, 3-बटन Copy बॉक्स, Expiry कंट्रोल और Multi-Device MCP कनेक्शन अब AI/MCP टैब में एक ही जगह एकीकृत हैं।"
+            "automation_nav": "ऑटोमेशन", "open_ai_mcp_hub": "🤖 ऑटोमेशन हब खोलें", "ai_mcp_hub_desc": "सभी AI Connection Keys, 3-बटन Copy बॉक्स, Expiry कंट्रोल और Multi-Device कनेक्शन अब ऑटोमेशन टैब में एक ही जगह एकीकृत हैं।"
         }
     };
 
@@ -3130,6 +3167,10 @@ let allCharts = {};
 
             window.openYenchatInApp = () => {
                 window.dismissYenchatBanner();
+                if (typeof window.openAskAiFullPageV2196 === 'function') {
+                    window.openAskAiFullPageV2196();
+                    return;
+                }
                 const fab = document.getElementById('chatbot-fab');
                 if (fab) fab.click();
             };
@@ -3790,13 +3831,18 @@ let allCharts = {};
             const close = document.getElementById('close-notes-sidebar');
 
             const toggle = (show) => {
-                if(show) { sidebar?.classList?.remove('-translate-x-full'); overlay?.classList?.remove('hidden'); }
-                else { sidebar?.classList?.add('-translate-x-full'); overlay?.classList?.add('hidden'); }
+                if (show) {
+                    if (typeof window.stOpenDrawerV2196 === 'function') window.stOpenDrawerV2196('notes-sidebar', 'notes-sidebar-overlay');
+                    else { sidebar?.classList?.remove('-translate-x-full'); overlay?.classList?.remove('hidden'); }
+                } else {
+                    if (typeof window.stCloseDrawerV2196 === 'function') window.stCloseDrawerV2196('notes-sidebar', 'notes-sidebar-overlay');
+                    else { sidebar?.classList?.add('-translate-x-full'); overlay?.classList?.add('hidden'); }
+                }
             };
 
-            trigger.addEventListener('click', () => toggle(true));
-            close.addEventListener('click', () => toggle(false));
-            overlay.addEventListener('click', () => toggle(false));
+            trigger?.addEventListener('click', () => toggle(true));
+            close?.addEventListener('click', () => toggle(false));
+            overlay?.addEventListener('click', () => toggle(false));
 
             document.querySelectorAll('#notes-sidebar .notes-sidebar-btn').forEach(btn => {
                 btn.addEventListener('click', (e) => {
@@ -6446,7 +6492,7 @@ let allCharts = {};
                 : (activeSort === 'online'
                     ? (isHindi ? 'कोई ऑनलाइन (Online) ओपनिंग नहीं मिली।' : 'No Online openings found.')
                     : (isPrivateSector
-                        ? (isHindi ? 'अभी कोई प्राइवेट जॉब ओपनिंग नहीं जुड़ी है। "+ प्राइवेट जॉब जोड़ें" या AI/MCP से जोड़ें।' : 'No Private Job openings yet. Add one manually or via AI/MCP.')
+                        ? (isHindi ? 'अभी कोई प्राइवेट जॉब ओपनिंग नहीं जुड़ी है। "+ प्राइवेट जॉब जोड़ें" या ऑटोमेशन से जोड़ें।' : 'No Private Job openings yet. Add one manually or via Automation.')
                         : (isHindi ? 'कोई अपकमिंग रिक्रूटमेंट नहीं मिली।' : 'No upcoming recruitment found.')));
             const quickJumpHtml = window.buildCareerEmptyQuickJumpHtmlV219(canonState, 'upcoming_forms', isPrivateSector, isHindi);
             html += `<div class="flex flex-col items-center justify-center min-h-[16rem] py-8 text-gray-400 text-center px-4"><i data-lucide="${isPrivateSector ? 'building-2' : 'file-x'}" class="w-12 h-12 mb-2 opacity-20"></i><p class="text-sm font-medium">${emptyTxt}</p>${quickJumpHtml}</div>`;
@@ -8433,7 +8479,7 @@ let allCharts = {};
                         }
                         try {
                             if (window.STSmartNotify && typeof window.STSmartNotify.notifyAiSync === 'function') {
-                                window.STSmartNotify.notifyAiSync(`AI / MCP कनेक्शन "${label || 'AI Assistant'}" सक्रिय हो गया है।`);
+                                window.STSmartNotify.notifyAiSync(`ऑटोमेशन कनेक्शन "${label || 'AI Assistant'}" सक्रिय हो गया है।`);
                             }
                         } catch (_) {}
                         const serverOnlyUrl = json.serverUrl || `${currentOrigin}/api/mcp`;
@@ -11216,8 +11262,12 @@ let allCharts = {};
             'exams-sidebar-overlay',
             'subjects-sidebar-overlay',
             'classmate-sidebar-overlay',
-            'notes-sidebar-overlay'
+            'notes-sidebar-overlay',
+            'clock-sidebar-overlay'
         ];
+        if (typeof window.stCloseAllDrawersV2196 === 'function') {
+            window.stCloseAllDrawersV2196();
+        }
         autoCloseElements.forEach(id => {
             const el = document.getElementById(id);
             if (el) {
@@ -11225,7 +11275,7 @@ let allCharts = {};
                 el?.classList?.remove('flex');
             }
         });
-        ['exams-sidebar', 'subjects-sidebar', 'classmate-sidebar', 'notes-sidebar'].forEach(id => {
+        ['exams-sidebar', 'subjects-sidebar', 'classmate-sidebar', 'notes-sidebar', 'clock-sidebar'].forEach(id => {
             const sb = document.getElementById(id);
             if (sb) sb.classList?.add('-translate-x-full');
         });
@@ -17791,7 +17841,7 @@ const getStatusClass = (status) => ({ 'Completed': 'bg-green-500/20 text-green-7
                 '</div></div>';
             }
 
-            return '<div data-exam-card-id="' + escapeHtml(exam.id) + '" class="exam-card-safe p-4 rounded-xl bg-card-light dark:bg-card-dark shadow-sm border-l-4 ' + borderColorClass + ' animate-list-item relative overflow-hidden">' +
+            return '<div data-exam-card-id="' + escapeHtml(exam.id) + '" class="exam-card-safe p-4 rounded-xl bg-card-light dark:bg-card-dark shadow-sm border-l-4 ' + borderColorClass + ' relative overflow-hidden">' +
                 '<div class="flex flex-col md:flex-row justify-between items-stretch md:items-start gap-3">' +
                     '<div class="flex-grow min-w-0">' +
                         '<div class="flex items-center justify-between gap-2 flex-wrap">' +
@@ -17871,6 +17921,15 @@ const getStatusClass = (status) => ({ 'Completed': 'bg-green-500/20 text-green-7
         }
     };
     window.renderExamsPage = renderExamsPage;
+    let __examsRenderRafV2196 = 0;
+    window.scheduleRenderExamsPageV2196 = () => {
+        if (__examsRenderRafV2196) return;
+        const schedule = typeof requestAnimationFrame === 'function' ? requestAnimationFrame : (fn) => setTimeout(fn, 16);
+        __examsRenderRafV2196 = schedule(() => {
+            __examsRenderRafV2196 = 0;
+            try { renderExamsPage(); } catch (_) {}
+        });
+    };
 
     window.confirmMarkExamDone = (examId, examName) => {
         showConfirmationModal('Mark Exam Done?', `क्या आप "${examName}" की स्थिति को 'Exam Done' के रूप में अपडेट करना चाहते हैं?`, () => {
@@ -21403,7 +21462,18 @@ window.restorePreResetBackup = restorePreResetBackup;
             document.getElementById('view-updates-btn-sidebar')?.addEventListener('click', () => navigateTo('updates'));
 
             document.getElementById('search-input').addEventListener('input', renderSubjectsPage);
-            document.getElementById('exam-search-input')?.addEventListener('input', renderExamsPage);
+            let __examSearchDebounceTimerV2196 = null;
+            let __examSearchRafV2196 = 0;
+            document.getElementById('exam-search-input')?.addEventListener('input', () => {
+                if (__examSearchDebounceTimerV2196) clearTimeout(__examSearchDebounceTimerV2196);
+                __examSearchDebounceTimerV2196 = setTimeout(() => {
+                    if (__examSearchRafV2196) cancelAnimationFrame(__examSearchRafV2196);
+                    __examSearchRafV2196 = requestAnimationFrame(() => {
+                        __examSearchRafV2196 = 0;
+                        renderExamsPage();
+                    });
+                }, 150);
+            });
             document.getElementById('future-task-search-tab')?.addEventListener('input', renderNoticesPage);
             document.getElementById('language-select').addEventListener('change', (e) => {
                 const nextLang = (e.target.value === 'en') ? 'en' : 'hi';
@@ -21793,16 +21863,28 @@ window.restorePreResetBackup = restorePreResetBackup;
                 if (typeof window.syncExamFilterBadgesV218 === 'function') {
                     try { window.syncExamFilterBadgesV218(); } catch (_) {}
                 }
-                document.getElementById('exams-sidebar')?.classList.remove('-translate-x-full');
-                document.getElementById('exams-sidebar-overlay')?.classList.remove('hidden');
+                if (typeof window.stOpenDrawerV2196 === 'function') {
+                    window.stOpenDrawerV2196('exams-sidebar', 'exams-sidebar-overlay');
+                } else {
+                    document.getElementById('exams-sidebar')?.classList.remove('-translate-x-full');
+                    document.getElementById('exams-sidebar-overlay')?.classList.remove('hidden');
+                }
             });
             document.getElementById('close-exams-sidebar')?.addEventListener('click', () => {
-                document.getElementById('exams-sidebar')?.classList.add('-translate-x-full');
-                document.getElementById('exams-sidebar-overlay')?.classList.add('hidden');
+                if (typeof window.stCloseDrawerV2196 === 'function') {
+                    window.stCloseDrawerV2196('exams-sidebar', 'exams-sidebar-overlay');
+                } else {
+                    document.getElementById('exams-sidebar')?.classList.add('-translate-x-full');
+                    document.getElementById('exams-sidebar-overlay')?.classList.add('hidden');
+                }
             });
             document.getElementById('exams-sidebar-overlay')?.addEventListener('click', () => {
-                document.getElementById('exams-sidebar')?.classList.add('-translate-x-full');
-                document.getElementById('exams-sidebar-overlay')?.classList.add('hidden');
+                if (typeof window.stCloseDrawerV2196 === 'function') {
+                    window.stCloseDrawerV2196('exams-sidebar', 'exams-sidebar-overlay');
+                } else {
+                    document.getElementById('exams-sidebar')?.classList.add('-translate-x-full');
+                    document.getElementById('exams-sidebar-overlay')?.classList.add('hidden');
+                }
             });
 
             // Filter logic inside the sidebar
@@ -21813,12 +21895,15 @@ window.restorePreResetBackup = restorePreResetBackup;
                     window.currentExamFilter = currentExamFilter;
                     window.__userExplicitEmptyTabClickV219 = true;
                     try { localStorage.setItem('study_tracker_exam_filter', currentExamFilter); } catch (_e) {}
+                    if (typeof window.stCloseDrawerV2196 === 'function') {
+                        window.stCloseDrawerV2196('exams-sidebar', 'exams-sidebar-overlay');
+                    } else {
+                        const sidebar = document.getElementById('exams-sidebar');
+                        const overlay = document.getElementById('exams-sidebar-overlay');
+                        if (sidebar) sidebar?.classList?.add('-translate-x-full');
+                        if (overlay) overlay?.classList?.add('hidden');
+                    }
                     renderExamsPage();
-                    // Close sidebar
-                    const sidebar = document.getElementById('exams-sidebar');
-                    const overlay = document.getElementById('exams-sidebar-overlay');
-                    if (sidebar) sidebar?.classList?.add('-translate-x-full');
-                    if (overlay) overlay?.classList?.add('hidden');
                 }
             });
 
@@ -21985,8 +22070,12 @@ window.restorePreResetBackup = restorePreResetBackup;
                     } catch (_e) {}
                     renderSubjectsPage();
                     // Auto-close sidebar
-                    document.getElementById('subjects-sidebar')?.classList.add('-translate-x-full');
-                    document.getElementById('subjects-sidebar-overlay')?.classList.add('hidden');
+                    if (typeof window.stCloseDrawerV2196 === 'function') {
+                        window.stCloseDrawerV2196('subjects-sidebar', 'subjects-sidebar-overlay');
+                    } else {
+                        document.getElementById('subjects-sidebar')?.classList.add('-translate-x-full');
+                        document.getElementById('subjects-sidebar-overlay')?.classList.add('hidden');
+                    }
                 }
 
                 // 2. If "Lectures" main menu clicked (Toggle Submenu)
@@ -22013,8 +22102,12 @@ window.restorePreResetBackup = restorePreResetBackup;
                     } catch (_e) {}
                     renderSubjectsPage();
                     // Auto-close sidebar
-                    document.getElementById('subjects-sidebar')?.classList.add('-translate-x-full');
-                    document.getElementById('subjects-sidebar-overlay')?.classList.add('hidden');
+                    if (typeof window.stCloseDrawerV2196 === 'function') {
+                        window.stCloseDrawerV2196('subjects-sidebar', 'subjects-sidebar-overlay');
+                    } else {
+                        document.getElementById('subjects-sidebar')?.classList.add('-translate-x-full');
+                        document.getElementById('subjects-sidebar-overlay')?.classList.add('hidden');
+                    }
                 }
 
                 // 4. NEW: Handle Subject Deletion from SIDEBAR
@@ -22029,16 +22122,28 @@ window.restorePreResetBackup = restorePreResetBackup;
 
             // Subjects Sidebar Toggle Actions
             document.getElementById('subjects-sidebar-trigger')?.addEventListener('click', () => {
-                document.getElementById('subjects-sidebar')?.classList.remove('-translate-x-full');
-                document.getElementById('subjects-sidebar-overlay')?.classList.remove('hidden');
+                if (typeof window.stOpenDrawerV2196 === 'function') {
+                    window.stOpenDrawerV2196('subjects-sidebar', 'subjects-sidebar-overlay');
+                } else {
+                    document.getElementById('subjects-sidebar')?.classList.remove('-translate-x-full');
+                    document.getElementById('subjects-sidebar-overlay')?.classList.remove('hidden');
+                }
             });
             document.getElementById('close-subjects-sidebar')?.addEventListener('click', () => {
-                document.getElementById('subjects-sidebar')?.classList.add('-translate-x-full');
-                document.getElementById('subjects-sidebar-overlay')?.classList.add('hidden');
+                if (typeof window.stCloseDrawerV2196 === 'function') {
+                    window.stCloseDrawerV2196('subjects-sidebar', 'subjects-sidebar-overlay');
+                } else {
+                    document.getElementById('subjects-sidebar')?.classList.add('-translate-x-full');
+                    document.getElementById('subjects-sidebar-overlay')?.classList.add('hidden');
+                }
             });
             document.getElementById('subjects-sidebar-overlay')?.addEventListener('click', () => {
-                document.getElementById('subjects-sidebar')?.classList.add('-translate-x-full');
-                document.getElementById('subjects-sidebar-overlay')?.classList.add('hidden');
+                if (typeof window.stCloseDrawerV2196 === 'function') {
+                    window.stCloseDrawerV2196('subjects-sidebar', 'subjects-sidebar-overlay');
+                } else {
+                    document.getElementById('subjects-sidebar')?.classList.add('-translate-x-full');
+                    document.getElementById('subjects-sidebar-overlay')?.classList.add('hidden');
+                }
             });
 
             // Import/Export

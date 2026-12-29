@@ -27,7 +27,10 @@ class TaskActionReceiver : BroadcastReceiver() {
         //    failure can never crash the app or block the tick.
         try {
             val changed = WidgetData.markCompleteLocal(ctx, kind, id, chapter)
-            if (changed) WidgetData.updateAllWidgets(ctx)
+            if (changed) {
+                // Fast path: invalidate only list rows first so launcher flips checkbox immediately
+                WidgetData.notifyListWidgetsChangedFast(ctx)
+            }
         } catch (e: Exception) {
             // ignore - the background push below still runs
         }

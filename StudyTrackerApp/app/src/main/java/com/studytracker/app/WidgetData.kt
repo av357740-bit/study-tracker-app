@@ -18,6 +18,7 @@ import java.text.SimpleDateFormat
 import java.util.Calendar
 import java.util.Date
 import java.util.Locale
+import java.util.TimeZone
 import java.util.concurrent.TimeUnit
 
 /** One line inside a widget (with its tick-box state). */
@@ -1717,34 +1718,33 @@ object WidgetData {
      * data that was just fetched actually reaches the screen, and so a refresh
      * can never loop back into the update receiver.
      */
-    /** Returns the validated http/https URL configured for the Today's Current Affairs widget, or "". */
+    /** Returns today's automatic IST Current Affairs page URL on nexgenera.ai.studio (no AI/MCP needed). */
     fun currentAffairsUrl(ctx: Context): String {
         return try {
-            val raw = study(ctx)?.optJSONObject("currentAffairsWidget")?.optString("url", "")?.trim().orEmpty()
-            if (raw.startsWith("https://", ignoreCase = true) || raw.startsWith("http://", ignoreCase = true)) raw else ""
+            val fmt = SimpleDateFormat("yyyy-MM-dd", Locale.US).apply {
+                timeZone = TimeZone.getTimeZone("Asia/Kolkata")
+            }
+            val istDate = fmt.format(Date())
+            "https://nexgenera.ai.studio/current-affairs/date/$istDate"
         } catch (_: Exception) {
-            ""
+            "https://nexgenera.ai.studio/current-affairs/date/"
         }
     }
 
-    /** Returns the display title for the Today's Current Affairs widget. */
+    /** Returns the clean daily display title for the Today's Current Affairs widget. */
     fun currentAffairsTitle(ctx: Context): String {
         return try {
-            study(ctx)?.optJSONObject("currentAffairsWidget")?.optString("title", "")?.trim()
-                ?.ifBlank { "आज का करंट अफेयर" } ?: "आज का करंट अफेयर"
+            val fmt = SimpleDateFormat("d MMM yyyy", Locale.ENGLISH).apply {
+                timeZone = TimeZone.getTimeZone("Asia/Kolkata")
+            }
+            "आज का करंट अफेयर · ${fmt.format(Date())}"
         } catch (_: Exception) {
             "आज का करंट अफेयर"
         }
     }
 
-    /** Returns the optional short official source name for the Today's Current Affairs widget. */
-    fun currentAffairsSourceName(ctx: Context): String {
-        return try {
-            study(ctx)?.optJSONObject("currentAffairsWidget")?.optString("sourceName", "")?.trim().orEmpty()
-        } catch (_: Exception) {
-            ""
-        }
-    }
+    /** Returns the fixed source name for the automatic daily Current Affairs widget. */
+    fun currentAffairsSourceName(ctx: Context): String = "Nexgenera Daily"
 
     /** Safe browser PendingIntent using ACTION_VIEW, FLAG_ACTIVITY_NEW_TASK, FLAG_IMMUTABLE, and unique requestCode. */
     fun openUrlPendingIntent(ctx: Context, url: String): PendingIntent? {
@@ -1788,6 +1788,31 @@ object WidgetData {
                 am.setAndAllowWhileIdle(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
             } else {
                 am.set(AlarmManager.RTC_WAKEUP, cal.timeInMillis, pi)
+            }
+        } catch (_: Exception) {
+        }
+    }
+
+    /** Ultra-fast list-only invalidation for instant checkbox feedback without full RemoteViews rebind. */
+    fun notifyListWidgetsChangedFast(ctx: Context) {
+        try {
+            val mgr = AppWidgetManager.getInstance(ctx)
+            val listClasses = listOf(
+                DayWidgetProvider::class.java,
+                ExamWidgetProvider::class.java,
+                RecruitWidgetProvider::class.java,
+                OtherTasksWidgetProvider::class.java,
+                TodayWidgetProvider::class.java,
+                TodayTaskWidgetProvider::class.java
+            )
+            for (cls in listClasses) {
+                try {
+                    val ids = mgr.getAppWidgetIds(ComponentName(ctx, cls))
+                    if (ids.isNotEmpty()) {
+                        mgr.notifyAppWidgetViewDataChanged(ids, R.id.w_list)
+                    }
+                } catch (_: Exception) {
+                }
             }
         } catch (_: Exception) {
         }

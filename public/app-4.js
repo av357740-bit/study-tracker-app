@@ -912,6 +912,12 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                 }
 
                 window.__authFlowStateV300 = 'Verified';
+                // v2.19.6: Request persistent storage immediately upon verified login (Desktop PWA / Quetta eviction guard)
+                try {
+                    if (typeof navigator !== 'undefined' && navigator.storage && typeof navigator.storage.persist === 'function') {
+                        navigator.storage.persist().catch(() => {});
+                    }
+                } catch (_) {}
                 // v2.18.48 RED LIST #1 FIX: Clear stale logout/guest flags IMMEDIATELY on verified login
                 // BEFORE cloud fetch & SSE connect so isUserLoggedInAndVerifiedV300() is NEVER false on PC PWA!
                 try {
@@ -2732,6 +2738,20 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                     const todayDp = merged.dailyPlan[day];
                     const mergedSubjectsList = Array.isArray(merged.subjects) ? merged.subjects : [];
                     const mergedOtherTasksList = Array.isArray(merged.otherTasks) ? merged.otherTasks : [];
+                    const tbMergeMap = (merged.tombstones && typeof merged.tombstones === 'object') ? merged.tombstones : {};
+                    const isTaskAliveV2196 = (t) => {
+                        if (!t || t.deleted === true || String(t.status || '').toLowerCase() === 'deleted') return false;
+                        const tid = String(t.id || '').trim();
+                        const tb = (tid && tbMergeMap[tid]) || (tid && tbMergeMap[tid.toLowerCase()]);
+                        if (tb && tb.deleted === true && tb.status !== 'Completed' && tb.type !== 'examFormFilled') return false;
+                        return true;
+                    };
+                    if (Array.isArray(todayDp.otherTasks)) {
+                        todayDp.otherTasks = todayDp.otherTasks.filter(isTaskAliveV2196);
+                    }
+                    if (merged.todayPlan && Array.isArray(merged.todayPlan.otherTasks)) {
+                        merged.todayPlan.otherTasks = merged.todayPlan.otherTasks.filter(isTaskAliveV2196);
+                    }
                     const findMergedChapter = (sId, cId) => {
                         const sub = mergedSubjectsList.find(s => s && s.id === sId);
                         return sub && Array.isArray(sub.chapters) ? sub.chapters.find(c => c && c.id === cId) : null;
@@ -2741,6 +2761,9 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                         todayDp.completedTasks = todayDp.completedTasks.filter(ct => {
                             if (!ct) return false;
                             if (ct.type === 'other') {
+                                const ctId = String(ct.id || '').trim();
+                                const ctTb = ctId && (tbMergeMap[ctId] || tbMergeMap[ctId.toLowerCase()]);
+                                if (ctTb && ctTb.deleted === true && ctTb.status !== 'Completed') return false;
                                 const ctDesc = String(ct.description || '').toLowerCase().trim();
                                 const matchedTask = mergedOtherTasksList.find(t => t && !t.isExamForm && (t.id === ct.id || (ctDesc && String(t.description || '').toLowerCase().trim() === ctDesc)));
                                 if (matchedTask) {
@@ -3917,8 +3940,9 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                         if (document.getElementById('page-classmate')?.classList?.contains('active') && !isTypingInFormField && typeof window.renderClassMatePage === 'function') {
                             window.renderClassMatePage();
                         }
-                        if (document.getElementById('page-exams')?.classList?.contains('active') && !isTypingInFormField && !(typeof window.isUserActivelyScrollingV309 === 'function' && window.isUserActivelyScrollingV309()) && typeof window.renderExamsPage === 'function') {
-                            window.renderExamsPage();
+                        if (document.getElementById('page-exams')?.classList?.contains('active') && !isTypingInFormField && !(typeof window.isUserActivelyScrollingV309 === 'function' && window.isUserActivelyScrollingV309())) {
+                            if (typeof window.scheduleRenderExamsPageV2196 === 'function') window.scheduleRenderExamsPageV2196();
+                            else if (typeof window.renderExamsPage === 'function') window.renderExamsPage();
                         }
                         if (document.getElementById('page-home')?.classList?.contains('active') && !isTypingInFormField && typeof window.renderHomePage === 'function') {
                             window.renderHomePage();
@@ -6122,7 +6146,7 @@ window.triggerPwaInstall = () => {
                         const isRep = existing.repeat && existing.repeat !== "once";
                         qBar.classList.remove("hidden");
                         qBar.innerHTML = `
-                            <button type="button" onclick="window.testClassMateReminderByIdV2100('${safeId}')" class="px-2.5 py-2 rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-bold cursor-pointer">🔔 ${isHiNow ? "टेस्ट" : "Test"}</button>
+                            <button type="button" onclick="window.previewStudyAlertByIdV2196('${safeId}')" class="px-2.5 py-2 rounded-xl bg-amber-500/15 text-amber-700 dark:text-amber-300 text-xs font-bold cursor-pointer">👁️ ${isHiNow ? "प्रीव्यू" : "Preview"}</button>
                             <button type="button" onclick="window.snoozeClassMateReminderByIdV217('${safeId}', 10)" class="px-2.5 py-2 rounded-xl bg-indigo-500/10 text-indigo-700 dark:text-indigo-300 text-xs font-bold cursor-pointer">💤 +10m</button>
                             <button type="button" onclick="window.shiftClassMateReminderByIdV217('${safeId}', 30)" class="px-2.5 py-2 rounded-xl bg-purple-500/10 text-purple-700 dark:text-purple-300 text-xs font-bold cursor-pointer">🔄 +30m</button>
                             ${isRep ? `<button type="button" onclick="window.deleteClassMateReminder('${safeId}', 'today'); window.closeClassMateReminderModal();" class="px-2.5 py-2 rounded-xl bg-slate-100 dark:bg-slate-800 text-slate-700 dark:text-slate-200 text-xs font-bold cursor-pointer">⏭️ ${isHiNow ? "आज स्किप" : "Skip Today"}</button>` : ""}
@@ -6675,12 +6699,20 @@ window.triggerPwaInstall = () => {
     };
 
     window.openClassMateSidebarV215 = function() {
+        if (typeof window.stOpenDrawerV2196 === "function") {
+            window.stOpenDrawerV2196("classmate-sidebar", "classmate-sidebar-overlay");
+            return;
+        }
         const sb = document.getElementById("classmate-sidebar");
         const ov = document.getElementById("classmate-sidebar-overlay");
         if (sb) sb.classList.remove("-translate-x-full");
         if (ov) ov.classList.remove("hidden");
     };
     window.closeClassMateSidebarV215 = function() {
+        if (typeof window.stCloseDrawerV2196 === "function") {
+            window.stCloseDrawerV2196("classmate-sidebar", "classmate-sidebar-overlay");
+            return;
+        }
         const sb = document.getElementById("classmate-sidebar");
         const ov = document.getElementById("classmate-sidebar-overlay");
         if (sb) sb.classList.add("-translate-x-full");
@@ -6750,16 +6782,16 @@ window.triggerPwaInstall = () => {
             customSnoozeEl.value = String(Number(st.defaultSnoozeMinutes));
         }
 
-        // Translate filter buttons inside 3-line left drawer and enforce strict single-active highlight (S9)
+        // Translate filter buttons inside 3-line left drawer (v2.19.7: clean zero-emoji balanced labels)
         const tabLabels = {
             all: isHi ? "All" : "All",
-            class_study: isHi ? "📚 Class / Study" : "📚 Class / Study",
-            task_reminder: isHi ? "✅ Tasks" : "✅ Tasks",
-            exam_countdown: isHi ? "🎯 Exams" : "🎯 Exams",
-            form_last_date: isHi ? "📋 Form Last Date" : "📋 Form Last Date",
-            custom_shift: isHi ? "🔄 Custom / Shift" : "🔄 Custom / Shift",
-            autosuggest: isHi ? "✨ ऑटो-सजेस्ट हब" : "✨ Auto-Suggest Hub",
-            settings: isHi ? "⚙️ अलार्म व रिंगटोन सेटिंग्स" : "⚙️ Alarm & Ringtone Settings"
+            class_study: isHi ? "Classes" : "Classes",
+            task_reminder: isHi ? "Tasks" : "Tasks",
+            exam_countdown: isHi ? "Exams" : "Exams",
+            form_last_date: isHi ? "Deadlines" : "Deadlines",
+            custom_shift: isHi ? "Custom" : "Custom",
+            autosuggest: isHi ? "Suggestions" : "Suggestions",
+            settings: isHi ? "Settings" : "Settings"
         };
 
         document.querySelectorAll("#classmate-type-tabs button").forEach(btn => {
@@ -6783,12 +6815,16 @@ window.triggerPwaInstall = () => {
             const isSelected = fKey === selectedView;
             btn.classList.toggle("active", isSelected);
             if (isSelected) {
-                btn.classList.add("bg-indigo-600", "text-white", "shadow-md");
-                btn.classList.remove("text-indigo-600", "dark:text-indigo-300");
+                btn.classList.add("bg-indigo-600", "text-white");
+                btn.classList.remove("text-indigo-600", "dark:text-indigo-300", "shadow-md");
             } else {
                 btn.classList.remove("bg-indigo-600", "text-white", "shadow-md");
             }
         });
+        const cmTabsRoot = document.getElementById("classmate-type-tabs");
+        if (cmTabsRoot && typeof lucide !== "undefined" && lucide.createIcons) {
+            try { lucide.createIcons({ root: cmTabsRoot }); } catch (_) {}
+        }
 
         const bridge = getNativeBridge();
         const browserPerm = typeof Notification !== "undefined" ? Notification.permission : "default";
@@ -7113,10 +7149,15 @@ window.triggerPwaInstall = () => {
                             <div class="mt-1 text-[12px] sm:text-[13px] font-medium text-slate-600 dark:text-slate-400 truncate">${subParts.join(", ")}</div>
                         </div>
                         ${ms.active ? "" : `
-                            <label class="relative inline-flex items-center cursor-pointer min-h-[44px] px-0.5 shrink-0" onclick="event.stopPropagation()">
-                                <input type="checkbox" ${r.enabled ? "checked" : ""} onchange="window.toggleClassMateReminderEnabled('${safeRid}')" class="sr-only peer" aria-label="Toggle study alert">
-                                <div class="w-12 h-7 bg-slate-300 dark:bg-slate-700 rounded-full peer peer-checked:bg-indigo-500 after:content-[''] after:absolute after:top-[11px] after:left-[5px] after:bg-white after:rounded-full after:h-[22px] after:w-[22px] after:shadow-sm after:transition-all peer-checked:after:translate-x-5"></div>
-                            </label>
+                            <div class="flex items-center gap-1.5 shrink-0" onclick="event.stopPropagation()">
+                                <button type="button" onclick="window.previewStudyAlertByIdV2196('${safeRid}')" title="${isHi ? "फुल प्रीव्यू" : "Full Preview"}" class="hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-amber-50 dark:bg-amber-950/60 hover:bg-amber-100 dark:hover:bg-amber-900/60 text-amber-700 dark:text-amber-300 text-[11px] font-bold border border-amber-200/80 dark:border-amber-800 cursor-pointer transition">👁️ ${isHi ? "प्रीव्यू" : "Preview"}</button>
+                                <button type="button" onclick="window.openClassMateReminderModal('${safeRid}')" title="${isHi ? "संपादित करें" : "Edit"}" class="hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-indigo-50 dark:bg-indigo-950/60 hover:bg-indigo-100 dark:hover:bg-indigo-900/60 text-indigo-700 dark:text-indigo-300 text-[11px] font-bold border border-indigo-200/80 dark:border-indigo-800 cursor-pointer transition">✏️ ${isHi ? "एडिट" : "Edit"}</button>
+                                <button type="button" onclick="window.deleteClassMateReminder('${safeRid}', 'permanent')" title="${isHi ? "हटाएँ" : "Delete"}" class="hidden md:inline-flex items-center gap-1 px-2.5 py-1.5 rounded-lg bg-rose-50 dark:bg-rose-950/60 hover:bg-rose-100 dark:hover:bg-rose-900/60 text-rose-700 dark:text-rose-300 text-[11px] font-bold border border-rose-200/80 dark:border-rose-800 cursor-pointer transition">🗑️</button>
+                                <label class="relative inline-flex items-center cursor-pointer min-h-[44px] px-0.5 shrink-0">
+                                    <input type="checkbox" ${r.enabled ? "checked" : ""} onchange="window.toggleClassMateReminderEnabled('${safeRid}')" class="sr-only peer" aria-label="Toggle study alert">
+                                    <div class="w-12 h-7 bg-slate-300 dark:bg-slate-700 rounded-full peer peer-checked:bg-indigo-500 after:content-[''] after:absolute after:top-[11px] after:left-[5px] after:bg-white after:rounded-full after:h-[22px] after:w-[22px] after:shadow-sm after:transition-all peer-checked:after:translate-x-5"></div>
+                                </label>
+                            </div>
                         `}
                     </div>`;
                 }).join("");
@@ -7467,6 +7508,21 @@ window.triggerPwaInstall = () => {
         const mEl = document.getElementById("cm-setting-master-enabled");
         if (mEl) cm.settings.enabled = Boolean(mEl.checked);
         return window.saveClassMateSettingsFromUI();
+    };
+    window.previewStudyAlertByIdV2196 = function(remId) {
+        const cm = window.ensureClassMateDataStructureV304();
+        const item = (cm.reminders || []).find(r => String(r.id) === String(remId));
+        if (!item) return false;
+        if (typeof window.previewStudyAlertFullScreen === "function") {
+            return window.previewStudyAlertFullScreen({
+                id: item.id,
+                title: item.title || "Study Alert",
+                time: item.time || getNowHHMMIST(),
+                note: item.note || "",
+                customTone: item.customTone || null
+            });
+        }
+        return window.testClassMateReminderByIdV2100 ? window.testClassMateReminderByIdV2100(remId) : false;
     };
     window.previewClassMateAlarmToneV304 = window.previewClassMateAlarmTone;
     window.setClassMateFilterV304 = window.filterClassMateReminders;
@@ -9340,7 +9396,7 @@ window.triggerPwaInstall = () => {
             return { allowed: true, mode: 'guest_local_only', policy };
         }
         if (typeof window.showLoginModal === 'function') {
-            window.showLoginModal('क्लाउड सिंक और AI/MCP कनेक्शन के लिए कृपया अपने खाते में साइन-इन करें (या लोकल डेटा के लिए Guest Mode चुनें)।', 'login');
+            window.showLoginModal('क्लाउड सिंक और ऑटोमेशन कनेक्शन के लिए कृपया अपने खाते में साइन-इन करें (या लोकल डेटा के लिए Guest Mode चुनें)।', 'login');
         }
         return { allowed: false, reason: 'NORMAL_MODE_AUTH_REQUIRED', policy };
     };
@@ -11870,7 +11926,7 @@ window.triggerPwaInstall = () => {
                     window.enqueueAiActivityToastV306(incomingAct, false);
                 }
                 if (typeof window.__stSendDesktopNotifV248 === 'function' && !window.AndroidAlarm) {
-                    const aiTitle = '🤖 ' + String(incomingAct.model || 'AI / MCP') + ' सिंक अपडेट';
+                    const aiTitle = '🤖 ' + String(incomingAct.model || 'Automation') + ' सिंक अपडेट';
                     const aiBody = String(incomingAct.workSummary || incomingAct.shortName || 'Study Tracker डेटा अपडेट हुआ।');
                     window.__stSendDesktopNotifV248(aiTitle, aiBody, { tab: 'mcp', tag: 'ai_' + (incomingAct.id || Date.now()) });
                 }
@@ -12812,12 +12868,16 @@ window.triggerPwaInstall = () => {
                 return true;
             }
 
-            // 3. Yenchat (Ask AI) floating chat window
+            // 3. Yenchat (Ask AI) full-page chat window
             const chatWin = document.getElementById('chatbot-window');
             if (chatWin && isVisibleEl(chatWin)) {
-                const closeChatBtn = document.getElementById('close-chatbot-btn');
-                if (closeChatBtn) closeChatBtn.click();
-                else chatWin.classList.add('hidden');
+                if (typeof window.closeAskAiFullPageV2196 === 'function') {
+                    window.closeAskAiFullPageV2196();
+                } else {
+                    const closeChatBtn = document.getElementById('close-chatbot-btn');
+                    if (closeChatBtn) closeChatBtn.click();
+                    else chatWin.classList.add('hidden');
+                }
                 return true;
             }
 
@@ -12837,21 +12897,26 @@ window.triggerPwaInstall = () => {
                 }
             }
 
-            // 5. Open mobile sidebars/drawers (Exams, Subjects, ClassMate, Notes, Main Mobile Menu)
+            // 5. Open sidebars/drawers (Exams, Subjects, ClassMate, Notes, Clock, Main Mobile Menu)
             const sidebarPairs = [
                 { sb: 'exams-sidebar', ov: 'exams-sidebar-overlay' },
                 { sb: 'subjects-sidebar', ov: 'subjects-sidebar-overlay' },
                 { sb: 'classmate-sidebar', ov: 'classmate-sidebar-overlay' },
                 { sb: 'notes-sidebar', ov: 'notes-sidebar-overlay' },
+                { sb: 'clock-sidebar', ov: 'clock-sidebar-overlay' },
                 { sb: 'mobile-sidebar', ov: 'mobile-sidebar-overlay' },
                 { sb: 'sidebar', ov: 'sidebar-overlay' }
             ];
             for (const pair of sidebarPairs) {
                 const ov = document.getElementById(pair.ov);
                 const sb = document.getElementById(pair.sb);
-                if ((ov && isVisibleEl(ov)) || (sb && window.innerWidth < 1024 && !sb.classList.contains('-translate-x-full') && isVisibleEl(sb) && ov)) {
-                    if (ov) { ov.classList.add('hidden'); ov.classList.remove('flex'); }
-                    if (sb) sb.classList.add('-translate-x-full');
+                if ((ov && isVisibleEl(ov)) || (sb && sb.classList.contains('st-drawer-open'))) {
+                    if (typeof window.stCloseDrawerV2196 === 'function' && pair.sb !== 'mobile-sidebar' && pair.sb !== 'sidebar') {
+                        window.stCloseDrawerV2196(pair.sb, pair.ov);
+                    } else {
+                        if (ov) { ov.classList.add('hidden'); ov.classList.remove('flex'); }
+                        if (sb) sb.classList.add('-translate-x-full');
+                    }
                     return true;
                 }
             }
