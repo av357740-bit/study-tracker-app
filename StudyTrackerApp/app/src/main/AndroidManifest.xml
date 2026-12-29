@@ -95,11 +95,12 @@
             </intent-filter>
         </receiver>
 
-        <!-- Snooze (5/10/15/30 min) and Dismiss from the notification. -->
+        <!-- Dismiss, Snooze, and Mark Complete from the notification. -->
         <receiver android:name=".AlarmActionReceiver" android:exported="false">
             <intent-filter>
                 <action android:name="com.studytracker.app.ACTION_REMINDER_SNOOZE" />
                 <action android:name="com.studytracker.app.ACTION_REMINDER_DISMISS" />
+                <action android:name="com.studytracker.app.ACTION_REMINDER_MARK_COMPLETE" />
             </intent-filter>
         </receiver>
 

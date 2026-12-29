@@ -385,10 +385,15 @@ object WidgetRenderer {
 
         val title = WidgetData.currentAffairsTitle(ctx)
         val url = WidgetData.currentAffairsUrl(ctx)
+        val sourceName = WidgetData.currentAffairsSourceName(ctx)
         v.setTextViewText(R.id.w_ca_title, title)
         v.setTextViewText(
             R.id.w_ca_hint,
-            if (url.isNotEmpty()) "Today's Current Affairs · Tap to open ↗" else "Link not set · Update via AI / MCP"
+            if (url.isNotEmpty()) {
+                if (sourceName.isNotEmpty()) "$sourceName · Tap to open ↗" else "Today's Current Affairs · Tap to open ↗"
+            } else {
+                "Link not set · Update via AI / MCP"
+            }
         )
         v.setTextColor(R.id.w_ca_hint, if (url.isNotEmpty()) HIGHLIGHT else 0xFFCBD5E1.toInt())
 

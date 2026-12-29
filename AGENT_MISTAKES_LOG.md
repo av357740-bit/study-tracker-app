@@ -191,5 +191,10 @@
 - **रोकथाम नियम:** हर रिपीटिंग टास्क की Completed स्थिति केवल `todayStr` डेट मैच पर ही मानें; हर MCP रीड/लिस्ट/डिलीट में दोनों टॉमबस्टोन की (`id` + `clock_deleted:id`) जाँच व लेखन करें; Study Alerts ऑटो-सजेशन व निर्माण केवल `selectedRecruitments` (Govt/Private) या सामान्य पर्सनल रिमाइंडर तक सीमित रखें; और Android विजेट में कभी कल के प्लान का फ़ॉलबैक न रखें + `ACTION_MIDNIGHT_WIDGET_REFRESH` अलार्म लगाएँ।
 - **स्थिति:** ✅ `v2.19.4 (b=2243)` / Android `v10 (2.19.4)` में फिक्स।
 
+---
 
-
+## ❌ Mistake #17 — Reinstall ओवरराइट, Hot-Delta में Postponed छूटना, 5-बटन अलार्म/लूपिंग रिमाइंडर, MCP झूठा डिलीट व पुराने CI वर्ज़न
+- **दिनांक व समय:** `2026-12-29 • 04:45 PST`
+- **क्या गलती हुई:** (1) `applyHotDeltaOverlayV219` और `public/app-1.js` `selectedRecruitments`/`rejectedRecruitments` को खाली `[]` से ओवरराइट करते थे और `compactTombstones` केवल 120 रखता था; (2) `buildHotDeltaPayloadV219` में `postponedChapters` व `Postpone` चैप्टर स्टेटस छूट गए थे और `server.ts:7639` में `'Postponed'` की जाँच छूटी थी; (3) Android `AlarmNotifier.kt` में 5 बटन होने से `Dismiss` छुपता था, और Alarms+Reminders+Study Alerts एक ही चैनल/`FLAG_INSISTENT` पर लूप होते थे; (4) `ReminderReceiver.kt` में `PARTIAL_WAKE_LOCK` नहीं था व Snooze पर `setAlarmClock` नहीं था; (5) Clock MCP delete 0 मैच पर झूठा Success देता था; (6) `.github/workflows/build-apps.yml` में `v2.19.0` हार्डकोड और `tags:`+`paths:` कॉन्फ़्लिक्ट था; (7) पुरानी अपलोड की गई ZIP फ़ाइलें हटानी थीं।
+- **रोकथाम नियम (स्थायी):** (a) हर अपलोड की गई पुरानी `.zip` हटाएँ और अब से हर नई ZIP के शुरू में क्रम संख्या रखें (`01_study-tracker-v2.19.5-changed.zip`, केवल बदली फ़ाइलें); (b) बड़े बदलाव से पहले गहन वेब रिसर्च + खुद से क्रॉस-सवाल अनिवार्य है; (c) Triage/Postponed डेल्टा मर्ज हमेशा टॉमबस्टोन-सुरक्षित **OR-Set यूनियन मर्ज** हो; (d) Android नोटिफिकेशन में अधिकतम **3 बटन** रखें (`Alarms: Dismiss, Snooze 10m, Open`; `Reminders/Alerts: Mark Complete, Snooze 15m, Dismiss`); (e) सभी Reminders & Study Alerts अलग चैनल पर **Strict One-Shot** हों (`FLAG_INSISTENT` कभी नहीं); (f) MCP delete में 0 मैच पर `NOT_FOUND` और >1 मैच पर `AMBIGUOUS_MATCH` लौटाएँ।
+- **स्थिति:** ✅ `v2.19.5 (b=2244)` / Android `v11 (2.19.5)` में फिक्स।

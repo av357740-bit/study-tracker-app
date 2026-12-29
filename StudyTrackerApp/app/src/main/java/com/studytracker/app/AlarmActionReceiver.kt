@@ -4,7 +4,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 
-/** Handles the Snooze (5/10/15/30 min) and Dismiss buttons on the alarm. */
+/** Handles Dismiss, Snooze, and Mark Complete buttons on Alarms, Reminders, and Study Alerts. */
 class AlarmActionReceiver : BroadcastReceiver() {
 
     override fun onReceive(ctx: Context, intent: Intent?) {
@@ -20,18 +20,20 @@ class AlarmActionReceiver : BroadcastReceiver() {
             val notes = intent?.getStringExtra(ReminderScheduler.EXTRA_NOTES).orEmpty()
             val level = try {
                 intent?.getIntExtra(ReminderScheduler.EXTRA_LEVEL, 2) ?: 2
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 2
             }
             val minutes = try {
                 intent?.getIntExtra(ReminderScheduler.EXTRA_MINUTES, 10) ?: 10
-            } catch (e: Exception) {
+            } catch (_: Exception) {
                 10
             }
             val toneUri = intent?.getStringExtra(ReminderScheduler.EXTRA_TONE_URI).orEmpty()
             val toneSource = intent?.getStringExtra(ReminderScheduler.EXTRA_TONE_SOURCE).orEmpty().ifBlank { "builtin" }
+            val isReminder = intent?.getBooleanExtra(ReminderScheduler.EXTRA_IS_REMINDER, false) ?: false
+            val isClockReminder = intent?.getBooleanExtra(ReminderScheduler.EXTRA_IS_CLOCK_REMINDER, false) ?: false
 
-            // the ringing notification and custom ringtone stop in both cases
+            // Stop ringing audio & dismiss notification immediately
             try {
                 AlarmAudioPlayer.stop()
             } catch (_: Exception) {
@@ -39,10 +41,24 @@ class AlarmActionReceiver : BroadcastReceiver() {
             try {
                 AlarmNotifier.cancel(app, id)
                 AlarmNotifier.cancelPreAlarm(app, id)
-            } catch (e: Exception) {
+            } catch (_: Exception) {
             }
 
-            if (action == ReminderScheduler.ACTION_SNOOZE) {
+            if (action == ReminderScheduler.ACTION_MARK_COMPLETE) {
+                try {
+                    WidgetData.markReminderOrAlertCompleteLocal(app, id, isClockReminder)
+                } catch (_: Exception) {
+                }
+                val pending = goAsync()
+                Thread {
+                    try {
+                        WidgetData.syncPendingAlertCompletions(app)
+                    } catch (_: Exception) {
+                    } finally {
+                        pending.finish()
+                    }
+                }.start()
+            } else if (action == ReminderScheduler.ACTION_SNOOZE) {
                 try {
                     val snoozeEnabled = intent?.getBooleanExtra(ReminderScheduler.EXTRA_SNOOZE_ENABLED, true) ?: true
                     val snoozeCount = (intent?.getIntExtra(ReminderScheduler.EXTRA_SNOOZE_COUNT, 3) ?: 3).coerceIn(0, 10)
@@ -50,13 +66,14 @@ class AlarmActionReceiver : BroadcastReceiver() {
                         val nextCount = (snoozeCount - 1).coerceAtLeast(0)
                         ReminderScheduler.snooze(
                             app, id, title, time, notes, level, minutes, toneUri, toneSource,
-                            snoozeEnabled = nextCount > 0, snoozeCount = nextCount
+                            snoozeEnabled = nextCount > 0, snoozeCount = nextCount,
+                            isReminder = isReminder, isClockReminder = isClockReminder
                         )
                     }
-                } catch (e: Exception) {
+                } catch (_: Exception) {
                 }
             }
-        } catch (e: Exception) {
+        } catch (_: Exception) {
             // never crash the app
         }
     }

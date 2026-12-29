@@ -265,6 +265,7 @@ object WidgetData {
     fun refresh(ctx: Context, forceFresh: Boolean = false): Boolean {
         val urlStr = endpoint(ctx) ?: return false
         return try {
+            try { syncPendingAlertCompletions(ctx) } catch (_: Exception) {}
             val reqUrl = if (forceFresh) {
                 if (urlStr.contains("?")) "$urlStr&fresh=1" else "$urlStr?fresh=1"
             } else {
@@ -1404,6 +1405,179 @@ object WidgetData {
         }
     }
 
+    private const val KEY_PENDING_ALERT_COMPLETIONS = "pending_alert_completions"
+
+    /** Applies a Mark Complete action to a Clock Reminder or Study Alert inside a parsed study JSON root. */
+    private fun applyAlertCompletionToRoot(root: JSONObject, id: String, isClockReminder: Boolean, today: String): Boolean {
+        val nowMs = System.currentTimeMillis()
+        val nowIso = SimpleDateFormat("yyyy-MM-dd'T'HH:mm:ss.SSS'Z'", Locale.US).apply {
+            timeZone = java.util.TimeZone.getTimeZone("UTC")
+        }.format(Date(nowMs))
+        var changed = false
+
+        if (isClockReminder) {
+            val cd = root.optJSONObject("clockData") ?: return false
+            val rems = cd.optJSONArray("reminders") ?: return false
+            for (i in 0 until rems.length()) {
+                val r = rems.optJSONObject(i) ?: continue
+                if (r.optString("id", "") == id) {
+                    val rep = r.optString("repeat", "once").lowercase(Locale.US)
+                    val repMode = r.optString("repeatMode", "").lowercase(Locale.US)
+                    val isRepeating = repMode == "cycle14" || (rep.isNotEmpty() && rep != "once")
+                    if (isRepeating) {
+                        val sk = r.optJSONArray("skippedDates") ?: JSONArray()
+                        var exists = false
+                        for (j in 0 until sk.length()) if (sk.optString(j, "").startsWith(today)) exists = true
+                        if (!exists) sk.put(today)
+                        r.put("skippedDates", sk)
+                        r.put("lastCompletedDate", today)
+                    } else {
+                        r.put("enabled", false)
+                        r.put("completed", true)
+                        r.put("completedDate", today)
+                    }
+                    r.put("updatedAt", nowMs)
+                    changed = true
+                    break
+                }
+            }
+            if (changed) cd.put("updatedAt", nowMs)
+        } else {
+            val cm = root.optJSONObject("classMate") ?: root.optJSONObject("classmate") ?: return false
+            val rems = cm.optJSONArray("reminders") ?: return false
+            for (i in 0 until rems.length()) {
+                val r = rems.optJSONObject(i) ?: continue
+                if (r.optString("id", "") == id) {
+                    val rep = r.optString("repeat", "once").lowercase(Locale.US)
+                    val rType = r.optString("type", "").lowercase(Locale.US)
+                    val isJobDeadline = rType in setOf("form_last_date", "job_deadline", "recruitment", "job_alert")
+                    val isRepeating = !isJobDeadline && rep.isNotEmpty() && rep != "once"
+                    if (isRepeating) {
+                        r.put("skippedDate", today)
+                        r.put("snoozeUntil", JSONObject.NULL)
+                        r.put("lastCompletedDate", today)
+                    } else {
+                        r.put("enabled", false)
+                        r.put("completed", true)
+                        r.put("snoozeUntil", JSONObject.NULL)
+                        r.put("lastCompletedDate", today)
+                    }
+                    r.put("updatedAt", nowIso)
+                    changed = true
+                    break
+                }
+            }
+        }
+        if (changed) root.put("updatedAt", nowMs)
+        return changed
+    }
+
+    /**
+     * Offline-first Mark Complete handler for Reminder & Study Alert notification buttons.
+     * - Repeating / daily / cycle14: skips TODAY only and re-queues tomorrow.
+     * - One-time / job deadline: permanently completes & disables.
+     */
+    fun markReminderOrAlertCompleteLocal(ctx: Context, id: String, isClockReminder: Boolean): Boolean {
+        if (id.isBlank()) return false
+        return try {
+            val today = todayStr()
+            val raw = prefs(ctx).getString(KEY_JSON, null)
+            var changed = false
+            if (!raw.isNullOrBlank()) {
+                val wrapper = JSONObject(raw)
+                val root = wrapper.optJSONObject("data") ?: wrapper
+                changed = applyAlertCompletionToRoot(root, id, isClockReminder, today)
+                if (changed) {
+                    val out = if (wrapper.has("data")) wrapper.put("data", root) else JSONObject().put("success", true).put("data", root)
+                    prefs(ctx).edit().putString(KEY_JSON, out.toString()).putLong(KEY_TS, System.currentTimeMillis()).commit()
+                }
+            }
+            // Queue for reliable cloud sync (survives offline / kills)
+            val qStr = prefs(ctx).getString(KEY_PENDING_ALERT_COMPLETIONS, "[]") ?: "[]"
+            val qArr = try { JSONArray(qStr) } catch (_: Exception) { JSONArray() }
+            var dup = false
+            for (i in 0 until qArr.length()) {
+                val it = qArr.optJSONObject(i) ?: continue
+                if (it.optString("id") == id && it.optString("date") == today && it.optBoolean("isClockReminder") == isClockReminder) {
+                    dup = true
+                    break
+                }
+            }
+            if (!dup) {
+                qArr.put(JSONObject().put("id", id).put("isClockReminder", isClockReminder).put("date", today).put("ts", System.currentTimeMillis()))
+                prefs(ctx).edit().putString(KEY_PENDING_ALERT_COMPLETIONS, qArr.toString()).commit()
+            }
+            try {
+                updateAllWidgets(ctx)
+                SmartNotificationEngine.scheduleClockItems(ctx)
+                ReminderScheduler.reschedule(ctx)
+            } catch (_: Exception) {
+            }
+            changed
+        } catch (_: Exception) {
+            false
+        }
+    }
+
+    /** Drains queued offline Mark Complete actions for Reminders & Study Alerts to cloud when online. */
+    fun syncPendingAlertCompletions(ctx: Context): Boolean {
+        val urlStr = endpoint(ctx) ?: return false
+        val qStr = prefs(ctx).getString(KEY_PENDING_ALERT_COMPLETIONS, "[]") ?: "[]"
+        val qArr = try { JSONArray(qStr) } catch (_: Exception) { return false }
+        if (qArr.length() == 0) return true
+        return try {
+            val freshUrl = if (urlStr.contains("?")) "$urlStr&fresh=1" else "$urlStr?fresh=1"
+            val conn = (URL(freshUrl).openConnection() as HttpURLConnection).apply {
+                requestMethod = "GET"
+                connectTimeout = 12000
+                readTimeout = 12000
+                setRequestProperty("Accept", "application/json")
+            }
+            if (conn.responseCode !in 200..299) {
+                conn.disconnect()
+                return false
+            }
+            val body = conn.inputStream.bufferedReader().use { it.readText() }
+            conn.disconnect()
+            val root = JSONObject(body).optJSONObject("data") ?: JSONObject(body)
+            var anyApplied = false
+            for (i in 0 until qArr.length()) {
+                val item = qArr.optJSONObject(i) ?: continue
+                val iid = item.optString("id", "")
+                val isClk = item.optBoolean("isClockReminder", false)
+                val dt = item.optString("date", todayStr())
+                if (iid.isNotBlank() && applyAlertCompletionToRoot(root, iid, isClk, dt)) {
+                    anyApplied = true
+                }
+            }
+            if (anyApplied) {
+                val payload = JSONObject().put("data", root).put("sourceDeviceId", "android_alert_action")
+                val post = (URL(urlStr).openConnection() as HttpURLConnection).apply {
+                    requestMethod = "POST"
+                    doOutput = true
+                    connectTimeout = 12000
+                    readTimeout = 12000
+                    setRequestProperty("Content-Type", "application/json")
+                }
+                post.outputStream.use { it.write(payload.toString().toByteArray(Charsets.UTF_8)) }
+                val code = post.responseCode
+                post.disconnect()
+                if (code !in 200..299) return false
+                val wrapped = JSONObject().put("success", true).put("data", root)
+                prefs(ctx).edit()
+                    .putString(KEY_JSON, wrapped.toString())
+                    .putLong(KEY_TS, System.currentTimeMillis())
+                    .putString(KEY_PENDING_ALERT_COMPLETIONS, "[]")
+                    .commit()
+            } else {
+                prefs(ctx).edit().putString(KEY_PENDING_ALERT_COMPLETIONS, "[]").commit()
+            }
+            true
+        } catch (_: Exception) {
+            false
+        }
+    }
+
     // ------------------------------------------------------------- helpers
 
     fun todayStr(): String = SimpleDateFormat("yyyy-MM-dd", Locale.US).format(Date())
@@ -1560,6 +1734,15 @@ object WidgetData {
                 ?.ifBlank { "आज का करंट अफेयर" } ?: "आज का करंट अफेयर"
         } catch (_: Exception) {
             "आज का करंट अफेयर"
+        }
+    }
+
+    /** Returns the optional short official source name for the Today's Current Affairs widget. */
+    fun currentAffairsSourceName(ctx: Context): String {
+        return try {
+            study(ctx)?.optJSONObject("currentAffairsWidget")?.optString("sourceName", "")?.trim().orEmpty()
+        } catch (_: Exception) {
+            ""
         }
     }
 

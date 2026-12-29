@@ -27,6 +27,7 @@ object ReminderScheduler {
     const val ACTION_FIRE = "com.studytracker.app.ACTION_REMINDER_FIRE"
     const val ACTION_SNOOZE = "com.studytracker.app.ACTION_REMINDER_SNOOZE"
     const val ACTION_DISMISS = "com.studytracker.app.ACTION_REMINDER_DISMISS"
+    const val ACTION_MARK_COMPLETE = "com.studytracker.app.ACTION_REMINDER_MARK_COMPLETE"
 
     const val EXTRA_ID = "cm_id"
     const val EXTRA_TITLE = "cm_title"
@@ -43,6 +44,8 @@ object ReminderScheduler {
     const val EXTRA_TEST = "cm_test"
     const val EXTRA_TONE_URI = "cm_tone_uri"
     const val EXTRA_TONE_SOURCE = "cm_tone_source"
+    const val EXTRA_IS_REMINDER = "cm_is_reminder"
+    const val EXTRA_IS_CLOCK_REMINDER = "cm_is_clock_reminder"
 
     /** Id used by the "ring a test alarm now" bridge call. */
     const val TEST_ID = "__classmate_test__"
@@ -132,15 +135,18 @@ object ReminderScheduler {
                 putExtra(EXTRA_DAYS, r.customDays.joinToString(","))
                 putExtra(EXTRA_TONE_URI, r.toneUri)
                 putExtra(EXTRA_TONE_SOURCE, r.toneSource)
+                putExtra(EXTRA_IS_REMINDER, true)
+                putExtra(EXTRA_IS_CLOCK_REMINDER, false)
             }
             val pi = pendingIntent(ctx, intent, requestCode(r.id), true) ?: return false
-            setAlarmRaw(ctx, at, pi, useAlarmClock = (r.level >= 3))
+            // Use Doze-proof setAlarmClock for Study Alerts too so screen-off never delays them
+            setAlarmRaw(ctx, at, pi, useAlarmClock = (r.level >= 2))
         } catch (e: Exception) {
             false
         }
     }
 
-    /** Snoozes: one extra one-shot alarm, [minutes] from now. */
+    /** Snoozes: one extra Doze-proof one-shot alarm, [minutes] from now. */
     fun snooze(
         ctx: Context,
         id: String,
@@ -152,7 +158,9 @@ object ReminderScheduler {
         toneUri: String = "",
         toneSource: String = "builtin",
         snoozeEnabled: Boolean = true,
-        snoozeCount: Int = 3
+        snoozeCount: Int = 3,
+        isReminder: Boolean = false,
+        isClockReminder: Boolean = false
     ) {
         try {
             val app = ctx.applicationContext
@@ -171,9 +179,12 @@ object ReminderScheduler {
                 putExtra(EXTRA_SNOOZE_COUNT, snoozeCount.coerceAtLeast(0))
                 putExtra(EXTRA_TONE_URI, toneUri)
                 putExtra(EXTRA_TONE_SOURCE, toneSource)
+                putExtra(EXTRA_IS_REMINDER, isReminder)
+                putExtra(EXTRA_IS_CLOCK_REMINDER, isClockReminder)
             }
             val pi = pendingIntent(app, intent, requestCode(id + "_snooze_" + mins), true) ?: return
-            setAlarmRaw(app, at, pi)
+            // Always use Doze-proof setAlarmClock for snoozed alarms/reminders so they fire on time with screen OFF
+            setAlarmRaw(app, at, pi, useAlarmClock = true)
         } catch (e: Exception) {
             // ignore
         }

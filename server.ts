@@ -7636,7 +7636,7 @@ function mergeStudyData(base: any, incoming: any): any {
               (chMaxUndoneAt > 0 && chMaxUndoneAt >= chMaxDoneAt && (c.explicitlyUndone === true || existCh.explicitlyUndone === true))
             );
             const chapterRedoDoneWins = Boolean(!chapterUndoWins && chMaxDoneAt > 0 && chMaxDoneAt > chMaxUndoneAt && (c.status === 'Completed' || existCh.status === 'Completed' || c.completed === true || existCh.completed === true));
-            if (chapterUndoWins && c.status !== 'Postpone') {
+            if (chapterUndoWins && !isPostponedStatus(c.status)) {
               const undoSrc = chIncUndoneAt >= chExUndoneAt ? c : existCh;
               mergedCh.status = (undoSrc.status && undoSrc.status !== 'Completed') ? undoSrc.status : 'Not Started';
               mergedCh.completed = false;
@@ -8114,13 +8114,18 @@ function buildHotDeltaPayloadV219(d: any, nowTs: number): any {
         if (!c) continue;
         const cKey = String(c.id || c.name || '');
         if (!cKey) continue;
-        if (c.status === 'Completed' || c.completed === true || c.explicitlyUndone === true || (Array.isArray(c.revisions) && c.revisions.length > 0)) {
+        const isPostp = isPostponedStatus(c.status);
+        if (isPostp || c.status === 'Completed' || c.completed === true || c.explicitlyUndone === true || (Array.isArray(c.revisions) && c.revisions.length > 0)) {
           chMap[cKey] = {
-            st: c.status || (c.completed ? 'Completed' : 'Pending'),
-            cp: Boolean(c.completed || c.status === 'Completed'),
+            st: isPostp ? 'Postpone' : (c.status || (c.completed ? 'Completed' : 'Pending')),
+            cp: Boolean(!isPostp && (c.completed || c.status === 'Completed')),
             ca: Number(c.completedAt || 0) || 0,
             eu: Boolean(c.explicitlyUndone),
             eua: Number(c.explicitlyUndoneAt || 0) || 0,
+            ip: isPostp ? true : undefined,
+            pa: isPostp ? (Number(c.postponedAt || c.updatedAt || 0) || 0) : undefined,
+            pd: isPostp ? String(c.postponedDate || '').slice(0, 10) : undefined,
+            pn: isPostp ? String(c.postponeNote || c.notes || '').slice(0, 400) : undefined,
             rv: Array.isArray(c.revisions) ? c.revisions.slice(-10) : undefined
           };
         }
@@ -8130,10 +8135,17 @@ function buildHotDeltaPayloadV219(d: any, nowTs: number): any {
   }
   const rawTombstones = d?.tombstones && typeof d.tombstones === 'object' ? Object.entries(d.tombstones) : [];
   const compactTombstones: Record<string, any> = {};
-  rawTombstones
-    .sort((a: any, b: any) => Number(b?.[1]?.deletedAt || 0) - Number(a?.[1]?.deletedAt || 0))
-    .slice(0, 120)
-    .forEach(([k, v]) => { compactTombstones[k] = v; });
+  const criticalTombs: Array<[string, any]> = [];
+  const generalTombs: Array<[string, any]> = [];
+  for (const entry of rawTombstones as Array<[string, any]>) {
+    const [k, v] = entry;
+    const isCritical = k.startsWith('triage_') || k.startsWith('clock_deleted:') || k.startsWith('clk_') || Boolean(v && (v.triage || v.type === 'clock'));
+    if (isCritical) criticalTombs.push(entry);
+    else generalTombs.push(entry);
+  }
+  const byNewestTomb = (a: any, b: any) => Math.max(Number(b?.[1]?.deletedAt || 0), Number(b?.[1]?.revivedAt || 0)) - Math.max(Number(a?.[1]?.deletedAt || 0), Number(a?.[1]?.revivedAt || 0));
+  criticalTombs.sort(byNewestTomb).slice(0, 350).forEach(([k, v]) => { compactTombstones[k] = v; });
+  generalTombs.sort(byNewestTomb).slice(0, 150).forEach(([k, v]) => { compactTombstones[k] = v; });
 
   return {
     schema: 'hot_delta_v219',
@@ -8144,6 +8156,7 @@ function buildHotDeltaPayloadV219(d: any, nowTs: number): any {
     intentionallyResetAt: Number(d?.intentionallyResetAt || 0),
     todayPlan: d?.todayPlan || null,
     dailyPlan: recentDailyPlan,
+    postponedChapters: Array.isArray(d?.postponedChapters) ? d.postponedChapters : [],
     otherTasks: Array.isArray(d?.otherTasks) ? d.otherTasks : [],
     clockData: d?.clockData || null,
     classMate: d?.classMate || null,
@@ -8175,7 +8188,21 @@ function applyHotDeltaOverlayV219(docData: any, hotDelta: any): boolean {
   }
   if (Array.isArray(hotDelta.otherTasks)) docData.otherTasks = hotDelta.otherTasks;
   if (hotDelta.tombstones && typeof hotDelta.tombstones === 'object') {
-    docData.tombstones = { ...(docData.tombstones || {}), ...hotDelta.tombstones };
+    const mergedTombs = { ...(docData.tombstones || {}) };
+    for (const [tk, tv] of Object.entries(hotDelta.tombstones)) {
+      if (!tv || typeof tv !== 'object') continue;
+      const prev = mergedTombs[tk];
+      if (!prev || typeof prev !== 'object') {
+        mergedTombs[tk] = tv;
+      } else {
+        const prevTs = Math.max(Number((prev as any).deletedAt || 0), Number((prev as any).revivedAt || 0));
+        const incTs = Math.max(Number((tv as any).deletedAt || 0), Number((tv as any).revivedAt || 0));
+        if (incTs > prevTs || (incTs === prevTs && (tv as any).deleted === true)) {
+          mergedTombs[tk] = tv;
+        }
+      }
+    }
+    docData.tombstones = mergedTombs;
   }
   // v2.19.2: Tombstone-aware union merge for clockData (NEVER blindly overwrite deletedIds or newer toggles!)
   if (hotDelta.clockData && typeof hotDelta.clockData === 'object') {
@@ -8250,10 +8277,33 @@ function applyHotDeltaOverlayV219(docData: any, hotDelta: any): boolean {
       deletedReminderIds: Array.from(delRemSet).slice(-400)
     };
   }
-  if (Array.isArray(hotDelta.selectedRecruitments)) docData.selectedRecruitments = hotDelta.selectedRecruitments;
-  if (Array.isArray(hotDelta.rejectedRecruitments)) docData.rejectedRecruitments = hotDelta.rejectedRecruitments;
+  // v2.19.5: Tombstone-aware OR-Set UNION merge for selectedRecruitments & rejectedRecruitments
+  // (NEVER let an empty [] from a reinstalled client or partial hot-delta wipe existing triaged items!)
   if (Array.isArray(hotDelta.selectedRecruitments) || Array.isArray(hotDelta.rejectedRecruitments)) {
+    const baseSel = Array.isArray(docData.selectedRecruitments) ? docData.selectedRecruitments : [];
+    const baseRej = Array.isArray(docData.rejectedRecruitments) ? docData.rejectedRecruitments : [];
+    const incSel = Array.isArray(hotDelta.selectedRecruitments) ? hotDelta.selectedRecruitments : [];
+    const incRej = Array.isArray(hotDelta.rejectedRecruitments) ? hotDelta.rejectedRecruitments : [];
+    docData.selectedRecruitments = [...baseSel, ...incSel];
+    docData.rejectedRecruitments = [...baseRej, ...incRej];
     try { pruneAndNormalizeTriageListsV242(docData); } catch (_) {}
+  }
+  // v2.19.5: Union-merge postponedChapters so freshly reinstalled clients never lose postponed subjects/notes
+  if (Array.isArray(hotDelta.postponedChapters) && hotDelta.postponedChapters.length > 0) {
+    const pMapH = new Map<string, any>();
+    for (const p of [...(Array.isArray(docData.postponedChapters) ? docData.postponedChapters : []), ...hotDelta.postponedChapters]) {
+      if (!p || !p.subjectId || !p.chapterId) continue;
+      const pk = `${p.subjectId}__${p.chapterId}`;
+      const prev = pMapH.get(pk);
+      const pTs = Math.max(Number(p.postponedAt || 0), Number(p.updatedAt || 0));
+      const prevTs = prev ? Math.max(Number(prev.postponedAt || 0), Number(prev.updatedAt || 0)) : -1;
+      if (!prev || pTs >= prevTs) {
+        pMapH.set(pk, { ...(prev || {}), ...p, note: String(p.note || prev?.note || '').trim() });
+      } else if (!prev.note && p.note) {
+        prev.note = String(p.note).trim();
+      }
+    }
+    docData.postponedChapters = Array.from(pMapH.values());
   }
   if (Array.isArray(hotDelta.exams)) docData.exams = hotDelta.exams;
   if (Array.isArray(hotDelta.personalNotes)) docData.personalNotes = hotDelta.personalNotes;
@@ -8276,11 +8326,22 @@ function applyHotDeltaOverlayV219(docData: any, hotDelta: any): boolean {
         const cKey = String(c.id || c.name || '');
         const entry = chMap[cKey];
         if (!entry) continue;
-        const entryTs = Math.max(Number(entry.ca || 0), Number(entry.eua || 0));
-        const curTs = Math.max(Number(c.completedAt || 0), Number(c.explicitlyUndoneAt || 0));
+        const entryTs = Math.max(Number(entry.ca || 0), Number(entry.eua || 0), Number(entry.pa || 0));
+        const curTs = Math.max(Number(c.completedAt || 0), Number(c.explicitlyUndoneAt || 0), Number(c.postponedAt || 0));
         if (entryTs >= curTs) {
-          c.status = entry.st || (entry.cp ? 'Completed' : 'Pending');
-          c.completed = Boolean(entry.cp);
+          if (entry.ip || isPostponedStatus(entry.st)) {
+            c.status = 'Postpone';
+            c.completed = false;
+            if (entry.pa) c.postponedAt = entry.pa;
+            if (entry.pd) c.postponedDate = entry.pd;
+            if (entry.pn) {
+              c.postponeNote = entry.pn;
+              if (!c.notes) c.notes = entry.pn;
+            }
+          } else {
+            c.status = entry.st || (entry.cp ? 'Completed' : 'Pending');
+            c.completed = Boolean(entry.cp);
+          }
           if (entry.ca) c.completedAt = entry.ca;
           c.explicitlyUndone = Boolean(entry.eu);
           if (entry.eua) c.explicitlyUndoneAt = entry.eua;
@@ -9214,8 +9275,8 @@ const PORT = 3000;
 // Extra observability, security, timeouts and data-integrity guards.
 // ==============================================================================
 
-const APP_VERSION = '2.19.4';
-const SERVER_VERSION = '2.19.4';
+const APP_VERSION = '2.19.5';
+const SERVER_VERSION = '2.19.5';
 const EMAIL_BRAND_NAME = 'AI Study Tracker';
 const EMAIL_TEAM_SIGNATURE = 'AI Study Tracker Team';
 
@@ -23340,15 +23401,16 @@ const MCP_TOOLS = [
   },
   {
     "name": "manage_current_affairs_widget",
-    "description": "View, set, or clear the daily URL for the Android Home-Screen Widget 'आज का करंट अफेयर' (Today's Current Affairs). Clicking the widget opens the saved official http/https URL directly in the phone browser while displaying only today's date and the title.",
+    "description": "Idempotent tool to view ('get'), set/update ('set'), or clear ('clear') the daily headline and official link for the Android Home-Screen Widget 'आज का करंट अफेयर' (Today's Current Affairs). Rule: 1 main title + 1 official http/https link per day. Repeating the same daily set call is safely idempotent.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "userId": { "type": "string" },
-        "action": { "type": "string", "enum": ["get", "set", "clear"], "description": "Action to perform: 'get' (default), 'set' (save new daily URL), or 'clear'." },
+        "action": { "type": "string", "enum": ["get", "set", "clear"], "description": "Action to perform: 'get' (default), 'set' (save today's 1 main title + 1 official link), or 'clear'." },
         "url": { "type": "string", "description": "Official http:// or https:// website URL to open when the widget is tapped (required for action='set')." },
-        "title": { "type": "string", "description": "Optional display title override (default: 'आज का करंट अफेयर')." },
-        "date": { "type": "string", "description": "Optional YYYY-MM-DD date string (widget always displays live today's date)." }
+        "title": { "type": "string", "description": "Today's single main Current Affairs headline/title (max 100 chars, default: 'आज का करंट अफेयर')." },
+        "sourceName": { "type": "string", "description": "Optional short official source name (e.g. 'PIB India', 'The Hindu', max 40 chars)." },
+        "date": { "type": "string", "description": "Optional YYYY-MM-DD IST date string (default: today IST)." }
       }
     }
   },
@@ -28102,7 +28164,10 @@ async function handleMcpToolCall(rawName: string, args: any) {
           repeatMode: repeatModeVal,
           weekdays: Array.isArray(args.weekdays) ? args.weekdays.map((d: any) => Number(d)).filter((d: number) => Number.isInteger(d) && d >= 0 && d <= 6) : (prev?.weekdays || [1, 2, 3, 4, 5, 6]),
           cycleDays: cycleDaysArr,
-          level: Number(args.level || prev?.level || 3),
+          level: Number(args.level || prev?.level || 2),
+          toneMode: 'one_shot',
+          playOnce: true,
+          ringOnce: true,
           enabled: args.enabled !== undefined ? Boolean(args.enabled) : (prev ? prev.enabled !== false : true),
           note: String(args.note ?? prev?.note ?? ''),
           snoozeUntil: null,
@@ -28190,7 +28255,10 @@ async function handleMcpToolCall(rawName: string, args: any) {
             date: sug.date,
             time: sug.time,
             repeat: sug.repeat,
-            level: sug.level,
+            level: Math.min(2, Number(sug.level || 2)),
+            toneMode: 'one_shot',
+            playOnce: true,
+            ringOnce: true,
             enabled: true,
             note: sug.reason,
             createdAt: new Date().toISOString(),
@@ -28322,19 +28390,39 @@ async function handleMcpToolCall(rawName: string, args: any) {
         responseData.alarm = target;
         responseData.message = `Cleared skipped dates for Clock alarm "${target.label}".`;
       } else if (act === 'delete' || act === 'delete_permanent') {
-        const idStr = resolvedAlarmId;
+        const labelQuery = String(args.label || args.title || '').trim().toLowerCase();
+        let targetAlarm: any = null;
+        if (resolvedAlarmId) {
+          targetAlarm = alarms.find((a: any) => String(a.id) === resolvedAlarmId) || null;
+        } else if (labelQuery) {
+          const matches = alarms.filter((a: any) => String(a.label || '').toLowerCase().includes(labelQuery));
+          if (matches.length > 1) {
+            return toolError('AMBIGUOUS_MATCH', `Multiple Clock alarms match "${labelQuery}". Specify exact alarmId: ${matches.map((m: any) => `${m.id} (${m.label} ${m.time})`).join(', ')}`);
+          }
+          targetAlarm = matches[0] || null;
+        } else {
+          return toolError('MISSING_MANDATORY_FIELD', 'Provide alarmId (preferred) or a unique label to delete a Clock alarm.');
+        }
+        if (!targetAlarm) {
+          return toolError('NOT_FOUND', `Clock alarm "${resolvedAlarmId || labelQuery}" was NOT found — nothing deleted.`);
+        }
+        const idStr = String(targetAlarm.id);
         const before = alarms.length;
         studyData.clockData.alarms = alarms.filter((a: any) => String(a.id) !== idStr);
-        if (idStr) {
-          const delNow = Date.now();
-          if (!studyData.clockData.deletedIds.includes(idStr)) studyData.clockData.deletedIds.push(idStr);
-          if (!studyData.tombstones || typeof studyData.tombstones !== 'object') studyData.tombstones = {};
-          studyData.tombstones[idStr] = { id: idStr, type: 'clock', deleted: true, deletedAt: delNow };
-          studyData.tombstones[`clock_deleted:${idStr}`] = { id: idStr, type: 'clock', deleted: true, deletedAt: delNow };
+        const verifiedRemoved = !studyData.clockData.alarms.some((a: any) => String(a.id) === idStr);
+        if (!verifiedRemoved || studyData.clockData.alarms.length === before) {
+          return toolError('DELETE_FAILED', `Failed to verify deletion of Clock alarm "${idStr}".`);
         }
-        modified = studyData.clockData.alarms.length !== before;
-        responseData.deleted = modified;
-        responseData.message = modified ? `Deleted Study Tracker Clock alarm "${idStr}" permanently.` : `Alarm "${idStr}" was not found.`;
+        const delNow = Date.now();
+        if (!studyData.clockData.deletedIds.includes(idStr)) studyData.clockData.deletedIds.push(idStr);
+        if (!studyData.tombstones || typeof studyData.tombstones !== 'object') studyData.tombstones = {};
+        studyData.tombstones[idStr] = { id: idStr, type: 'clock', deleted: true, deletedAt: delNow };
+        studyData.tombstones[`clock_deleted:${idStr}`] = { id: idStr, type: 'clock', deleted: true, deletedAt: delNow };
+        modified = true;
+        responseData.deleted = true;
+        responseData.deletedAlarmId = idStr;
+        responseData.verifiedRemoved = true;
+        responseData.message = `Deleted Study Tracker Clock alarm "${targetAlarm.label}" (${idStr}) permanently.`;
       }
       responseData.action = act;
       responseData.alarmsCount = studyData.clockData.alarms.length;
@@ -28397,7 +28485,10 @@ async function handleMcpToolCall(rawName: string, args: any) {
           skippedDates: Array.isArray(prev?.skippedDates) ? prev.skippedDates : [],
           priority: ['normal', 'important', 'urgent'].includes(String(args.priority || '')) ? String(args.priority) : (prev?.priority || 'important'),
           notes: String(args.notes ?? prev?.notes ?? ''),
-          tone: prev?.tone || studyData.clockData.settings?.defaultTone || { source: 'builtin', id: 'classic_bell', name: 'Classic Alarm', uri: '' },
+          toneMode: 'one_shot',
+          playOnce: true,
+          ringOnce: true,
+          tone: prev?.tone || studyData.clockData.settings?.defaultTone || { source: 'builtin', id: 'gentle_chime', name: 'Gentle Chime', uri: '' },
           enabled: args.enabled !== undefined ? Boolean(args.enabled) : (prev ? prev.enabled !== false : true),
           updatedAt: Date.now()
         };
@@ -28436,19 +28527,39 @@ async function handleMcpToolCall(rawName: string, args: any) {
         responseData.reminder = target;
         responseData.message = `Cleared skipped dates for Clock reminder "${target.title}".`;
       } else if (act === 'delete' || act === 'delete_permanent') {
-        const idStr = resolvedClkRemId;
+        const titleQuery = String(args.title || args.label || '').trim().toLowerCase();
+        let targetRem: any = null;
+        if (resolvedClkRemId) {
+          targetRem = reminders.find((r: any) => String(r.id) === resolvedClkRemId) || null;
+        } else if (titleQuery) {
+          const matches = reminders.filter((r: any) => String(r.title || '').toLowerCase().includes(titleQuery));
+          if (matches.length > 1) {
+            return toolError('AMBIGUOUS_MATCH', `Multiple Clock reminders match "${titleQuery}". Specify exact reminderId: ${matches.map((m: any) => `${m.id} (${m.title} ${m.time})`).join(', ')}`);
+          }
+          targetRem = matches[0] || null;
+        } else {
+          return toolError('MISSING_MANDATORY_FIELD', 'Provide reminderId (preferred) or a unique title to delete a Clock reminder.');
+        }
+        if (!targetRem) {
+          return toolError('NOT_FOUND', `Clock reminder "${resolvedClkRemId || titleQuery}" was NOT found — nothing deleted.`);
+        }
+        const idStr = String(targetRem.id);
         const before = reminders.length;
         studyData.clockData.reminders = reminders.filter((r: any) => String(r.id) !== idStr);
-        if (idStr) {
-          const delNow = Date.now();
-          if (!studyData.clockData.deletedIds.includes(idStr)) studyData.clockData.deletedIds.push(idStr);
-          if (!studyData.tombstones || typeof studyData.tombstones !== 'object') studyData.tombstones = {};
-          studyData.tombstones[idStr] = { id: idStr, type: 'clock', deleted: true, deletedAt: delNow };
-          studyData.tombstones[`clock_deleted:${idStr}`] = { id: idStr, type: 'clock', deleted: true, deletedAt: delNow };
+        const verifiedRemoved = !studyData.clockData.reminders.some((r: any) => String(r.id) === idStr);
+        if (!verifiedRemoved || studyData.clockData.reminders.length === before) {
+          return toolError('DELETE_FAILED', `Failed to verify deletion of Clock reminder "${idStr}".`);
         }
-        modified = studyData.clockData.reminders.length !== before;
-        responseData.deleted = modified;
-        responseData.message = modified ? `Deleted Study Tracker Clock reminder "${idStr}" permanently.` : `Clock reminder "${idStr}" was not found.`;
+        const delNow = Date.now();
+        if (!studyData.clockData.deletedIds.includes(idStr)) studyData.clockData.deletedIds.push(idStr);
+        if (!studyData.tombstones || typeof studyData.tombstones !== 'object') studyData.tombstones = {};
+        studyData.tombstones[idStr] = { id: idStr, type: 'clock', deleted: true, deletedAt: delNow };
+        studyData.tombstones[`clock_deleted:${idStr}`] = { id: idStr, type: 'clock', deleted: true, deletedAt: delNow };
+        modified = true;
+        responseData.deleted = true;
+        responseData.deletedReminderId = idStr;
+        responseData.verifiedRemoved = true;
+        responseData.message = `Deleted Study Tracker Clock reminder "${targetRem.title}" (${idStr}) permanently.`;
       }
       responseData.action = act;
       responseData.remindersCount = studyData.clockData.reminders.length;
@@ -28529,19 +28640,39 @@ async function handleMcpToolCall(rawName: string, args: any) {
         responseData.timer = target;
         responseData.message = `Timer "${target.label}" is now ${target.status}.`;
       } else if (act === 'delete') {
-        const idStr = resolvedTimerId;
+        const labelQuery = String(args.label || args.title || '').trim().toLowerCase();
+        let targetTmr: any = null;
+        if (resolvedTimerId) {
+          targetTmr = timers.find((t: any) => String(t.id) === resolvedTimerId) || null;
+        } else if (labelQuery) {
+          const matches = timers.filter((t: any) => String(t.label || '').toLowerCase().includes(labelQuery));
+          if (matches.length > 1) {
+            return toolError('AMBIGUOUS_MATCH', `Multiple Clock timers match "${labelQuery}". Specify exact timerId: ${matches.map((m: any) => `${m.id} (${m.label})`).join(', ')}`);
+          }
+          targetTmr = matches[0] || null;
+        } else {
+          return toolError('MISSING_MANDATORY_FIELD', 'Provide timerId (preferred) or a unique label to delete a Clock timer.');
+        }
+        if (!targetTmr) {
+          return toolError('NOT_FOUND', `Clock timer "${resolvedTimerId || labelQuery}" was NOT found — nothing deleted.`);
+        }
+        const idStr = String(targetTmr.id);
         const before = timers.length;
         studyData.clockData.timers = timers.filter((t: any) => String(t.id) !== idStr);
-        if (idStr) {
-          const delNow = Date.now();
-          if (!studyData.clockData.deletedIds.includes(idStr)) studyData.clockData.deletedIds.push(idStr);
-          if (!studyData.tombstones || typeof studyData.tombstones !== 'object') studyData.tombstones = {};
-          studyData.tombstones[idStr] = { id: idStr, type: 'clock', deleted: true, deletedAt: delNow };
-          studyData.tombstones[`clock_deleted:${idStr}`] = { id: idStr, type: 'clock', deleted: true, deletedAt: delNow };
+        const verifiedRemoved = !studyData.clockData.timers.some((t: any) => String(t.id) === idStr);
+        if (!verifiedRemoved || studyData.clockData.timers.length === before) {
+          return toolError('DELETE_FAILED', `Failed to verify deletion of Clock timer "${idStr}".`);
         }
-        modified = studyData.clockData.timers.length !== before;
-        responseData.deleted = modified;
-        responseData.message = modified ? `Deleted Study Tracker timer "${idStr}".` : `Clock timer "${idStr}" was not found.`;
+        const delNow = Date.now();
+        if (!studyData.clockData.deletedIds.includes(idStr)) studyData.clockData.deletedIds.push(idStr);
+        if (!studyData.tombstones || typeof studyData.tombstones !== 'object') studyData.tombstones = {};
+        studyData.tombstones[idStr] = { id: idStr, type: 'clock', deleted: true, deletedAt: delNow };
+        studyData.tombstones[`clock_deleted:${idStr}`] = { id: idStr, type: 'clock', deleted: true, deletedAt: delNow };
+        modified = true;
+        responseData.deleted = true;
+        responseData.deletedTimerId = idStr;
+        responseData.verifiedRemoved = true;
+        responseData.message = `Deleted Study Tracker timer "${targetTmr.label}" (${idStr}).`;
       }
       responseData.action = act;
       responseData.timersCount = studyData.clockData.timers.length;
@@ -28657,21 +28788,43 @@ async function handleMcpToolCall(rawName: string, args: any) {
         if (!parsedUrl || (parsedUrl.protocol !== 'https:' && parsedUrl.protocol !== 'http:')) {
           return toolError('INVALID_URL', 'Please provide a valid official http:// or https:// URL for Today\'s Current Affairs widget.');
         }
-        const safeTitle = String(args.title || studyData.currentAffairsWidget?.title || 'आज का करंट अफेयर').trim().slice(0, 80) || 'आज का करंट अफेयर';
+        const rawTitle = args.title !== undefined ? String(args.title).trim() : String(studyData.currentAffairsWidget?.title || 'आज का करंट अफेयर').trim();
+        if (args.title !== undefined && rawTitle.length === 0) {
+          return toolError('INVALID_TITLE', 'Current Affairs widget title cannot be empty.');
+        }
+        const safeTitle = rawTitle.slice(0, 100) || 'आज का करंट अफेयर';
+        const safeSource = String(args.sourceName ?? studyData.currentAffairsWidget?.sourceName ?? '').trim().slice(0, 40);
         const safeDate = /^\d{4}-\d{2}-\d{2}$/.test(String(args.date || '')) ? String(args.date) : getIstDateStr();
-        studyData.currentAffairsWidget = {
-          url: parsedUrl.toString(),
-          title: safeTitle,
-          date: safeDate,
-          updatedAt: Date.now(),
-          updatedBy: String(authCtx?.aiModel || 'AI / MCP')
-        };
-        modified = true;
-        responseData.message = `Updated Today's Current Affairs widget URL (${safeDate}) successfully.`;
+        const finalUrl = parsedUrl.toString();
+        const prevCa = studyData.currentAffairsWidget && typeof studyData.currentAffairsWidget === 'object' ? studyData.currentAffairsWidget : null;
+        const isIdempotentSame = Boolean(
+          prevCa &&
+          String(prevCa.url || '') === finalUrl &&
+          String(prevCa.title || '') === safeTitle &&
+          String(prevCa.date || '') === safeDate &&
+          String(prevCa.sourceName || '') === safeSource
+        );
+        if (isIdempotentSame) {
+          responseData.unchanged = true;
+          responseData.message = `Today's Current Affairs widget (${safeDate}) is already up to date with the exact same title and official URL.`;
+        } else {
+          studyData.currentAffairsWidget = {
+            url: finalUrl,
+            title: safeTitle,
+            sourceName: safeSource,
+            date: safeDate,
+            updatedAt: Date.now(),
+            updatedBy: String(authCtx?.aiModel || 'AI / MCP')
+          };
+          modified = true;
+          responseData.unchanged = false;
+          responseData.message = `Updated Today's Current Affairs widget (${safeDate}) with 1 headline & official link successfully.`;
+        }
       } else if (act === 'clear' || act === 'delete') {
         studyData.currentAffairsWidget = {
           url: '',
           title: 'आज का करंट अफेयर',
+          sourceName: '',
           date: getIstDateStr(),
           updatedAt: Date.now(),
           updatedBy: String(authCtx?.aiModel || 'AI / MCP')
@@ -28680,7 +28833,7 @@ async function handleMcpToolCall(rawName: string, args: any) {
         responseData.message = 'Cleared Today\'s Current Affairs widget URL.';
       }
       responseData.action = act;
-      responseData.currentAffairsWidget = studyData.currentAffairsWidget || { url: '', title: 'आज का करंट अफेयर', date: getIstDateStr(), updatedAt: 0 };
+      responseData.currentAffairsWidget = studyData.currentAffairsWidget || { url: '', title: 'आज का करंट अफेयर', sourceName: '', date: getIstDateStr(), updatedAt: 0 };
     } else if (normalizedName === 'separate_govt_private_recruitments') {
       const act = String(args.action || 'fix').toLowerCase();
       const applyFix = act !== 'audit';
@@ -31621,7 +31774,7 @@ app.post(['/api/mcp', '/api/mcp/sse', '/mcp', '/mcp/sse', '/sse', '/messages', '
 
     let negotiatedHttpProto = requestedProto;
     // v2.19.0: Mandatory FIRST-STEP Govt/Private separation + Full 5-Tab Official Clock + Study Alerts & Class Schedules (7-day & 14-day cycle) + Dual-Sector Career rules
-    const MCP_SERVER_INSTRUCTIONS_V229 = 'Study Tracker v2.19.4 MCP server for personal study routine (7-Day Weekly + 14-Day Routine Cycle), daily tasks, subjects, chapters, 5-Tab Official Clock (manage_clock_alarms, manage_clock_reminders, manage_clock_timers, manage_clock_stopwatch, manage_clock_settings — full view/add/edit/toggle/skip_next/delete), separate Study Alerts & Class Schedules (manage_classmate_reminders — with master_toggle & 14-day cycle), Today\'s Current Affairs Android widget (manage_current_affairs_widget — get/set/clear daily official URL), and strictly isolated Dual-Sector Career tracking. MANDATORY FIRST-STEP CAREER RULE: Whenever you inspect or update Career/Jobs/Recruitments, ALWAYS follow the user\'s System Instructions ("🤖 AI Instructions" note via get_ai_instructions + live Kabir Eligibility without saving personal info to AI memory) AND call separate_govt_private_recruitments(action="fix") first if sectors were mixed. CRITICAL STUDY ALERT RULE: Create recruitment-linked Study Alerts ONLY for SELECTED Career Recruitments (Govt OR Private) — NEVER for Upcoming Recruitments (otherTasks.isExamForm) or Rejected entries! Generic personal study reminders remain allowed. STRICT SECTOR ROUTING (ZERO MIXING): Put Government Jobs + Entrance/Degree forms (SSC, Railway, Police, D.El.Ed, B.Ed, CTET, ITI, Polytechnic) ONLY in Government Jobs via add_upcoming_exam_form / manage_exams_and_ai_updates (jobSector="govt"). Put Private Company Jobs / Corporate Apprenticeships / Private Skill Programs ONLY in Private Jobs via add_private_job / manage_private_jobs (jobSector="private") with mandatory Salary/CTC and authentic official company career URLs. IMPORTANT CLOCK RULE: Never confuse Official Clock with Study Alerts & Class Schedules, and NEVER fall back to Android system clock — always use Study Tracker MCP Clock/Alert tools directly. For any career/job/entrance search, call check_job_aggregator_urls across ALL subfolders of "🤖 AI Instructions" AND search broader authentic portals across the web. Always include Salary/Pay Scale/CTC, keep Govt & Private strictly isolated, never re-add Rejected entries, and never add fee-charging private scams.';
+    const MCP_SERVER_INSTRUCTIONS_V229 = 'Study Tracker v2.19.5 MCP server for personal study routine (7-Day Weekly + 14-Day Routine Cycle), daily tasks, subjects, chapters, 5-Tab Official Clock (manage_clock_alarms, manage_clock_reminders, manage_clock_timers, manage_clock_stopwatch, manage_clock_settings — full view/add/edit/toggle/skip_next/delete with strict NOT_FOUND/AMBIGUOUS_MATCH delete verification), separate Study Alerts & Class Schedules (manage_classmate_reminders — strict One-Shot sound & master_toggle & 14-day cycle), Today\'s Current Affairs Android widget (manage_current_affairs_widget — idempotent get/set/clear with 1 main title + 1 official URL per day), and strictly isolated Dual-Sector Career tracking. MANDATORY FIRST-STEP CAREER RULE: Whenever you inspect or update Career/Jobs/Recruitments, ALWAYS follow the user\'s System Instructions ("🤖 AI Instructions" note via get_ai_instructions + live Kabir Eligibility without saving personal info to AI memory) AND call separate_govt_private_recruitments(action="fix") first if sectors were mixed. CRITICAL STUDY ALERT RULE: Create recruitment-linked Study Alerts ONLY for SELECTED Career Recruitments (Govt OR Private) — NEVER for Upcoming Recruitments (otherTasks.isExamForm) or Rejected entries! Generic personal study reminders remain allowed. ALL Reminders & Study Alerts are strict One-Shot (no looping alarm tone). STRICT SECTOR ROUTING (ZERO MIXING): Put Government Jobs + Entrance/Degree forms (SSC, Railway, Police, D.El.Ed, B.Ed, CTET, ITI, Polytechnic) ONLY in Government Jobs via add_upcoming_exam_form / manage_exams_and_ai_updates (jobSector="govt"). Put Private Company Jobs / Corporate Apprenticeships / Private Skill Programs ONLY in Private Jobs via add_private_job / manage_private_jobs (jobSector="private") with mandatory Salary/CTC and authentic official company career URLs. IMPORTANT CLOCK RULE: Never confuse Official Clock with Study Alerts & Class Schedules, and NEVER fall back to Android system clock — always use Study Tracker MCP Clock/Alert tools directly. For any career/job/entrance search, call check_job_aggregator_urls across ALL subfolders of "🤖 AI Instructions" AND search broader authentic portals across the web. Always include Salary/Pay Scale/CTC, keep Govt & Private strictly isolated, never re-add Rejected entries, and never add fee-charging private scams.';
 
     const writeFinalHttpRpc = (payload: any, httpStatusCode = 200) => {
       if (res.headersSent) return;
@@ -36056,6 +36209,9 @@ app.post('/api/sync-delta/:userId', async (req, res) => {
     if (changedSections.includes('todayPlan')) {
       deltaPayload.todayPlan = studyData.todayPlan || {};
       deltaPayload.dailyPlan = studyData.dailyPlan || {};
+    }
+    if (changedSections.includes('todayPlan') || changedSections.includes('subjects') || changedSections.includes('tasks')) {
+      deltaPayload.postponedChapters = Array.isArray(studyData.postponedChapters) ? studyData.postponedChapters : [];
     }
 
     const respObj = {

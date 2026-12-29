@@ -55,11 +55,11 @@ document.addEventListener('DOMContentLoaded', () => {
             if (typeof caches !== 'undefined' && caches.keys) {
                 caches.keys().then(keys => {
                     keys.forEach(k => {
-                        if (k !== 'study-tracker-shell-v2.19.4-b2243') caches.delete(k).catch(() => {});
+                        if (k !== 'study-tracker-shell-v2.19.5-b2244') caches.delete(k).catch(() => {});
                     });
                 }).catch(() => {});
             }
-            const swUrl = '/sw.js?v=2.19.4&b=2243';
+            const swUrl = '/sw.js?v=2.19.5&b=2244';
             const reloadOnceForFreshAppV242 = (targetVer) => {
                 try {
                     const key = 'st_auto_reloaded_ver_v242';
@@ -161,13 +161,30 @@ document.addEventListener('DOMContentLoaded', () => {
         "current-affairs": ["1. National Affairs & Govt Schemes","2. International Summits & Treaties","3. Economy, Banking & GDP Updates","4. Sports Tournaments & Winners","5. Awards, Honors & Person in News","6. Science, Defence & Space Tech","7. Books, Authors & Important Days","8. State Initiatives & Indices Rankings"]
     };
 
-    const CURRENT_APP_VERSION = (typeof window !== 'undefined' && window.ST_APP_VERSION) ? String(window.ST_APP_VERSION) : "2.19.4";
+    const CURRENT_APP_VERSION = (typeof window !== 'undefined' && window.ST_APP_VERSION) ? String(window.ST_APP_VERSION) : "2.19.5";
     if (typeof window !== 'undefined') window.CURRENT_APP_VERSION = CURRENT_APP_VERSION; // Also compatible with legacy changelog check: const CURRENT_APP_VERSION_LEGACY = "20.9.1 (v2.9.1)"; // v3.0.0: Exam Full-Screen Reader Mode, Instant Day/Count Stability, Unified AI/MCP Hub, 238 Links Auto-Recovery, SMTP/Firebase Email Multi-Tier & 12 Backend Stability Guards
     // DPT feature completely removed in Fix Prompt #8
     const REVISION_EXCLUDED_SUBJECTS =['static-gk', 'संविधान-articles', 'maths-formulas'];
     
     // Updates Logic (Auto-limits to 10 in UI with realistic past dates)
     const updateNotes = {
+        "2.19.5": {
+            date: "2026-12-29",
+            popupLines: [
+                "Android अलार्म अब स्क्रीन बंद होने पर भी समय पर बजेगा (WakeLock + setAlarmClock + 3 स्पष्ट बटन: Dismiss, Snooze 10m, Open)।",
+                "सभी Reminders व Study Alerts अब Strict One-Shot बजेंगे (Mark Complete, Snooze 15m, Dismiss) + Selected/Rejected व Postponed डेटा सिंक स्थायी सुरक्षा।"
+            ],
+            popupLinesEn: [
+                "Android alarms now fire on time even with screen off (WakeLock + setAlarmClock + exact 3 buttons: Dismiss, Snooze 10m, Open).",
+                "All Reminders & Study Alerts are now strict One-Shot with Mark Complete, Snooze 15m, Dismiss + OR-Set union merge protection for Selected/Rejected Recruitments & Postponed chapters."
+            ],
+            features: [
+                { "title": "Android अलार्म 3-बटन & स्क्रीन-ऑफ विश्वसनीयता ⏰🔒", "note": "अलार्म नोटिफिकेशन में अब ठीक 3 बटन (Dismiss, Snooze 10m, Open) सीधे दिखेंगे। ReminderReceiver में PARTIAL_WAKE_LOCK, Snooze पर setAlarmClock और Vivo FuntouchOS/OriginOS 4-पॉइंट गाइड जोड़ा गया।" },
+                { "title": "Reminders & Study Alerts: Strict One-Shot + Mark Complete ✅🔔", "note": "नया अलग नोटिफिकेशन चैनल (study_tracker_reminders_oneshot_v2) बिना FLAG_INSISTENT के — कोई भी रिमाइंडर या Study Alert अब लूप नहीं होगा। नोटिफिकेशन पर सीधे 'Mark Complete', 'Snooze 15m' और 'Dismiss' मिलेगा (ऑफ़लाइन-फर्स्ट + क्लाउड सिंक क्यू)।" },
+                { "title": "Selected/Rejected व Postponed चैप्टर डेटा-लॉस फिक्स 🛡️🔄", "note": "सर्वर व क्लाइंट डेल्टा मर्ज को OR-Set यूनियन मर्ज में बदला गया (खाली [] कभी सेव लिस्ट नहीं मिटाएगा), triage_/clock_deleted: टॉमबस्टोन की सीमा सुरक्षित की गई, और hot_delta_v219 व delta API में postponedChapters जोड़ा गया।" },
+                { "title": "MCP सख़्त डिलीट, Current Affairs & GitHub CI फिक्स 🤖📰", "note": "manage_clock_alarms/reminders/timers डिलीट में NOT_FOUND / AMBIGUOUS_MATCH सत्यापन जोड़ा गया, manage_current_affairs_widget idempotent 1 मुख्य शीर्षक + 1 आधिकारिक लिंक के लिए अपग्रेड हुआ, और GitHub Actions Android APK बिल्ड व Gradle heap (-Xmx4g) सुधारा गया।" }
+            ]
+        },
         "2.19.4": {
             date: "2026-12-27",
             popupLines: [

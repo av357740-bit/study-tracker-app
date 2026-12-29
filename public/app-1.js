@@ -118,7 +118,7 @@ window.data = window.data || {
     postponedChapters: [],
     tombstones: {},
     gamification: { xp: 0, level: 1, streak: 0, badges: [], completedHistory: [] },
-    settings: { studentName: 'Student', dailyTargetHours: 8, planMode: (typeof localStorage !== 'undefined' && ['foundation_cycle', 'railway_cycle', 'custom_cycle'].includes(String(localStorage.getItem('studyTracker_cachedPlanMode') || '').trim())) ? String(localStorage.getItem('studyTracker_cachedPlanMode')).trim() : 'foundation_cycle', language: (typeof localStorage !== 'undefined' && (localStorage.getItem('studyTrackerLangExplicitV236') || localStorage.getItem('studyTrackerLang')) === 'en') ? 'en' : 'hi', theme: 'system', appVersion: (window.ST_APP_VERSION || '2.19.4') },
+    settings: { studentName: 'Student', dailyTargetHours: 8, planMode: (typeof localStorage !== 'undefined' && ['foundation_cycle', 'railway_cycle', 'custom_cycle'].includes(String(localStorage.getItem('studyTracker_cachedPlanMode') || '').trim())) ? String(localStorage.getItem('studyTracker_cachedPlanMode')).trim() : 'foundation_cycle', language: (typeof localStorage !== 'undefined' && (localStorage.getItem('studyTrackerLangExplicitV236') || localStorage.getItem('studyTrackerLang')) === 'en') ? 'en' : 'hi', theme: 'system', appVersion: (window.ST_APP_VERSION || '2.19.5') },
     updatedAt: 0,
     version: 1
 };
@@ -638,7 +638,7 @@ window.prewarmOfflinePwaCacheV273 = async function () {
     try {
         if (typeof caches === 'undefined' || !caches.open) return false;
         if (typeof navigator !== 'undefined' && navigator.onLine === false) return false;
-        const cache = await caches.open('study-tracker-shell-v2.19.4-b2243');
+        const cache = await caches.open('study-tracker-shell-v2.19.5-b2244');
         const coreUrls = [
             '/',
             '/index.html',
@@ -646,12 +646,12 @@ window.prewarmOfflinePwaCacheV273 = async function () {
             '/icon-192.png',
             '/icon-512.png',
             '/apple-touch-icon.png',
-            '/app-1.js?v=2.19.4&b=2243',
-            '/app-2.js?v=2.19.4&b=2243',
-            '/app-3.js?v=2.19.4&b=2243',
-            '/app-4.js?v=2.19.4&b=2243',
-            '/clock-notify-engine.js?v=2.19.4&b=2243',
-            '/firebase-boot.js?v=2.19.4&b=2243'
+            '/app-1.js?v=2.19.5&b=2244',
+            '/app-2.js?v=2.19.5&b=2244',
+            '/app-3.js?v=2.19.5&b=2244',
+            '/app-4.js?v=2.19.5&b=2244',
+            '/clock-notify-engine.js?v=2.19.5&b=2244',
+            '/firebase-boot.js?v=2.19.5&b=2244'
         ];
         await Promise.allSettled(coreUrls.map(function (u) {
             return fetch(u, { cache: 'no-cache' }).then(function (resp) {
@@ -3357,11 +3357,31 @@ window.renderDevPerfReportPanelV280 = async function() {
                         window.data.todayPlan = delta.todayPlan;
                     }
                 }
-                if (Array.isArray(delta.selectedRecruitments)) {
-                    window.data.selectedRecruitments = delta.selectedRecruitments;
+                // v2.19.5: Tombstone-aware OR-Set UNION merge for selectedRecruitments & rejectedRecruitments (never wipe with empty [])
+                if (Array.isArray(delta.selectedRecruitments) || Array.isArray(delta.rejectedRecruitments)) {
+                    const existingSel = Array.isArray(window.data.selectedRecruitments) ? window.data.selectedRecruitments : [];
+                    const existingRej = Array.isArray(window.data.rejectedRecruitments) ? window.data.rejectedRecruitments : [];
+                    const incSel = Array.isArray(delta.selectedRecruitments) ? delta.selectedRecruitments : [];
+                    const incRej = Array.isArray(delta.rejectedRecruitments) ? delta.rejectedRecruitments : [];
+                    window.data.selectedRecruitments = existingSel.concat(incSel);
+                    window.data.rejectedRecruitments = existingRej.concat(incRej);
                 }
-                if (Array.isArray(delta.rejectedRecruitments)) {
-                    window.data.rejectedRecruitments = delta.rejectedRecruitments;
+                if (Array.isArray(delta.postponedChapters) && delta.postponedChapters.length > 0) {
+                    const existingPostp = Array.isArray(window.data.postponedChapters) ? window.data.postponedChapters : [];
+                    const pMapD = new Map();
+                    existingPostp.concat(delta.postponedChapters).forEach(function (p) {
+                        if (!p || !p.subjectId || !p.chapterId) return;
+                        const pk = String(p.subjectId) + '__' + String(p.chapterId);
+                        const prev = pMapD.get(pk);
+                        const pTs = Math.max(Number(p.postponedAt || 0), Number(p.updatedAt || 0));
+                        const prevTs = prev ? Math.max(Number(prev.postponedAt || 0), Number(prev.updatedAt || 0)) : -1;
+                        if (!prev || pTs >= prevTs) {
+                            pMapD.set(pk, Object.assign({}, prev || {}, p, { note: String(p.note || (prev && prev.note) || '').trim() }));
+                        } else if (!prev.note && p.note) {
+                            prev.note = String(p.note).trim();
+                        }
+                    });
+                    window.data.postponedChapters = Array.from(pMapD.values());
                 }
                 if (typeof window.pruneAndNormalizeTriageListsClientV242 === 'function') {
                     try { window.pruneAndNormalizeTriageListsClientV242(window.data); } catch (_) { /* ignore */ }

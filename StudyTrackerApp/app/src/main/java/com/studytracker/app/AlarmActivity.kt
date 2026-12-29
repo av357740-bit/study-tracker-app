@@ -41,6 +41,8 @@ class AlarmActivity : AppCompatActivity() {
     private var snoozeCount: Int = 3
     private var reminderToneUri: String = ""
     private var reminderToneSource: String = "builtin"
+    private var isReminder: Boolean = false
+    private var isClockReminder: Boolean = false
     private var pulseAnim: AnimatorSet? = null
     private var actionTaken: Boolean = false
 
@@ -99,6 +101,8 @@ class AlarmActivity : AppCompatActivity() {
         }
         reminderToneUri = i?.getStringExtra(ReminderScheduler.EXTRA_TONE_URI).orEmpty()
         reminderToneSource = i?.getStringExtra(ReminderScheduler.EXTRA_TONE_SOURCE).orEmpty().ifBlank { "builtin" }
+        isReminder = i?.getBooleanExtra(ReminderScheduler.EXTRA_IS_REMINDER, false) ?: false
+        isClockReminder = i?.getBooleanExtra(ReminderScheduler.EXTRA_IS_CLOCK_REMINDER, false) ?: false
     }
 
     /** Keeps the screen on and shows over the lock screen where Android allows it. */
@@ -129,7 +133,8 @@ class AlarmActivity : AppCompatActivity() {
             val dateFmt = SimpleDateFormat("EEE, d MMM yyyy", Locale.getDefault())
             dateView.text = dateFmt.format(Date())
             title.text = reminderTitle
-            time.text = if (reminderTime.isBlank()) getString(R.string.alarm_ringing) else "Alarm · $reminderTime"
+            val kindLabel = if (isReminder) "Reminder" else "Alarm"
+            time.text = if (reminderTime.isBlank()) getString(R.string.alarm_ringing) else "$kindLabel · $reminderTime"
             notes.text = reminderNotes
             notes.visibility = if (reminderNotes.isBlank()) View.GONE else View.VISIBLE
         } catch (_: Exception) {
@@ -224,7 +229,8 @@ class AlarmActivity : AppCompatActivity() {
         try {
             ReminderScheduler.snooze(
                 this, reminderId, reminderTitle, reminderTime, reminderNotes, reminderLevel, minutes,
-                reminderToneUri, reminderToneSource, nextCount > 0, nextCount
+                reminderToneUri, reminderToneSource, nextCount > 0, nextCount,
+                isReminder = isReminder, isClockReminder = isClockReminder
             )
         } catch (_: Exception) {
         }

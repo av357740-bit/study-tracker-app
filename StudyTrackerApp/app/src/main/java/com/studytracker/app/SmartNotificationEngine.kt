@@ -671,12 +671,16 @@ object SmartNotificationEngine {
                 val priority = r.optString("priority", "important")
                 val notes = r.optString("notes", "")
                 val triggerMs = nextReminderMillis(r, nowMs) ?: continue
-                val level = if (priority == "urgent") 3 else if (priority == "important") 2 else 1
+                val level = if (priority == "urgent") 2 else if (priority == "important") 2 else 1
                 val toneMode = r.optString("toneMode", "custom")
                 val tone = if (toneMode == "global" && globalReminderTone != null) globalReminderTone else (r.optJSONObject("tone") ?: globalReminderTone)
                 val toneSource = tone?.optString("source", "builtin") ?: "builtin"
                 val toneUri = if (toneSource == "builtin") (tone?.optString("id", "gentle_chime") ?: "gentle_chime") else (tone?.optString("uri", "") ?: "")
-                val pi = buildClockPendingIntent(app, id, title, timeStr, notes, level, toneUri, toneSource, PendingIntent.FLAG_UPDATE_CURRENT) ?: continue
+                val pi = buildClockPendingIntent(
+                    app, id, title, timeStr, notes, level, toneUri, toneSource,
+                    PendingIntent.FLAG_UPDATE_CURRENT, true, 15, 3,
+                    isReminder = true, isClockReminder = true
+                ) ?: continue
                 scheduleExactClock(app, am, triggerMs, pi)
                 scheduled.add(id)
             }
@@ -780,7 +784,9 @@ object SmartNotificationEngine {
         extraFlags: Int,
         snoozeEnabled: Boolean = true,
         snoozeMinutes: Int = 5,
-        snoozeCount: Int = 3
+        snoozeCount: Int = 3,
+        isReminder: Boolean = false,
+        isClockReminder: Boolean = false
     ): PendingIntent? {
         val intent = Intent(ctx, ReminderReceiver::class.java).apply {
             action = ReminderScheduler.ACTION_FIRE
@@ -794,6 +800,8 @@ object SmartNotificationEngine {
             putExtra(ReminderScheduler.EXTRA_SNOOZE_ENABLED, snoozeEnabled)
             putExtra(ReminderScheduler.EXTRA_SNOOZE_MIN, snoozeMinutes)
             putExtra(ReminderScheduler.EXTRA_SNOOZE_COUNT, snoozeCount)
+            putExtra(ReminderScheduler.EXTRA_IS_REMINDER, isReminder)
+            putExtra(ReminderScheduler.EXTRA_IS_CLOCK_REMINDER, isClockReminder)
         }
         val reqCode = ("clk_" + id).hashCode() and 0x7FFFFFFF
         val flags = extraFlags or PendingIntent.FLAG_IMMUTABLE
