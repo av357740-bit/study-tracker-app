@@ -230,7 +230,7 @@ class TimerOverlayService : Service() {
         )
 
         val builder = NotificationCompat.Builder(this, CHANNEL_ID)
-            .setSmallIcon(R.drawable.ic_notif_bell)
+            .setSmallIcon(R.drawable.ic_ring_on)
             .setContentTitle(timerLabel)
             .setOngoing(!isPaused)
             .setOnlyAlertOnce(true)
