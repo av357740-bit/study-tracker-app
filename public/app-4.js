@@ -2690,9 +2690,24 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                 const cIdLow = String(c.id || '').toLowerCase().trim();
                                 const cNmLow = String(c.name || '').toLowerCase().trim();
                                 const lKey = `${baseS.id}__${c.id}`;
+                                const toMsMerge = (v) => {
+                                    if (!v) return 0;
+                                    if (typeof v === 'number') return Number.isFinite(v) ? v : 0;
+                                    const n = Number(v);
+                                    if (Number.isFinite(n) && n > 0) return n;
+                                    const p = Date.parse(String(v));
+                                    return Number.isFinite(p) ? p : 0;
+                                };
+                                const chStLow = String(c.status || '').toLowerCase().trim();
+                                const chIsPostponed = chStLow === 'postpone' || chStLow === 'postponed' || c.isPostponed === true || c.postponed === true;
+                                const chUndoTsM = toMsMerge(c.explicitlyUndoneAt);
+                                const chDoneTsM = toMsMerge(c.completedAt);
+                                const chPostpTsM = toMsMerge(c.postponedAt);
                                 const chExplicitlyUndone = Boolean(
+                                    !chIsPostponed &&
                                     c.explicitlyUndone === true &&
-                                    Number(c.explicitlyUndoneAt || 0) >= Number(c.completedAt || 0) &&
+                                    chUndoTsM >= chDoneTsM &&
+                                    chUndoTsM > chPostpTsM &&
                                     c.status !== 'Completed' &&
                                     c.completed !== true
                                 );
@@ -2706,6 +2721,9 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                                     c.completedAt = 0;
                                     c.revisions = [];
                                     delete c.dateCompleted;
+                                } else if (chIsPostponed && c.explicitlyUndone === true && chPostpTsM >= chUndoTsM) {
+                                    c.explicitlyUndone = false;
+                                    c.explicitlyUndoneAt = 0;
                                 } else if (c.status === 'Completed' || c.completed === true) {
                                     mergedLedger[lKey] = {
                                         subjectId: baseS.id,
@@ -3269,8 +3287,28 @@ var data = window.data = window.data || { subjects: [], exams: [], otherTasks: [
                         console.warn('sync-shrink-guard: bookmarks', localLinks, '->', incLinks);
                         return true;
                     }
-                    // v2.18.19: Count unique deduplicated local recruitments so 2x-3x local duplicate replicas never block pulling a clean deduplicated cloud snapshot!
-                    const rawLocalRecList = (data.otherTasks || []).filter(t => t && t.isExamForm && t.status !== 'Deleted' && !isLocallyTombstonedInCloudV218(t));
+                    // v2.19.10 RED-LIST #3 FIX: Count unique deduplicated local recruitments NOT already moved to incoming Selected/Rejected!
+                    const incAllTriagedSg = [
+                        ...(Array.isArray(incoming.selectedRecruitments) ? incoming.selectedRecruitments : []),
+                        ...(Array.isArray(incoming.rejectedRecruitments) ? incoming.rejectedRecruitments : [])
+                    ];
+                    const isMovedToIncomingTriageSg = (t) => {
+                        if (!t || incAllTriagedSg.length === 0) return false;
+                        const tId = String(t.id || '').trim();
+                        const tTitle = String(t.description || t.name || t.title || '').trim();
+                        const tNorm = (typeof window.normalizeRecruitmentExamNameClientV213 === 'function')
+                            ? window.normalizeRecruitmentExamNameClientV213(tTitle)
+                            : tTitle.toLowerCase().replace(/[^a-z0-9\u0900-\u097f]+/g, ' ').trim();
+                        return incAllTriagedSg.some(tr => {
+                            if (!tr) return false;
+                            if (tId && (String(tr.id || '') === tId || String(tr.sourceTaskId || '') === tId)) return true;
+                            const trNorm = (typeof window.normalizeRecruitmentExamNameClientV213 === 'function')
+                                ? window.normalizeRecruitmentExamNameClientV213(String(tr.name || ''))
+                                : String(tr.name || '').toLowerCase().replace(/[^a-z0-9\u0900-\u097f]+/g, ' ').trim();
+                            return Boolean(tNorm && trNorm && tNorm.length >= 4 && tNorm === trNorm);
+                        });
+                    };
+                    const rawLocalRecList = (data.otherTasks || []).filter(t => t && t.isExamForm && t.status !== 'Deleted' && !isLocallyTombstonedInCloudV218(t) && !isMovedToIncomingTriageSg(t));
                     const uniqueLocalRecList = [];
                     rawLocalRecList.forEach(t => {
                         const dup = uniqueLocalRecList.some(existing => {

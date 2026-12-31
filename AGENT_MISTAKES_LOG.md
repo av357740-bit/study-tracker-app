@@ -54,6 +54,38 @@
 
 ---
 
+### 🚨 RED LIST #3 — Clock पेज 3 बार पुराने लेआउट में फँसना (Same-Build Service Worker Cache Lock) + Tailwind CDN `darkMode: 'class'` मिसिंग
+- **Recurrence Count (दोहराव संख्या):** `3` (Mistake #18 → #19 → #20 — हर बार नया कोड होने के बावजूद Canvas पर पुराना Clock दिखा)
+- **मूल कारण:**
+  1. `public/clock-notify-engine.js` तीन बार रीराइट करने पर भी `CACHE_NAME = 'study-tracker-shell-v2.19.6-b2245'` और `?v=2.19.6&b=2245` **नहीं बढ़ाया गया**। `public/sw.js` के `Cache-First` ने यूज़र के Canvas ब्राउज़र को हमेशा पहली पुरानी कैश्ड फ़ाइल लौटाई, जबकि फ्रेश हेडलेस टेस्ट ने नया लेआउट दिखाया।
+  2. `app-2.js` के `/api/version` चेक में केवल `version` देखा गया, `buildId` नहीं।
+  3. `index.html` में `cdn.tailwindcss.com` के बाद `tailwind.config = { darkMode: 'class' }` न होने से Light-OS डिवाइस पर Dark Mode टॉगल करने पर `dark:*` Tailwind क्लासें सफेद रह जाती थीं।
+- **अनिवार्य रोकथाम नियम:**
+  1. `public/*.js` या `index.html` के हर बदलाव के साथ **अनिवार्य रूप से** `ST_APP_VERSION`, `ST_BUILD_ID`, `CACHE_NAME`, और सभी `?v=...&b=...` को नया नंबर दें (`sw.js` में `v=` + `b=` दोनों अनिवार्य)।
+  2. `app-2.js` में `version` और `buildId` दोनों के मिसमैच पर पुराना कैश स्वतः डिलीट कराएँ।
+  3. `index.html` में `<script>window.tailwind = window.tailwind || {}; window.tailwind.config = { darkMode: 'class' };</script>` हमेशा रखें और PC + Mobile **दोनों** के Dark व Light मोड स्क्रीनशॉट `view_file` से स्वयं जाँचें।
+- **स्थिति:** ✅ `v2.19.7 (b=2246)` में स्थायी फिक्स, पॉइज़न-कैश-पर्ज टेस्ट व PC+Mobile Dark/Light स्क्रीनशॉट से सत्यापित।
+
+---
+
+### 🚨 RED LIST #4 — Selected/Rejected भर्तियों का अपने-आप Upcoming Recruitment में वापस आ जाना
+- **Recurrence Count (दोहराव संख्या):** `3` (Mistake #12 → Mistake #17/#18 → Mistake #28 — यूज़र द्वारा Upcoming खाली करके Selected/Rejected में भेजने के बाद भी भर्तियाँ वापस Upcoming में लौटती रहीं)
+- **पिछली दो कोशिशें जो अधूरी रहीं:**
+  - `Mistake #12 (2026-12-25)`: केवल `filterNotDeletedTriage` में `.triage` अपवाद जोड़ा गया; `hot_delta`, `prune`, `writeShield`, `shrinkGuard` और `MCP duplicate guards` अनछुए रहे।
+  - `Mistake #17/#18 (2026-12-29)`: केवल क्लाइंट `app-1.js` में टॉमबस्टोन मर्ज का क्रम ठीक हुआ और `compactTombstones` `350/150` तक बढ़ाया गया; सर्वर `applyHotDeltaOverlayV219` अब भी पुराने क्रम में था और 37 `examform`/`privjob` टॉमबस्टोन `generalTombs` (कैप 150) में कट रहे थे!
+- **इस बार मिले 7 असली मूल कारण (Mistake #28 में स्थायी ठीक):**
+  1. `server.ts` (`applyHotDeltaOverlayV219`): `hotDelta.tombstones` मर्ज करने से **पहले** `docData.otherTasks` + `hotDelta.otherTasks` का यूनियन कर रहा था और **कोई टॉमबस्टोन फ़िल्टर नहीं** लगाता था — जिससे पुराने कोल्ड डॉक की हर हटाई/ट्रायेज भर्ती ज़िंदा हो जाती थी।
+  2. `server.ts` (`pruneAndNormalizeTriageListsV242`): केवल `selectedItems.length > 0 || rejectedItems.length > 0` होने पर ही `otherTasks` प्रून करता था और `studyData.tombstones` (`.triage`, `rec_title_`, `tId`) कभी जाँचता नहीं था।
+  3. `server.ts` (`buildHotDeltaPayloadV219` → `compactTombstones`): `rec_title_`, `examform-`, `privjob-`, `type==='recruitment'` को `generalTombs` (150 कैप) में डालता था (असली खाते में 516 सामान्य टॉमबस्टोन हैं, इसलिए 366 कट जाते थे!)।
+  4. `server.ts` (`enforceRecruitmentWriteShieldV291`): `baseData.otherTasks` से हटाई गई भर्ती को बिना `targetData.selectedRecruitments`/`rejectedRecruitments` देखे वापस `targetData.otherTasks` में डाल देता था।
+  5. `server.ts` (`passesShrinkGuard`) व `public/app-4.js` (`__shrinkGuard`): Selected/Rejected में मूव हुई भर्तियों को भी "गायब हुई भर्ती" गिनकर सेव/पुल ब्लॉक कर देते थे जब यूज़र Upcoming खाली करता था।
+  6. `server.ts` (`add_upcoming_exam_form` / `add_private_job`): `allowDuplicate`/`force` से `selected_recruitments` चेक बाईपास होता था; `add_private_job` फ़ज़ी नाम मिलान नहीं करता था।
+  7. `public/app-2.js` (`executeRecruitmentTriageV242`) व `server.ts` (`manage_selected_rejected_recruitments`): `deletedAt: now - 1` लिखते थे, जिससे `now` वाले पुराने अपलोड इसे ओवरराइड कर सकते थे।
+- **अनिवार्य रोकथाम नियम:** (1) `hot_delta` में हमेशा **पहले** टॉमबस्टोन मर्ज करें, फिर `otherTasks` फ़िल्टर करें और अंत में बिना शर्त प्रून चलाएँ; (2) सभी `rec_title_`/`examform-`/`privjob-`/`recruitment` टॉमबस्टोन `criticalTombs` (600 कैप) में रखें; (3) `writeShield` व `shrinkGuard` में हमेशा `selectedRecruitments`/`rejectedRecruitments` + `.triage` टॉमबस्टोन को वैध मूव मानें; (4) ट्रायेज सोर्स टॉमबस्टोन में हमेशा `deletedAt: now` (न कि `now - 1`) लिखें; (5) Upcoming खाली (6→0) + स्टेल री-पोस्ट + MCP फ़ज़ी/फोर्स डुप्लीकेट टेस्ट हर बार अनिवार्य।
+- **स्थिति:** ✅ `server.ts`, `public/app-2.js`, `public/app-4.js` में स्थायी फिक्स लागू व लाइव E2E सत्यापित।
+
+---
+
 ## ❌ Mistake #1 — OAuth पॉपअप लाइव न होना और बिना डिप्लॉय चेतावनी के काम पूरा बताना
 - **दिनांक व समय:** `2026-12-06 • 02:48 PST (16:18 IST)`
 - **क्या गलती हुई:** `/oauth/authorize` में Bearer API Key जोड़ी गई लेकिन लाइव डोमेन `prstudytracker.ai.studio` पुराने `v2.18.39` पर ही चल रहा था, और फॉर्म `action` में प्रोडक्शन ओरिजिन हार्डकोडेड था।
@@ -198,3 +230,104 @@
 - **क्या गलती हुई:** (1) `applyHotDeltaOverlayV219` और `public/app-1.js` `selectedRecruitments`/`rejectedRecruitments` को खाली `[]` से ओवरराइट करते थे और `compactTombstones` केवल 120 रखता था; (2) `buildHotDeltaPayloadV219` में `postponedChapters` व `Postpone` चैप्टर स्टेटस छूट गए थे और `server.ts:7639` में `'Postponed'` की जाँच छूटी थी; (3) Android `AlarmNotifier.kt` में 5 बटन होने से `Dismiss` छुपता था, और Alarms+Reminders+Study Alerts एक ही चैनल/`FLAG_INSISTENT` पर लूप होते थे; (4) `ReminderReceiver.kt` में `PARTIAL_WAKE_LOCK` नहीं था व Snooze पर `setAlarmClock` नहीं था; (5) Clock MCP delete 0 मैच पर झूठा Success देता था; (6) `.github/workflows/build-apps.yml` में `v2.19.0` हार्डकोड और `tags:`+`paths:` कॉन्फ़्लिक्ट था; (7) पुरानी अपलोड की गई ZIP फ़ाइलें हटानी थीं।
 - **रोकथाम नियम (स्थायी):** (a) हर अपलोड की गई पुरानी `.zip` हटाएँ और अब से हर नई ZIP के शुरू में क्रम संख्या रखें (`01_study-tracker-v2.19.5-changed.zip`, केवल बदली फ़ाइलें); (b) बड़े बदलाव से पहले गहन वेब रिसर्च + खुद से क्रॉस-सवाल अनिवार्य है; (c) Triage/Postponed डेल्टा मर्ज हमेशा टॉमबस्टोन-सुरक्षित **OR-Set यूनियन मर्ज** हो; (d) Android नोटिफिकेशन में अधिकतम **3 बटन** रखें (`Alarms: Dismiss, Snooze 10m, Open`; `Reminders/Alerts: Mark Complete, Snooze 15m, Dismiss`); (e) सभी Reminders & Study Alerts अलग चैनल पर **Strict One-Shot** हों (`FLAG_INSISTENT` कभी नहीं); (f) MCP delete में 0 मैच पर `NOT_FOUND` और >1 मैच पर `AMBIGUOUS_MATCH` लौटाएँ।
 - **स्थिति:** ✅ `v2.19.5 (b=2244)` / Android `v11 (2.19.5)` में फिक्स।
+
+---
+
+## ❌ Mistake #18 — Current Affairs MCP ओवर-इंजीनियरिंग, Delta टॉमबस्टोन मर्ज ऑर्डर बग, वन-क्लिक रिमाइंडर डिलीट, AI टाइमर autoStart:false व पॉपअप Ask AI
+- **दिनांक व समय:** `2026-12-29 • 06:58 PST`
+- **क्या गलती हुई:** (1) Current Affairs विजेट के लिए केवल रोज़ की तारीख बदलने वाले URL (`nexgenera.ai.studio/current-affairs/date/{IST_YYYY-MM-DD}`) के बजाय अनावश्यक AI/MCP टूल व शेड्यूल बना दिया गया; (2) `public/app-1.js` में `pruneAndNormalizeTriageListsClientV242` `delta.tombstones` मर्ज से पहले चलता था, खाली Selected/Rejected होने पर टॉमबस्टोन की हुई `isExamForm` नहीं हटती थीं, `todayPlan.otherTasks` प्रून नहीं होता था और `delta.clockData` के बाद `STClockEngine.syncFromCloud()` नहीं चलता था; (3) `deleteReminder(id)` एक-क्लिक में बिना पुष्टि डिलीट कर देता था और `triggerWebRinging` रिमाइंडर पर `loop=true` बजाता था; (4) `manage_clock_timers` में `autoStart` डिफ़ॉल्ट `false` था और Android 15 फ़्लोटिंग बबल/`Chronometer` सर्विस नहीं थी; (5) PC Clock पर सीधी Preview/Edit/Delete बटन नहीं थीं और Ask AI छोटे पॉपअप में खुलता था।
+- **रोकथाम नियम:** (a) किसी भी डेट-आधारित बाहरी लिंक के लिए पहले जाँचें कि क्या वह बिना AI/MCP के स्वतः बन सकता है; (b) हर डेल्टा सिंक में `tombstones` हमेशा **सबसे पहले** मर्ज करें, फिर Triage/`otherTasks`/`todayPlan.otherTasks`/`clockData` प्रून कर `STClockEngine.syncFromCloud()` चलाएँ; (c) हर एकल या बल्क डिलीट पर **2-स्टेप पुष्टि मोडल** अनिवार्य रखें; (d) `manage_clock_timers` `add`/`create` डिफ़ॉल्ट `autoStart: true` रखें; (e) PC व्यू में हमेशा सीधी Preview/Edit/Delete बटन और बड़े संवाद टूल (Ask AI) को फुल-पेज रखें।
+- **स्थिति:** ✅ `v2.19.6 (b=2245)` / Android `v12 (2.19.6)` में फिक्स।
+
+---
+
+## ❌ Mistake #19 — Ask AI `contain: layout` क्लिपिंग, Subjects 3-लाइन ड्रॉअर डिम बग, और Clock 270px रेल लेआउट
+- **दिनांक व समय:** `2026-12-29 • 07:42 PST`
+- **क्या गलती हुई:** (1) `#chatbot-window` (`fixed inset-0`) `contain: layout` वाले `#chatbot-container` के अंदर था, इसलिए Ask AI फुल-पेज खुलने के बजाय कोने में छोटे बटन जैसा कट रहा था; (2) `ensureNoStuckOverlaysV220` में गलत `-panel` IDs थे और चारों ड्रॉअर्स (`subjects`, `classmate`, `exams`, `notes`) कम `z-index` व `overflow-x-hidden` पेरेंट के अंदर होने से 2-3 बार क्लिक पर केवल स्क्रीन डिम होती थी पर साइडबार नहीं दिखता था; (3) Clock पेज को Subjects/Study Alerts जैसे 3-लाइन साइडबार + फुल-स्क्रीन + सभी 5 टैब पर ऊपर Live Time/Date/Next Alarm बैनर के बजाय संकरी `270px` लेफ्ट रेल में बनाया था; (4) `st-clock-confirm-modal-v2192` `z-[120]` बॉटम नेव के नीचे था।
+- **रोकथाम नियम:** (a) कोई भी `fixed inset-0` फुल-पेज ओवरले (`#chatbot-window` आदि) कभी `contain: layout` पेरेंट के अंदर न रखें — सीधे `<body>` पर रखें; (b) सभी 3-लाइन स्लाइड-ओवर ड्रॉअर्स (`subjects`, `classmate`, `exams`, `notes`, `clock`) को हमेशा `document.body` पोर्टल (`stOpenDrawerV2196` / `stCloseDrawerV2196`) से उच्च `z-index` पर खोलें/बंद करें और `re-render` में डुप्लीकेट साइडबार न बनाएँ; (c) Clock पेज पर Subjects/Study Alerts जैसा 3-लाइन साइडबार + सभी 5 टैब पर Persistent Live Top Banner अनिवार्य रखें।
+- **स्थिति:** ✅ `v2.19.6 (b=2245)` में फिक्स (रीचेक + `02` ZIP अपडेटेड)।
+
+---
+
+## ❌ Mistake #20 — बिना असली Chromium स्क्रीनशॉट देखे Clock कार्ड ओवरलैप व डुप्लीकेट Add बटन छोड़ना
+- **दिनांक व समय:** `2026-12-29 • 08:15 PST`
+- **क्या गलती हुई:** Clock पेज के `renderAlarmsTab`/`renderRemindersTab` में `Preview | Edit | Delete | Toggle` बटन को समय/शीर्षक के ठीक बगल में एक ही पंक्ति में रखने से PC पर `"06:30 AM"` कटकर `"06:3"` और `"Mock Test..."` कटकर `"Mo..."` दिखने लगा, तथा एक साथ 3 अलग-अलग Add बटन (`+ Add Alarm`, `+ Add`, फ़्लोटिंग `+`) व डुप्लीकेट `Timer`/`STOPWATCH` सब-हेडर आ गए।
+- **रोकथाम नियम:** किसी भी UI/लेआउट बदलाव के बाद **अनिवार्य रूप से हेडलेस Chromium में PC (`1440×900`) और Mobile (`390×844`) के असली स्क्रीनशॉट लेकर ख़ुद आँखों से (`view_file`) जाँचें**; कार्ड एक्शन बटन हमेशा साफ़ निचले फ़ुटर रो में रखें ताकि समय/शीर्षक पर कभी ओवरलैप न हो, और हर पेज पर केवल **एक एकीकृत टॉप बार** रखें।
+- **स्थिति:** ✅ `public/clock-notify-engine.js` (`v2.19.6`) में 2-रो कार्ड फ़ुटर, एकीकृत टॉप बार + `⋮` मेनू, 2-कॉलम PC Timer/Stopwatch और PC+Mobile Playwright स्क्रीनशॉट (`overlaps=0, overflowX=0`) से 100% सत्यापित।
+
+---
+
+## ❌ Mistake #21 — YenChat AI ब्रांडिंग/क्रेडिट छूटना, क्लिक-आउटसाइड साइडबार बंद न होना, Study Alerts इमोजी गैप और `#sidebar-ask-ai-btn` आउटलाइन
+- **दिनांक व समय:** `2026-12-29 • 09:13 PST`
+- **क्या गलती हुई:** (1) नए रीडिज़ाइन किए गए चैट UI में `YenChat AI` नाम व डेवलपर (`Pravej Ahmad`) क्रेडिट नहीं दिखे; (2) `#askai-history-sidebar` के बाहर क्लिक करने पर PC और Mobile दोनों पर साइडबार बंद नहीं होता था; (3) Study Alerts साइडबार (`#classmate-sidebar`) में इमोजी व भारी पैडिंग से असमान गैप थे; (4) PC साइडबार `Ask AI` बटन पर बॉक्स बॉर्डर/आउटलाइन दिख रहा था; (5) Developer Profile बायो हिंदी में था।
+- **रोकथाम नियम:** हर नए UI रीनेम में ब्रांड + डेवलपर क्रेडिट, हर स्लाइड-ओवर/कोलैप्सिबल साइडबार में क्लिक-आउटसाइड + `Escape` क्लोज़ (PC + Mobile), साइडबार लिस्ट में बिना इमोजी एकसमान 40px पैडिंग + Lucide आइकन, और हर बदलाव के साथ `b=` बंप व वास्तविक स्क्रीनशॉट जाँच अनिवार्य रखें।
+- **स्थिति:** ✅ `v2.19.7 (b=2247)` में फिक्स, PC+Mobile Dark/Light स्क्रीनशॉट व `23/23` E2E ऑडिट पास।
+
+---
+
+## ❌ Mistake #22 — SSE `req.on('close')` से स्ट्रीम तुरंत बंद होना, `embedContent` ऐरे मर्ज बग, और बिना टाइमआउट स्लो मॉडल हैंग
+- **दिनांक व समय:** `2026-12-29 • 09:40 PST`
+- **क्या गलती हुई:** (1) `/api/chat/stream` में `req.on('close')` POST बॉडी समाप्त होते ही `clientAborted=true` सेट कर देता था जिससे केवल `meta` इवेंट जाकर स्ट्रीम बंद हो रही थी; (2) `ai.models.embedContent({ contents: [a, b] })` ने 2 के बजाय 1 संयुक्त वेक्टर लौटाया; (3) `gemini-helium` / `gemini-4-hydrogen` को पहले रखने व स्ट्रीम कॉल पर `Promise.race` टाइमआउट न होने से चैट 18s+ हैंग हो रही थी।
+- **रोकथाम नियम:** SSE में हमेशा `res.on('close', () => { if (!res.writableEnded) clientAborted = true; })` लगाएँ; `gemini-embedding-2` से अलग-अलग वेक्टर पाने हेतु प्रति-टेक्स्ट समानांतर कॉल (`contents: txt`) + कैश करें; और हर AI स्ट्रीम/टूल कॉल को मापी गई स्पीड क्रम व सख़्त `Promise.race` टाइमआउट से सुरक्षित रखें।
+- **स्थिति:** ✅ `server.ts` में स्थायी फिक्स, 5/5 लाइव SSE टेस्ट (`quick 1.07s`, `semantic_study 1.91s`, `web 6.87s`, `maps 6.36s`, `tutor 8.27s`) व `23/23` ऑडिट पास।
+
+---
+
+## ❌ Mistake #23 — `TimerOverlayService.kt:233` में अनरिज़ॉल्व्ड `R.drawable.ic_notif_bell` से GitHub Release APK फेल
+- **दिनांक व समय:** `2026-12-29 • 09:52 PST`
+- **क्या गलती हुई:** नया `TimerOverlayService.kt` जोड़ते समय `R.drawable.ic_notif_bell` लिख दिया जबकि `res/drawable/` में यह फ़ाइल मौजूद नहीं थी (सही आइकन `R.drawable.ic_ring_on` है)। `04` ZIP बनाने से पहले Android `R.*` स्टैटिक ऑडिट नहीं चलाया गया था।
+- **रोकथाम नियम:** हर Android `.kt` बदलाव या ZIP पैकेजिंग से पहले सभी 32 `.kt` फ़ाइलों पर `R.drawable/id/layout/string/color/xml` + `object.member` स्टैटिक ऑडिट अनिवार्य रूप से चलाएँ (`PROJECT_MISSING_R_REFS: 0`।)
+- **स्थिति:** ✅ `TimerOverlayService.kt:233` में `R.drawable.ic_ring_on` से फिक्स; सभी 32 `.kt` फ़ाइलों में `0` मिसिंग `R.*` रेफ़रेंस।
+
+---
+
+## ❌ Mistake #24 — App होम स्क्रीन बनाम MCP `get_daily_tasks` / `search_study_data` मिसमैच (31-12-2026)
+- **दिनांक व समय:** `2026-12-31 • 03:50 PST (17:20 IST)`
+- **दोहराव संख्या:** `1`
+- **क्या गलती हुई:** (1) `get_daily_tasks` में `completedToday`/`postponedToday`/`pendingToday`/`summary` नहीं थे, `.slice(0,15)` से `Biology Self Revision` कटता था, `completedSubjects` पोस्टपोन चैप्टर को गलत `Completed` बनाता था, और सुबह का `plan.generatedAt` रीसायकल होता था; (2) `search_study_data` कच्चा `c.status` लौटाता था; (3) `handleMcpToolCall` में `forceCloud=true` नहीं था (90s RAM कैश); (4) `postpone_task` `postponedChapters[]` सिंक नहीं करता था व `args.note` इग्नोर करता था; (5) `resolveUnifiedChapterStateV2198`, ऑर्फ़न हैंडलर और `mergeStudyData` में `postponeNote`/`postponeReason`/`postponedDate` उपनाम छूटे थे।
+- **रोकथाम नियम:** App व MCP के सभी रीड हमेशा `buildUnifiedDailySnapshotV2198` + `resolveUnifiedChapterStateV2198`/`resolveUnifiedTaskStateV2198` + `forceCloud=true` से चलें; `pendingToday` कभी `.slice(0,15)` से न काटें; `dataFetchedAt` व `planGeneratedAt` अलग रखें; और हर `postpone` फ़ील्ड में `note`/`postponeNote`/`postponeReason` व `postponedDate`/`dateAdded` दोनों उपनाम स्वीकार करें।
+- **स्थिति:** ✅ `v2.19.8 (b=2248)` में फिक्स (`23/23` ऑडिट, `20/20` आइसोलेटेड E2E, `68/68` कॉन्ट्रैक्ट, `16/16` यूनिट, `0` डेल्टा राइट्स); लाइव `prstudytracker.ai.studio` पर Publish/Deploy शेष।
+
+
+
+
+
+---## ❌ Mistake #25 — Postponed चैप्टर्स पर `explicitlyUndone=true`, Hot-Delta ISO `NaN`, व `get_subjects_and_chapters` कच्चा रीड (31-12-2026)- **दिनांक व समय:** `2026-12-31 • 05:10 PST (18:40 IST)`- **दोहराव संख्या:** `2` (v2.19.8 के बाद छूटे हुए असली चैप्टर-सिंक बग)- **क्या गलती हुई:** (1) `public/app-2.js:19071` (`updateChapterStatus` Postpone ब्रांच) में `explicitlyUndone = true; explicitlyUndoneAt = now;` (वही ms जो `postponedAt`) सेट था, जिससे `server.ts:4723` (`resolveUnifiedChapterStateV2198`) हर स्थगित चैप्टर को `Pending` मानकर ड्रॉप कर देता था (`postponedCount=0`); (2) `server.ts:8874/9095` (`buildHotDeltaPayloadV219`/`applyHotDeltaOverlayV219`) में `Number(isoString)` से `NaN` बनता था जिससे ISO टाइमस्टैम्प वाले चैप्टर अपडेट चुपचाप छूट जाते थे व केस-सेंसिटिव मैच था; (3) `get_subjects_and_chapters` (`server.ts:24993/28265`) न `isLiveFreshReadTool` में था न `resolveUnifiedChapterStateV2198` चलाता था; (4) `public/app-2.js:12900` (`skipChapter`) में `data.updatedAt` व `saveData(true)` नहीं था; (5) `public/app-2.js:19055` में `dp.completedTasks` पर `completedAt`/`dateCompleted` छूटे थे; (6) `maybeRefreshCacheFromFirestoreV220` बराबर टाइमस्टैम्प या क्लाउड-वेरिफ़ाइड कैश पर हमेशा `dataSource: "cache"` दिखाता था।- **रोकथाम नियम:** Postpone कभी भी `explicitlyUndone=true` नहीं सेट करेगा और रिज़ॉल्वर/मर्ज हमेशा `chUndoTs > chPostpTs` व `!isPostponedStatus` देखेंगे; हर टाइमस्टैम्प तुलना `toEpochMsV2198` से होगी; `get_daily_tasks`, `get_study_routine_and_plan`, `get_subjects_and_chapters`, `search_study_data` चारों लाइव रिज़ॉल्वर से चलेंगे; और हर सिंक फिक्स पर असली `explicitlyUndone`+ISO+`Postponed→Completed` E2E टेस्ट अनिवार्य रहेगा।- **स्थिति:** ✅ `v2.19.9 (b=2250)` में स्थायी फिक्स, अस्थायी Verification Panel पूरी तरह हटाया गया, `23/23` ऑडिट (`deltaWrites=0`), `22/22` रिप्रो E2E, `68/68` कॉन्ट्रैक्ट, `16/16` यूनिट पास; लाइव `prstudytracker.ai.studio` पर `2.19.8` है — Publish/Deploy शेष।
+
+---
+
+## ❌ Mistake #26 — नए MCP टूल्स को `USER_TIER_TOOLS` में जोड़ना भूलना व `todaySnap.scheduledChapters` नाम गलती (31-12-2026)
+- **दिनांक व समय:** `2026-12-31 • 05:25 PST (18:55 IST)`
+- **दोहराव संख्या:** `1`
+- **क्या गलती हुई:** `v2.19.10` में 7 नए AI प्लानिंग MCP टूल्स `MCP_TOOLS` में जोड़ने के बाद (1) `USER_TIER_TOOLS` में नहीं जोड़े गए जिससे सामान्य यूज़र कीज़ पर `403 Access denied — developer key required` मिला; (2) `buildAiPlanningContextV21910` में `todaySnap.todayScheduledChapters` के बजाय `todaySnap.scheduledChapters` लिखा जिससे `get_planning_context` में `INTERNAL_ERROR` आया।
+- **रोकथाम नियम:** हर नया यूज़र-फेसिंग MCP टूल जोड़ते ही `MCP_TOOLS` + `USER_TIER_TOOLS` + `isLiveFreshReadTool` (अगर रीड हो) तीनों में एक साथ जोड़ें और असली **USER-tier key** से लाइव E2E कॉल करके ही PASS लिखें।
+- **स्थिति:** ✅ `v2.19.10 (b=2251)` में तुरंत फिक्स व लाइव USER-tier E2E टेस्ट + `75/75` कॉन्ट्रैक्ट + `23/23` ऑडिट (`deltaWrites=0`) पास।
+
+
+---
+
+## ❌ Mistake #27 — `postpone_task` में AI `manualTasks[].id` न जुड़ना व `mt.note` द्वारा नया `postponeNote` छिपना (31-12-2026)
+
+- **दिनांक व समय:** `2026-12-31 • 05:58 PST (19:28 IST)`
+- **दोहराव संख्या:** `1`
+- **क्या गलती हुई:** प्रैक्टिकल 21-पॉइंट सत्यापन में मिला कि (1) `postpone_task` AI प्लान के `dailyPlan[date].manualTasks[].id` (`ai-YYYYMMDD-...`) से कॉल करने पर `isError: true` लौटाता था; (2) `buildUnifiedDailySnapshotV2198` (`server.ts:5114`) में `mt.note || st.postponeNote` लिखा होने से नया `postponeNote` पुराने AI प्लान नोट से दब जाता था; (3) `postpone_task` में `ch.explicitlyUndone = false; ch.explicitlyUndoneAt = 0;` व `dp.manualTasks[]` सिंक छूटा था।
+- **रोकथाम नियम:** जब `st.postponed === true` हो तो हमेशा `st.postponeNote || st.note || mt.note` प्राथमिकता रखें; `postpone_task` में `manualTasks[].id` रेज़ोल्यूशन + `manualTasks[]` सिंक + `explicitlyUndone=false` अनिवार्य रखें; और हर AI-प्लान आइटम को उसके `manualTasks[].id` से भी प्रैक्टिकल टेस्ट करें।
+- **स्थिति:** ✅ `server.ts` में ठीक, `compile_applet` + `tsc --noEmit` + रीस्टार्ट के बाद लाइव E2E पास (`23/23` ऑडिट, `deltaWrites=0`)।
+
+---
+
+## ❌ Mistake #28 — [RED LIST #4] Selected/Rejected भर्तियाँ तीसरी बार Upcoming Recruitment में लौट आना (31-12-2026)
+
+- **दिनांक व समय:** `2026-12-31 • 06:39 PST (20:09 IST)`
+- **दोहराव संख्या:** `3` (**RED LIST #4** — Mistake #12 व #17/#18 के बाद तीसरी बार)
+- **पिछली दो कोशिशों की विफलता:** `#12` में केवल `filterNotDeletedTriage` ठीक किया गया था और `#17/#18` में केवल क्लाइंट `app-1.js` ऑर्डर व `compactTombstones` (350/150) — सर्वर का `applyHotDeltaOverlayV219`, `pruneAndNormalizeTriageListsV242`, `enforceRecruitmentWriteShieldV291`, `passesShrinkGuard`/`__shrinkGuard` और MCP डुप्लीकेट गार्ड छूटे रह गए।
+- **किया गया स्थायी सुधार:**
+  1. `server.ts` (`applyHotDeltaOverlayV219`): `hotDelta.tombstones` को `otherTasks` से **पहले** मर्ज किया; `isHotTaskTombstoned` (`.triage`, `rec_title_`, `deleted===true`) से `docData.otherTasks` व `hotDelta.otherTasks` दोनों फ़िल्टर किए; अंत में बिना शर्त `pruneAndNormalizeTriageListsV242(docData)` चलाया।
+  2. `server.ts` (`pruneAndNormalizeTriageListsV242`): `selectedItems.length > 0 || rejectedItems.length > 0` शर्त हटाई; `tombstones[tId]`/`[tLow]` (`.triage` सहित) व `rec_title_` जाँच जोड़ी; अपसर्ट टाइमस्टैम्प `Math.max(Date.now(), tUp, matchedTriage.updatedAt)` किया।
+  3. `server.ts` (`compactTombstones`): `rec_title_`, `examform-`, `privjob-`, `v.type==='recruitment'` को `criticalTombs` में डाला और कैप `600/250` किया।
+  4. `server.ts` (`passesShrinkGuard`) व `public/app-4.js` (`__shrinkGuard`): `incoming.selectedRecruitments`/`rejectedRecruitments` में मूव भर्तियों को वैध मूव मानकर `localRecs` श्रिंक काउंट से हटाया।
+  5. `server.ts` (`enforceRecruitmentWriteShieldV291`): `isAlreadyInTargetTriage` व `.triage` टॉमबस्टोन जाँच जोड़ी और `titleTb.deletedAt === 0` ठीक किया।
+  6. `server.ts` (`add_upcoming_exam_form`, `add_private_job`, `manage_selected_rejected_recruitments`) व `public/app-2.js` (`executeRecruitmentTriageV242`): `allowDuplicate`/`force` से `selected_recruitments` बाईपास बंद; `add_private_job` में `areRecruitmentOrExamNamesSimilarV218` फ़ज़ी मिलान (private सेक्टर तक सीमित); ट्रायेज सोर्स टॉमबस्टोन `deletedAt: now`।
+- **रोकथाम नियम:** ऊपर **RED LIST #4** देखें।
+- **स्थिति:** ✅ स्थायी फिक्स व सत्यापित — `compile_applet` + `tsc --noEmit` + `node --check` पास, `13/13` आइसोलेटेड ट्रायेज E2E/यूनिट टेस्ट पास (Upcoming `6→0`, स्टेल री-पोस्ट, टॉमबस्टोन-ओनली प्रून, `allowDuplicate+force` ब्लॉक, `add_private_job` फ़ज़ी ब्लॉक, `criticalTombs`/`applyHotDeltaOverlayV219`/`passesShrinkGuard`), `23/23` हेल्थ ऑडिट (`deltaWrites=0`), असली खाता `user_acct_b51de228cd4c305b0574` सुरक्षित व अनछुआ, और `07_study-tracker-v2.19.10-changed.zip` अपडेट। लाइव `prstudytracker.ai.studio` अभी `v2.19.8` पर है — Publish/Deploy शेष।
+

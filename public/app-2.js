@@ -55,11 +55,11 @@ document.addEventListener('DOMContentLoaded', () => {
             if (typeof caches !== 'undefined' && caches.keys) {
                 caches.keys().then(keys => {
                     keys.forEach(k => {
-                        if (k !== 'study-tracker-shell-v2.19.7-b2247') caches.delete(k).catch(() => {});
+                        if (k !== 'study-tracker-shell-v2.19.10-b2251') caches.delete(k).catch(() => {});
                     });
                 }).catch(() => {});
             }
-            const swUrl = '/sw.js?v=2.19.7&b=2247';
+            const swUrl = '/sw.js?v=2.19.10&b=2251';
             const reloadOnceForFreshAppV242 = (targetVer) => {
                 try {
                     const key = 'st_auto_reloaded_ver_v242';
@@ -163,13 +163,61 @@ document.addEventListener('DOMContentLoaded', () => {
         "current-affairs": ["1. National Affairs & Govt Schemes","2. International Summits & Treaties","3. Economy, Banking & GDP Updates","4. Sports Tournaments & Winners","5. Awards, Honors & Person in News","6. Science, Defence & Space Tech","7. Books, Authors & Important Days","8. State Initiatives & Indices Rankings"]
     };
 
-    const CURRENT_APP_VERSION = (typeof window !== 'undefined' && window.ST_APP_VERSION) ? String(window.ST_APP_VERSION) : "2.19.7";
+    const CURRENT_APP_VERSION = (typeof window !== 'undefined' && window.ST_APP_VERSION) ? String(window.ST_APP_VERSION) : "2.19.10";
     if (typeof window !== 'undefined') window.CURRENT_APP_VERSION = CURRENT_APP_VERSION; // Also compatible with legacy changelog check: const CURRENT_APP_VERSION_LEGACY = "20.9.1 (v2.9.1)"; // v3.0.0: Exam Full-Screen Reader Mode, Instant Day/Count Stability, Unified AI/MCP Hub, 238 Links Auto-Recovery, SMTP/Firebase Email Multi-Tier & 12 Backend Stability Guards
     // DPT feature completely removed in Fix Prompt #8
     const REVISION_EXCLUDED_SUBJECTS =['static-gk', 'संविधान-articles', 'maths-formulas'];
     
     // Updates Logic (Auto-limits to 10 in UI with realistic past dates)
     const updateNotes = {
+        "2.19.10": {
+            date: "2026-12-31",
+            popupLines: [
+                "AI-Assisted Daily Study Planning जोड़ा गया — अब किसी भी जुड़े हुए AI से 'आज का प्लान बनाओ' कहने पर वह 7 नए MCP टूल्स से Subjects के असली चैप्टर्स चुनकर पहले preview दिखाएगा और सहमति के बाद ही आज के प्लान में जोड़ेगा।",
+                "मौजूदा UI और ऑटोमैटिक प्लान पूरी तरह अपरिवर्तित हैं; AI से जुड़े आइटम असली chapterId से लिंक होते हैं (Tick, Untick, Postpone, Skip, Delete सभी काम करते हैं) और सभी नियम बैकएंड व '🤖 AI Instructions' नोट में सेव रहते हैं।"
+            ],
+            popupLinesEn: [
+                "Added AI-Assisted Daily Study Planning with 7 new MCP tools (get_planning_context, preview_ai_plan, apply_ai_plan, update_ai_plan, remove_ai_plan_item, get_plan_rules, set_plan_rules) using preview-first confirmation.",
+                "Existing automatic daily plan and UI remain unchanged; AI items live inside Today's Plan linked to real chapterIds with full complete/untick/postpone/skip/remove support and append-only AI Instructions rule #9."
+            ],
+            features: [
+                { "title": "7 नए AI प्लानिंग MCP टूल्स 🤖", "note": "get_planning_context, preview_ai_plan (dry-run), apply_ai_plan (confirmed=true), update_ai_plan, remove_ai_plan_item, get_plan_rules और set_plan_rules।" },
+                { "title": "फेयर राउंड-रॉबिन व कोई डुप्लिकेट नहीं 🎯", "note": "हर विषय से बारी-बारी चयन, postponed चैप्टर्स को note सहित प्राथमिकता, और completed चैप्टर्स केवल revision नियम अनुसार।" },
+                { "title": "असली chapterId लिंक व सिंक सुरक्षा 🔗", "note": "आज के प्लान में AI आइटम टिक करने पर Subjects पेज तुरंत अपडेट होता है और delete करने पर tombstone ID से री-सिंक में वापस नहीं आता।" }
+            ]
+        },
+        "2.19.9": {
+            date: "2026-12-31",
+            popupLines: [
+                "Postpone किए गए चैप्टर्स को गलती से 'explicitlyUndone' मानकर छुपाने वाला बग स्थायी रूप से ठीक किया गया — अब पुराने व नए दोनों स्थगित चैप्टर्स (नोट व नई तारीख सहित) App और MCP दोनों में तुरंत दिखेंगे।",
+                "get_subjects_and_chapters को भी लाइव सिंगल-सोर्स-ऑफ़-ट्रुथ से जोड़ा गया, ISO टाइमस्टैम्प और हॉट-डेल्टा सिंक ठीक हुए, skipChapter अब तुरंत सर्वर सेव करता है, और पिछला Verification Panel हटा दिया गया।"
+            ],
+            popupLinesEn: [
+                "Fixed the root-cause bug where postponed chapters were flagged as explicitlyUndone and hidden in MCP — both existing and newly postponed chapters (with notes & newDate) now reconcile immediately across App and MCP.",
+                "get_subjects_and_chapters now uses live unified reconciliation, ISO timestamps in hot-delta sync are handled safely, skipChapter saves immediately with updatedAt, and the temporary Verification Panel was removed."
+            ],
+            features: [
+                { "title": "Postponed Chapter Sync स्थायी फिक्स ⏸️", "note": "App में Postpone करने पर अब explicitlyUndone=false होता है और पहले से सेव स्थगित चैप्टर्स बिना दोबारा टिक किए MCP में रिकवर होते हैं।" },
+                { "title": "सभी 4 MCP टूल्स में एक जैसा स्टेट 🔄", "note": "get_daily_tasks, get_study_routine_and_plan, get_subjects_and_chapters और search_study_data अब एक ही रिज़ॉल्वर व लाइव dataFetchedAt देते हैं।" },
+                { "title": "Hot-Delta ISO टाइमस्टैम्प व Skip तुरंत सेव ⚡", "note": "ISO completedAt/postponedAt से NaN ड्रॉप बग ठीक हुआ और skipChapter अब updatedAt सहित saveData(true) से तुरंत सिंक होता है।" }
+            ]
+        },
+        "2.19.8": {
+            date: "2026-12-31",
+            popupLines: [
+                "App व MCP सर्वर अब एक ही सिंगल-सोर्स-ऑफ़-ट्रुथ इंजन से completedToday, postponedToday (नोट व नई तारीख सहित), pendingToday (बिना कटौती) और ताज़ा dataFetchedAt देते हैं।",
+                "search_study_data अब स्थगित चैप्टर्स का असली स्टेटस व नोट दिखाता है, और get_daily_tasks डिफ़ॉल्ट रूप से कॉम्पैक्ट रहता है।"
+            ],
+            popupLinesEn: [
+                "App and MCP server now share a unified single-source-of-truth engine returning completedToday, postponedToday (with exact notes & newDate), untruncated pendingToday, summary counts, lastSyncedAt, and fresh dataFetchedAt on every call.",
+                "search_study_data now reconciles live chapter/task statuses and postpone notes, and get_daily_tasks is compact by default."
+            ],
+            features: [
+                { "title": "App ↔ MCP सिंगल-सोर्स-ऑफ़-ट्रुथ सिंक 🔄", "note": "get_daily_tasks, get_study_routine_and_plan, get_all_study_data और search_study_data अब एक ही कैनोनिकल स्टेट रिज़ॉल्वर का उपयोग करते हैं।" },
+                { "title": "Live dataFetchedAt व Sync चेतावनी 🕒", "note": "सुबह का पुराना generatedAt अब अलग planGeneratedAt में है; हर कॉल पर ताज़ा dataFetchedAt, lastSyncedAt और pending/quota syncWarning मिलता है।" },
+                { "title": "Compact Daily Payload व बिना ट्रंकेशन Pending 📋", "note": "upcomingRecruitments व URLs केवल includeRecruitments=true / full=true पर आते हैं, और pendingTasks पर .slice(0,15) कटौती हटाई गई है।" }
+            ]
+        },
         "2.19.7": {
             date: "2026-12-29",
             popupLines: [
@@ -6644,11 +6692,11 @@ let allCharts = {};
         }
 
         // Remove immediately from Upcoming Recruitment & tombstone source task so it never comes back on sync
-        // Set source tombstone deletedAt to (now - 1) and mark .triage so clients never mistake it for a triage deletion
-        data.otherTasks = (data.otherTasks || []).filter(t => !t || String(t.id) !== String(task.id));
+        // Mark .triage so clients never mistake this source-task tombstone for a Selected/Rejected deletion!
+        data.otherTasks = (data.otherTasks || []).filter(t => !t || (String(t.id) !== String(task.id) && String(t.id) !== triageId));
         if (!data.tombstones || typeof data.tombstones !== 'object') data.tombstones = {};
         if (task.id) {
-            data.tombstones[task.id] = { id: task.id, deleted: true, triage: listType, deletedAt: Math.max(1, now - 1) };
+            data.tombstones[task.id] = { id: task.id, deleted: true, triage: listType, deletedAt: now };
             if (data.tombstones['triage_' + triageId]) delete data.tombstones['triage_' + triageId];
             if (data.tombstones['triage_' + listType + '_' + triageId]) delete data.tombstones['triage_' + listType + '_' + triageId];
         }
@@ -12759,12 +12807,28 @@ let allCharts = {};
                     : { subjectId, chapterId: chapter.id, chapterName: chapter.name, status: 'Pending', completed: false };
 
                 const finalNote = note || chapter.postponeNote || chapter.notes || '';
+                const existingPostpEntry = (data.postponedChapters || []).find(p => p && p.subjectId === subjectId && p.chapterId === chapterId);
+                const preservedNewDate = String(chapter.newDate || chapter.postponedTo || existingPostpEntry?.newDate || '').slice(0, 10) || '';
                 chapter.status = STATUS.POSTPONED;
                 chapter.completed = false;
+                chapter.immutableCompleted = false;
+                chapter.completedAt = 0;
+                chapter.explicitlyUndone = false;
+                chapter.explicitlyUndoneAt = 0;
                 delete chapter.dateCompleted;
+                if (data.completedChaptersLedger && typeof data.completedChaptersLedger === 'object') {
+                    const sKeyLP = String(subjectId || (subject && subject.name) || '').toLowerCase().trim();
+                    const cIdLP = String(chapterId || '').toLowerCase().trim();
+                    const cNmLP = String(chapter.name || '').toLowerCase().trim();
+                    delete data.completedChaptersLedger[`${subjectId}__${chapterId}`];
+                    delete data.completedChaptersLedger[`${sKeyLP}__${cIdLP}`];
+                    delete data.completedChaptersLedger[`${sKeyLP}__id__${cIdLP}`];
+                    if (cNmLP) delete data.completedChaptersLedger[`${sKeyLP}__name__${cNmLP}`];
+                }
                 chapter.postponedDate = todayStr;
                 chapter.postponedAt = now;
                 chapter.postponeNote = finalNote;
+                if (preservedNewDate) chapter.newDate = preservedNewDate;
                 if (note) chapter.notes = note;
                 chapter.updatedAt = now;
                 if (subject) subject.updatedAt = now;
@@ -12773,9 +12837,14 @@ let allCharts = {};
                 data.postponedChapters = (data.postponedChapters || []).filter(p => !(p.subjectId === subjectId && p.chapterId === chapterId));
                 data.postponedChapters.push({ 
                     subjectId, 
-                    chapterId, 
+                    chapterId,
+                    subjectName: subject ? subject.name : subjectId,
+                    chapterName: chapter.name,
                     note: finalNote,
+                    postponeNote: finalNote,
                     dateAdded: todayStr,
+                    postponedDate: todayStr,
+                    ...(preservedNewDate ? { newDate: preservedNewDate } : {}),
                     postponedAt: now,
                     updatedAt: now
                 });
@@ -12795,7 +12864,11 @@ let allCharts = {};
                     type: 'postponed_chapter',
                     subjectId,
                     chapterId,
+                    chapterName: chapter.name,
                     note: finalNote,
+                    postponeNote: finalNote,
+                    postponedDate: todayStr,
+                    ...(preservedNewDate ? { newDate: preservedNewDate } : {}),
                     postponedAt: now
                 });
                 markSubjectAsDoneForToday(subjectId);
@@ -12881,11 +12954,75 @@ let allCharts = {};
         openPostponeModal(subjectId, null, lectureId);
     };
 
-    const skipChapter = (subjectId, chapterId) => {
+    const skipChapter = (subjectId, chapterId, manualId = null) => {
         const subject = getSubjectById(subjectId); 
         if (!subject) return;
         const todayStr = getLocalDateString();
         const plan = data.dailyPlan[todayStr];
+
+        // v2.19.10: Support skipping an AI/manual planned item in-place without touching routine slots
+        if (manualId && plan && Array.isArray(plan.manualTasks)) {
+            const mtIdx = plan.manualTasks.findIndex(t => t && t.id === manualId);
+            if (mtIdx !== -1) {
+                const oldMt = { ...plan.manualTasks[mtIdx] };
+                const skippedChName = getChapterByIds(subjectId, chapterId)?.name || oldMt.title || 'Chapter';
+                const postponedIds = (data.postponedChapters || []).map(p => p.chapterId);
+                const usedIds = new Set([
+                    ...Object.values(plan.tasks || {}).filter(Boolean).map(t => t.chapterId),
+                    ...plan.manualTasks.filter(Boolean).map(t => t.chapterId)
+                ]);
+                const availableChapters = (subject.chapters || []).filter(c =>
+                    c.status !== 'Completed' &&
+                    c.id !== chapterId &&
+                    !postponedIds.includes(c.id) &&
+                    !usedIds.has(c.id)
+                );
+                const skipNow = Math.max(Date.now(), Number(data.updatedAt || 0) + 1);
+                lastAction = {
+                    type: 'skip_manual_chapter',
+                    message: `Skipped: ${skippedChName}`,
+                    undo: () => {
+                        const undoNow = Date.now();
+                        if (!data.dailyPlan[todayStr]) data.dailyPlan[todayStr] = { tasks: {}, completedSubjects: [], manualTasks: [], completedTasks: [] };
+                        if (!Array.isArray(data.dailyPlan[todayStr].manualTasks)) data.dailyPlan[todayStr].manualTasks = [];
+                        const curIdx = data.dailyPlan[todayStr].manualTasks.findIndex(t => t && t.id === manualId);
+                        const restored = { ...oldMt, status: 'Pending', completed: false, updatedAt: undoNow };
+                        if (curIdx !== -1) data.dailyPlan[todayStr].manualTasks[curIdx] = restored;
+                        else data.dailyPlan[todayStr].manualTasks.push(restored);
+                        data.updatedAt = undoNow;
+                        saveData(true);
+                        updateAllUI();
+                    }
+                };
+                showUndoToast(`⏭️ Skipped: ${skippedChName}`, lastAction.undo);
+                if (availableChapters.length > 0) {
+                    const newChapter = availableChapters[Math.floor(Math.random() * availableChapters.length)];
+                    plan.manualTasks[mtIdx] = {
+                        ...oldMt,
+                        subjectId,
+                        subjectName: subject.name,
+                        chapterId: newChapter.id,
+                        chapterName: newChapter.name,
+                        title: newChapter.name,
+                        type: oldMt.type === 'revision' ? 'new' : (oldMt.type || 'new'),
+                        note: '',
+                        status: 'Pending',
+                        completed: false,
+                        updatedAt: skipNow
+                    };
+                } else {
+                    if (!Array.isArray(plan.removedManualTaskIds)) plan.removedManualTaskIds = [];
+                    plan.removedManualTaskIds = Array.from(new Set([...plan.removedManualTaskIds, manualId])).slice(-200);
+                    plan.manualTasks.splice(mtIdx, 1);
+                }
+                plan.updatedAt = skipNow;
+                data.updatedAt = skipNow;
+                logActivity('chevrons-right', `Skipped planned chapter: "${skippedChName}"`);
+                saveData(true);
+                renderHomePage();
+                return;
+            }
+        }
 
         if (plan && plan.tasks) {
             // 1. Store old task for Undo functionality
@@ -12927,19 +13064,30 @@ let allCharts = {};
                 !postponedIds.includes(c.id)
             );
 
+            const skipNow = Math.max(Date.now(), Number(data.updatedAt || 0) + 1);
             if (availableChapters.length > 0) {
                 // Pick a random new chapter
                 const randomIndex = Math.floor(Math.random() * availableChapters.length);
                 const newChapter = availableChapters[randomIndex];
                 // Replace directly without regenerating whole day (Prevents "Completed" tasks from reappearing)
-                plan.tasks[subjectId] = { subjectId, chapterId: newChapter.id, note: null };
+                plan.tasks[subjectId] = {
+                    subjectId,
+                    subjectName: subject.name,
+                    chapterId: newChapter.id,
+                    chapterName: newChapter.name,
+                    note: null,
+                    status: 'Pending',
+                    completed: false,
+                    updatedAt: skipNow
+                };
             } else {
                 // No other chapters available, just remove this slot
                 delete plan.tasks[subjectId];
             }
+            data.updatedAt = skipNow;
             
             logActivity('chevrons-right', `Skipped chapter: "${getChapterByIds(subjectId, chapterId)?.name}"`);
-            saveData(); 
+            saveData(true); 
             renderHomePage(); // Instant render
         }
     };
@@ -13437,8 +13585,19 @@ let allCharts = {};
         }
         
         const manualChapterTasks = manualTasks.filter(task => {
+            if (!task) return false;
             const chapter = getChapterByIds(task.subjectId, task.chapterId);
-            return chapter && chapter.status !== 'Completed';
+            if (!chapter) return false;
+            // v2.19.10: Allow AI revision items (already-completed chapters scheduled for revision) to display until ticked
+            if (task.source === 'AI' && task.type === 'revision') {
+                return task.status !== 'Completed' && task.completed !== true;
+            }
+            return chapter.status !== 'Completed';
+        }).sort((a, b) => {
+            const ao = Number.isFinite(Number(a.order)) ? Number(a.order) : 9999;
+            const bo = Number.isFinite(Number(b.order)) ? Number(b.order) : 9999;
+            if (ao !== bo) return ao - bo;
+            return (Number(a.updatedAt) || 0) - (Number(b.updatedAt) || 0);
         }).map(task => ({ ...task, type: 'manual_chapter' }));
 
         let planHtml = `<div class="flex items-center justify-between pb-3 border-b border-primary/20 mb-4 gap-2">
@@ -13786,7 +13945,12 @@ let allCharts = {};
             }
 
             let subText = `<p class="text-sm ${isRevision ? 'text-gray-600 dark:text-gray-400' : (isPostponedTask ? 'text-amber-700 dark:text-amber-300 font-medium' : 'text-sky-600 dark:text-sky-300')} flex items-center gap-1.5">${isRevision ? '<i data-lucide="repeat" class="w-3 h-3"></i> ' : ''}${_(subject.id)}</p>`;
-            if(isManual) subText = `<p class="text-sm text-indigo-600 dark:text-indigo-300 flex items-center gap-1.5"><i data-lucide="hand" class="w-3 h-3"></i> ${_(subject.id)}</p>`;
+            if(isManual) {
+                const isAiPlanned = item.source === 'AI';
+                const safeAiModel = isAiPlanned && item.aiModel ? ` • ${window.escapeHtml(String(item.aiModel))}` : '';
+                const aiTypeTag = isAiPlanned && item.type === 'revision' ? ' • Rev.' : (isAiPlanned && item.type === 'practice' ? ' • Practice' : '');
+                subText = `<p class="text-sm text-indigo-600 dark:text-indigo-300 flex items-center gap-1.5">${isAiPlanned ? '<i data-lucide="sparkles" class="w-3 h-3"></i>' : '<i data-lucide="hand" class="w-3 h-3"></i>'} ${_(subject.id)}${isAiPlanned ? `<span class="text-[11px] opacity-80">• AI${aiTypeTag}${safeAiModel}</span>` : ''}</p>`;
+            }
             
             const isHiLang = (data?.settings?.language || 'hi') !== 'en';
             const cleanItemNote = String(item.note || (isPostponedTask ? (chapter.postponeNote || chapter.notes || '') : '')).trim();
@@ -13808,7 +13972,7 @@ let allCharts = {};
                     ${!isRevision ? `<button type="button" class="task-action-btn change-chapter-btn p-1.5 rounded hover:bg-indigo-100 dark:hover:bg-indigo-900/50" title="Select / Change Chapter" data-subject-id="${subject.id}" data-chapter-id="${chapter.id}"><i data-lucide="list-filter" class="w-4 h-4 text-indigo-600 dark:text-indigo-400"></i></button>` : ''}
                     <button class="task-action-btn postpone-btn p-1.5 rounded hover:bg-yellow-100 dark:hover:bg-yellow-900/50" title="${_('postpone_task')}" data-subject-id="${subject.id}" data-chapter-id="${chapter.id}" ${isRevision ? `data-revision-date="${revision.date}"` : ''} data-task-type="${type}"><i data-lucide="skip-forward" class="w-4 h-4 text-yellow-600"></i></button>
                     ${isManual ? 
-                        `<button class="task-action-btn delete-manual-task-btn p-1.5 rounded hover:bg-red-100 dark:hover:bg-red-900/50" title="Delete" data-manual-id="${item.id}"><i data-lucide="trash-2" class="w-4 h-4 text-red-600"></i></button>` :
+                        `${item.source === 'AI' ? `<button class="task-action-btn skip-btn p-1.5 rounded hover:bg-blue-100 dark:hover:bg-blue-900/50" title="${_('skip_chapter')}" data-subject-id="${subject.id}" data-chapter-id="${chapter.id}" data-manual-id="${item.id}"><i data-lucide="chevrons-right" class="w-4 h-4 text-blue-600"></i></button>` : ''}<button class="task-action-btn delete-manual-task-btn p-1.5 rounded hover:bg-red-100 dark:hover:bg-red-900/50" title="Delete" data-manual-id="${item.id}"><i data-lucide="trash-2" class="w-4 h-4 text-red-600"></i></button>` :
                         (isRevision ? '' : `<button class="task-action-btn skip-btn p-1.5 rounded hover:bg-blue-100 dark:hover:bg-blue-900/50" title="${_('skip_chapter')}" data-subject-id="${subject.id}" data-chapter-id="${chapter.id}"><i data-lucide="chevrons-right" class="w-4 h-4 text-blue-600"></i></button>`)
                     }
                 </div>`;
@@ -18966,6 +19130,48 @@ ${examText}`;
         const isMatchedManualTask = (mt) => Boolean(
             mt && ((manualTaskId && mt.id === manualTaskId) || (mt.subjectId === subjectId && mt.chapterId === chapterId))
         );
+        const matchedAiRevision = isManualChapter && dailyPlanData.manualTasks.find(mt => isMatchedManualTask(mt) && mt.source === 'AI' && mt.type === 'revision');
+        if (matchedAiRevision) {
+            if (newStatus === 'Completed') {
+                matchedAiRevision.status = 'Completed';
+                matchedAiRevision.completed = true;
+                matchedAiRevision.completedAt = now;
+                matchedAiRevision.updatedAt = now;
+                if (Array.isArray(chapter.revisions)) {
+                    const dueRev = chapter.revisions.find(r => r && r.status !== 'Completed' && String(r.date || '').slice(0, 10) <= todayStr);
+                    if (dueRev) { dueRev.status = 'Completed'; dueRev.completedAt = now; }
+                }
+                const alreadyRevLogged = dailyPlanData.completedTasks.some(t => t && t.type === 'revision' && t.chapterId === chapterId && t.subjectId === subjectId);
+                if (!alreadyRevLogged) {
+                    dailyPlanData.completedTasks.push({
+                        type: 'revision',
+                        subjectId,
+                        chapterId,
+                        chapterName: matchedAiRevision.title || chapter.name,
+                        source: 'AI',
+                        aiModel: matchedAiRevision.aiModel || null,
+                        manualId: matchedAiRevision.id,
+                        dateCompleted: todayStr,
+                        updatedAt: now
+                    });
+                }
+                if (!isUndo) {
+                    showUndoToast(`Revision '${chapter.name}' Completed ✓`, () => {
+                        updateChapterStatus(subjectId, chapterId, 'Pending', true, null, { isManual: true, manualTaskId: matchedAiRevision.id });
+                    });
+                }
+            } else {
+                matchedAiRevision.status = 'Pending';
+                matchedAiRevision.completed = false;
+                matchedAiRevision.updatedAt = now;
+                dailyPlanData.completedTasks = dailyPlanData.completedTasks.filter(t => !(t && t.type === 'revision' && t.chapterId === chapterId && t.subjectId === subjectId));
+            }
+            chapter.status = oldStatus || 'Completed';
+            data.updatedAt = now;
+            saveData(true);
+            updateAllUI();
+            return;
+        }
         const existsInManualTasks = isManualChapter || dailyPlanData.manualTasks.some(isMatchedManualTask);
         const isScheduledSlotChapter = Boolean(dailyPlanData.tasks && dailyPlanData.tasks[subjectId]?.chapterId === chapterId);
 
@@ -19040,6 +19246,9 @@ ${examText}`;
                         type: isManualChapter ? 'manual_chapter' : 'chapter', 
                         subjectId, 
                         chapterId,
+                        chapterName: chapter.name,
+                        dateCompleted: chapter.dateCompleted,
+                        completedAt: new Date(now).toISOString(),
                         ...(manualTaskId ? { manualId: manualTaskId } : {})
                     });
                 }
@@ -19050,22 +19259,40 @@ ${examText}`;
                 : null;
             const prevStatusForUndo = (oldStatus && !isPostponed(oldStatus)) ? oldStatus : 'Not Started';
             const finalPostponeNote = String(options.postponeNote !== undefined ? options.postponeNote : (chapter.postponeNote || chapter.notes || '')).trim();
+            const existingPostpRow = (data.postponedChapters || []).find(p => p && p.subjectId === subjectId && p.chapterId === chapterId);
+            const preservedNewDate = String(options.newDate || chapter.newDate || chapter.postponedTo || existingPostpRow?.newDate || '').slice(0, 10) || '';
             chapter.status = STATUS.POSTPONED;
             chapter.completed = false;
-            chapter.explicitlyUndone = true;
-            chapter.explicitlyUndoneAt = now;
+            chapter.immutableCompleted = false;
+            chapter.completedAt = 0;
+            // v2.19.9 FIX: Postpone is NOT an explicit undo! Setting explicitlyUndone=true with explicitlyUndoneAt===postponedAt
+            // caused resolveUnifiedChapterStateV2198 to drop every postponed chapter as Pending!
+            chapter.explicitlyUndone = false;
+            chapter.explicitlyUndoneAt = 0;
+            const sKeyLowPostp = String(subjectId || (subject && subject.name) || '').toLowerCase().trim();
+            const cIdLowPostp = String(chapterId || '').toLowerCase().trim();
+            const cNmLowPostp = String(chapter.name || '').toLowerCase().trim();
             delete data.completedChaptersLedger[ledgerKey];
+            delete data.completedChaptersLedger[`${sKeyLowPostp}__${cIdLowPostp}`];
+            delete data.completedChaptersLedger[`${sKeyLowPostp}__id__${cIdLowPostp}`];
+            if (cNmLowPostp) delete data.completedChaptersLedger[`${sKeyLowPostp}__name__${cNmLowPostp}`];
             delete chapter.dateCompleted;
             chapter.postponedDate = todayStr;
             chapter.postponedAt = now;
             chapter.postponeNote = finalPostponeNote;
+            if (preservedNewDate) chapter.newDate = preservedNewDate;
             if (finalPostponeNote && !chapter.notes) chapter.notes = finalPostponeNote;
             data.postponedChapters = (data.postponedChapters || []).filter(p => !(p.subjectId === subjectId && p.chapterId === chapterId));
             data.postponedChapters.push({
                 subjectId,
                 chapterId,
+                subjectName: subject ? subject.name : subjectId,
+                chapterName: chapter.name,
                 note: finalPostponeNote,
+                postponeNote: finalPostponeNote,
                 dateAdded: todayStr,
+                postponedDate: todayStr,
+                ...(preservedNewDate ? { newDate: preservedNewDate } : {}),
                 postponedAt: now,
                 updatedAt: now
             });
@@ -19084,7 +19311,11 @@ ${examText}`;
                     type: 'postponed_chapter',
                     subjectId,
                     chapterId,
+                    chapterName: chapter.name,
                     note: finalPostponeNote,
+                    postponeNote: finalPostponeNote,
+                    postponedDate: todayStr,
+                    ...(preservedNewDate ? { newDate: preservedNewDate } : {}),
                     postponedAt: now
                 });
             }
@@ -21821,7 +22052,7 @@ window.restorePreResetBackup = restorePreResetBackup;
                     if (btn.dataset.taskType === 'saved_lecture') {
                         requestAnimationFrame(() => skipSavedLecture(btn.dataset.subjectId, btn.dataset.lectureId));
                     } else {
-                        requestAnimationFrame(() => skipChapter(btn.dataset.subjectId, btn.dataset.chapterId));
+                        requestAnimationFrame(() => skipChapter(btn.dataset.subjectId, btn.dataset.chapterId, btn.dataset.manualId || null));
                     }
                 } 
                 else if (btn?.classList?.contains('postpone-btn')) {
@@ -21833,9 +22064,15 @@ window.restorePreResetBackup = restorePreResetBackup;
                 } 
                 else if (btn?.classList?.contains('delete-manual-task-btn')) {
                     const todayStr = getLocalDateString();
-                    if(data.dailyPlan[todayStr]?.manualTasks) { 
-                        data.dailyPlan[todayStr].manualTasks = data.dailyPlan[todayStr].manualTasks.filter(t => t.id !== btn.dataset.manualId); 
-                        saveData(); 
+                    const rmId = btn.dataset.manualId;
+                    if(data.dailyPlan[todayStr]?.manualTasks && rmId) { 
+                        if (!Array.isArray(data.dailyPlan[todayStr].removedManualTaskIds)) data.dailyPlan[todayStr].removedManualTaskIds = [];
+                        data.dailyPlan[todayStr].removedManualTaskIds = Array.from(new Set([...data.dailyPlan[todayStr].removedManualTaskIds, rmId])).slice(-200);
+                        data.dailyPlan[todayStr].manualTasks = data.dailyPlan[todayStr].manualTasks.filter(t => t && t.id !== rmId); 
+                        const rmNow = Math.max(Date.now(), Number(data.updatedAt || 0) + 1);
+                        data.dailyPlan[todayStr].updatedAt = rmNow;
+                        data.updatedAt = rmNow;
+                        saveData(true); 
                         renderHomePage(); 
                     }
                 }

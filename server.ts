@@ -32,9 +32,25 @@ process.on('uncaughtException', (err: any) => {
 // ==============================================================================
 const TIMEZONE_IST = 'Asia/Kolkata';
 
-function getIstDateStr(offsetDays = 0): string {
-  const d = new Date(Date.now() + offsetDays * 86400000 + 5.5 * 3600000);
-  return d.toISOString().slice(0, 10);
+const IST_DATE_FORMATTER = new Intl.DateTimeFormat('en-US', {
+  timeZone: TIMEZONE_IST,
+  year: 'numeric',
+  month: '2-digit',
+  day: '2-digit'
+});
+
+function getIstDateStrAt(epochMs: number, offsetDays = 0): string {
+  const safeMs = Number.isFinite(epochMs) ? epochMs : Date.now();
+  const targetMs = safeMs + offsetDays * 86400000;
+  const parts = IST_DATE_FORMATTER.formatToParts(new Date(targetMs));
+  const y = parts.find(p => p.type === 'year')?.value || '1970';
+  const m = parts.find(p => p.type === 'month')?.value || '01';
+  const d = parts.find(p => p.type === 'day')?.value || '01';
+  return `${y}-${m}-${d}`;
+}
+
+function getIstDateStr(offsetDays = 0, baseNowMs?: number): string {
+  return getIstDateStrAt(baseNowMs !== undefined ? baseNowMs : Date.now(), offsetDays);
 }
 
 function getIstTimeStr(): string {
@@ -883,14 +899,33 @@ function pruneAndNormalizeTriageListsV242(studyData: any, referenceDateStr?: str
   studyData.selectedRecruitmentsCount = selectedItems.length;
   studyData.rejectedRecruitmentsCount = rejectedItems.length;
 
-  // Ensure triaged items never linger in Upcoming Recruitment or Missed History
-  if (Array.isArray(studyData.otherTasks) && (selectedItems.length > 0 || rejectedItems.length > 0)) {
+  // Ensure triaged OR tombstoned items never linger in Upcoming Recruitment (even when triage lists are empty or expired!)
+  if (Array.isArray(studyData.otherTasks)) {
     const allTriaged = [...selectedItems, ...rejectedItems];
+    const tbAll = (studyData.tombstones && typeof studyData.tombstones === 'object') ? studyData.tombstones : {};
     studyData.otherTasks = studyData.otherTasks.filter((t: any) => {
       if (!t || !t.isExamForm) return true;
       if (t.status === 'Completed' || t.isFilled === true || t.applied === true) return true;
       const tId = String(t.id || '').trim();
+      const tLow = tId.toLowerCase();
+      const tUp = Number(t.updatedAt || t.createdAt || 0);
       const tTitle = String(t.description || t.name || t.title || '').trim();
+      const tNorm = normalizeRecruitmentExamNameForDedupV307(tTitle);
+      const tbId = (tId && tbAll[tId]) || (tLow && tbAll[tLow]);
+      if (
+        tbId &&
+        tbId.deleted === true &&
+        tbId.status !== 'Completed' &&
+        tbId.type !== 'examFormFilled' &&
+        (Number(tbId.deletedAt || 0) === 0 || Number(tbId.deletedAt || 0) >= tUp || tbId.triage === 'selected' || tbId.triage === 'rejected')
+      ) {
+        return false;
+      }
+      const tbTitle = (tNorm && tNorm.length >= 4) ? tbAll[`rec_title_${tNorm}`] : null;
+      if (tbTitle && tbTitle.deleted === true && (Number(tbTitle.deletedAt || 0) === 0 || Number(tbTitle.deletedAt || 0) >= tUp)) {
+        return false;
+      }
+      if (allTriaged.length === 0) return true;
       const matchedTriage = allTriaged.find((tr: any) => {
         if (tId && (tr.sourceTaskId === tId || tr.id === tId)) return true;
         return areRecruitmentOrExamNamesSimilarV218(
@@ -904,12 +939,12 @@ function pruneAndNormalizeTriageListsV242(studyData: any, referenceDateStr?: str
       });
       if (matchedTriage) {
         if (!studyData.tombstones) studyData.tombstones = {};
-        if (tId && !studyData.tombstones[tId]) {
+        if (tId) {
           studyData.tombstones[tId] = {
             id: tId,
             deleted: true,
             triage: matchedTriage.triageStatus,
-            deletedAt: Math.max(Date.now(), Number(t.updatedAt || 0))
+            deletedAt: Math.max(Date.now(), tUp, Number(matchedTriage.updatedAt || 0))
           };
         }
         return false;
@@ -917,7 +952,6 @@ function pruneAndNormalizeTriageListsV242(studyData: any, referenceDateStr?: str
       return true;
     });
   }
-
   return { selectedItems, rejectedItems, purgedExpiredCount };
 }
 
@@ -2549,25 +2583,42 @@ function isIntentionallyResetV221(d: any): boolean {
   return Boolean(d && Number(d.intentionallyResetAt || 0) > 0);
 }
 
-async function maybeRefreshCacheFromFirestoreV220(targetId: string, forceCloud = false): Promise<any | null> {
+async function maybeRefreshCacheFromFirestoreV220(targetId: string, forceCloud = false): Promise<{ data: any | null; cloudChecked: boolean; quotaBlocked: boolean }> {
   try {
-    if (!targetId || targetId === 'default_user' || targetId.startsWith('guest_local_')) return null;
+    if (!targetId || targetId === 'default_user' || targetId.startsWith('guest_local_')) {
+      return { data: null, cloudChecked: false, quotaBlocked: false };
+    }
     const cachedEntry = userMemoryCache.get(targetId);
-    if (!cachedEntry || !cachedEntry.data) return null;
+    if (!cachedEntry || !cachedEntry.data) {
+      return { data: null, cloudChecked: false, quotaBlocked: false };
+    }
     const now = Date.now();
     const lastCheck = Number(cachedEntry.lastCloudCheckAt || cachedEntry.lastUpdated || 0);
-    // v2.18.48: Routine refreshes keep 90s RAM Quota Shield, while explicit ?fresh=1 login/sync pulls use 2s anti-storm guard for instant PC PWA <-> APK parity!
+    // v2.18.48: Routine refreshes keep 90s RAM Quota Shield, while explicit live reads use 2s anti-storm guard
     const minIntervalMs = forceCloud ? 2000 : 90000;
-    if ((now - lastCheck) < minIntervalMs) return null;
+    if ((now - lastCheck) < minIntervalMs) {
+      return { data: null, cloudChecked: false, quotaBlocked: false };
+    }
     const exhAtRead = quotaTelemetryStore?.googleQuotaExhaustedAt ? Date.parse(String(quotaTelemetryStore.googleQuotaExhaustedAt)) : 0;
     const writeLatchStale = Boolean(quotaTelemetryStore?.googleRealQuotaExhausted) && (now - lastQuotaHalfOpenProbeAt) > (30 * 60 * 1000) && (!exhAtRead || (now - exhAtRead) > (30 * 60 * 1000));
-    if (now < firestoreReadQuotaExhaustedUntil || now < firestoreDailyQuotaExhaustedUntil || (Boolean(quotaTelemetryStore?.googleRealQuotaExhausted) && !writeLatchStale) || Boolean((quotaTelemetryStore as any)?.googleRealReadQuotaExhausted)) return null;
+    if (now < firestoreReadQuotaExhaustedUntil || now < firestoreDailyQuotaExhaustedUntil || (Boolean(quotaTelemetryStore?.googleRealQuotaExhausted) && !writeLatchStale) || Boolean((quotaTelemetryStore as any)?.googleRealReadQuotaExhausted)) {
+      return { data: null, cloudChecked: false, quotaBlocked: true };
+    }
     cachedEntry.lastCloudCheckAt = now;
     const restSnap = await firestoreRestGetDoc('users', targetId, 3200);
-    if (!restSnap.exists || !restSnap.data?.studyData) return null;
+    if (restSnap.quotaExceeded || restSnap.status === 429) {
+      return { data: null, cloudChecked: false, quotaBlocked: true };
+    }
+    if (!restSnap.exists || !restSnap.data?.studyData) {
+      return { data: null, cloudChecked: false, quotaBlocked: false };
+    }
     let parsed = typeof restSnap.data.studyData === 'string' ? JSON.parse(restSnap.data.studyData) : restSnap.data.studyData;
-    if (!parsed || typeof parsed !== 'object') return null;
-    if (targetId === KABIR_OWNER_USER_ID && !isIntentionallyResetV221(parsed) && (!Array.isArray(parsed.subjects) || parsed.subjects.length === 0)) return null;
+    if (!parsed || typeof parsed !== 'object') {
+      return { data: null, cloudChecked: false, quotaBlocked: false };
+    }
+    if (targetId === KABIR_OWNER_USER_ID && !isIntentionallyResetV221(parsed) && (!Array.isArray(parsed.subjects) || parsed.subjects.length === 0)) {
+      return { data: null, cloudChecked: false, quotaBlocked: false };
+    }
     const cloudResetAt = Number(parsed.intentionallyResetAt || 0);
     const localResetAt = Number(cachedEntry.data?.intentionallyResetAt || 0);
     const cloudRestoredAt = Number(parsed.backupRestoredAt || 0);
@@ -2583,18 +2634,22 @@ async function maybeRefreshCacheFromFirestoreV220(targetId: string, forceCloud =
       cleanRestored.intentionallyResetAt = 0;
       cleanRestored.backupRestoredAt = cloudRestoredAt;
       userMemoryCache.set(targetId, { data: cleanRestored, lastUpdated: Math.max(cloudUpd, cloudRestoredAt), lastCloudCheckAt: now });
-      return cleanRestored;
+      return { data: cleanRestored, cloudChecked: true, quotaBlocked: false };
     }
-    if (localRestoredAt > Math.max(cloudResetAt, cloudRestoredAt)) return null;
+    if (localRestoredAt > Math.max(cloudResetAt, cloudRestoredAt)) {
+      return { data: null, cloudChecked: true, quotaBlocked: false };
+    }
     // v2.18.21: If Cloud Firestore has a newer intentional reset, REPLACE cache cleanly (never merge pre-reset RAM data back!)
     if (cloudResetAt > Math.max(localResetAt, localRestoredAt)) {
       await hydrateSplitSubcollectionsV290(targetId, parsed);
       const cleanReset = sanitizeAndMigrateStudyData(parsed);
       userMemoryCache.set(targetId, { data: cleanReset, lastUpdated: Math.max(cloudUpd, cloudResetAt), lastCloudCheckAt: now });
-      return cleanReset;
+      return { data: cleanReset, cloudChecked: true, quotaBlocked: false };
     }
     // If local cache has a newer intentional reset than cloud, never resurrect older cloud data
-    if (localResetAt > Math.max(cloudResetAt, cloudRestoredAt)) return null;
+    if (localResetAt > Math.max(cloudResetAt, cloudRestoredAt)) {
+      return { data: null, cloudChecked: true, quotaBlocked: false };
+    }
     const cloudNotesLen = Array.isArray(parsed.personalNotes) ? parsed.personalNotes.length : 0;
     const localNotesLen = Array.isArray(cachedEntry.data.personalNotes) ? cachedEntry.data.personalNotes.length : 0;
     const cloudHasNewerNote = Array.isArray(parsed.personalNotes) && parsed.personalNotes.some((cn: any) => {
@@ -2605,16 +2660,19 @@ async function maybeRefreshCacheFromFirestoreV220(targetId: string, forceCloud =
       return Number(cn.updatedAt || 0) > Number(match.updatedAt || 0) || String(cn.text || '') !== String(match.text || '') || String(cn.title || '') !== String(match.title || '');
     });
     const isCloudNewer = cloudVer > localVer || cloudUpd > localUpd || cloudNotesLen !== localNotesLen || cloudHasNewerNote;
-    // v2.19.0: Also check tiny Hot Delta subdoc (<20 KiB) so hot-only saves across instances are ALWAYS picked up immediately!
+    // v2.19.9: Always check tiny Hot Delta subdoc on live reads and overlay even on equal timestamps!
     let hotOverlayApplied = false;
     try {
       const hotSnap = await readHotDeltaDocV219(targetId, true);
-      if (hotSnap && Number(hotSnap.updatedAt || 0) > Math.max(localUpd, cloudUpd)) {
-        applyHotDeltaOverlayV219(parsed, hotSnap);
-        hotOverlayApplied = true;
+      if (hotSnap && (forceCloud || Number(hotSnap.updatedAt || 0) >= Math.max(localUpd, cloudUpd))) {
+        if (applyHotDeltaOverlayV219(parsed, hotSnap)) {
+          hotOverlayApplied = true;
+        }
       }
     } catch (_) {}
-    if (!isCloudNewer && !hotOverlayApplied) return null;
+    if (!isCloudNewer && !hotOverlayApplied) {
+      return { data: null, cloudChecked: true, quotaBlocked: false };
+    }
     await hydrateSplitSubcollectionsV290(targetId, parsed);
     const pendingEntry = getDurablePendingWrite(targetId);
     let unified = mergeStudyData(cachedEntry.data, parsed);
@@ -2626,9 +2684,9 @@ async function maybeRefreshCacheFromFirestoreV220(targetId: string, forceCloud =
     unified.lastUpdated = unified.updatedAt;
     const clean = sanitizeAndMigrateStudyData(unified);
     userMemoryCache.set(targetId, { data: clean, lastUpdated: unified.updatedAt, lastCloudCheckAt: now });
-    return clean;
+    return { data: clean, cloudChecked: true, quotaBlocked: false };
   } catch (_) {
-    return null;
+    return { data: null, cloudChecked: false, quotaBlocked: false };
   }
 }
 
@@ -2639,14 +2697,22 @@ async function getUserStrict(rawId: string, forceCloud = false): Promise<{ data:
 
   // 1. Memory cache check (with cross-container Firestore freshness check so Mobile & PC always see identical data!)
   if (c && c.data && (id !== KABIR_OWNER_USER_ID || isIntentionallyResetV221(c.data) || (isNonEmptyStudyData(c.data) && hasPersonalStudyItemsV303(c.data) && Array.isArray(c.data?.subjects) && c.data.subjects.length > 0))) {
-    const refreshedCloud = await maybeRefreshCacheFromFirestoreV220(id, forceCloud);
+    const refreshRes = await maybeRefreshCacheFromFirestoreV220(id, forceCloud);
+    const refreshedCloud = refreshRes?.data || null;
     let unified = refreshedCloud || c.data;
     if (pendingEntry?.data) {
       unified = mergeStudyData(unified, pendingEntry.data);
     }
     const clean = sanitizeAndMigrateStudyData(unified);
     userMemoryCache.set(id, { data: clean, lastUpdated: Math.max(c.lastUpdated || 0, pendingEntry?.updatedAt || 0, Number(clean.updatedAt || 0)), lastCloudCheckAt: userMemoryCache.get(id)?.lastCloudCheckAt || Date.now() });
-    return { data: clean, effectiveUserId: id, source: refreshedCloud ? 'firestore-rest-refreshed' : (pendingEntry ? 'cache+pending_queue' : 'cache') };
+    const resolvedSource = refreshedCloud
+      ? 'firestore-rest-refreshed'
+      : (pendingEntry
+        ? 'cache+pending_queue'
+        : (refreshRes?.quotaBlocked
+          ? 'quota-limited-cache'
+          : (refreshRes?.cloudChecked ? 'firestore-verified-cache' : 'cache')));
+    return { data: clean, effectiveUserId: id, source: resolvedSource, quotaLimited: Boolean(refreshRes?.quotaBlocked) };
   }
 
   let firestoreQuotaOrErr = Date.now() < firestoreReadQuotaExhaustedUntil;
@@ -4386,22 +4452,25 @@ function ensureTodayPlanSynced(studyData: any, explicitDateStr?: string): { plan
 
   // v2.6.0 Widget & Web App Bidirectional Completion Reconciliation:
   // First check if plan.completedTasks, plan.otherTasks, or todayPlan.otherTasks has any Other Task marked completed today
+  // v2.19.8: Match strictly by ID first (only fall back to description when ID is missing) so KGS vs RWA never collide!
   const completedOtherIdsToday = new Set<string>();
-  const completedOtherDescsToday = new Set<string>();
+  const completedOtherDescsNoIdToday = new Set<string>();
   (plan.completedTasks || []).forEach((ct: any) => {
     if (ct && ct.type === 'other') {
-      if (ct.id) completedOtherIdsToday.add(String(ct.id));
-      if (ct.description) completedOtherDescsToday.add(String(ct.description).toLowerCase().trim());
+      if (ct.id) completedOtherIdsToday.add(String(ct.id).trim());
+      else if (ct.description) completedOtherDescsNoIdToday.add(String(ct.description).toLowerCase().trim());
     }
   });
   [...(plan.otherTasks || []), ...(studyData.todayPlan?.otherTasks || [])].forEach((ot: any) => {
     if (ot && (ot.status === 'Completed' || ot.completed === true || ot.isCompleted === true)) {
       const otDoneDay = String(ot.lastCompletedDate || ot.completedDate || todayStr).slice(0, 10);
       if (otDoneDay === todayStr) {
-        if (ot.id) completedOtherIdsToday.add(String(ot.id));
-        if (ot.taskId) completedOtherIdsToday.add(String(ot.taskId));
-        const d = String(ot.description || ot.title || ot.name || '').toLowerCase().trim();
-        if (d) completedOtherDescsToday.add(d);
+        if (ot.id) completedOtherIdsToday.add(String(ot.id).trim());
+        else if (ot.taskId) completedOtherIdsToday.add(String(ot.taskId).trim());
+        else {
+          const d = String(ot.description || ot.title || ot.name || '').toLowerCase().trim();
+          if (d) completedOtherDescsNoIdToday.add(d);
+        }
       }
     }
   });
@@ -4410,6 +4479,7 @@ function ensureTodayPlanSynced(studyData: any, explicitDateStr?: string): { plan
   // v2.18.31 Undo Permanence Fix: NEVER let stale plan.otherTasks / todayPlan.otherTasks snapshots resurrect an explicitly undone Other Task!
   (studyData.otherTasks || []).forEach((t: any) => {
     if (!t || t.isExamForm) return;
+    const tIdKey = String(t.id || '').trim();
     const tDescKey = String(t.description || t.name || t.title || '').toLowerCase().trim();
     const isTaskExplicitlyUndone = Boolean(
       t.explicitlyUndone === true &&
@@ -4429,19 +4499,22 @@ function ensureTodayPlanSynced(studyData: any, explicitDateStr?: string): { plan
       t.lastResetDate = null;
       if (Array.isArray(plan.completedTasks)) {
         plan.completedTasks = plan.completedTasks.filter((ct: any) => !(
-          ct && ct.type === 'other' && (ct.id === t.id || (tDescKey && String(ct.description || '').toLowerCase().trim() === tDescKey))
+          ct && ct.type === 'other' && ((tIdKey && ct.id && String(ct.id).trim() === tIdKey) || (!ct.id && tDescKey && String(ct.description || '').toLowerCase().trim() === tDescKey))
         ));
       }
       return;
     }
-    const markedInTodayPlan = completedOtherIdsToday.has(String(t.id)) || (tDescKey && completedOtherDescsToday.has(tDescKey));
+    const markedInTodayPlan = (tIdKey && completedOtherIdsToday.has(tIdKey)) || (tDescKey && completedOtherDescsNoIdToday.has(tDescKey));
     if (isRepeatingTaskRecord(t)) {
       t.isRepeating = true;
       t.repeatDays = normalizeRepeatDaysList(t.repeatDays, t.description || t.name || '');
       t.frequency = computeTaskFrequency(true, t.repeatDays);
       const lastDoneDay = String(t.lastCompletedDate || t.completedDate || t.dateCompleted || '').slice(0, 10);
+      const doneInHistoryToday = Array.isArray(t.completedDates) && t.completedDates.some((d: any) => String(d || '').slice(0, 10) === todayStr);
       const isCurrentlyDoneFlag = (t.status === 'Completed' || t.completed === true || t.isCompleted === true);
-      if (lastDoneDay === todayStr || markedInTodayPlan) {
+      if (lastDoneDay === todayStr || doneInHistoryToday || markedInTodayPlan) {
+        if (!Array.isArray(t.completedDates)) t.completedDates = [];
+        if (!t.completedDates.includes(todayStr)) t.completedDates.push(todayStr);
         t.status = 'Completed';
         t.completed = true;
         t.isCompleted = true;
@@ -4449,6 +4522,11 @@ function ensureTodayPlanSynced(studyData: any, explicitDateStr?: string): { plan
         t.completedDate = todayStr;
         t.lastResetDate = todayStr;
       } else if (isCurrentlyDoneFlag && lastDoneDay !== todayStr) {
+        // v2.19.8: Preserve prior day completion date in completedDates[] history before rolling over to Pending!
+        if (lastDoneDay && /^\d{4}-\d{2}-\d{2}$/.test(lastDoneDay)) {
+          if (!Array.isArray(t.completedDates)) t.completedDates = [];
+          if (!t.completedDates.includes(lastDoneDay)) t.completedDates.push(lastDoneDay);
+        }
         t.status = 'Pending';
         t.completed = false;
         t.isCompleted = false;
@@ -4477,10 +4555,13 @@ function ensureTodayPlanSynced(studyData: any, explicitDateStr?: string): { plan
     const doneToday =
       (String(t.completedDate || '').slice(0, 10) === todayStr) ||
       (String(t.lastCompletedDate || '').slice(0, 10) === todayStr) ||
+      (Array.isArray(t.completedDates) && t.completedDates.some((d: any) => String(d || '').slice(0, 10) === todayStr)) ||
       ((t.status === 'Completed' || t.completed === true) && String(t.date || '').slice(0, 10) === todayStr);
     return doesTaskMatchDate(t, todayStr) || doneToday;
   }).map((t: any) => {
-    const isDone = t.status === 'Completed' || t.completed === true || t.lastCompletedDate === todayStr;
+    const isDone = isRepeatingTaskRecord(t)
+      ? (String(t.lastCompletedDate || '').slice(0, 10) === todayStr || String(t.completedDate || '').slice(0, 10) === todayStr || (Array.isArray(t.completedDates) && t.completedDates.some((d: any) => String(d || '').slice(0, 10) === todayStr)))
+      : (t.status === 'Completed' || t.completed === true || String(t.completedDate || '').slice(0, 10) === todayStr);
     t.colorState = isDone ? 'green' : 'pending';
     t.keepVisibleWhenCompleted = true;
     t.id = t.id || `other-${Date.now()}`;
@@ -4543,7 +4624,20 @@ function ensureTodayPlanSynced(studyData: any, explicitDateStr?: string): { plan
       ));
       return;
     }
-    const isDone = plan.completedSubjects.includes(subKey) || tObj.status === 'Completed' || tObj.completed === true || (ch && ch.status === 'Completed');
+    // v2.19.8: Never let subject-level completedSubjects mark an unrelated/postponed chapter as Completed!
+    const chPostponedEntry = Array.isArray(studyData.postponedChapters)
+      ? studyData.postponedChapters.find((p: any) => p && String(p.subjectId || '').toLowerCase() === String(subKey).toLowerCase() && String(p.chapterId || '').toLowerCase() === String(tObj.chapterId).toLowerCase())
+      : null;
+    if (chPostponedEntry && ch?.status !== 'Completed' && tObj.status !== 'Completed') {
+      const pTs = Math.max(Number(chPostponedEntry.postponedAt || 0), Number(chPostponedEntry.updatedAt || 0));
+      const cDoneTs = Number(ch?.completedAt || 0);
+      if (pTs >= cDoneTs) {
+        tObj.status = 'Postpone';
+        tObj.completed = false;
+        return;
+      }
+    }
+    const isDone = tObj.status === 'Completed' || tObj.completed === true || (ch && ch.status === 'Completed');
     if (isDone) {
       tObj.status = 'Completed';
       tObj.completed = true;
@@ -4555,7 +4649,7 @@ function ensureTodayPlanSynced(studyData: any, explicitDateStr?: string): { plan
         ch.updatedAt = Math.max(Number(ch.updatedAt || 0), Date.now());
         completedAdded = true;
       }
-      if (!plan.completedTasks.some((ct: any) => ct.subjectId === subKey && ct.chapterId === tObj.chapterId)) {
+      if (!plan.completedTasks.some((ct: any) => (ct.type === 'chapter' || ct.type === 'manual_chapter') && ct.subjectId === subKey && ct.chapterId === tObj.chapterId)) {
         plan.completedTasks.push({ type: 'chapter', subjectId: subKey, chapterId: tObj.chapterId });
         completedAdded = true;
       }
@@ -4564,7 +4658,7 @@ function ensureTodayPlanSynced(studyData: any, explicitDateStr?: string): { plan
   (studyData.subjects || []).forEach((s: any) => {
     (s.chapters || []).forEach((c: any) => {
       if (c.status === 'Completed' && String(c.dateCompleted || '').slice(0, 10) === todayStr) {
-        if (!plan.completedTasks.some((ct: any) => ct.subjectId === s.id && ct.chapterId === c.id)) {
+        if (!plan.completedTasks.some((ct: any) => (ct.type === 'chapter' || ct.type === 'manual_chapter') && ct.subjectId === s.id && ct.chapterId === c.id)) {
           plan.completedTasks.push({ type: 'chapter', subjectId: s.id, chapterId: c.id });
           completedAdded = true;
         }
@@ -4572,21 +4666,783 @@ function ensureTodayPlanSynced(studyData: any, explicitDateStr?: string): { plan
     });
   });
 
-  // Reconcile completed Other Tasks (including widget completions) into plan.completedTasks
+  // Reconcile completed Other Tasks (including widget completions) into plan.completedTasks (ID-first matching!)
   (studyData.otherTasks || []).forEach((t: any) => {
     if (!t || t.isExamForm) return;
+    const tIdKey = String(t.id || '').trim();
+    const tDescLow = String(t.description || t.name || t.title || '').toLowerCase().trim();
     const doneToday =
       (t.status === 'Completed' && String(t.completedDate || t.date || '').slice(0, 10) === todayStr) ||
       (t.completed === true && String(t.completedDate || t.date || '').slice(0, 10) === todayStr) ||
-      (t.isRepeating && String(t.lastCompletedDate || '').slice(0, 10) === todayStr);
-    if (doneToday && !plan.completedTasks.some((ct: any) => ct.type === 'other' && (ct.id === t.id || ct.description === t.description))) {
-      plan.completedTasks.push({ type: 'other', description: t.description, id: t.id });
+      (isRepeatingTaskRecord(t) && (String(t.lastCompletedDate || '').slice(0, 10) === todayStr || (Array.isArray(t.completedDates) && t.completedDates.some((d: any) => String(d || '').slice(0, 10) === todayStr))));
+    if (doneToday && !plan.completedTasks.some((ct: any) => ct && ct.type === 'other' && ((tIdKey && ct.id && String(ct.id).trim() === tIdKey) || (!ct.id && tDescLow && String(ct.description || '').toLowerCase().trim() === tDescLow)))) {
+      plan.completedTasks.push({ type: 'other', description: t.description || t.name || t.title, id: t.id });
       completedAdded = true;
     }
   });
 
   const modified = !hadPlan || prevTodayPlanDate !== todayStr || completedAdded;
   return { plan, todayPlan: studyData.todayPlan, modified };
+}
+
+// ==============================================================================
+// v2.19.8 SINGLE SOURCE OF TRUTH: Unified Chapter / Task / Daily Snapshot Engine
+// Shared identically by get_daily_tasks, get_study_routine_and_plan,
+// get_all_study_data (summary), and search_study_data!
+// ==============================================================================
+function toIsoOrNullV2198(val: any): string | null {
+  if (!val) return null;
+  if (typeof val === 'number' && Number.isFinite(val) && val > 0) {
+    try { return new Date(val).toISOString(); } catch (_) { return null; }
+  }
+  const s = String(val).trim();
+  if (!s) return null;
+  if (/^\d{10,16}$/.test(s)) {
+    const n = Number(s);
+    if (Number.isFinite(n) && n > 0) {
+      try { return new Date(n).toISOString(); } catch (_) { return null; }
+    }
+  }
+  const parsed = Date.parse(s);
+  if (Number.isFinite(parsed) && parsed > 0) return new Date(parsed).toISOString();
+  return s;
+}
+
+function toEpochMsV2198(val: any): number {
+  if (!val) return 0;
+  if (typeof val === 'number' && Number.isFinite(val)) return val;
+  const s = String(val).trim();
+  if (!s) return 0;
+  if (/^\d{10,16}$/.test(s)) {
+    const n = Number(s);
+    return Number.isFinite(n) ? n : 0;
+  }
+  const p = Date.parse(s);
+  return Number.isFinite(p) ? p : 0;
+}
+
+function resolveUnifiedChapterStateV2198(
+  studyData: any,
+  subject: any,
+  ch: any,
+  targetDateStr: string
+): {
+  status: 'Completed' | 'Postponed' | 'Pending' | 'Not Started';
+  completed: boolean;
+  postponed: boolean;
+  completedToday: boolean;
+  postponedToday: boolean;
+  note: string;
+  postponeNote: string;
+  newDate: string | null;
+  completedAt: string | null;
+  postponedAt: string | null;
+  dateCompleted: string | null;
+  postponedDate: string | null;
+} {
+  const sIdLow = String(subject?.id || '').toLowerCase().trim();
+  const sNameLow = String(subject?.name || '').toLowerCase().trim();
+  const cIdLow = String(ch?.id || '').toLowerCase().trim();
+  const cNameLow = String(ch?.name || '').toLowerCase().trim();
+  const dp = studyData?.dailyPlan?.[targetDateStr] || null;
+  const dpCompletedList = Array.isArray(dp?.completedTasks) ? dp.completedTasks : [];
+
+  const matchSubCh = (entry: any) => {
+    if (!entry) return false;
+    const es = String(entry.subjectId || entry.subject || '').toLowerCase().trim();
+    const ec = String(entry.chapterId || entry.id || '').toLowerCase().trim();
+    const subOk = !es || es === sIdLow || (sNameLow && es === sNameLow);
+    const chOk = Boolean((cIdLow && ec === cIdLow) || (cNameLow && ec === cNameLow));
+    return subOk && chOk;
+  };
+
+  const pEntry = Array.isArray(studyData?.postponedChapters)
+    ? studyData.postponedChapters.find((p: any) => matchSubCh(p))
+    : null;
+  const dpDoneEntry = dpCompletedList.find((ct: any) => ct && (ct.type === 'chapter' || ct.type === 'manual_chapter') && matchSubCh(ct));
+  const dpPostpEntry = dpCompletedList.find((ct: any) => ct && ct.type === 'postponed_chapter' && matchSubCh(ct));
+  const ledgerMap = (studyData?.completedChaptersLedger && typeof studyData.completedChaptersLedger === 'object') ? studyData.completedChaptersLedger : null;
+  const ledgerEntry = ledgerMap ? (
+    ledgerMap[`${subject?.id}__${ch?.id}`] ||
+    ledgerMap[`${sIdLow}__${cIdLow}`] ||
+    ledgerMap[`${sIdLow}__id__${cIdLow}`] ||
+    (cNameLow ? ledgerMap[`${sIdLow}__name__${cNameLow}`] : null) ||
+    (sNameLow ? ledgerMap[`${sNameLow}__id__${cIdLow}`] : null) ||
+    (sNameLow && cNameLow ? ledgerMap[`${sNameLow}__name__${cNameLow}`] : null) ||
+    null
+  ) : null;
+
+  const chDoneTs = Math.max(
+    toEpochMsV2198(ch?.completedAt),
+    dpDoneEntry ? toEpochMsV2198(dpDoneEntry.completedAt) : 0,
+    ledgerEntry ? Math.max(toEpochMsV2198(ledgerEntry.completedAt), toEpochMsV2198(ledgerEntry.updatedAt)) : 0
+  );
+  const chUndoTs = toEpochMsV2198(ch?.explicitlyUndoneAt);
+  const chPostpTs = Math.max(
+    toEpochMsV2198(ch?.postponedAt),
+    pEntry ? Math.max(toEpochMsV2198(pEntry.postponedAt), toEpochMsV2198(pEntry.updatedAt)) : 0,
+    dpPostpEntry ? toEpochMsV2198(dpPostpEntry.postponedAt) : 0
+  );
+
+  // v2.19.9 FIX: NEVER let legacy app-2.js postpone bug (explicitlyUndone=true with explicitlyUndoneAt === postponedAt)
+  // wipe out postponed chapters as Pending! Only an explicit undo STRICTLY NEWER than postponedAt (and not Postpone status) wins.
+  const hasPostpSignal = Boolean(isPostponedStatus(ch?.status) || ch?.isPostponed || ch?.postponed || pEntry || dpPostpEntry);
+  const isExplicitUndo = Boolean(
+    !isPostponedStatus(ch?.status) &&
+    ch?.explicitlyUndone === true &&
+    chUndoTs > 0 &&
+    chUndoTs >= chDoneTs &&
+    chUndoTs > chPostpTs
+  );
+  const hasDoneSignal = Boolean(ch?.status === 'Completed' || ch?.completed === true || dpDoneEntry || (ledgerEntry && ledgerEntry.status === 'Completed' && !hasPostpSignal));
+
+  const combinedPostpNote = String(
+    pEntry?.note ||
+    pEntry?.postponeNote ||
+    pEntry?.postponeReason ||
+    dpPostpEntry?.note ||
+    dpPostpEntry?.postponeNote ||
+    dpPostpEntry?.postponeReason ||
+    ch?.postponeNote ||
+    ch?.postponeReason ||
+    (hasPostpSignal ? (ch?.notes || ch?.note || '') : '')
+  ).trim();
+  const generalNote = String(combinedPostpNote || ch?.notes || ch?.note || '').trim();
+  const newDate = String(pEntry?.newDate || dpPostpEntry?.newDate || ch?.newDate || ch?.postponedTo || '').slice(0, 10) || null;
+  const dateCompletedRaw = String(ch?.dateCompleted || ch?.completedDate || dpDoneEntry?.dateCompleted || ledgerEntry?.dateCompleted || '').slice(0, 10) || (chDoneTs > 0 ? getIstDateStrAt(chDoneTs) : '');
+  const postponedDateRaw = String(ch?.postponedDate || pEntry?.postponedDate || pEntry?.dateAdded || dpPostpEntry?.postponedDate || dpPostpEntry?.dateAdded || '').slice(0, 10) || (chPostpTs > 0 ? getIstDateStrAt(chPostpTs) : '');
+
+  if (isExplicitUndo) {
+    return {
+      status: 'Pending',
+      completed: false,
+      postponed: false,
+      completedToday: false,
+      postponedToday: false,
+      note: generalNote,
+      postponeNote: '',
+      newDate: null,
+      completedAt: null,
+      postponedAt: null,
+      dateCompleted: null,
+      postponedDate: null
+    };
+  }
+
+  // Reconcile Completed vs Postponed using timestamps so whichever happened most recently wins!
+  const postpWins = hasPostpSignal && (!hasDoneSignal || chPostpTs > chDoneTs || (ch?.status !== 'Completed' && isPostponedStatus(ch?.status)));
+  if (postpWins) {
+    const postponedToday = Boolean(dpPostpEntry || postponedDateRaw === targetDateStr);
+    return {
+      status: 'Postponed',
+      completed: false,
+      postponed: true,
+      completedToday: false,
+      postponedToday,
+      note: combinedPostpNote || generalNote,
+      postponeNote: combinedPostpNote,
+      newDate,
+      completedAt: null,
+      postponedAt: toIsoOrNullV2198(chPostpTs || postponedDateRaw),
+      dateCompleted: null,
+      postponedDate: postponedDateRaw || null
+    };
+  }
+
+  if (hasDoneSignal) {
+    const completedToday = Boolean(dpDoneEntry || dateCompletedRaw === targetDateStr || (chDoneTs > 0 && getIstDateStrAt(chDoneTs) === targetDateStr));
+    return {
+      status: 'Completed',
+      completed: true,
+      postponed: false,
+      completedToday,
+      postponedToday: false,
+      note: String(ch?.notes || ch?.note || '').trim(),
+      postponeNote: '',
+      newDate: null,
+      completedAt: toIsoOrNullV2198(chDoneTs || dateCompletedRaw),
+      postponedAt: null,
+      dateCompleted: dateCompletedRaw || null,
+      postponedDate: null
+    };
+  }
+
+  const rawStatus = String(ch?.status || '').trim();
+  const isPendingSlot = Boolean(dp?.tasks && Object.values(dp.tasks).some((slot: any) => slot && String(slot.chapterId || '').toLowerCase().trim() === cIdLow));
+  return {
+    status: (rawStatus === 'Pending' || rawStatus === 'In Progress' || isPendingSlot) ? 'Pending' : 'Not Started',
+    completed: false,
+    postponed: false,
+    completedToday: false,
+    postponedToday: false,
+    note: generalNote,
+    postponeNote: '',
+    newDate: null,
+    completedAt: null,
+    postponedAt: null,
+    dateCompleted: null,
+    postponedDate: null
+  };
+}
+
+function resolveUnifiedTaskStateV2198(
+  studyData: any,
+  task: any,
+  targetDateStr: string
+): {
+  status: 'Completed' | 'Postponed' | 'Pending';
+  completed: boolean;
+  completedOnDate: boolean;
+  postponed: boolean;
+  postponedToday: boolean;
+  isRepeating: boolean;
+  note: string;
+  completedAt: string | null;
+  postponedAt: string | null;
+  newDate: string | null;
+  dueDate: string | null;
+  completedDates: string[];
+} {
+  const repeating = isRepeatingTaskRecord(task);
+  const tId = String(task?.id || '').trim();
+  const tDescLow = String(task?.description || task?.name || task?.title || '').toLowerCase().trim();
+  const dp = studyData?.dailyPlan?.[targetDateStr] || null;
+  const dpCompletedList = Array.isArray(dp?.completedTasks) ? dp.completedTasks : [];
+
+  const dpDoneMatch = dpCompletedList.find((ct: any) => {
+    if (!ct || ct.type !== 'other') return false;
+    if (tId && ct.id) return String(ct.id).trim() === tId;
+    return !ct.id && tDescLow && String(ct.description || '').toLowerCase().trim() === tDescLow;
+  });
+
+  const historyDatesSet = new Set<string>();
+  if (Array.isArray(task?.completedDates)) {
+    for (const d of task.completedDates) {
+      const ds = String(d || '').slice(0, 10);
+      if (/^\d{4}-\d{2}-\d{2}$/.test(ds)) historyDatesSet.add(ds);
+    }
+  }
+  const lastDoneDay = String(task?.lastCompletedDate || '').slice(0, 10);
+  const doneDay = String(task?.completedDate || task?.dateCompleted || '').slice(0, 10);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(lastDoneDay)) historyDatesSet.add(lastDoneDay);
+  if (/^\d{4}-\d{2}-\d{2}$/.test(doneDay)) historyDatesSet.add(doneDay);
+
+  const isExplicitUndo = Boolean(
+    task?.explicitlyUndone === true &&
+    toEpochMsV2198(task?.explicitlyUndoneAt) >= toEpochMsV2198(task?.completedAt) &&
+    task?.status !== 'Completed' &&
+    task?.completed !== true
+  );
+
+  const isDoneFlag = !isExplicitUndo && Boolean(task?.status === 'Completed' || task?.completed === true || task?.isCompleted === true);
+  const completedOnDate = !isExplicitUndo && (
+    repeating
+      ? Boolean(dpDoneMatch || historyDatesSet.has(targetDateStr))
+      : Boolean(dpDoneMatch || (isDoneFlag && (!doneDay || doneDay === targetDateStr)))
+  );
+
+  const newDate = String(task?.postponedTo || task?.newDate || '').slice(0, 10) || null;
+  const dueDate = String(task?.dueDate || task?.date || '').slice(0, 10) || newDate || null;
+  const isPostp = Boolean(task?.isPostponed && !completedOnDate);
+  const postponedFromDay = String(task?.postponedFrom || '').slice(0, 10);
+  const postpTs = toEpochMsV2198(task?.postponedAt);
+  const postponedToday = Boolean(isPostp && (postponedFromDay === targetDateStr || (postpTs > 0 && getIstDateStrAt(postpTs) === targetDateStr)));
+  const note = String(task?.postponeNote || task?.postponeReason || task?.notes || task?.note || '').trim();
+
+  if (completedOnDate) {
+    return {
+      status: 'Completed',
+      completed: true,
+      completedOnDate: true,
+      postponed: false,
+      postponedToday: false,
+      isRepeating: repeating,
+      note,
+      completedAt: toIsoOrNullV2198(task?.completedAt || dpDoneMatch?.completedAt || targetDateStr),
+      postponedAt: null,
+      newDate: null,
+      dueDate,
+      completedDates: Array.from(historyDatesSet).sort()
+    };
+  }
+
+  return {
+    status: isPostp && postponedToday ? 'Postponed' : 'Pending',
+    completed: false,
+    completedOnDate: false,
+    postponed: isPostp,
+    postponedToday,
+    isRepeating: repeating,
+    note,
+    completedAt: null,
+    postponedAt: isPostp ? toIsoOrNullV2198(task?.postponedAt || postponedFromDay) : null,
+    newDate: isPostp ? newDate : null,
+    dueDate,
+    completedDates: Array.from(historyDatesSet).sort()
+  };
+}
+
+function buildUnifiedDailySnapshotV2198(
+  studyData: any,
+  requestedDate: string,
+  todayStr: string,
+  syncMeta: { dataSource: string; syncPending: boolean; syncWarning: string | null; quotaLimited?: boolean },
+  opts: { requestedDay?: string; includeRecruitments?: boolean; includeUrls?: boolean; includeFullNotes?: boolean; planGenerated?: boolean; planStatus?: string; message?: string } = {}
+): any {
+  const dataFetchedAt = new Date().toISOString();
+  const datePlan = studyData?.dailyPlan?.[requestedDate] || null;
+  const planGeneratedAt = datePlan?.generatedAt || (requestedDate === todayStr ? studyData?.todayPlan?.generatedAt : null) || null;
+  const lastSyncedRaw = studyData?.lastSyncedAt || studyData?.lastUpdated || studyData?.updatedAt || null;
+  const lastSyncedAt = toIsoOrNullV2198(lastSyncedRaw);
+  const revisionsForDate = collectScheduledRevisionsForDate(studyData, requestedDate);
+
+  const completedToday: any[] = [];
+  const postponedToday: any[] = [];
+  const pendingToday: any[] = [];
+  const scheduledChapters: any[] = [];
+  const seenCompletedKeys = new Set<string>();
+  const seenPostponedKeys = new Set<string>();
+  const seenPendingKeys = new Set<string>();
+
+  const pushCompleted = (item: any) => {
+    const k = `${item.type}::${String(item.subjectId || '').toLowerCase()}::${String(item.id || item.title || '').toLowerCase()}`;
+    if (seenCompletedKeys.has(k)) return;
+    seenCompletedKeys.add(k);
+    completedToday.push(item);
+  };
+  const pushPostponed = (item: any) => {
+    const k = `${item.type}::${String(item.subjectId || '').toLowerCase()}::${String(item.id || item.title || '').toLowerCase()}`;
+    if (seenPostponedKeys.has(k)) return;
+    seenPostponedKeys.add(k);
+    postponedToday.push(item);
+  };
+  const pushPending = (item: any) => {
+    const k = `${item.type}::${String(item.subjectId || '').toLowerCase()}::${String(item.id || item.title || '').toLowerCase()}`;
+    if (seenPendingKeys.has(k)) return;
+    seenPendingKeys.add(k);
+    pendingToday.push(item);
+  };
+
+  // 1. Scheduled plan slots for requestedDate (NEVER blindly trust completedSubjects!)
+  if (datePlan && datePlan.tasks && typeof datePlan.tasks === 'object') {
+    for (const [subKey, t] of Object.entries(datePlan.tasks) as Array<[string, any]>) {
+      if (!t) continue;
+      const subject = (studyData.subjects || []).find((s: any) => s && (s.id === subKey || s.name?.toLowerCase() === subKey?.toLowerCase()));
+      if (subject && !isSubjectActive(subject)) continue;
+      const ch = subject ? (subject.chapters || []).find((c: any) => c && c.id === t.chapterId) : null;
+      const chName = t.customName || (ch ? ch.name : '') || t.chapterName || 'Assigned Chapter';
+      const st = ch ? resolveUnifiedChapterStateV2198(studyData, subject, ch, requestedDate) : {
+        status: (t.status === 'Completed' || t.completed) ? 'Completed' : (isPostponedStatus(t.status) || t.postponed ? 'Postponed' : 'Pending'),
+        completed: Boolean(t.status === 'Completed' || t.completed),
+        postponed: Boolean(isPostponedStatus(t.status) || t.postponed),
+        completedToday: Boolean(t.status === 'Completed' || t.completed),
+        postponedToday: Boolean(isPostponedStatus(t.status) || t.postponed),
+        note: String(t.note || t.postponeNote || '').trim(),
+        postponeNote: String(t.postponeNote || t.note || '').trim(),
+        newDate: t.newDate || null,
+        completedAt: toIsoOrNullV2198(t.completedAt || (t.dateCompleted ? t.dateCompleted : null)),
+        postponedAt: toIsoOrNullV2198(t.postponedAt || null),
+        dateCompleted: t.dateCompleted || null,
+        postponedDate: t.postponedDate || null
+      };
+      const row = {
+        id: ch ? ch.id : t.chapterId,
+        subject: subject ? subject.name : subKey,
+        subjectId: subject ? subject.id : subKey,
+        chapter: chName,
+        title: chName,
+        chapterId: ch ? ch.id : t.chapterId,
+        type: 'chapter',
+        status: st.status === 'Not Started' ? 'Pending' : st.status,
+        note: st.note || '',
+        completedAt: st.completedAt,
+        postponedAt: st.postponedAt,
+        newDate: st.newDate,
+        dueDate: st.newDate || requestedDate,
+        isCarryOver: Boolean(t.isCarryOver)
+      };
+      scheduledChapters.push(row);
+      if (st.completed && st.completedToday) {
+        pushCompleted({ id: row.id, subject: row.subject, subjectId: row.subjectId, title: row.title, type: 'chapter', status: 'Completed', note: row.note, completedAt: row.completedAt, postponedAt: null, newDate: null, dueDate: requestedDate, date: requestedDate });
+      } else if (st.postponed) {
+        pushPostponed({ id: row.id, subject: row.subject, subjectId: row.subjectId, title: row.title, type: 'chapter', status: 'Postponed', note: st.postponeNote || row.note, completedAt: null, postponedAt: row.postponedAt, newDate: row.newDate, dueDate: row.newDate, date: st.postponedDate || requestedDate, postponedToday: st.postponedToday });
+      } else if (!st.completed) {
+        pushPending({ id: row.id, subject: row.subject, subjectId: row.subjectId, title: row.title, type: 'chapter', status: 'Pending', note: row.note, completedAt: null, postponedAt: null, newDate: null, dueDate: requestedDate, isRepeating: false, priority: 'normal', date: requestedDate });
+      }
+    }
+  }
+
+  // 1b. Manual & AI-planned chapter tasks for requestedDate (dailyPlan[requestedDate].manualTasks[])
+  if (datePlan && Array.isArray(datePlan.manualTasks)) {
+    const removedIdsSet = new Set<string>(
+      (Array.isArray(datePlan.removedManualTaskIds) ? datePlan.removedManualTaskIds : []).map((x: any) => String(x || ''))
+    );
+    const sortedManual = [...datePlan.manualTasks]
+      .filter((mt: any) => mt && mt.chapterId && (!mt.id || !removedIdsSet.has(String(mt.id))))
+      .sort((a: any, b: any) => {
+        const ao = Number.isFinite(Number(a.order)) ? Number(a.order) : 9999;
+        const bo = Number.isFinite(Number(b.order)) ? Number(b.order) : 9999;
+        if (ao !== bo) return ao - bo;
+        return toEpochMsV2198(a.updatedAt) - toEpochMsV2198(b.updatedAt);
+      });
+    for (const mt of sortedManual) {
+      const subject = (studyData.subjects || []).find((s: any) => s && (s.id === mt.subjectId || String(s.name || '').toLowerCase() === String(mt.subjectId || '').toLowerCase()));
+      const ch = subject ? (subject.chapters || []).find((c: any) => c && c.id === mt.chapterId) : null;
+      const isAiRevision = mt.source === 'AI' && mt.type === 'revision';
+      const st = ch ? resolveUnifiedChapterStateV2198(studyData, subject, ch, requestedDate) : {
+        status: (mt.status === 'Completed' || mt.completed) ? 'Completed' : (isPostponedStatus(mt.status) ? 'Postponed' : 'Pending'),
+        completed: Boolean(mt.status === 'Completed' || mt.completed),
+        postponed: Boolean(isPostponedStatus(mt.status)),
+        completedToday: Boolean(mt.status === 'Completed' || mt.completed),
+        postponedToday: Boolean(isPostponedStatus(mt.status)),
+        note: String(mt.note || '').trim(),
+        postponeNote: String(mt.note || '').trim(),
+        newDate: mt.newDate || null,
+        completedAt: toIsoOrNullV2198(mt.completedAt || null),
+        postponedAt: toIsoOrNullV2198(mt.postponedAt || null),
+        dateCompleted: mt.dateCompleted || null,
+        postponedDate: mt.postponedDate || null
+      };
+      const mtDone = Boolean(mt.status === 'Completed' || mt.completed === true || (!isAiRevision && st.completed));
+      const itemTitle = String(mt.title || (ch ? ch.name : '') || mt.chapterName || 'Assigned Chapter');
+      const baseMeta = {
+        id: ch ? ch.id : mt.chapterId,
+        manualId: mt.id || null,
+        subject: subject ? subject.name : (mt.subjectName || mt.subjectId),
+        subjectId: subject ? subject.id : mt.subjectId,
+        chapterId: ch ? ch.id : mt.chapterId,
+        title: itemTitle,
+        note: String(mt.note || (st.postponed ? st.postponeNote : st.note) || '').trim(),
+        source: mt.source || 'manual',
+        aiModel: mt.aiModel || null,
+        planType: mt.type || (isAiRevision ? 'revision' : 'new'),
+        order: Number.isFinite(Number(mt.order)) ? Number(mt.order) : null,
+        date: mt.date || requestedDate,
+        isManual: true
+      };
+      if (isAiRevision) {
+        if (mtDone) {
+          pushCompleted({ ...baseMeta, type: 'revision', status: 'Completed', completedAt: toIsoOrNullV2198(mt.completedAt || mt.updatedAt || requestedDate), postponedAt: null, newDate: null, dueDate: requestedDate });
+        } else {
+          pushPending({ ...baseMeta, type: 'revision', status: 'Pending', completedAt: null, postponedAt: null, newDate: null, dueDate: requestedDate, isRepeating: false, priority: 'normal' });
+        }
+      } else if (mtDone && (mt.status === 'Completed' || mt.completed === true || st.completedToday)) {
+        pushCompleted({ ...baseMeta, type: 'chapter', status: 'Completed', completedAt: toIsoOrNullV2198(st.completedAt || mt.completedAt || mt.updatedAt), postponedAt: null, newDate: null, dueDate: requestedDate });
+      } else if (st.postponed) {
+        pushPostponed({ ...baseMeta, type: 'chapter', status: 'Postponed', note: String(st.postponeNote || st.note || mt.note || '').trim(), completedAt: null, postponedAt: st.postponedAt, newDate: st.newDate || mt.newDate || null, dueDate: st.newDate || mt.newDate || null, postponedToday: st.postponedToday });
+      } else if (!mtDone) {
+        pushPending({ ...baseMeta, type: 'chapter', status: 'Pending', completedAt: null, postponedAt: null, newDate: null, dueDate: requestedDate, isRepeating: false, priority: 'normal' });
+      }
+    }
+  }
+
+  // 2. Scan ALL subjects/chapters for completedToday & postponed chapters (catches manual/extra chapters & deleted dp.tasks slots!)
+  for (const s of (studyData.subjects || [])) {
+    if (!s || !Array.isArray(s.chapters)) continue;
+    for (const c of s.chapters) {
+      if (!c) continue;
+      const st = resolveUnifiedChapterStateV2198(studyData, s, c, requestedDate);
+      if (st.completedToday) {
+        pushCompleted({
+          id: c.id,
+          subject: s.name,
+          subjectId: s.id,
+          title: c.name,
+          type: 'chapter',
+          status: 'Completed',
+          note: st.note || '',
+          completedAt: st.completedAt,
+          postponedAt: null,
+          newDate: null,
+          dueDate: requestedDate,
+          date: requestedDate
+        });
+      } else if (st.postponed && (requestedDate === todayStr || st.postponedToday || st.newDate === requestedDate)) {
+        pushPostponed({
+          id: c.id,
+          subject: s.name,
+          subjectId: s.id,
+          title: c.name,
+          type: 'chapter',
+          status: 'Postponed',
+          note: st.postponeNote || st.note || '',
+          completedAt: null,
+          postponedAt: st.postponedAt,
+          newDate: st.newDate,
+          dueDate: st.newDate,
+          date: st.postponedDate || requestedDate,
+          postponedToday: st.postponedToday
+        });
+      }
+    }
+  }
+
+  // 2b. Include any orphan postponedChapters[] entries that lacked a chapter match
+  if (Array.isArray(studyData.postponedChapters)) {
+    for (const p of studyData.postponedChapters) {
+      if (!p || !p.chapterId) continue;
+      const s = (studyData.subjects || []).find((sub: any) => sub && (sub.id === p.subjectId || String(sub.name || '').toLowerCase() === String(p.subjectId || '').toLowerCase()));
+      const c = s ? (s.chapters || []).find((ch: any) => ch && ch.id === p.chapterId) : null;
+      if (c) continue; // Already processed above via resolveUnifiedChapterStateV2198
+      const orphanPostpTs = Math.max(toEpochMsV2198(p.postponedAt), toEpochMsV2198(p.updatedAt));
+      const orphanPostpDate = String(p.postponedDate || p.dateAdded || '').slice(0, 10) || (orphanPostpTs > 0 ? getIstDateStrAt(orphanPostpTs) : '');
+      const orphanNewDate = p.newDate ? String(p.newDate).slice(0, 10) : null;
+      const orphanNote = String(p.note || p.postponeNote || p.postponeReason || '').trim();
+      if (requestedDate === todayStr || orphanPostpDate === requestedDate || orphanNewDate === requestedDate) {
+        pushPostponed({
+          id: p.chapterId,
+          subject: s?.name || p.subjectName || p.subjectId || 'Subject',
+          subjectId: s?.id || p.subjectId || '',
+          title: p.chapterName || p.title || p.chapterId,
+          type: 'chapter',
+          status: 'Postponed',
+          note: orphanNote,
+          completedAt: null,
+          postponedAt: toIsoOrNullV2198(orphanPostpTs || orphanPostpDate),
+          newDate: orphanNewDate,
+          dueDate: orphanNewDate,
+          date: orphanPostpDate || requestedDate,
+          postponedToday: orphanPostpDate === requestedDate
+        });
+      }
+    }
+  }
+
+  // 3. Spaced revisions for requestedDate
+  for (const rv of revisionsForDate) {
+    if (!rv) continue;
+    const isRevDone = rv.status === 'Completed';
+    if (isRevDone) {
+      pushCompleted({
+        id: rv.chapterId || rv.id || `rev_${rv.subjectId}_${rv.chapter}`,
+        subject: rv.subject,
+        subjectId: rv.subjectId,
+        title: `${rv.chapter} (${rv.cycle}th Day Revision)`,
+        type: 'revision',
+        status: 'Completed',
+        note: '',
+        completedAt: toIsoOrNullV2198(rv.completedAt || rv.completedDate || requestedDate),
+        postponedAt: null,
+        newDate: null,
+        dueDate: rv.date || requestedDate,
+        date: requestedDate
+      });
+    } else {
+      pushPending({
+        id: rv.chapterId || rv.id || `rev_${rv.subjectId}_${rv.chapter}`,
+        subject: rv.subject,
+        subjectId: rv.subjectId,
+        title: `${rv.chapter} (${rv.cycle}th Day Revision)`,
+        type: 'revision',
+        status: 'Pending',
+        note: '',
+        completedAt: null,
+        postponedAt: null,
+        newDate: null,
+        dueDate: rv.date || requestedDate,
+        isRepeating: false,
+        priority: 'high',
+        date: requestedDate
+      });
+    }
+  }
+
+  // 4. Other Tasks (NON-TRUNCATED! Every matching pending, completedToday, or postponed task is included!)
+  const pendingTasksRaw: any[] = [];
+  for (const t of (studyData.otherTasks || [])) {
+    if (!t || t.isExamForm || t.status === 'Deleted' || t.deleted === true) continue;
+    if (Array.isArray(t.deletedInstances) && t.deletedInstances.includes(requestedDate)) continue;
+    const ts = resolveUnifiedTaskStateV2198(studyData, t, requestedDate);
+    const title = String(t.description || t.name || t.title || '').trim();
+    if (ts.completedOnDate) {
+      pushCompleted({
+        id: t.id,
+        subject: t.tag || 'Other Task',
+        subjectId: 'other',
+        title,
+        description: title,
+        type: 'other',
+        status: 'Completed',
+        note: ts.note,
+        completedAt: ts.completedAt,
+        postponedAt: null,
+        newDate: null,
+        dueDate: ts.dueDate,
+        isRepeating: ts.isRepeating,
+        date: requestedDate
+      });
+      continue;
+    }
+    if (ts.postponed && (ts.postponedToday || ts.newDate === requestedDate)) {
+      pushPostponed({
+        id: t.id,
+        subject: t.tag || 'Other Task',
+        subjectId: 'other',
+        title,
+        description: title,
+        type: 'other',
+        status: 'Postponed',
+        note: ts.note,
+        completedAt: null,
+        postponedAt: ts.postponedAt,
+        newDate: ts.newDate,
+        dueDate: ts.dueDate,
+        isRepeating: ts.isRepeating,
+        date: requestedDate,
+        postponedToday: ts.postponedToday
+      });
+    }
+    const matchesDay = ts.isRepeating
+      ? doesTaskMatchDate(t, requestedDate)
+      : (requestedDate === todayStr ? true : doesTaskMatchDate(t, requestedDate));
+    if (matchesDay) {
+      const pItem = {
+        id: t.id,
+        subject: t.tag || 'Other Task',
+        subjectId: 'other',
+        title,
+        description: title,
+        type: 'other',
+        status: 'Pending',
+        completed: false,
+        note: ts.note,
+        completedAt: null,
+        postponedAt: ts.postponed ? ts.postponedAt : null,
+        newDate: ts.postponed ? ts.newDate : null,
+        dueDate: ts.dueDate || requestedDate,
+        isRepeating: ts.isRepeating,
+        repeatDays: Array.isArray(t.repeatDays) ? t.repeatDays : [],
+        frequency: t.frequency || (ts.isRepeating ? 'daily' : 'once'),
+        priority: t.priority !== undefined ? t.priority : 'normal',
+        date: t.date || requestedDate
+      };
+      pendingTasksRaw.push(pItem);
+      pushPending(pItem);
+    }
+  }
+
+  const upcomingExamForms = (studyData.otherTasks || []).filter((t: any) => t && t.isExamForm && t.status !== 'Completed' && t.status !== 'Deleted' && t.deleted !== true);
+
+  const summary = {
+    completedCount: completedToday.length,
+    completedTodayChaptersCount: completedToday.filter(x => x.type === 'chapter').length,
+    completedTodayTasksCount: completedToday.filter(x => x.type === 'other').length,
+    completedTodayRevisionsCount: completedToday.filter(x => x.type === 'revision').length,
+    postponedCount: postponedToday.length,
+    postponedTodayCount: postponedToday.filter(x => x.postponedToday).length,
+    pendingCount: pendingToday.length,
+    pendingChaptersCount: pendingToday.filter(x => x.type === 'chapter').length,
+    pendingTasksCount: pendingToday.filter(x => x.type === 'other').length,
+    pendingRevisionsCount: pendingToday.filter(x => x.type === 'revision').length,
+    scheduledChaptersCount: scheduledChapters.length,
+    revisionsCount: revisionsForDate.length,
+    upcomingRecruitmentsCount: upcomingExamForms.length
+  };
+
+  let summaryText = `📅 तारीख: ${requestedDate} (IST)\n`;
+  summaryText += `👤 छात्र: ${studyData.settings?.studentName || 'Pravej Ahmad'} | ✅ पूरा: ${summary.completedCount} | ⏸️ स्थगित: ${summary.postponedCount} | ⏳ बाकी: ${summary.pendingCount}\n`;
+  if (syncMeta.syncWarning) summaryText += `⚠️ सिंक चेतावनी: ${syncMeta.syncWarning}\n`;
+  if (opts.message) summaryText += `ℹ️ ${opts.message}\n`;
+
+  summaryText += `\n✅ आज पूरे हुए (${completedToday.length}):\n`;
+  if (completedToday.length > 0) {
+    completedToday.forEach((it, i) => { summaryText += `${i + 1}. [${it.subject}] ${it.title}\n`; });
+  } else {
+    summaryText += `- कोई कार्य पूरा नहीं हुआ।\n`;
+  }
+
+  summaryText += `\n⏸️ स्थगित / Postponed (${postponedToday.length}):\n`;
+  if (postponedToday.length > 0) {
+    postponedToday.forEach((it, i) => {
+      summaryText += `${i + 1}. [${it.subject}] ${it.title}${it.note ? ` | Note: ${it.note}` : ''}${it.newDate ? ` | New Date: ${it.newDate}` : ''}\n`;
+    });
+  } else {
+    summaryText += `- कोई स्थगित कार्य नहीं।\n`;
+  }
+
+  summaryText += `\n⏳ बाकी / Pending (${pendingToday.length}):\n`;
+  if (pendingToday.length > 0) {
+    pendingToday.forEach((it, i) => { summaryText += `${i + 1}. [${it.subject}] ${it.title}${it.isRepeating ? ' (Repeating)' : ''}\n`; });
+  } else {
+    summaryText += `- कोई पेंडिंग कार्य नहीं!\n`;
+  }
+
+  const controlPanelStatus = {
+    showLecturesTab: Boolean(studyData.settings?.showLecturesTab),
+    enableRevisions: Boolean(studyData.settings?.enableRevisions),
+    showFillFormTab: Boolean(studyData.settings?.showFillFormTab),
+    showOtherTasksTab: Boolean(studyData.settings?.showOtherTasksTab),
+    enableMissedChapters: Boolean(studyData.settings?.enableMissedChapters)
+  };
+  const missedChaptersEnabled = Boolean(studyData.settings?.enableMissedChapters);
+  const missedChaptersInfo = missedChaptersEnabled
+    ? { enabled: true, items: studyData.missedChapters || [] }
+    : { enabled: false, status: 'DISABLED_IN_CONTROL_PANEL', message: 'Missed Chapters (छूटे हुए अध्याय) फ़ीचर को यूज़र ने Settings → Control Panel में Disable (बंद) किया हुआ है।', items: [] };
+
+  const out: any = {
+    error: false,
+    requestedDate,
+    requestedDay: opts.requestedDay || 'today',
+    todayDate: todayStr,
+    planMode: studyData.settings?.planMode || 'foundation_cycle',
+    planGenerated: opts.planGenerated !== undefined ? opts.planGenerated : Boolean(datePlan),
+    planStatus: opts.planStatus || (datePlan ? 'saved' : 'not_generated'),
+    ...(opts.message ? { message: opts.message } : {}),
+    summary,
+    completedToday,
+    postponedToday,
+    pendingToday,
+    controlPanelStatus,
+    missedChaptersInfo,
+    todayScheduledChapters: scheduledChapters,
+    revisions: revisionsForDate,
+    scheduledRevisions: revisionsForDate,
+    pendingTasks: pendingTasksRaw,
+    pendingReminders: pendingTasksRaw.map((t: any) => ({
+      id: t.id,
+      title: t.title,
+      description: t.description,
+      priority: t.priority,
+      dueDate: t.dueDate,
+      date: t.date,
+      isRepeating: t.isRepeating
+    })),
+    upcomingRecruitmentsCount: upcomingExamForms.length,
+    upcomingRecruitmentsOmitted: !opts.includeRecruitments,
+    dataFetchedAt,
+    planGeneratedAt,
+    generatedAt: planGeneratedAt || dataFetchedAt,
+    lastSyncedAt,
+    dataSource: syncMeta.dataSource,
+    syncPending: Boolean(syncMeta.syncPending),
+    syncWarning: syncMeta.syncWarning || null,
+    summaryText
+  };
+
+  if (opts.includeRecruitments) {
+    out.upcomingRecruitments = upcomingExamForms.map((t: any) => {
+      if (opts.includeFullNotes && opts.includeUrls) return t;
+      const rec: any = {
+        id: t.id,
+        description: t.description || t.name || t.title || '',
+        status: t.status || 'Pending',
+        isExamForm: true,
+        priority: t.priority || t.priorityLevel || 'normal',
+        formStartDate: t.formStartDate || t.startDate || '',
+        formEndDate: t.formEndDate || t.endDate || t.lastDate || ''
+      };
+      if (t.expectedExamDate) rec.expectedExamDate = t.expectedExamDate;
+      if (t.advtNo) rec.advtNo = t.advtNo;
+      if (opts.includeUrls && (t.officialUrl || t.applyUrl)) rec.officialUrl = t.officialUrl || t.applyUrl;
+      if (opts.includeFullNotes && (t.notes || t.formNotes)) rec.notes = t.notes || t.formNotes;
+      return rec;
+    });
+    out.upcomingExamForms = out.upcomingRecruitments;
+  } else {
+    out.tip = 'Compact mode: upcomingRecruitments & URLs omitted to keep daily response fast. Pass includeRecruitments=true (and includeUrls=true / includeFullNotes=true) or full=true when needed.';
+  }
+
+  return out;
 }
 
 // Activity Log & Registry
@@ -5428,11 +6284,15 @@ const DEFAULT_AI_INSTRUCTIONS_TEXT_V217 = [
   '5. [MANDATORY — Salary / Pay Scale / CTC + Equal Rich Private Notes]: सरकारी (Govt) और प्राइवेट (Private) दोनों भर्तियों में Salary / Pay Scale / CTC स्पष्ट रूप से लिखना अनिवार्य है (विशेष रूप से प्राइवेट जॉब्स में Salary के बिना कोई जॉब ऐड न करें; Entrance/Degree फॉर्म जैसे D.El.Ed के लिए "N/A — Entrance / Qualification Degree (Future Pay Scale: ...)" लिखें)। प्राइवेट जॉब्स के Notes भी सरकारी जॉब्स की तरह ही पूरे विस्तृत और स्ट्रक्चर्ड (Company, Role, Salary/CTC, Location, Work Mode, Experience, Qualification, Selection Process, Syllabus/Skills, Apply Dates, Official Link, Eligibility %) होने चाहिए।',
   '6. लॉक किए गए पर्सनल नोट्स और "🤖 AI Instructions" नोट/फ़ोल्डर को कभी भी डिलीट या ओवरराइट न करें (केवल सुरक्षित रूप से जानकारी जोड़ी जा सकती है)।',
   '7. हर बदलाव के बाद बैकएंड वेरिफिकेशन (verified: true) सुनिश्चित करें और केवल हिंदी (देवनागरी) में स्पष्ट रिपोर्ट दें। अपनी वास्तविक नवीनतम मॉडल पहचान के साथ log_ai_activity टूल अवश्य कॉल करें।',
-  '8. [STRICT ZERO-MEMORY PRIVACY & SUSPENSE RULE]: यूज़र की कोई भी Personal Information, निजी जानकारी या Eligibility Criteria को अपनी AI Memory / Saved Memories / Long-Term Memory में कभी भी सेव न करें — न ऑटोमैटिक और न पूछकर! इसे केवल वर्तमान सेशन में LIVE पढ़कर उपयोग करें और सेशन खत्म होते ही भूल जाएं। जिस भर्ती/पद के लिए यूज़र पात्र (Eligible) नहीं हैं उसे कभी ऐड न करें; और यदि किसी भर्ती की पात्रता में थोड़ा भी संदेह/सस्पेंस (Doubtful) हो तो उसे सीधे ऐप में ऐड न करें — पहले चैट में यूज़र से पूछें और उनकी स्पष्ट सहमति के बाद ही ऐड करें।'
+  '8. [STRICT ZERO-MEMORY PRIVACY & SUSPENSE RULE]: यूज़र की कोई भी Personal Information, निजी जानकारी या Eligibility Criteria को अपनी AI Memory / Saved Memories / Long-Term Memory में कभी भी सेव न करें — न ऑटोमैटिक और न पूछकर! इसे केवल वर्तमान सेशन में LIVE पढ़कर उपयोग करें और सेशन खत्म होते ही भूल जाएं। जिस भर्ती/पद के लिए यूज़र पात्र (Eligible) नहीं हैं उसे कभी ऐड न करें; और यदि किसी भर्ती की पात्रता में थोड़ा भी संदेह/सस्पेंस (Doubtful) हो तो उसे सीधे ऐप में ऐड न करें — पहले चैट में यूज़र से पूछें और उनकी स्पष्ट सहमति के बाद ही ऐड करें।',
+  '9. [AI Daily Planning Rule v2.19.10 — आज का प्लान बनाओ]: जब यूज़र "आज का प्लान बनाओ" या किसी दिन का स्टडी प्लान बनाने को कहें, तो (a) पहले get_plan_rules और get_planning_context लाइव पढ़ें, (b) preview_ai_plan से चुने हुए चैप्टर्स पहले दिखाएं (यह save नहीं करता), (c) यूज़र की स्पष्ट सहमति के बाद ही apply_ai_plan(confirmed=true) से सेव करें। नियम: हर विषय से बारी-बारी (random round-robin), पहले से completed चैप्टर केवल revision rule के अनुसार, postponed चैप्टर्स को note सहित प्राथमिकता, कोई duplicate नहीं, count न बताया हो तो आज के रूटीन की संख्या, और हर item में date, subjectId, chapterId, title, type ("new"|"revision"|"practice"), order, note, source="AI", aiModel अनिवार्य रूप से हों।'
 ].join('\n');
 
 const AI_PRIVACY_MEMORY_RULE_LINE_V218 =
   '8. [STRICT ZERO-MEMORY & LIVE PROTOCOL v2.18.44]: (a) हर Study Tracker कार्य से पहले "🤖 AI Instructions" नोट LIVE पढ़ें। (b) Career/Exam टैब के किसी भी कार्य से पहले यूज़र (Kabir) की Eligibility हर बार Personal Notes से LIVE पढ़ें। (c) नया Recruitment/Job/Entrance खोजते समय डिफ़ॉल्ट "🤖 AI Instructions" URL फ़ोल्डर व उसके सभी सबफ़ोल्डर्स के सभी URLs को अनिवार्य रूप से खोलकर जांचें + अन्य प्रामाणिक वेब पोर्टल्स पर भी खोजें। (d) D.El.Ed/B.Ed/CTET/ITI/Polytechnic जैसे ज़रूरी Entrance/Degree फॉर्म भी अनिवार्य रूप से शामिल करें और Govt व Private दोनों में Salary/Pay Scale अनिवार्य लिखें। (e) STRICT ZERO-MEMORY: यूज़र की Personal Information या Eligibility को AI Memory में कभी सेव न करें।';
+
+const AI_DAILY_PLANNING_RULE_LINE_V21910 =
+  '9. [AI Daily Planning Rule v2.19.10 — आज का प्लान बनाओ]: प्लान बनाने से पहले get_plan_rules + get_planning_context LIVE पढ़ें → preview_ai_plan से चैप्टर्स दिखाएं (save न करें) → यूज़र की सहमति पर ही apply_ai_plan(confirmed=true) कॉल करें। नियम: random round-robin (हर विषय को बारी), completed चैप्टर केवल revision नियम से, postponed चैप्टर note सहित प्राथमिकता, zero duplicate, default count = आज के रूटीन की संख्या; हर item में date, subjectId, chapterId, title, type ("new"|"revision"|"practice"), order, note, source="AI", aiModel अनिवार्य।';
 
 function isAiInstructionsProtectedNoteV217(note: any): boolean {
   if (!note || typeof note !== 'object') return false;
@@ -5548,6 +6408,13 @@ function ensureAiInstructionsSystemV217(studyData: any): void {
         // Safely append strict clause once without overwriting any existing user instructions
         const existingPlain = htmlToCleanPlainText(rawTxt);
         aiNote.text = formatPointwiseHtml(`${existingPlain}\n${AI_PRIVACY_MEMORY_RULE_LINE_V218}`);
+        aiNote.updatedAt = Math.max(Number(aiNote.updatedAt || 0), Date.now());
+      }
+      // v2.19.10: Safely append AI Daily Planning rule #9 once without overwriting/deleting any user text
+      const currentRawTxt = String(aiNote.text || '');
+      if (!/AI Daily Planning Rule v2\.19\.10|preview_ai_plan/i.test(currentRawTxt)) {
+        const existingPlain2 = htmlToCleanPlainText(currentRawTxt);
+        aiNote.text = formatPointwiseHtml(`${existingPlain2}\n${AI_DAILY_PLANNING_RULE_LINE_V21910}`);
         aiNote.updatedAt = Math.max(Number(aiNote.updatedAt || 0), Date.now());
       }
     }
@@ -5859,6 +6726,7 @@ function getAiInstructionsPayloadV217(studyData: any): any {
       links: folderLinks
     },
     allPersonalNotesCount: notes.length,
+    aiPlanRules: getNormalizedAiPlanRulesV21910(d),
     mandatoryAiReportingFormat: {
       toolName: 'log_ai_activity',
       rule: 'MANDATORY: Every AI model MUST report its genuine model identity and exact work summary via log_ai_activity (never omit aiModel). Up to 10 real AI models are shown newest-first in the app UI.',
@@ -6130,12 +6998,21 @@ function enforceCompletionPermanenceV274(studyData: any, explicitUserId?: string
           hasRevisions ||
           Boolean(planDateHit)
         );
+        const cUndoTsPerm = toEpochMsV2198(c.explicitlyUndoneAt);
+        const cDoneTsPerm = toEpochMsV2198(c.completedAt);
+        const cPostpTsPerm = toEpochMsV2198(c.postponedAt);
         const explicitlyUndone = Boolean(
+          !isPostponedStatus(c.status) &&
           c.explicitlyUndone === true &&
-          Number(c.explicitlyUndoneAt || 0) >= Number(c.completedAt || 0) &&
+          cUndoTsPerm >= cDoneTsPerm &&
+          cUndoTsPerm > cPostpTsPerm &&
           c.status !== 'Completed' &&
           c.completed !== true
         );
+        if (isPostponedStatus(c.status) && c.explicitlyUndone === true && cPostpTsPerm >= cUndoTsPerm) {
+          c.explicitlyUndone = false;
+          c.explicitlyUndoneAt = 0;
+        }
         if (explicitlyUndone) {
           if (studyData.completedChaptersLedger) {
             delete studyData.completedChaptersLedger[`${s.id}__${c.id}`];
@@ -7622,21 +8499,27 @@ function mergeStudyData(base: any, incoming: any): any {
             // v2.18.0: Multi-toggle monotonic Undo vs Completion Permanence Guard
             const existWasDone = Boolean(existCh.status === 'Completed' || existCh.completed === true || existCh.immutableCompleted === true || existCh.dateCompleted);
             const incWasDone = Boolean(c.status === 'Completed' || c.completed === true || c.immutableCompleted === true || c.dateCompleted);
-            const chExUndoneAt = Number(existCh.explicitlyUndoneAt || 0);
-            const chIncUndoneAt = Number(c.explicitlyUndoneAt || 0);
-            const chExDoneAt = Number(existCh.completedAt || 0);
-            const chIncDoneAt = Number(c.completedAt || 0);
+            const chExUndoneAt = toEpochMsV2198(existCh.explicitlyUndoneAt);
+            const chIncUndoneAt = toEpochMsV2198(c.explicitlyUndoneAt);
+            const chExDoneAt = toEpochMsV2198(existCh.completedAt);
+            const chIncDoneAt = toEpochMsV2198(c.completedAt);
+            const chExPostpAt = toEpochMsV2198(existCh.postponedAt);
+            const chIncPostpAt = toEpochMsV2198(c.postponedAt);
             const chMaxUndoneAt = Math.max(chExUndoneAt, chIncUndoneAt);
             const chMaxDoneAt = Math.max(chExDoneAt, chIncDoneAt);
-            const incExplicitUndo = Boolean(c.explicitlyUndone === true && chIncUndoneAt > 0 && chIncUndoneAt >= chMaxDoneAt);
-            const existExplicitUndo = Boolean(existCh.explicitlyUndone === true && chExUndoneAt > 0 && chExUndoneAt >= chMaxDoneAt);
+            const chMaxPostpAt = Math.max(chExPostpAt, chIncPostpAt);
+            const anyPostpStatus = Boolean(isPostponedStatus(c.status) || isPostponedStatus(existCh.status));
+            const incExplicitUndo = Boolean(!isPostponedStatus(c.status) && c.explicitlyUndone === true && chIncUndoneAt > 0 && chIncUndoneAt >= chMaxDoneAt && chIncUndoneAt > chMaxPostpAt);
+            const existExplicitUndo = Boolean(!isPostponedStatus(existCh.status) && existCh.explicitlyUndone === true && chExUndoneAt > 0 && chExUndoneAt >= chMaxDoneAt && chExUndoneAt > chMaxPostpAt);
             const chapterUndoWins = Boolean(
-              incExplicitUndo ||
-              existExplicitUndo ||
-              (chMaxUndoneAt > 0 && chMaxUndoneAt >= chMaxDoneAt && (c.explicitlyUndone === true || existCh.explicitlyUndone === true))
+              !anyPostpStatus && (
+                incExplicitUndo ||
+                existExplicitUndo ||
+                (chMaxUndoneAt > 0 && chMaxUndoneAt >= chMaxDoneAt && chMaxUndoneAt > chMaxPostpAt && (c.explicitlyUndone === true || existCh.explicitlyUndone === true))
+              )
             );
             const chapterRedoDoneWins = Boolean(!chapterUndoWins && chMaxDoneAt > 0 && chMaxDoneAt > chMaxUndoneAt && (c.status === 'Completed' || existCh.status === 'Completed' || c.completed === true || existCh.completed === true));
-            if (chapterUndoWins && !isPostponedStatus(c.status)) {
+            if (chapterUndoWins) {
               const undoSrc = chIncUndoneAt >= chExUndoneAt ? c : existCh;
               mergedCh.status = (undoSrc.status && undoSrc.status !== 'Completed') ? undoSrc.status : 'Not Started';
               mergedCh.completed = false;
@@ -7666,26 +8549,32 @@ function mergeStudyData(base: any, incoming: any): any {
               mergedCh.dateCompleted = c.dateCompleted || existCh.dateCompleted || getIstDateStr();
               mergedCh.revisions = (Array.isArray(c.revisions) && c.revisions.length > 0) ? c.revisions : (existCh.revisions || []);
             } else if (isPostponedStatus(c.status)) {
-              const incPostpTs = Math.max(Number(c.postponedAt || 0), chIncUp);
-              const exPostpTs = Math.max(Number(existCh.postponedAt || 0), chExistUp);
+              const incPostpTs = Math.max(chIncPostpAt, chIncUp);
+              const exPostpTs = Math.max(chExPostpAt, chExistUp);
               if (incPostpTs >= exPostpTs || !isPostponedStatus(existCh.status)) {
                 mergedCh.status = 'Postpone';
                 mergedCh.completed = false;
+                mergedCh.explicitlyUndone = false;
+                mergedCh.explicitlyUndoneAt = 0;
                 mergedCh.postponedAt = incPostpTs || Date.now();
                 mergedCh.postponedDate = c.postponedDate || existCh.postponedDate || getIstDateStr();
                 const mergedPNote = String(c.postponeNote || c.notes || existCh.postponeNote || existCh.notes || '').trim();
                 if (mergedPNote) mergedCh.postponeNote = mergedPNote;
+                if (c.newDate || existCh.newDate) mergedCh.newDate = c.newDate || existCh.newDate;
                 if (c.notes !== undefined && String(c.notes).trim()) mergedCh.notes = c.notes;
                 else if (existCh.notes && !mergedCh.notes) mergedCh.notes = existCh.notes;
               }
             } else if (isPostponedStatus(existCh.status) && (!c.status || c.status === 'Not Started' || c.status === 'Pending')) {
-              const exPTs = Number(existCh.postponedAt || 0);
-              const incResetTs = Number(c.explicitlyUndoneAt || 0);
+              const exPTs = chExPostpAt;
+              const incResetTs = chIncUndoneAt;
               if (!(incResetTs > exPTs && c.explicitlyUndone === true)) {
                 mergedCh.status = 'Postpone';
                 mergedCh.completed = false;
+                mergedCh.explicitlyUndone = false;
+                mergedCh.explicitlyUndoneAt = 0;
                 mergedCh.postponedAt = exPTs || chExistUp || Date.now();
                 if (existCh.postponedDate) mergedCh.postponedDate = existCh.postponedDate;
+                if (existCh.newDate) mergedCh.newDate = existCh.newDate;
                 const keepPNote = String(existCh.postponeNote || existCh.notes || c.postponeNote || c.notes || '').trim();
                 if (keepPNote) {
                   mergedCh.postponeNote = keepPNote;
@@ -7777,11 +8666,44 @@ function mergeStudyData(base: any, incoming: any): any {
       const k = `${ct.type || 'task'}_${ct.subjectId || ''}_${ct.chapterId || ct.id || ct.description || ''}`;
       ctMap.set(k, ct);
     });
+    // v2.19.10: Union-merge manualTasks[] (incl. AI-planned items) and respect removedManualTaskIds[] tombstones
+    const removedManualIds = Array.from(new Set<string>([
+      ...(Array.isArray(bDp.removedManualTaskIds) ? bDp.removedManualTaskIds : []),
+      ...(Array.isArray(iDp.removedManualTaskIds) ? iDp.removedManualTaskIds : [])
+    ].map((x: any) => String(x || '').trim()).filter(Boolean))).slice(-200);
+    const removedManualSet = new Set<string>(removedManualIds);
+    const mtMap = new Map<string, any>();
+    const pushMergedManualTask = (mt: any) => {
+      if (!mt || typeof mt !== 'object') return;
+      const idStr = String(mt.id || '').trim();
+      if (idStr && removedManualSet.has(idStr)) return;
+      const key = idStr || `${String(mt.subjectId || '').toLowerCase()}__${String(mt.chapterId || '').toLowerCase()}__${String(mt.type || 'new').toLowerCase()}`;
+      const prev = mtMap.get(key);
+      if (!prev) {
+        mtMap.set(key, { ...mt });
+      } else {
+        const prevTs = toEpochMsV2198(prev.updatedAt || prev.appliedAt || prev.createdAt);
+        const curTs = toEpochMsV2198(mt.updatedAt || mt.appliedAt || mt.createdAt);
+        const newer = curTs >= prevTs ? mt : prev;
+        const older = curTs >= prevTs ? prev : mt;
+        mtMap.set(key, { ...older, ...newer });
+      }
+    };
+    (Array.isArray(bDp.manualTasks) ? bDp.manualTasks : []).forEach(pushMergedManualTask);
+    (Array.isArray(iDp.manualTasks) ? iDp.manualTasks : []).forEach(pushMergedManualTask);
+    const mergedManualTasks = Array.from(mtMap.values()).sort((a: any, b: any) => {
+      const ao = Number.isFinite(Number(a.order)) ? Number(a.order) : 9999;
+      const bo = Number.isFinite(Number(b.order)) ? Number(b.order) : 9999;
+      if (ao !== bo) return ao - bo;
+      return toEpochMsV2198(a.updatedAt) - toEpochMsV2198(b.updatedAt);
+    });
     mergedDailyPlan[todayMergeStr] = {
       ...bDp,
       ...iDp,
       planMode: activePlanModeMerge,
       tasks: mergedTasks,
+      manualTasks: mergedManualTasks,
+      removedManualTaskIds: removedManualIds,
       completedSubjects: compSubjs,
       completedTasks: Array.from(ctMap.values())
     };
@@ -7832,7 +8754,9 @@ function mergeStudyData(base: any, incoming: any): any {
         }
         if (ct.type === 'postponed_chapter') {
           const ch = findResultChapter(ct.subjectId, ct.chapterId);
-          if (!ch || !isPostponedStatus(ch.status)) return false;
+          const hasPostpListHit = [...(base.postponedChapters || []), ...(incoming.postponedChapters || [])].some((p: any) => p && p.subjectId === ct.subjectId && p.chapterId === ct.chapterId);
+          if (!ch || (!isPostponedStatus(ch.status) && !hasPostpListHit)) return false;
+          if (ch.status === 'Completed') return false;
           const k = `postp::${ct.subjectId || ''}::${ct.chapterId || ''}`;
           if (seenKeys.has(k)) return false;
           seenKeys.add(k);
@@ -7914,16 +8838,58 @@ function mergeStudyData(base: any, incoming: any): any {
     if (p && p.subjectId && p.chapterId) {
       const pKey = `${p.subjectId}__${p.chapterId}`;
       const prev = postpMap.get(pKey);
-      if (!prev || Number(p.updatedAt || 0) >= Number(prev.updatedAt || 0)) {
-        postpMap.set(pKey, { ...prev, ...p, note: p.note || prev?.note || '' });
+      const pNoteNorm = String(p.note || p.postponeNote || p.postponeReason || '').trim();
+      const prevNoteNorm = String(prev?.note || prev?.postponeNote || prev?.postponeReason || '').trim();
+      const pTsMerge = Math.max(toEpochMsV2198(p.postponedAt), toEpochMsV2198(p.updatedAt));
+      const prevTsMerge = Math.max(toEpochMsV2198(prev?.postponedAt), toEpochMsV2198(prev?.updatedAt));
+      if (!prev || pTsMerge >= prevTsMerge) {
+        const bestNote = pNoteNorm || prevNoteNorm || '';
+        const bestDate = String(p.postponedDate || p.dateAdded || prev?.postponedDate || prev?.dateAdded || '').slice(0, 10);
+        const bestNewDate = String(p.newDate || prev?.newDate || '').slice(0, 10);
+        postpMap.set(pKey, {
+          ...prev,
+          ...p,
+          note: bestNote,
+          ...(bestNote ? { postponeNote: bestNote } : {}),
+          ...(bestNewDate ? { newDate: bestNewDate } : {}),
+          ...(bestDate ? { postponedDate: bestDate, dateAdded: p.dateAdded || prev?.dateAdded || bestDate } : {})
+        });
       }
     }
   });
   result.postponedChapters = Array.from(postpMap.values()).filter((p: any) => {
-    const subj = (result.subjects || []).find((s: any) => s.id === p.subjectId);
+    const subj = (result.subjects || []).find((s: any) => s.id === p.subjectId || String(s.name || '').toLowerCase() === String(p.subjectId || '').toLowerCase());
     const ch = subj ? (subj.chapters || []).find((c: any) => c.id === p.chapterId) : null;
-    if (ch && isPostponedStatus(ch.status)) {
-      if (!p.note && (ch.postponeNote || ch.notes)) p.note = ch.postponeNote || ch.notes;
+    if (!ch) return true; // Keep orphan postponed record until subject/chapter loads (zero silent data loss)
+    const entryNote = String(p.note || p.postponeNote || p.postponeReason || '').trim();
+    if (isPostponedStatus(ch.status)) {
+      if (ch.explicitlyUndone === true && toEpochMsV2198(ch.postponedAt) >= toEpochMsV2198(ch.explicitlyUndoneAt)) {
+        ch.explicitlyUndone = false;
+        ch.explicitlyUndoneAt = 0;
+      }
+      if (!entryNote && (ch.postponeNote || ch.notes)) {
+        const chNote = String(ch.postponeNote || ch.notes).trim();
+        p.note = chNote;
+        p.postponeNote = chNote;
+      } else if (entryNote && !p.note) {
+        p.note = entryNote;
+      }
+      if (p.newDate && !ch.newDate) ch.newDate = p.newDate;
+      return true;
+    }
+    const pTs = Math.max(toEpochMsV2198(p.postponedAt), toEpochMsV2198(p.updatedAt));
+    const doneTs = toEpochMsV2198(ch.completedAt);
+    const undoTs = toEpochMsV2198(ch.explicitlyUndoneAt);
+    const strictlyUndoneAfterPostp = Boolean(ch.explicitlyUndone === true && undoTs > pTs);
+    if (pTs >= doneTs && ch.status !== 'Completed' && !strictlyUndoneAfterPostp) {
+      ch.status = 'Postpone';
+      ch.completed = false;
+      ch.explicitlyUndone = false;
+      ch.explicitlyUndoneAt = 0;
+      if (pTs > 0 && !toEpochMsV2198(ch.postponedAt)) ch.postponedAt = pTs;
+      if (entryNote && !ch.postponeNote) ch.postponeNote = entryNote;
+      if (p.newDate && !ch.newDate) ch.newDate = p.newDate;
+      if ((p.postponedDate || p.dateAdded) && !ch.postponedDate) ch.postponedDate = String(p.postponedDate || p.dateAdded).slice(0, 10);
       return true;
     }
     return false;
@@ -8013,15 +8979,30 @@ export interface SaveResult {
 function passesShrinkGuard(baseData: any, incomingData: any): boolean {
   if (!baseData || !incomingData) return true;
   const incTb = (incomingData.tombstones && typeof incomingData.tombstones === 'object') ? incomingData.tombstones : {};
+  const incAllTriaged = [
+    ...(Array.isArray(incomingData.selectedRecruitments) ? incomingData.selectedRecruitments : []),
+    ...(Array.isArray(incomingData.rejectedRecruitments) ? incomingData.rejectedRecruitments : [])
+  ];
+  const isBaseRecMovedToTriage = (item: any): boolean => {
+    if (!item || !item.isExamForm || incAllTriaged.length === 0) return false;
+    const rawId = String(item.id || '').trim();
+    const title = String(item.description || item.name || item.title || '').trim();
+    return incAllTriaged.some((tr: any) => {
+      if (!tr) return false;
+      if (rawId && (String(tr.id || '') === rawId || String(tr.sourceTaskId || '') === rawId)) return true;
+      return areRecruitmentOrExamNamesSimilarV218(title, tr.name, item.advtNo, tr.advtNo, item.officialUrl || item.url, tr.officialUrl || '');
+    });
+  };
   const isBaseItemDeletedInIncoming = (item: any): boolean => {
     if (!item || typeof item !== 'object') return true;
     if (item.deleted === true || item.status === 'Deleted') return true;
     const rawId = item.id !== undefined && item.id !== null ? String(item.id).trim() : '';
     const lowId = rawId.toLowerCase();
     const itemUp = Number(item.updatedAt || item.createdAt || 0);
-    const hit = (tb: any) => Boolean(tb && tb.deleted !== false && (tb.deleted === true || (Number(tb.deletedAt || 0) > 0 && Number(tb.deletedAt || 0) >= itemUp)));
+    const hit = (tb: any) => Boolean(tb && tb.deleted !== false && (tb.deleted === true || tb.triage === 'selected' || tb.triage === 'rejected' || (Number(tb.deletedAt || 0) > 0 && Number(tb.deletedAt || 0) >= itemUp)));
     if (rawId && (hit(incTb[rawId]) || (lowId && hit(incTb[lowId])))) return true;
     if (item.isExamForm) {
+      if (isBaseRecMovedToTriage(item)) return true;
       const normTitle = normalizeRecruitmentExamNameForDedupV307(String(item.description || item.name || item.title || ''));
       if (normTitle && normTitle.length >= 4 && hit(incTb[`rec_title_${normTitle}`])) return true;
     }
@@ -8031,7 +9012,6 @@ function passesShrinkGuard(baseData: any, incomingData: any): boolean {
     }
     return false;
   };
-
   const baseSubCount = (baseData.subjects || []).filter((s: any) => !isBaseItemDeletedInIncoming(s)).length;
   const incSubCount = (incomingData.subjects || []).length;
   if (baseSubCount >= 4 && incSubCount < Math.floor(baseSubCount * 0.5)) {
@@ -8119,13 +9099,15 @@ function buildHotDeltaPayloadV219(d: any, nowTs: number): any {
           chMap[cKey] = {
             st: isPostp ? 'Postpone' : (c.status || (c.completed ? 'Completed' : 'Pending')),
             cp: Boolean(!isPostp && (c.completed || c.status === 'Completed')),
-            ca: Number(c.completedAt || 0) || 0,
-            eu: Boolean(c.explicitlyUndone),
-            eua: Number(c.explicitlyUndoneAt || 0) || 0,
+            ca: toEpochMsV2198(c.completedAt) || 0,
+            dc: (!isPostp && c.dateCompleted) ? String(c.dateCompleted).slice(0, 10) : undefined,
+            eu: isPostp ? false : Boolean(c.explicitlyUndone),
+            eua: isPostp ? 0 : (toEpochMsV2198(c.explicitlyUndoneAt) || 0),
             ip: isPostp ? true : undefined,
-            pa: isPostp ? (Number(c.postponedAt || c.updatedAt || 0) || 0) : undefined,
+            pa: isPostp ? (toEpochMsV2198(c.postponedAt) || toEpochMsV2198(c.updatedAt) || 0) : undefined,
             pd: isPostp ? String(c.postponedDate || '').slice(0, 10) : undefined,
-            pn: isPostp ? String(c.postponeNote || c.notes || '').slice(0, 400) : undefined,
+            nd: isPostp && c.newDate ? String(c.newDate).slice(0, 10) : undefined,
+            pn: isPostp ? String(c.postponeNote || c.postponeReason || c.notes || '').slice(0, 400) : undefined,
             rv: Array.isArray(c.revisions) ? c.revisions.slice(-10) : undefined
           };
         }
@@ -8139,13 +9121,20 @@ function buildHotDeltaPayloadV219(d: any, nowTs: number): any {
   const generalTombs: Array<[string, any]> = [];
   for (const entry of rawTombstones as Array<[string, any]>) {
     const [k, v] = entry;
-    const isCritical = k.startsWith('triage_') || k.startsWith('clock_deleted:') || k.startsWith('clk_') || Boolean(v && (v.triage || v.type === 'clock'));
+    const isCritical =
+      k.startsWith('triage_') ||
+      k.startsWith('rec_title_') ||
+      k.startsWith('examform-') ||
+      k.startsWith('privjob-') ||
+      k.startsWith('clock_deleted:') ||
+      k.startsWith('clk_') ||
+      Boolean(v && (v.triage || v.type === 'clock' || v.type === 'recruitment'));
     if (isCritical) criticalTombs.push(entry);
     else generalTombs.push(entry);
   }
   const byNewestTomb = (a: any, b: any) => Math.max(Number(b?.[1]?.deletedAt || 0), Number(b?.[1]?.revivedAt || 0)) - Math.max(Number(a?.[1]?.deletedAt || 0), Number(a?.[1]?.revivedAt || 0));
-  criticalTombs.sort(byNewestTomb).slice(0, 350).forEach(([k, v]) => { compactTombstones[k] = v; });
-  generalTombs.sort(byNewestTomb).slice(0, 150).forEach(([k, v]) => { compactTombstones[k] = v; });
+  criticalTombs.sort(byNewestTomb).slice(0, 600).forEach(([k, v]) => { compactTombstones[k] = v; });
+  generalTombs.sort(byNewestTomb).slice(0, 250).forEach(([k, v]) => { compactTombstones[k] = v; });
 
   return {
     schema: 'hot_delta_v219',
@@ -8180,13 +9169,14 @@ function applyHotDeltaOverlayV219(docData: any, hotDelta: any): boolean {
   if (hotUpd <= 0) return false;
   if (docResetAt > 0 && hotUpd <= docResetAt) return false;
   if (docRestoreAt > 0 && hotUpd < docRestoreAt) return false;
-  if (hotUpd <= docUpd && Number(hotDelta.version || 0) <= Number(docData.version || 0)) return false;
+  if (hotUpd < docUpd && Number(hotDelta.version || 0) <= Number(docData.version || 0)) return false;
 
   if (hotDelta.todayPlan && typeof hotDelta.todayPlan === 'object') docData.todayPlan = hotDelta.todayPlan;
   if (hotDelta.dailyPlan && typeof hotDelta.dailyPlan === 'object') {
     docData.dailyPlan = { ...(docData.dailyPlan || {}), ...hotDelta.dailyPlan };
   }
-  if (Array.isArray(hotDelta.otherTasks)) docData.otherTasks = hotDelta.otherTasks;
+  // v2.19.10 RED-LIST #3 FIX: Merge hotDelta.tombstones FIRST so deleted/triaged items from the old cold main doc
+  // can NEVER resurrect during hot_delta_v219 overlay!
   if (hotDelta.tombstones && typeof hotDelta.tombstones === 'object') {
     const mergedTombs = { ...(docData.tombstones || {}) };
     for (const [tk, tv] of Object.entries(hotDelta.tombstones)) {
@@ -8203,6 +9193,38 @@ function applyHotDeltaOverlayV219(docData: any, hotDelta: any): boolean {
       }
     }
     docData.tombstones = mergedTombs;
+  }
+  if (Array.isArray(hotDelta.otherTasks)) {
+    const mergedTbHot = (docData.tombstones && typeof docData.tombstones === 'object') ? docData.tombstones : {};
+    const isHotTaskTombstoned = (item: any): boolean => {
+      if (!item || item.deleted === true || item.status === 'Deleted') return true;
+      const rawId = String(item.id || '').trim();
+      const lowId = rawId.toLowerCase();
+      const itemUp = Number(item.updatedAt || item.createdAt || 0);
+      const tb = (rawId && mergedTbHot[rawId]) || (lowId && mergedTbHot[lowId]);
+      if (tb && tb.deleted === true && tb.status !== 'Completed' && tb.type !== 'examFormFilled' && (Number(tb.deletedAt || 0) === 0 || Number(tb.deletedAt || 0) >= itemUp || tb.triage === 'selected' || tb.triage === 'rejected')) {
+        return true;
+      }
+      if (item.isExamForm) {
+        const normT = normalizeRecruitmentExamNameForDedupV307(String(item.description || item.name || item.title || ''));
+        const tbT = (normT && normT.length >= 4) ? mergedTbHot[`rec_title_${normT}`] : null;
+        if (tbT && tbT.deleted === true && (Number(tbT.deletedAt || 0) === 0 || Number(tbT.deletedAt || 0) >= itemUp)) {
+          return true;
+        }
+      }
+      return false;
+    };
+    const otMap = new Map<string, any>();
+    for (const item of [...(Array.isArray(docData.otherTasks) ? docData.otherTasks : []), ...hotDelta.otherTasks]) {
+      if (!item || isHotTaskTombstoned(item)) continue;
+      const k = String(item.id || item.description || item.name || '').toLowerCase().trim();
+      if (!k) continue;
+      const prev = otMap.get(k);
+      if (!prev || Number(item.updatedAt || 0) >= Number(prev.updatedAt || 0)) {
+        otMap.set(k, item);
+      }
+    }
+    docData.otherTasks = Array.from(otMap.values());
   }
   // v2.19.2: Tombstone-aware union merge for clockData (NEVER blindly overwrite deletedIds or newer toggles!)
   if (hotDelta.clockData && typeof hotDelta.clockData === 'object') {
@@ -8277,8 +9299,8 @@ function applyHotDeltaOverlayV219(docData: any, hotDelta: any): boolean {
       deletedReminderIds: Array.from(delRemSet).slice(-400)
     };
   }
-  // v2.19.5: Tombstone-aware OR-Set UNION merge for selectedRecruitments & rejectedRecruitments
-  // (NEVER let an empty [] from a reinstalled client or partial hot-delta wipe existing triaged items!)
+  // v2.19.5 + v2.19.10: Tombstone-aware OR-Set UNION merge for selectedRecruitments & rejectedRecruitments
+  // AND unconditionally prune docData.otherTasks against triage lists + tombstones!
   if (Array.isArray(hotDelta.selectedRecruitments) || Array.isArray(hotDelta.rejectedRecruitments)) {
     const baseSel = Array.isArray(docData.selectedRecruitments) ? docData.selectedRecruitments : [];
     const baseRej = Array.isArray(docData.rejectedRecruitments) ? docData.rejectedRecruitments : [];
@@ -8286,21 +9308,34 @@ function applyHotDeltaOverlayV219(docData: any, hotDelta: any): boolean {
     const incRej = Array.isArray(hotDelta.rejectedRecruitments) ? hotDelta.rejectedRecruitments : [];
     docData.selectedRecruitments = [...baseSel, ...incSel];
     docData.rejectedRecruitments = [...baseRej, ...incRej];
-    try { pruneAndNormalizeTriageListsV242(docData); } catch (_) {}
   }
-  // v2.19.5: Union-merge postponedChapters so freshly reinstalled clients never lose postponed subjects/notes
+  try { pruneAndNormalizeTriageListsV242(docData); } catch (_) {}
+  // v2.19.9: Union-merge postponedChapters with ISO timestamp & postponeNote/postponeReason/postponedDate/newDate support
   if (Array.isArray(hotDelta.postponedChapters) && hotDelta.postponedChapters.length > 0) {
     const pMapH = new Map<string, any>();
     for (const p of [...(Array.isArray(docData.postponedChapters) ? docData.postponedChapters : []), ...hotDelta.postponedChapters]) {
       if (!p || !p.subjectId || !p.chapterId) continue;
-      const pk = `${p.subjectId}__${p.chapterId}`;
+      const pk = `${String(p.subjectId).toLowerCase()}__${String(p.chapterId).toLowerCase()}`;
       const prev = pMapH.get(pk);
-      const pTs = Math.max(Number(p.postponedAt || 0), Number(p.updatedAt || 0));
-      const prevTs = prev ? Math.max(Number(prev.postponedAt || 0), Number(prev.updatedAt || 0)) : -1;
+      const pTs = Math.max(toEpochMsV2198(p.postponedAt), toEpochMsV2198(p.updatedAt));
+      const prevTs = prev ? Math.max(toEpochMsV2198(prev.postponedAt), toEpochMsV2198(prev.updatedAt)) : -1;
+      const pNoteNormH = String(p.note || p.postponeNote || p.postponeReason || '').trim();
+      const prevNoteNormH = String(prev?.note || prev?.postponeNote || prev?.postponeReason || '').trim();
       if (!prev || pTs >= prevTs) {
-        pMapH.set(pk, { ...(prev || {}), ...p, note: String(p.note || prev?.note || '').trim() });
-      } else if (!prev.note && p.note) {
-        prev.note = String(p.note).trim();
+        const bestNoteH = pNoteNormH || prevNoteNormH;
+        const bestDateH = String(p.postponedDate || p.dateAdded || prev?.postponedDate || prev?.dateAdded || '').slice(0, 10);
+        const bestNewDateH = String(p.newDate || prev?.newDate || '').slice(0, 10);
+        pMapH.set(pk, {
+          ...(prev || {}),
+          ...p,
+          note: bestNoteH,
+          ...(bestNoteH ? { postponeNote: bestNoteH } : {}),
+          ...(bestDateH ? { postponedDate: bestDateH, dateAdded: p.dateAdded || prev?.dateAdded || bestDateH } : {}),
+          ...(bestNewDateH ? { newDate: bestNewDateH } : {})
+        });
+      } else if (!prevNoteNormH && pNoteNormH) {
+        prev.note = pNoteNormH;
+        prev.postponeNote = pNoteNormH;
       }
     }
     docData.postponedChapters = Array.from(pMapH.values());
@@ -8316,24 +9351,48 @@ function applyHotDeltaOverlayV219(docData: any, hotDelta: any): boolean {
     if (hCaTs >= bCaTs) docData.currentAffairsWidget = hotDelta.currentAffairsWidget;
   }
   if (hotDelta.completedChaptersDelta && typeof hotDelta.completedChaptersDelta === 'object' && Array.isArray(docData.subjects)) {
+    const deltaSubjLowerMap = new Map<string, any>();
+    for (const [dk, dv] of Object.entries(hotDelta.completedChaptersDelta)) {
+      if (dv && typeof dv === 'object') deltaSubjLowerMap.set(String(dk).toLowerCase().trim(), dv);
+    }
     for (const s of docData.subjects) {
       if (!s || !Array.isArray(s.chapters)) continue;
       const sKey = String(s.id || s.name || '');
-      const chMap = hotDelta.completedChaptersDelta[sKey];
+      const chMap =
+        hotDelta.completedChaptersDelta[sKey] ||
+        hotDelta.completedChaptersDelta[String(s.id || '')] ||
+        hotDelta.completedChaptersDelta[String(s.name || '')] ||
+        deltaSubjLowerMap.get(String(s.id || '').toLowerCase().trim()) ||
+        deltaSubjLowerMap.get(String(s.name || '').toLowerCase().trim());
       if (!chMap || typeof chMap !== 'object') continue;
+      const deltaChLowerMap = new Map<string, any>();
+      for (const [ck, cv] of Object.entries(chMap)) {
+        if (cv && typeof cv === 'object') deltaChLowerMap.set(String(ck).toLowerCase().trim(), cv);
+      }
       for (const c of s.chapters) {
         if (!c) continue;
         const cKey = String(c.id || c.name || '');
-        const entry = chMap[cKey];
+        const entry =
+          chMap[cKey] ||
+          chMap[String(c.id || '')] ||
+          chMap[String(c.name || '')] ||
+          deltaChLowerMap.get(String(c.id || '').toLowerCase().trim()) ||
+          deltaChLowerMap.get(String(c.name || '').toLowerCase().trim());
         if (!entry) continue;
-        const entryTs = Math.max(Number(entry.ca || 0), Number(entry.eua || 0), Number(entry.pa || 0));
-        const curTs = Math.max(Number(c.completedAt || 0), Number(c.explicitlyUndoneAt || 0), Number(c.postponedAt || 0));
+        const entryTs = Math.max(toEpochMsV2198(entry.ca), toEpochMsV2198(entry.eua), toEpochMsV2198(entry.pa));
+        const curTs = Math.max(toEpochMsV2198(c.completedAt), toEpochMsV2198(c.explicitlyUndoneAt), toEpochMsV2198(c.postponedAt));
         if (entryTs >= curTs) {
           if (entry.ip || isPostponedStatus(entry.st)) {
             c.status = 'Postpone';
             c.completed = false;
-            if (entry.pa) c.postponedAt = entry.pa;
+            c.immutableCompleted = false;
+            c.completedAt = 0;
+            c.explicitlyUndone = false;
+            c.explicitlyUndoneAt = 0;
+            delete c.dateCompleted;
+            if (entry.pa) c.postponedAt = toEpochMsV2198(entry.pa) || entry.pa;
             if (entry.pd) c.postponedDate = entry.pd;
+            if (entry.nd) c.newDate = entry.nd;
             if (entry.pn) {
               c.postponeNote = entry.pn;
               if (!c.notes) c.notes = entry.pn;
@@ -8341,10 +9400,19 @@ function applyHotDeltaOverlayV219(docData: any, hotDelta: any): boolean {
           } else {
             c.status = entry.st || (entry.cp ? 'Completed' : 'Pending');
             c.completed = Boolean(entry.cp);
+            if (entry.cp || entry.st === 'Completed') {
+              delete c.postponedAt;
+              delete c.postponedDate;
+              delete c.newDate;
+              delete c.postponeNote;
+              c.isPostponed = false;
+              c.postponed = false;
+            }
+            if (entry.dc) c.dateCompleted = entry.dc;
+            if (entry.ca) c.completedAt = toEpochMsV2198(entry.ca) || entry.ca;
+            c.explicitlyUndone = Boolean(entry.eu);
+            if (entry.eua) c.explicitlyUndoneAt = toEpochMsV2198(entry.eua) || entry.eua;
           }
-          if (entry.ca) c.completedAt = entry.ca;
-          c.explicitlyUndone = Boolean(entry.eu);
-          if (entry.eua) c.explicitlyUndoneAt = entry.eua;
           if (Array.isArray(entry.rv)) c.revisions = entry.rv;
         }
       }
@@ -9275,11 +10343,631 @@ const PORT = 3000;
 // Extra observability, security, timeouts and data-integrity guards.
 // ==============================================================================
 
-const APP_VERSION = '2.19.7';
-const SERVER_VERSION = '2.19.7';
-const APP_BUILD_ID = '2.19.7-b2247';
+const APP_VERSION = '2.19.10';
+const SERVER_VERSION = '2.19.10';
+const APP_BUILD_ID = '2.19.10-b2251';
 const EMAIL_BRAND_NAME = 'AI Study Tracker';
 const EMAIL_TEAM_SIGNATURE = 'AI Study Tracker Team';
+
+function normalizeIstDateStr(raw: any): string {
+  const s = String(raw || '').trim();
+  const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(s);
+  if (m) return `${m[1]}-${m[2]}-${m[3]}`;
+  const lower = s.toLowerCase();
+  if (lower === 'tomorrow' || lower === 'kal') return getIstDateStr(1);
+  if (lower === 'yesterday') return getIstDateStr(-1);
+  return getIstDateStr(0);
+}
+
+function getIstDayName(dateStr: string): string {
+  const days = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
+  const dt = new Date(`${normalizeIstDateStr(dateStr)}T12:00:00Z`);
+  return Number.isFinite(dt.getTime()) ? days[dt.getUTCDay()] : days[0];
+}
+
+// ==============================================================================
+// v2.19.10 AI-ASSISTED DAILY STUDY PLANNING ENGINE
+// Supports: get_planning_context, preview_ai_plan, apply_ai_plan,
+//           update_ai_plan, remove_ai_plan_item, get_plan_rules, set_plan_rules
+// ==============================================================================
+const DEFAULT_AI_PLAN_RULES_V21910 = {
+  version: '2.19.10',
+  defaultCountSource: 'existing_daily_plan',
+  fallbackDefaultCount: 5,
+  maxItemsPerDay: 20,
+  selectionStrategy: 'random_round_robin_by_subject',
+  prioritizePostponedWithNote: true,
+  allowCompletedAsNew: false,
+  allowCompletedAsRevisionPerRule: true,
+  preventDuplicates: true,
+  requirePreviewConfirmation: true,
+  revisionCycles: [8, 16],
+  defaultSubjects: [] as string[],
+  sourceValue: 'AI',
+  allowedTypes: ['new', 'revision', 'practice'],
+  requiredItemFormat: ['date', 'subjectId', 'chapterId', 'title', 'type', 'order', 'note', 'source', 'aiModel'],
+  extraInstructions: '',
+  workflowInstructionsHi: 'जब यूज़र "आज का प्लान बनाओ" कहें: (1) get_plan_rules और get_planning_context LIVE पढ़ें, (2) preview_ai_plan से प्रस्तावित चैप्टर्स दिखाएं (save नहीं होगा), (3) यूज़र की सहमति पर ही apply_ai_plan(confirmed=true) से सेव करें।',
+  workflowInstructionsEn: 'When user asks to plan today: (1) call get_plan_rules and get_planning_context LIVE, (2) call preview_ai_plan to show candidates without saving, (3) only after user confirms, call apply_ai_plan(confirmed=true) to save into today\'s manualTasks linked to real chapterIds.'
+};
+
+function getNormalizedAiPlanRulesV21910(studyData: any): any {
+  const saved = (studyData?.settings?.aiPlanRules && typeof studyData.settings.aiPlanRules === 'object')
+    ? studyData.settings.aiPlanRules
+    : {};
+  const cyclesRaw = Array.isArray(saved.revisionCycles)
+    ? saved.revisionCycles.map((n: any) => Math.floor(Number(n))).filter((n: number) => Number.isFinite(n) && n >= 1 && n <= 365)
+    : DEFAULT_AI_PLAN_RULES_V21910.revisionCycles;
+  const fallbackCnt = Number(saved.fallbackDefaultCount);
+  const maxPerDay = Number(saved.maxItemsPerDay);
+  return {
+    ...DEFAULT_AI_PLAN_RULES_V21910,
+    ...saved,
+    version: DEFAULT_AI_PLAN_RULES_V21910.version,
+    fallbackDefaultCount: Number.isFinite(fallbackCnt) && fallbackCnt >= 1 && fallbackCnt <= 30 ? Math.floor(fallbackCnt) : DEFAULT_AI_PLAN_RULES_V21910.fallbackDefaultCount,
+    maxItemsPerDay: Number.isFinite(maxPerDay) && maxPerDay >= 1 && maxPerDay <= 50 ? Math.floor(maxPerDay) : DEFAULT_AI_PLAN_RULES_V21910.maxItemsPerDay,
+    prioritizePostponedWithNote: saved.prioritizePostponedWithNote !== false,
+    allowCompletedAsNew: Boolean(saved.allowCompletedAsNew === true),
+    allowCompletedAsRevisionPerRule: saved.allowCompletedAsRevisionPerRule !== false,
+    preventDuplicates: saved.preventDuplicates !== false,
+    requirePreviewConfirmation: saved.requirePreviewConfirmation !== false,
+    revisionCycles: cyclesRaw.length > 0 ? Array.from(new Set(cyclesRaw)).sort((a: number, b: number) => a - b) : [8, 16],
+    defaultSubjects: Array.isArray(saved.defaultSubjects) ? saved.defaultSubjects.map((s: any) => String(s || '').trim()).filter(Boolean) : [],
+    requiredItemFormat: [...DEFAULT_AI_PLAN_RULES_V21910.requiredItemFormat],
+    allowedTypes: [...DEFAULT_AI_PLAN_RULES_V21910.allowedTypes],
+    sourceValue: 'AI',
+    extraInstructions: String(saved.extraInstructions || '').trim(),
+    updatedAt: saved.updatedAt || null,
+    updatedBy: saved.updatedBy || null
+  };
+}
+
+function resolveAiPlanSubjectMatchV21910(studyData: any, rawSubject: any): any {
+  const q = String(rawSubject || '').trim().toLowerCase();
+  if (!q) return null;
+  const subs = Array.isArray(studyData?.subjects) ? studyData.subjects : [];
+  return subs.find((s: any) => s && String(s.id || '').toLowerCase() === q)
+    || subs.find((s: any) => s && String(s.name || '').toLowerCase() === q)
+    || subs.find((s: any) => s && (String(s.id || '').toLowerCase().includes(q) || String(s.name || '').toLowerCase().includes(q)))
+    || null;
+}
+
+function getAiPlanDefaultCountV21910(studyData: any, targetDateStr: string, rules: any): { defaultCount: number; source: string; existingTaskSlots: number; routineSubjectCount: number } {
+  const dp = studyData?.dailyPlan?.[targetDateStr];
+  const existingTaskSlots = dp && dp.tasks && typeof dp.tasks === 'object' ? Object.keys(dp.tasks).length : 0;
+  const routineKeys = getServerRoutineSubjectKeys(studyData, targetDateStr);
+  const routineSubjectCount = routineKeys ? routineKeys.size : 0;
+  if (existingTaskSlots > 0) {
+    return { defaultCount: Math.min(rules.maxItemsPerDay, existingTaskSlots), source: 'existing_daily_plan_tasks', existingTaskSlots, routineSubjectCount };
+  }
+  if (routineSubjectCount > 0) {
+    return { defaultCount: Math.min(rules.maxItemsPerDay, routineSubjectCount), source: 'routine_cycle_subjects', existingTaskSlots, routineSubjectCount };
+  }
+  return { defaultCount: Math.min(rules.maxItemsPerDay, rules.fallbackDefaultCount || 5), source: 'rules_fallback_default', existingTaskSlots, routineSubjectCount };
+}
+
+function buildAiPlanPrngV21910(seedInput?: any): () => number {
+  if (seedInput === undefined || seedInput === null || String(seedInput).trim() === '') {
+    return () => Math.random();
+  }
+  const str = String(seedInput);
+  let h = 2166136261 >>> 0;
+  for (let i = 0; i < str.length; i++) {
+    h ^= str.charCodeAt(i);
+    h = Math.imul(h, 16777619) >>> 0;
+  }
+  return () => {
+    h += 0x6d2b79f5;
+    let t = h;
+    t = Math.imul(t ^ (t >>> 15), t | 1);
+    t ^= t + Math.imul(t ^ (t >>> 7), t | 61);
+    return ((t ^ (t >>> 14)) >>> 0) / 4294967296;
+  };
+}
+
+function shuffleWithPrngV21910<T>(arr: T[], rand: () => number): T[] {
+  const out = [...arr];
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rand() * (i + 1));
+    const tmp = out[i];
+    out[i] = out[j];
+    out[j] = tmp;
+  }
+  return out;
+}
+
+function getDateDaysDiffV21910(earlierDateStr: string, laterDateStr: string): number {
+  if (!earlierDateStr || !laterDateStr) return -1;
+  const a = new Date(`${String(earlierDateStr).slice(0, 10)}T00:00:00Z`).getTime();
+  const b = new Date(`${String(laterDateStr).slice(0, 10)}T00:00:00Z`).getTime();
+  if (!Number.isFinite(a) || !Number.isFinite(b)) return -1;
+  return Math.round((b - a) / 86400000);
+}
+
+function isChapterRevisionDueV21910(ch: any, targetDateStr: string, rules: any): { due: boolean; cycle: number | null; source: string } {
+  const revs = Array.isArray(ch?.revisions) ? ch.revisions : [];
+  for (const r of revs) {
+    if (!r) continue;
+    if (String(r.status || 'Pending') !== 'Completed' && String(r.date || '').slice(0, 10) <= targetDateStr) {
+      return { due: true, cycle: Number(r.cycle) || null, source: 'scheduled_revision' };
+    }
+  }
+  const doneDate = String(ch?.dateCompleted || '').slice(0, 10);
+  if (doneDate && Array.isArray(rules?.revisionCycles) && rules.revisionCycles.length > 0) {
+    const diff = getDateDaysDiffV21910(doneDate, targetDateStr);
+    if (diff > 0 && rules.revisionCycles.includes(diff)) {
+      return { due: true, cycle: diff, source: `cycle_day_${diff}` };
+    }
+  }
+  return { due: false, cycle: null, source: '' };
+}
+
+function collectExistingDayChapterKeysV21910(studyData: any, targetDateStr: string): { existingChapterKeys: Set<string>; existingRevisionKeys: Set<string>; maxOrder: number } {
+  const dp = studyData?.dailyPlan?.[targetDateStr];
+  const existingChapterKeys = new Set<string>();
+  const existingRevisionKeys = new Set<string>();
+  let maxOrder = 0;
+  if (!dp) return { existingChapterKeys, existingRevisionKeys, maxOrder };
+  const removedIds = new Set<string>(
+    (Array.isArray(dp.removedManualTaskIds) ? dp.removedManualTaskIds : []).map((x: any) => String(x || ''))
+  );
+  if (dp.tasks && typeof dp.tasks === 'object') {
+    Object.entries(dp.tasks).forEach(([subKey, t]: [string, any]) => {
+      if (!t || !t.chapterId) return;
+      const sid = String(t.subjectId || subKey).toLowerCase().trim();
+      const cid = String(t.chapterId).toLowerCase().trim();
+      existingChapterKeys.add(`${sid}__${cid}`);
+    });
+  }
+  if (Array.isArray(dp.manualTasks)) {
+    dp.manualTasks.forEach((mt: any) => {
+      if (!mt || !mt.chapterId) return;
+      if (mt.id && removedIds.has(String(mt.id))) return;
+      const ord = Number(mt.order);
+      if (Number.isFinite(ord) && ord > maxOrder) maxOrder = ord;
+      const sid = String(mt.subjectId || '').toLowerCase().trim();
+      const cid = String(mt.chapterId).toLowerCase().trim();
+      if (mt.type === 'revision') existingRevisionKeys.add(`${sid}__${cid}`);
+      else existingChapterKeys.add(`${sid}__${cid}`);
+    });
+  }
+  if (Array.isArray(dp.completedTasks)) {
+    dp.completedTasks.forEach((ct: any) => {
+      if (!ct || !ct.chapterId) return;
+      const sid = String(ct.subjectId || '').toLowerCase().trim();
+      const cid = String(ct.chapterId).toLowerCase().trim();
+      if (ct.type === 'revision') existingRevisionKeys.add(`${sid}__${cid}`);
+      else existingChapterKeys.add(`${sid}__${cid}`);
+    });
+  }
+  return { existingChapterKeys, existingRevisionKeys, maxOrder };
+}
+
+function buildAiPlanningContextV21910(studyData: any, options: {
+  targetDateStr?: string;
+  daysHistory?: number;
+  subjectFilters?: string[];
+  includeCompleted?: boolean;
+  includeInactive?: boolean;
+} = {}): any {
+  const targetDateStr = normalizeIstDateStr(options.targetDateStr || getIstDateStr());
+  const daysHistory = Math.max(1, Math.min(30, Math.floor(Number(options.daysHistory) || 7)));
+  const includeCompleted = options.includeCompleted !== false;
+  const includeInactive = Boolean(options.includeInactive === true);
+  const rules = getNormalizedAiPlanRulesV21910(studyData);
+  const defaultCountInfo = getAiPlanDefaultCountV21910(studyData, targetDateStr, rules);
+  const routineKeys = getServerRoutineSubjectKeys(studyData, targetDateStr);
+  const allSubjects = Array.isArray(studyData?.subjects) ? studyData.subjects : [];
+
+  let filterIdSet: Set<string> | null = null;
+  if (Array.isArray(options.subjectFilters) && options.subjectFilters.length > 0) {
+    filterIdSet = new Set<string>();
+    for (const raw of options.subjectFilters) {
+      const m = resolveAiPlanSubjectMatchV21910(studyData, raw);
+      if (m) filterIdSet.add(String(m.id).toLowerCase());
+      else filterIdSet.add(String(raw || '').toLowerCase().trim());
+    }
+  }
+
+  const subjectsOut: any[] = [];
+  const postponedPool: any[] = [];
+  const revisionDuePool: any[] = [];
+  for (const s of allSubjects) {
+    if (!s || typeof s !== 'object') continue;
+    const active = isSubjectActive(s, studyData?.settings);
+    if (!includeInactive && !active) continue;
+    const sIdLow = String(s.id || '').toLowerCase();
+    if (filterIdSet && !filterIdSet.has(sIdLow)) continue;
+    const chaptersOut: any[] = [];
+    for (const c of (Array.isArray(s.chapters) ? s.chapters : [])) {
+      if (!c) continue;
+      const st = resolveUnifiedChapterStateV2198(studyData, s, c, targetDateStr);
+      const revDue = st.completed ? isChapterRevisionDueV21910(c, targetDateStr, rules) : { due: false, cycle: null, source: '' };
+      if (!includeCompleted && st.completed && !revDue.due) continue;
+      const row = {
+        id: c.id,
+        chapterId: c.id,
+        name: c.name,
+        title: c.name,
+        status: st.status,
+        completed: st.completed,
+        postponed: st.postponed,
+        note: st.postponeNote || st.note || '',
+        postponeNote: st.postponeNote || '',
+        newDate: st.newDate || null,
+        dateCompleted: st.dateCompleted || null,
+        revisionDue: revDue.due,
+        revisionCycle: revDue.cycle,
+        revisionSource: revDue.source || null
+      };
+      chaptersOut.push(row);
+      if (st.postponed) {
+        postponedPool.push({ subjectId: s.id, subjectName: s.name, ...row });
+      } else if (revDue.due && rules.allowCompletedAsRevisionPerRule) {
+        revisionDuePool.push({ subjectId: s.id, subjectName: s.name, ...row });
+      }
+    }
+    subjectsOut.push({
+      id: s.id,
+      subjectId: s.id,
+      name: s.name,
+      active,
+      inTodayRoutine: routineKeys.has(sIdLow),
+      totalChapters: Array.isArray(s.chapters) ? s.chapters.length : 0,
+      completedCount: chaptersOut.filter((x: any) => x.completed).length,
+      postponedCount: chaptersOut.filter((x: any) => x.postponed).length,
+      pendingCount: chaptersOut.filter((x: any) => !x.completed && !x.postponed).length,
+      revisionDueCount: chaptersOut.filter((x: any) => x.revisionDue).length,
+      chapters: chaptersOut
+    });
+  }
+
+  // Recent history across previous daysHistory days
+  const recentHistory: any[] = [];
+  const baseMs = new Date(`${targetDateStr}T12:00:00Z`).getTime();
+  for (let i = 1; i <= daysHistory; i++) {
+    const dStr = getIstDateStrAt(baseMs - i * 86400000);
+    const dp = studyData?.dailyPlan?.[dStr];
+    if (!dp) continue;
+    const completedCh = (Array.isArray(dp.completedTasks) ? dp.completedTasks : [])
+      .filter((t: any) => t && (t.type === 'chapter' || t.type === 'manual_chapter' || t.type === 'revision'))
+      .map((t: any) => ({ subjectId: t.subjectId || '', chapterId: t.chapterId || '', title: t.chapterName || t.title || t.description || '', type: t.type, source: t.source || null }));
+    const manualPlanned = (Array.isArray(dp.manualTasks) ? dp.manualTasks : [])
+      .map((mt: any) => ({ id: mt.id, subjectId: mt.subjectId, chapterId: mt.chapterId, title: mt.title || mt.chapterName || '', type: mt.type || 'new', source: mt.source || 'manual', status: mt.status || 'Pending' }));
+    if (completedCh.length > 0 || manualPlanned.length > 0 || (dp.tasks && Object.keys(dp.tasks).length > 0)) {
+      recentHistory.push({
+        date: dStr,
+        scheduledCount: dp.tasks ? Object.keys(dp.tasks).length : 0,
+        manualAndAiCount: manualPlanned.length,
+        completedCount: completedCh.length,
+        completedChapters: completedCh,
+        manualAndAiTasks: manualPlanned
+      });
+    }
+  }
+
+  const todayStrNow = getIstDateStr();
+  const todaySnap = buildUnifiedDailySnapshotV2198(
+    studyData,
+    targetDateStr,
+    todayStrNow,
+    { dataSource: 'live', syncPending: false, syncWarning: null }
+  );
+  const dpToday = studyData?.dailyPlan?.[targetDateStr] || {};
+  const todayAiItems = (Array.isArray(dpToday.manualTasks) ? dpToday.manualTasks : []).filter((mt: any) => mt && mt.source === 'AI');
+
+  const todayScheduledList = Array.isArray(todaySnap?.todayScheduledChapters) ? todaySnap.todayScheduledChapters : [];
+  const todayPendingList = Array.isArray(todaySnap?.pendingToday) ? todaySnap.pendingToday : [];
+  const todayCompletedList = Array.isArray(todaySnap?.completedToday) ? todaySnap.completedToday : [];
+  const todayPostponedList = Array.isArray(todaySnap?.postponedToday) ? todaySnap.postponedToday : [];
+  return {
+    targetDate: targetDateStr,
+    dayName: getIstDayName(targetDateStr),
+    planMode: studyData?.settings?.planMode || 'foundation_cycle',
+    routineSubjectsToday: Array.from(routineKeys),
+    defaultCountInfo,
+    repeatRules: {
+      enableRevisions: studyData?.settings?.enableRevisions !== false,
+      revisionCycles: rules.revisionCycles,
+      cycleDayIndex: getServerCycleDayIndex(targetDateStr),
+      customSubjectRoutine: Array.isArray(studyData?.settings?.customSubjectRoutine) ? studyData.settings.customSubjectRoutine : []
+    },
+    planRules: rules,
+    todayExisting: {
+      scheduledCount: todayScheduledList.length,
+      pendingCount: todayPendingList.length,
+      completedTodayCount: todayCompletedList.length,
+      postponedCount: todayPostponedList.length,
+      aiPlannedCount: todayAiItems.length,
+      scheduledChapters: todayScheduledList,
+      pendingToday: todayPendingList,
+      completedToday: todayCompletedList,
+      postponedToday: todayPostponedList,
+      existingAiItems: todayAiItems
+    },
+    priorityPools: {
+      postponedChapters: postponedPool,
+      revisionDueChapters: revisionDuePool
+    },
+    recentHistory,
+    subjects: subjectsOut,
+    summary: {
+      subjectsCount: subjectsOut.length,
+      postponedCount: postponedPool.length,
+      revisionDueCount: revisionDuePool.length,
+      historyDaysFound: recentHistory.length,
+      defaultSuggestedCount: defaultCountInfo.defaultCount
+    }
+  };
+}
+
+function selectAiPlanCandidatesV21910(studyData: any, options: {
+  targetDateStr?: string;
+  count?: number;
+  subjects?: string[];
+  includePostponed?: boolean;
+  includeRevisions?: boolean;
+  includeTypes?: string[];
+  seed?: any;
+  aiModel: string;
+}): any {
+  const targetDateStr = normalizeIstDateStr(options.targetDateStr || getIstDateStr());
+  const rules = getNormalizedAiPlanRulesV21910(studyData);
+  const defaultCountInfo = getAiPlanDefaultCountV21910(studyData, targetDateStr, rules);
+  const requestedCount = (options.count !== undefined && options.count !== null && Number.isFinite(Number(options.count)) && Number(options.count) > 0)
+    ? Math.min(rules.maxItemsPerDay, Math.floor(Number(options.count)))
+    : defaultCountInfo.defaultCount;
+
+  const allowedReqTypes = Array.isArray(options.includeTypes) && options.includeTypes.length > 0
+    ? options.includeTypes.map((t: any) => String(t || '').toLowerCase().trim()).filter((t: string) => ['new', 'revision', 'practice'].includes(t))
+    : ['new', 'revision', 'practice'];
+  const includePostponed = options.includePostponed !== undefined ? Boolean(options.includePostponed) : rules.prioritizePostponedWithNote;
+  const includeRevisions = options.includeRevisions !== undefined ? Boolean(options.includeRevisions) : (rules.allowCompletedAsRevisionPerRule && allowedReqTypes.includes('revision'));
+  const allowNew = allowedReqTypes.includes('new') || allowedReqTypes.includes('practice');
+  const rand = buildAiPlanPrngV21910(options.seed);
+  const { existingChapterKeys, existingRevisionKeys, maxOrder } = collectExistingDayChapterKeysV21910(studyData, targetDateStr);
+
+  // Determine target subjects (user override > rules.defaultSubjects > active routine subjects > all active subjects)
+  const allActiveSubjects = (Array.isArray(studyData?.subjects) ? studyData.subjects : [])
+    .filter((s: any) => s && isSubjectActive(s, studyData?.settings) && Array.isArray(s.chapters) && s.chapters.length > 0);
+  let targetSubjects: any[] = [];
+  if (Array.isArray(options.subjects) && options.subjects.length > 0) {
+    const seenS = new Set<string>();
+    for (const raw of options.subjects) {
+      const m = resolveAiPlanSubjectMatchV21910(studyData, raw);
+      if (m && !seenS.has(String(m.id))) {
+        seenS.add(String(m.id));
+        targetSubjects.push(m);
+      }
+    }
+  } else if (Array.isArray(rules.defaultSubjects) && rules.defaultSubjects.length > 0) {
+    const seenS = new Set<string>();
+    for (const raw of rules.defaultSubjects) {
+      const m = resolveAiPlanSubjectMatchV21910(studyData, raw);
+      if (m && !seenS.has(String(m.id))) {
+        seenS.add(String(m.id));
+        targetSubjects.push(m);
+      }
+    }
+  }
+  if (targetSubjects.length === 0) {
+    targetSubjects = allActiveSubjects;
+  }
+
+  // Build per-subject buckets: postponed, revisionDue, freshUncompleted
+  type Bucket = { subject: any; postponed: any[]; revision: any[]; fresh: any[] };
+  const buckets: Bucket[] = targetSubjects.map((s: any) => {
+    const sidLow = String(s.id || '').toLowerCase().trim();
+    const postponed: any[] = [];
+    const revision: any[] = [];
+    const fresh: any[] = [];
+    for (const c of (Array.isArray(s.chapters) ? s.chapters : [])) {
+      if (!c || !c.id) continue;
+      const cidLow = String(c.id).toLowerCase().trim();
+      const chKey = `${sidLow}__${cidLow}`;
+      const st = resolveUnifiedChapterStateV2198(studyData, s, c, targetDateStr);
+      if (st.postponed) {
+        if (includePostponed && (!rules.preventDuplicates || !existingChapterKeys.has(chKey))) {
+          postponed.push({ subject: s, chapter: c, state: st, type: 'new', reason: 'postponed_priority', note: String(st.postponeNote || st.note || '').trim() });
+        }
+      } else if (st.completed) {
+        if (includeRevisions && rules.allowCompletedAsRevisionPerRule && allowedReqTypes.includes('revision')) {
+          const rev = isChapterRevisionDueV21910(c, targetDateStr, rules);
+          if (rev.due && (!rules.preventDuplicates || !existingRevisionKeys.has(chKey))) {
+            revision.push({
+              subject: s,
+              chapter: c,
+              state: st,
+              type: 'revision',
+              reason: rev.source || 'revision_due',
+              note: `Revision (${rev.cycle ? `${rev.cycle}th day` : 'due'})`
+            });
+          }
+        }
+      } else if (allowNew && (!rules.preventDuplicates || !existingChapterKeys.has(chKey))) {
+        const chosenType = allowedReqTypes.includes('new') ? 'new' : 'practice';
+        fresh.push({ subject: s, chapter: c, state: st, type: chosenType, reason: 'random_round_robin', note: String(st.note || '').trim() });
+      }
+    }
+    postponed.sort((a: any, b: any) => toEpochMsV2198(b.state.postponedAt) - toEpochMsV2198(a.state.postponedAt));
+    return {
+      subject: s,
+      postponed,
+      revision: shuffleWithPrngV21910(revision, rand),
+      fresh: shuffleWithPrngV21910(fresh, rand)
+    };
+  });
+
+  // Shuffle subject rotation order for fair random round-robin (every subject gets a turn before repeating)
+  const orderedBuckets = shuffleWithPrngV21910(buckets, rand);
+  const selectedRaw: any[] = [];
+  const chosenKeys = new Set<string>();
+  const addFromCandidate = (cand: any): boolean => {
+    const sidLow = String(cand.subject.id || '').toLowerCase().trim();
+    const cidLow = String(cand.chapter.id || '').toLowerCase().trim();
+    const k = cand.type === 'revision' ? `rev__${sidLow}__${cidLow}` : `ch__${sidLow}__${cidLow}`;
+    if (rules.preventDuplicates && chosenKeys.has(k)) return false;
+    chosenKeys.add(k);
+    selectedRaw.push(cand);
+    return true;
+  };
+
+  const subjectPickedCount = new Map<string, number>();
+  // Phase 1: Postponed chapters first (round-robin across subjects so one subject doesn't dominate!)
+  if (includePostponed) {
+    let added = true;
+    while (added && selectedRaw.length < requestedCount) {
+      added = false;
+      for (const b of orderedBuckets) {
+        if (selectedRaw.length >= requestedCount) break;
+        const cand = b.postponed.shift();
+        if (cand && addFromCandidate(cand)) {
+          subjectPickedCount.set(b.subject.id, (subjectPickedCount.get(b.subject.id) || 0) + 1);
+          added = true;
+        }
+      }
+    }
+  }
+
+  // Phase 2: Revision-due chapters (round-robin across subjects)
+  if (includeRevisions && allowedReqTypes.includes('revision') && selectedRaw.length < requestedCount) {
+    let added = true;
+    while (added && selectedRaw.length < requestedCount) {
+      added = false;
+      for (const b of orderedBuckets) {
+        if (selectedRaw.length >= requestedCount) break;
+        const cand = b.revision.shift();
+        if (cand && addFromCandidate(cand)) {
+          subjectPickedCount.set(b.subject.id, (subjectPickedCount.get(b.subject.id) || 0) + 1);
+          added = true;
+        }
+      }
+    }
+  }
+
+  // Phase 3: Fresh uncompleted chapters — strict fair round-robin starting with subjects that have fewer picks
+  if (allowNew && selectedRaw.length < requestedCount) {
+    let added = true;
+    while (added && selectedRaw.length < requestedCount) {
+      added = false;
+      const byLeastPicked = [...orderedBuckets].sort((a, b) => (subjectPickedCount.get(a.subject.id) || 0) - (subjectPickedCount.get(b.subject.id) || 0));
+      for (const b of byLeastPicked) {
+        if (selectedRaw.length >= requestedCount) break;
+        const cand = b.fresh.shift();
+        if (cand && addFromCandidate(cand)) {
+          subjectPickedCount.set(b.subject.id, (subjectPickedCount.get(b.subject.id) || 0) + 1);
+          added = true;
+        }
+      }
+    }
+  }
+
+  const aiModelCanonical = String(options.aiModel || 'AI Assistant').trim() || 'AI Assistant';
+  const items = selectedRaw.map((cand: any, idx: number) => ({
+    date: targetDateStr,
+    subjectId: cand.subject.id,
+    subjectName: cand.subject.name,
+    chapterId: cand.chapter.id,
+    title: cand.chapter.name,
+    chapterName: cand.chapter.name,
+    type: cand.type as 'new' | 'revision' | 'practice',
+    order: maxOrder + idx + 1,
+    note: String(cand.note || ''),
+    source: 'AI',
+    aiModel: aiModelCanonical,
+    selectionReason: cand.reason,
+    isPostponed: cand.reason === 'postponed_priority',
+    newDate: cand.state?.newDate || null
+  }));
+
+  const bySubject: Record<string, number> = {};
+  for (const it of items) bySubject[it.subjectId] = (bySubject[it.subjectId] || 0) + 1;
+
+  return {
+    targetDate: targetDateStr,
+    requestedCount,
+    defaultCountInfo,
+    selectedCount: items.length,
+    subjectDistribution: bySubject,
+    postponedIncludedCount: items.filter((x: any) => x.isPostponed).length,
+    revisionIncludedCount: items.filter((x: any) => x.type === 'revision').length,
+    newIncludedCount: items.filter((x: any) => x.type === 'new' || x.type === 'practice').length,
+    skippedDuplicatesPrevented: rules.preventDuplicates,
+    items,
+    rulesApplied: rules
+  };
+}
+
+function validateAndNormalizeAiPlanItemV21910(
+  studyData: any,
+  rawItem: any,
+  idx: number,
+  targetDateStr: string,
+  aiModelCanonical: string,
+  rules: any,
+  existingChapterKeys: Set<string>,
+  existingRevisionKeys: Set<string>
+): { ok: boolean; item?: any; error?: string; skippedDuplicate?: boolean } {
+  if (!rawItem || typeof rawItem !== 'object') {
+    return { ok: false, error: `Item #${idx + 1} invalid object hai.` };
+  }
+  const itemDate = normalizeIstDateStr(rawItem.date || targetDateStr);
+  const sub = resolveAiPlanSubjectMatchV21910(studyData, rawItem.subjectId || rawItem.subject);
+  if (!sub) {
+    return { ok: false, error: `Item #${idx + 1}: subjectId "${rawItem.subjectId || rawItem.subject || ''}" Subjects page में नहीं मिला।` };
+  }
+  const chapters = Array.isArray(sub.chapters) ? sub.chapters : [];
+  const rawChId = String(rawItem.chapterId || rawItem.id || '').trim();
+  const rawTitle = String(rawItem.title || rawItem.chapterName || rawItem.chapter || '').trim();
+  const ch = chapters.find((c: any) => c && String(c.id || '') === rawChId)
+    || (rawTitle ? chapters.find((c: any) => c && String(c.name || '').toLowerCase() === rawTitle.toLowerCase()) : null);
+  if (!ch) {
+    return { ok: false, error: `Item #${idx + 1}: chapterId "${rawChId || rawTitle}" subject "${sub.id}" में नहीं मिला।` };
+  }
+  const itemTypeRaw = String(rawItem.type || 'new').toLowerCase().trim();
+  const itemType = (['new', 'revision', 'practice'].includes(itemTypeRaw) ? itemTypeRaw : 'new') as 'new' | 'revision' | 'practice';
+  const st = resolveUnifiedChapterStateV2198(studyData, sub, ch, itemDate);
+  if (st.completed && itemType !== 'revision' && !rules.allowCompletedAsNew) {
+    return { ok: false, error: `Item #${idx + 1}: "${ch.name}" पहले से Completed है — इसे केवल type="revision" में (revision rule अनुसार) जोड़ा जा सकता है।` };
+  }
+  const chKey = `${String(sub.id).toLowerCase()}__${String(ch.id).toLowerCase()}`;
+  if (rules.preventDuplicates) {
+    if (itemType === 'revision' && existingRevisionKeys.has(chKey)) {
+      return { ok: false, skippedDuplicate: true, error: `Duplicate revision skipped: ${sub.id}/${ch.id}` };
+    }
+    if (itemType !== 'revision' && existingChapterKeys.has(chKey)) {
+      return { ok: false, skippedDuplicate: true, error: `Duplicate chapter skipped: ${sub.id}/${ch.id}` };
+    }
+  }
+  const noteStr = String(rawItem.note ?? (st.postponed ? (st.postponeNote || st.note || '') : '')).trim();
+  const nowTs = Date.now() + idx;
+  const orderNum = Number.isFinite(Number(rawItem.order)) && Number(rawItem.order) >= 1 ? Math.floor(Number(rawItem.order)) : idx + 1;
+  const idStr = String(rawItem.id || `ai-${itemDate.replace(/-/g, '')}-${sub.id}-${ch.id}-${itemType}`).replace(/[^a-zA-Z0-9_\-]/g, '_');
+  if (itemType === 'revision') existingRevisionKeys.add(chKey);
+  else existingChapterKeys.add(chKey);
+  return {
+    ok: true,
+    item: {
+      id: idStr,
+      date: itemDate,
+      subjectId: sub.id,
+      subjectName: sub.name,
+      chapterId: ch.id,
+      chapterName: ch.name,
+      title: rawTitle || ch.name,
+      type: itemType,
+      order: orderNum,
+      note: noteStr,
+      source: 'AI',
+      aiModel: String(rawItem.aiModel || aiModelCanonical || 'AI Assistant').trim(),
+      status: 'Pending',
+      completed: false,
+      newDate: st.postponed ? (st.newDate || null) : null,
+      updatedAt: nowTs,
+      appliedAt: nowTs
+    }
+  };
+}
 
 function maskEmailAddressV300(rawEmail: any): string {
   const s = String(rawEmail || '').trim();
@@ -17098,7 +18786,15 @@ const USER_TIER_TOOLS = new Set<string>([
   'add_private_job',
   'manage_private_jobs',
   'log_ai_activity',
-  'report_ai_activity'
+  'report_ai_activity',
+  // v2.19.10: AI-Assisted Daily Study Planning Tools (available to all connected user AIs)
+  'get_planning_context',
+  'preview_ai_plan',
+  'apply_ai_plan',
+  'update_ai_plan',
+  'remove_ai_plan_item',
+  'get_plan_rules',
+  'set_plan_rules'
 ]);
 
 const mcpSessionComplianceV241 = new Map<string, { instructionsReadAt: number; eligibilityReadAt: number; jobUrlsCheckedAt: number; checkedUrlsCount: number }>();
@@ -22940,13 +24636,17 @@ const MCP_TOOLS = [
   },
   {
     "name": "get_daily_tasks",
-    "description": "Primary tool to get today's complete study tasks, scheduled chapters, spaced revisions (8th and 16th day), AI ClassMate reminders, daily routine, and upcoming recruitment forms. Use this tool whenever the user asks 'आज का टास्क बताओ', 'today\'s tasks', 'daily routine', or what to study today.",
+    "description": "Primary live tool returning today's unified single-source-of-truth study status: completedToday, postponedToday (with exact notes & newDate), pendingToday (full untruncated list), summary counts, lastSyncedAt, and fresh dataFetchedAt on every call. Compact by default; set includeRecruitments=true (or full=true) to include upcoming recruitment forms/URLs.",
     "inputSchema": {
       "type": "object",
       "properties": {
         "userId": { "type": "string", "description": "Optional user sync ID" },
         "day": { "type": "string", "enum": ["today", "yesterday", "tomorrow", "all"], "description": "Day filter (default: today)" },
-        "date": { "type": "string", "description": "Specific date in YYYY-MM-DD format" }
+        "date": { "type": "string", "description": "Specific date in YYYY-MM-DD format" },
+        "includeRecruitments": { "type": "boolean", "description": "Include upcomingRecruitments list (default: false for compact daily response)" },
+        "includeUrls": { "type": "boolean", "description": "Include official URLs when includeRecruitments=true (default: false)" },
+        "includeFullNotes": { "type": "boolean", "description": "Include full recruitment notes when includeRecruitments=true (default: false)" },
+        "full": { "type": "boolean", "description": "Set true to include full recruitments, notes, and URLs" }
       }
     }
   },
@@ -24039,6 +25739,178 @@ const MCP_TOOLS = [
       },
       "required": ["aiModel", "workSummary"]
     }
+  },
+  {
+    "name": "get_planning_context",
+    "description": "Read LIVE planning context for AI-assisted daily study planning: all subjects & chapters with reconciled live status, postponed chapters with exact notes & newDate, revision-due chapters, recent days' history, repeat/routine rules, today's existing tasks, and saved plan rules.",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Optional user ID" },
+        "date": { "type": "string", "description": "Target IST date YYYY-MM-DD (default: today IST)" },
+        "daysHistory": { "type": "number", "description": "Number of previous days of study history to include (1-30, default 7)" },
+        "subjects": { "type": "array", "items": { "type": "string" }, "description": "Optional filter list of subject IDs or names" },
+        "includeCompleted": { "type": "boolean", "description": "Include completed chapters in subjects output (default true)" },
+        "includeInactive": { "type": "boolean", "description": "Include inactive/disabled subjects (default false)" }
+      }
+    }
+  },
+  {
+    "name": "preview_ai_plan",
+    "description": "Generate and preview an AI-selected daily study plan WITHOUT saving to the database (strict dry-run). Enforces fair random round-robin across subjects, prioritizes postponed chapters with exact notes, excludes completed chapters from type='new' (allows only due revisions per rule), prevents duplicates, and returns every item in the required 9-field format. Always show this preview to the user and ask for confirmation before calling apply_ai_plan.",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Optional user ID" },
+        "date": { "type": "string", "description": "Target IST date YYYY-MM-DD (default: today IST)" },
+        "count": { "type": "number", "description": "How many chapters to select (defaults to today's routine plan count)" },
+        "subjects": { "type": "array", "items": { "type": "string" }, "description": "Optional list of subject IDs or names to pick from" },
+        "includePostponed": { "type": "boolean", "description": "Prioritize postponed chapters with their exact note (default from rules: true)" },
+        "includeRevisions": { "type": "boolean", "description": "Include revision-due completed chapters as type='revision' (default from rules: true)" },
+        "includeTypes": { "type": "array", "items": { "type": "string" }, "description": "Allowed item types subset: ['new','revision','practice']" },
+        "seed": { "type": "string", "description": "Optional deterministic random seed for reproducible preview" },
+        "aiModel": { "type": "string", "description": "Canonical AI model name stamped on previewed items" },
+        "notes": { "type": "string", "description": "Optional planning context note echoed back in the preview" }
+      }
+    }
+  },
+  {
+    "name": "apply_ai_plan",
+    "description": "Save confirmed AI-selected study plan items into today's tasks (dailyPlan[date].manualTasks[]) linked to real chapterIds. Requires confirmed=true (call preview_ai_plan first and obtain user approval!). Enforces duplicate blocking, completed-chapter protection, and required 9-field format (date, subjectId, chapterId, title, type, order, note, source='AI', aiModel).",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Optional user ID" },
+        "date": { "type": "string", "description": "Target IST date YYYY-MM-DD (default: today IST)" },
+        "confirmed": { "type": "boolean", "description": "MUST be true after user confirms the preview" },
+        "items": { "type": "array", "items": { "type": "object" }, "description": "Optional explicit items from preview_ai_plan to save; if omitted, auto-selects using count/subjects/rules" },
+        "replaceExistingAi": { "type": "boolean", "description": "If true, replace only existing pending source='AI' items for that date (never deletes manual or routine tasks)" },
+        "count": { "type": "number", "description": "Optional count if items[] is omitted" },
+        "subjects": { "type": "array", "items": { "type": "string" }, "description": "Optional subject filter if items[] is omitted" },
+        "includePostponed": { "type": "boolean", "description": "Optional postponed priority override if items[] is omitted" },
+        "includeRevisions": { "type": "boolean", "description": "Optional revision inclusion override if items[] is omitted" },
+        "includeTypes": { "type": "array", "items": { "type": "string" }, "description": "Optional allowed item types if items[] is omitted" },
+        "seed": { "type": "string", "description": "Optional deterministic seed if items[] is omitted" },
+        "aiModel": { "type": "string", "description": "Canonical AI model name" }
+      },
+      "required": ["confirmed"]
+    }
+  },
+  {
+    "name": "update_ai_plan",
+    "description": "Update an existing AI-planned task item for a date (note, type, order, title, newDate, or swap to a different real chapterId/subjectId).",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Optional user ID" },
+        "date": { "type": "string", "description": "Target IST date YYYY-MM-DD (default: today IST)" },
+        "id": { "type": "string", "description": "AI plan manual task ID" },
+        "itemId": { "type": "string", "description": "Alias for id" },
+        "chapterId": { "type": "string", "description": "Lookup by current chapterId if id not given" },
+        "subjectId": { "type": "string", "description": "Optional subjectId to disambiguate lookup" },
+        "newChapterId": { "type": "string", "description": "Swap item to this real chapterId" },
+        "newSubjectId": { "type": "string", "description": "Optional new subjectId when swapping chapters" },
+        "title": { "type": "string", "description": "Optional updated display title" },
+        "type": { "type": "string", "description": "Updated type: 'new' | 'revision' | 'practice'" },
+        "order": { "type": "number", "description": "Updated 1-indexed order" },
+        "note": { "type": "string", "description": "Updated note" },
+        "newDate": { "type": "string", "description": "Optional move/reschedule IST date YYYY-MM-DD" },
+        "aiModel": { "type": "string", "description": "Canonical AI model name performing the edit" }
+      }
+    }
+  },
+  {
+    "name": "remove_ai_plan_item",
+    "description": "Remove a specific AI-planned task item from a date's manualTasks[] and record a tombstone ID so offline/cloud merge will never resurrect it.",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": true,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Optional user ID" },
+        "date": { "type": "string", "description": "Target IST date YYYY-MM-DD (default: today IST)" },
+        "id": { "type": "string", "description": "AI plan item id to remove" },
+        "itemId": { "type": "string", "description": "Alias for id" },
+        "chapterId": { "type": "string", "description": "Remove matching AI item by chapterId" },
+        "subjectId": { "type": "string", "description": "Optional subjectId to disambiguate removal" },
+        "reason": { "type": "string", "description": "Optional reason for removal" },
+        "aiModel": { "type": "string", "description": "Canonical AI model name" }
+      }
+    }
+  },
+  {
+    "name": "get_plan_rules",
+    "description": "Read the user's current AI Daily Planning rules, default count behavior, selection strategy, revision cycles, and mandatory 9-field item format.",
+    "annotations": {
+      "readOnlyHint": true,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Optional user ID" }
+      }
+    }
+  },
+  {
+    "name": "set_plan_rules",
+    "description": "Update the user's persistent AI Daily Planning rules when requested by the user (saved under settings.aiPlanRules without altering existing automatic routine or UI).",
+    "annotations": {
+      "readOnlyHint": false,
+      "destructiveHint": false,
+      "idempotentHint": true,
+      "openWorldHint": false
+    },
+    "inputSchema": {
+      "type": "object",
+      "properties": {
+        "userId": { "type": "string", "description": "Optional user ID" },
+        "rules": { "type": "object", "description": "Optional partial rules object to merge" },
+        "defaultCountSource": { "type": "string", "description": "'existing_daily_plan' | 'routine_cycle_subjects' | 'rules_fallback_default'" },
+        "fallbackDefaultCount": { "type": "number", "description": "Fallback default chapter count (1-30)" },
+        "maxItemsPerDay": { "type": "number", "description": "Max AI plan items per day (1-50)" },
+        "selectionStrategy": { "type": "string", "description": "Selection strategy identifier (default: 'random_round_robin_by_subject')" },
+        "prioritizePostponedWithNote": { "type": "boolean", "description": "Prioritize postponed chapters with their exact note" },
+        "allowCompletedAsNew": { "type": "boolean", "description": "Allow completed chapters to be picked as 'new' (recommended false)" },
+        "allowCompletedAsRevisionPerRule": { "type": "boolean", "description": "Allow completed chapters only as 'revision' when due" },
+        "preventDuplicates": { "type": "boolean", "description": "Prevent duplicate chapter/task entries on the same day" },
+        "requirePreviewConfirmation": { "type": "boolean", "description": "Require preview_ai_plan + user confirmation before apply_ai_plan" },
+        "revisionCycles": { "type": "array", "items": { "type": "number" }, "description": "Revision cycle day offsets (e.g. [8, 16])" },
+        "defaultSubjects": { "type": "array", "items": { "type": "string" }, "description": "Optional default subject IDs when user does not specify subjects" },
+        "extraInstructions": { "type": "string", "description": "Additional custom planning instruction note" },
+        "aiModel": { "type": "string", "description": "Canonical AI model name" }
+      }
+    }
   }
 ];
 
@@ -24170,7 +26042,12 @@ async function handleMcpToolCall(rawName: string, args: any) {
   let targetId = userParam;
   if (!targetId) targetId = lastActiveUserId || 'primary_study_tracker';
 
-  let got: any = await getUserStrict(targetId);
+  const isLiveFreshReadTool = [
+    'get_daily_tasks', 'get_study_routine_and_plan', 'get_routine', 'today_tasks',
+    'get_subjects_and_chapters', 'get_planning_context', 'preview_ai_plan', 'get_plan_rules',
+    'search_study_data', 'get_all_study_data', 'get_all_data', 'get_tracker_data', 'whoami', 'who_am_i'
+  ].includes(normalizedName) || normalizedName.startsWith('search_');
+  let got: any = await getUserStrict(targetId, isLiveFreshReadTool);
   if (!got.data) {
     if (isExplicitUser) {
       return {
@@ -24179,6 +26056,7 @@ async function handleMcpToolCall(rawName: string, args: any) {
           type: 'text',
           text: JSON.stringify({
             status: 'ERROR',
+            error: true,
             errorCode: 'USER_NOT_FOUND',
             message: `User ID "${userParam}" का कोई स्टडी डेटा Firestore में नहीं मिला। कृपया सही Sync ID प्रदान करें या ऐप में डेटा सिंक करें।`,
             providedUserId: userParam
@@ -24186,11 +26064,27 @@ async function handleMcpToolCall(rawName: string, args: any) {
         }]
       };
     }
-    got = await getUserStudyData(targetId);
+    got = await getUserStudyData(targetId, isLiveFreshReadTool);
   }
 
   const effectiveUserId = got.effectiveUserId || targetId;
   let studyData = got.data || {};
+  const mcpPendingSummary = (() => {
+    try { return getPendingWritesSummary(effectiveUserId); } catch (_) { return { count: 0 }; }
+  })();
+  const mcpRawSource = String(got.source || 'cache');
+  const mcpSyncPending = Boolean((mcpPendingSummary?.count || 0) > 0 || got.quotaLimited || mcpRawSource.includes('pending'));
+  const mcpSyncWarning = got.quotaLimited
+    ? 'Firestore quota limit hit — serving cached/disk backup data. Changes may be delayed.'
+    : ((mcpPendingSummary?.count || 0) > 0
+      ? `Pending local/server sync queue (${mcpPendingSummary.count} item(s)) not yet confirmed in cloud.`
+      : (mcpRawSource.includes('disk') ? 'Served from disk backup (cloud temporarily unavailable).' : null));
+  const mcpSyncMeta = {
+    dataSource: mcpRawSource.includes('firestore') ? 'firestore' : (mcpRawSource.includes('quota-limited') ? 'quota_limited_cache' : (mcpRawSource.includes('disk') ? 'disk_backup' : (mcpRawSource.includes('cache') ? 'cache' : 'default'))),
+    syncPending: mcpSyncPending,
+    syncWarning: mcpSyncWarning,
+    quotaLimited: Boolean(got.quotaLimited)
+  };
 
   if (!studyData.subjects) studyData.subjects = [];
   if (!studyData.otherTasks) studyData.otherTasks = [];
@@ -24850,8 +26744,23 @@ async function handleMcpToolCall(rawName: string, args: any) {
             results.totalMatches++;
           }
           for (const c of (s.chapters || [])) {
-            if (matchQuery(c.name) || matchQuery(c.notes)) {
-              results.matches.chapters.push({ id: c.id, subject: s.name, subjectId: s.id, chapter: c.name, status: c.status });
+            const cState = resolveUnifiedChapterStateV2198(studyData, s, c, todayStr);
+            if (matchQuery(c.name) || matchQuery(c.notes) || matchQuery(cState.postponeNote) || matchQuery(cState.note)) {
+              results.matches.chapters.push({
+                id: c.id,
+                subject: s.name,
+                subjectId: s.id,
+                chapter: c.name,
+                title: c.name,
+                status: cState.status,
+                note: cState.note,
+                postponeNote: cState.postponeNote || '',
+                newDate: cState.newDate,
+                completedAt: cState.completedAt,
+                postponedAt: cState.postponedAt,
+                dateCompleted: cState.dateCompleted,
+                postponedDate: cState.postponedDate
+              });
               results.totalMatches++;
             }
           }
@@ -24862,12 +26771,25 @@ async function handleMcpToolCall(rawName: string, args: any) {
         const tMapSearch = studyData.tombstones || {};
         for (const t of (studyData.otherTasks || [])) {
           if (!t || t.status === 'Deleted' || t.deleted === true || (t.id && tMapSearch[t.id]?.deleted === true)) continue;
-          if (matchQuery(t.description) || matchQuery(t.name) || matchQuery(t.notes) || matchQuery(t.formNotes) || matchQuery(t.advtNo)) {
+          if (matchQuery(t.description) || matchQuery(t.name) || matchQuery(t.notes) || matchQuery(t.formNotes) || matchQuery(t.postponeReason) || matchQuery(t.postponeNote) || matchQuery(t.advtNo)) {
             if (t.isExamForm) {
               results.matches.upcomingRecruitments.push(t);
               results.matches.examForms.push(t);
             } else {
-              results.matches.tasks.push(t);
+              const tState = resolveUnifiedTaskStateV2198(studyData, t, todayStr);
+              results.matches.tasks.push({
+                ...t,
+                status: tState.status,
+                completed: tState.completed,
+                completedOnDate: tState.completedOnDate,
+                isRepeating: tState.isRepeating,
+                note: tState.note,
+                newDate: tState.newDate,
+                dueDate: tState.dueDate,
+                completedAt: tState.completedAt,
+                postponedAt: tState.postponedAt,
+                completedDates: tState.completedDates
+              });
             }
             results.totalMatches++;
           }
@@ -24903,6 +26825,14 @@ async function handleMcpToolCall(rawName: string, args: any) {
         }
       }
 
+      results.error = false;
+      results.emptyResult = results.totalMatches === 0;
+      results.todayDate = todayStr;
+      results.dataFetchedAt = new Date().toISOString();
+      results.lastSyncedAt = toIsoOrNullV2198(studyData.lastSyncedAt || studyData.lastUpdated || studyData.updatedAt);
+      results.dataSource = mcpSyncMeta.dataSource;
+      results.syncPending = mcpSyncMeta.syncPending;
+      results.syncWarning = mcpSyncMeta.syncWarning;
       responseData.data = results;
     }
 
@@ -24920,6 +26850,7 @@ async function handleMcpToolCall(rawName: string, args: any) {
       const subjectFilter = args.subjectName ? String(args.subjectName).toLowerCase().trim() : null;
 
       if (!isFull && !includeList && !subjectFilter) {
+        const unifiedSnapSummary = buildUnifiedDailySnapshotV2198(studyData, todayStr, todayStr, mcpSyncMeta, { requestedDay: 'today', includeRecruitments: false, planGenerated: true, planStatus: 'saved' });
         responseData.data = {
           mode: 'summary',
           userId: effectiveUserId,
@@ -24927,7 +26858,7 @@ async function handleMcpToolCall(rawName: string, args: any) {
           counts: {
             subjectsCount: (studyData.subjects || []).length,
             totalChapters: (studyData.subjects || []).reduce((acc: number, s: any) => acc + (s.chapters || []).length, 0),
-            completedChapters: (studyData.subjects || []).reduce((acc: number, s: any) => acc + (s.chapters || []).filter((c: any) => c.status === 'Completed').length, 0),
+            completedChapters: (studyData.subjects || []).reduce((acc: number, s: any) => acc + (s.chapters || []).filter((c: any) => resolveUnifiedChapterStateV2198(studyData, s, c, todayStr).completed).length, 0),
             tasksCount: (studyData.otherTasks || []).filter((t: any) => !t.isExamForm).length,
             upcomingRecruitmentsCount: (studyData.otherTasks || []).filter((t: any) => t.isExamForm).length,
             upcomingExamFormsCount: (studyData.otherTasks || []).filter((t: any) => t.isExamForm).length,
@@ -24945,6 +26876,15 @@ async function handleMcpToolCall(rawName: string, args: any) {
           settings: studyData.settings || {},
           currentAffairsWidget: studyData.currentAffairsWidget || null,
           todayPlan: studyData.todayPlan || {},
+          dailySummary: unifiedSnapSummary.summary,
+          completedToday: unifiedSnapSummary.completedToday,
+          postponedToday: unifiedSnapSummary.postponedToday,
+          pendingToday: unifiedSnapSummary.pendingToday,
+          dataFetchedAt: unifiedSnapSummary.dataFetchedAt,
+          lastSyncedAt: unifiedSnapSummary.lastSyncedAt,
+          dataSource: unifiedSnapSummary.dataSource,
+          syncPending: unifiedSnapSummary.syncPending,
+          syncWarning: unifiedSnapSummary.syncWarning,
           mandatoryAiInstructions: getAiInstructionsPayloadV217(studyData),
           tip: "Use include=['settings','subjects','tasks','exams','selectedRecruitments','notes','dailyPlan','urls','clock','classmate'] or full=true or subjectName='polity' to view complete records without truncation."
         };
@@ -25014,7 +26954,7 @@ async function handleMcpToolCall(rawName: string, args: any) {
       responseData.mandatoryAiInstructions = getAiInstructionsPayloadV217(studyData);
     }
 
-    // 3. GET DAILY TASKS (Section 7 Problem 1, 2, 3)
+    // 3. GET DAILY TASKS (v2.19.8 Single Source of Truth: compact, live dataFetchedAt, completedToday + postponedToday + pendingToday, zero silent truncation!)
     else if (
       normalizedName === 'get_daily_tasks' ||
       normalizedName === 'get_study_routine_and_plan' ||
@@ -25032,7 +26972,7 @@ async function handleMcpToolCall(rawName: string, args: any) {
         requestedDate = getIstDateStr(1);
       }
 
-      // Always keep today's plan synced first (v2.8.0 Section 8d: update memory & local disk only, zero cloud writes on read!)
+      // Always keep today's plan synced first (update memory & local disk only, zero cloud writes on read!)
       const todaySync = ensureTodayPlanSynced(studyData);
       if (todaySync.modified) {
         userMemoryCache.set(effectiveUserId, { data: studyData, lastUpdated: Date.now() });
@@ -25040,201 +26980,45 @@ async function handleMcpToolCall(rawName: string, args: any) {
       }
       recordQuotaReadTelemetryV274('get_daily_tasks', true);
 
-      const revisionsForDate = collectScheduledRevisionsForDate(studyData, requestedDate);
       const savedPlanForDate = studyData.dailyPlan?.[requestedDate];
       const hasSavedPlanForDate = Boolean(
         savedPlanForDate &&
         ((savedPlanForDate.tasks && Object.keys(savedPlanForDate.tasks).length > 0) ||
-         (Array.isArray(savedPlanForDate.completedSubjects) && savedPlanForDate.completedSubjects.length > 0))
+         (Array.isArray(savedPlanForDate.completedSubjects) && savedPlanForDate.completedSubjects.length > 0) ||
+         (Array.isArray(savedPlanForDate.completedTasks) && savedPlanForDate.completedTasks.length > 0))
       );
 
-      // Section 7 Problem 2 & Section 8 Bug 1: For future/other dates without a saved plan, do NOT fabricate chapters,
-      // and filter pendingTasks strictly by doesTaskMatchDate(t, requestedDate) (respecting repeatDays!)
-      if (requestedDate !== todayStr && !hasSavedPlanForDate) {
-        const tasksForRequestedDate = (studyData.otherTasks || []).filter((t: any) => {
-          if (!t || t.isExamForm) return false;
-          if (t.isRepeating) return doesTaskMatchDate(t, requestedDate);
-          return t.status !== 'Completed' && doesTaskMatchDate(t, requestedDate);
-        });
-        const upcomingExamForms = (studyData.otherTasks || []).filter((t: any) => t && t.isExamForm && t.status !== 'Completed' && t.status !== 'Deleted');
-        const notGeneratedMsg = `इस तारीख (${requestedDate}) का plan अभी generate नहीं हुआ है।`;
-        let summaryText = `📅 तारीख: ${requestedDate} (IST)\n`;
-        summaryText += `ℹ️ ${notGeneratedMsg}\n`;
-        if (revisionsForDate.length > 0) {
-          summaryText += `\n🔁 शेड्यूल्ड रिवीजन (8th / 16th Day Spaced Revisions):\n`;
-          revisionsForDate.forEach((rv: any, idx: number) => {
-            summaryText += `${idx + 1}. [${rv.subject}] ${rv.chapter} (${rv.cycle}th Day Revision - ${rv.status})\n`;
-          });
-        }
-        if (tasksForRequestedDate.length > 0) {
-          summaryText += `\n📝 इस तारीख के टास्क:\n`;
-          tasksForRequestedDate.forEach((t: any, idx: number) => {
-            summaryText += `${idx + 1}. ${t.description} (Priority: ${t.priority || 'normal'})\n`;
-          });
-        }
-        responseData.data = {
-          requestedDate,
-          requestedDay: args.day || (args.date ? 'date' : 'today'),
-          todayDate: todayStr,
-          planGenerated: false,
-          planStatus: 'not_generated',
-          message: notGeneratedMsg,
-          todayScheduledChapters: [],
-          revisions: revisionsForDate,
-          scheduledRevisions: revisionsForDate,
-          pendingTasks: tasksForRequestedDate,
-          pendingReminders: tasksForRequestedDate,
-          upcomingRecruitments: upcomingExamForms,
-          upcomingExamForms: upcomingExamForms,
-          summaryText
-        };
-        responseData.pendingTasks = tasksForRequestedDate;
-        responseData.pendingReminders = tasksForRequestedDate;
-        responseData.message = notGeneratedMsg;
-      } else {
-        const datePlan = requestedDate === todayStr ? studyData.dailyPlan[todayStr] : savedPlanForDate;
-        const scheduledChapters = Object.entries(datePlan?.tasks || {}).filter(([subKey]: [string, any]) => {
-          const subject = (studyData.subjects || []).find((s: any) => s.id === subKey || s.name?.toLowerCase() === subKey?.toLowerCase());
-          return subject ? isSubjectActive(subject) : true;
-        }).map(([subKey, t]: [string, any]) => {
-          const subject = (studyData.subjects || []).find((s: any) => s.id === subKey || s.name?.toLowerCase() === subKey?.toLowerCase());
-          const ch = subject ? (subject.chapters || []).find((c: any) => c.id === t.chapterId) : null;
-          const chName = t.customName || (ch ? ch.name : '') || t.chapterName || 'Assigned Chapter';
-          const isCompleted = (datePlan.completedSubjects || []).includes(subKey) || ch?.status === 'Completed' || t.status === 'Completed';
-          const isPostponed = !isCompleted && (isPostponedStatus(ch?.status) || ch?.isPostponed || t.postponed);
-          const status = isCompleted ? 'Completed' : (isPostponed ? `Postponed${ch?.newDate ? ' (' + ch.newDate + ')' : ''}` : 'Pending');
-          return {
-            id: ch ? ch.id : t.chapterId,
-            subject: subject ? subject.name : subKey,
-            subjectId: subject ? subject.id : subKey,
-            chapter: chName,
-            chapterId: ch ? ch.id : t.chapterId,
-            status,
-            isCarryOver: !!t.isCarryOver
-          };
-        });
+      const includeRecruitments = Boolean(args.includeRecruitments === true || args.includeForms === true || args.full === true);
+      const includeUrls = Boolean(args.includeUrls === true || args.full === true);
+      const includeFullNotes = Boolean(args.includeFullNotes === true || args.full === true);
+      const isNotGeneratedOtherDate = requestedDate !== todayStr && !hasSavedPlanForDate;
+      const notGeneratedMsg = `इस तारीख (${requestedDate}) का plan अभी generate नहीं हुआ है।`;
 
-        const pendingTasks = (studyData.otherTasks || []).filter((t: any) => {
-          if (!t || t.isExamForm) return false;
-          if (isRepeatingTaskRecord(t)) {
-            if (!doesTaskMatchDate(t, requestedDate)) return false;
-            const doneDate = String(t.lastCompletedDate || t.completedDate || t.dateCompleted || '').slice(0, 10);
-            if (requestedDate === todayStr && doneDate === todayStr && (t.status === 'Completed' || t.completed === true)) return false;
-            return true;
-          }
-          if (t.status === 'Completed' || t.completed === true) return false;
-          if (requestedDate !== todayStr) return doesTaskMatchDate(t, requestedDate);
-          return true;
-        });
-        const upcomingExamForms = (studyData.otherTasks || []).filter((t: any) => t && t.isExamForm && t.status !== 'Completed' && t.status !== 'Deleted');
+      const unifiedSnap = buildUnifiedDailySnapshotV2198(studyData, requestedDate, todayStr, mcpSyncMeta, {
+        requestedDay: args.day || (args.date ? 'date' : 'today'),
+        includeRecruitments,
+        includeUrls,
+        includeFullNotes,
+        planGenerated: !isNotGeneratedOtherDate,
+        planStatus: isNotGeneratedOtherDate ? 'not_generated' : 'saved',
+        ...(isNotGeneratedOtherDate ? { message: notGeneratedMsg } : {})
+      });
 
-        let summaryText = `📅 तारीख: ${requestedDate} (IST)\n`;
-        summaryText += `👤 छात्र: ${studyData.settings?.studentName || 'Pravej Ahmad'} (दैनिक लक्ष्य: ${studyData.settings?.dailyTargetHours || 8} घंटे)\n\n`;
-        summaryText += `📖 शेड्यूल्ड चैप्टर्स:\n`;
-        if (scheduledChapters.length > 0) {
-          scheduledChapters.forEach((sc, i) => { summaryText += `${i + 1}. [${sc.subject}] ${sc.chapter} - ${sc.status === 'Completed' ? '✅ पूरा हुआ' : '⏳ बाकी है'}${sc.isCarryOver ? ' (Carry-over)' : ''}\n`; });
-        } else {
-          summaryText += `- आज के लिए कोई विशिष्ट रूटीन असाइन नहीं है।\n`;
-        }
-        if (revisionsForDate.length > 0) {
-          summaryText += `\n🔁 आज के रिवीजन (8th/16th Day):\n`;
-          revisionsForDate.forEach((rv: any, i: number) => { summaryText += `${i + 1}. [${rv.subject}] ${rv.chapter} (${rv.cycle}th Day Revision - ${rv.status})\n`; });
-        }
-        summaryText += `\n📝 पेंडिंग टास्क:\n`;
-        if (pendingTasks.length > 0) {
-          pendingTasks.slice(0, 8).forEach((t, i) => { summaryText += `${i + 1}. ${t.description} (Priority: ${t.priority || 'normal'})\n`; });
-        } else {
-          summaryText += `- कोई पेंडिंग टास्क नहीं है!\n`;
-        }
-        summaryText += `\n📢 अपकमिंग रिक्रूटमेंट (Upcoming Recruitment):\n`;
-        if (upcomingExamForms.length > 0) {
-          upcomingExamForms.slice(0, 5).forEach((t, i) => { summaryText += `${i + 1}. ${t.description || t.name} (Last Date: ${t.formEndDate || t.lastDate || 'TBD'})\n`; });
-        } else {
-          summaryText += `- कोई पेंडिंग रिक्रूटमेंट फॉर्म नहीं है!\n`;
-        }
-
-        const controlPanelStatus = {
-          showLecturesTab: Boolean(studyData.settings?.showLecturesTab),
-          enableRevisions: Boolean(studyData.settings?.enableRevisions),
-          showFillFormTab: Boolean(studyData.settings?.showFillFormTab),
-          showOtherTasksTab: Boolean(studyData.settings?.showOtherTasksTab),
-          enableMissedChapters: Boolean(studyData.settings?.enableMissedChapters)
-        };
-        const missedChaptersEnabled = Boolean(studyData.settings?.enableMissedChapters);
-        const missedChaptersInfo = missedChaptersEnabled
-          ? { enabled: true, items: studyData.missedChapters || [] }
-          : { enabled: false, status: 'DISABLED_IN_CONTROL_PANEL', message: 'Missed Chapters (छूटे हुए अध्याय) फ़ीचर को यूज़र ने Settings → Control Panel में Disable (बंद) किया हुआ है।', items: [] };
-
-        // Enhancement #5: Compact recruitment items in daily summary (unless args.full === true) so payload shrinks ~80% (<25KB) while preserving all 54 items & metadata fields
-        const includeFullRecruitmentNotes = Boolean(args.full === true || args.includeFullNotes === true);
-        const compactUpcomingExamForms = includeFullRecruitmentNotes
-          ? upcomingExamForms
-          : upcomingExamForms.map((t: any) => {
-              const rawNote = String(t.notes || t.formNotes || '').trim();
-              const shortNote = rawNote.length > 80 ? (rawNote.slice(0, 80) + '…') : rawNote;
-              const rec: any = {
-                id: t.id,
-                description: t.description || t.name || t.title || '',
-                status: t.status || 'Pending',
-                isExamForm: true,
-                priority: t.priority || t.priorityLevel || 'normal',
-                formStartDate: t.formStartDate || t.startDate || '',
-                formEndDate: t.formEndDate || t.endDate || t.lastDate || ''
-              };
-              if (t.expectedExamDate) rec.expectedExamDate = t.expectedExamDate;
-              if (t.advtNo) rec.advtNo = t.advtNo;
-              if (t.officialUrl || t.applyUrl) rec.officialUrl = t.officialUrl || t.applyUrl;
-              if (t.aiModel && t.aiModel !== 'Unknown') rec.aiModel = t.aiModel;
-              if (shortNote) rec.notes = shortNote;
-              return rec;
-            });
-        const minimalExamFormsAlias = includeFullRecruitmentNotes
-          ? upcomingExamForms
-          : upcomingExamForms.slice(0, 15).map((t: any) => ({
-              id: t.id,
-              description: t.description || t.name || '',
-              formEndDate: t.formEndDate || t.lastDate || ''
-            }));
-        const compactPendingTasks = pendingTasks.slice(0, 15).map((t: any) => ({
-          id: t.id,
-          description: t.description || t.name || '',
-          status: t.status || 'Pending',
-          completed: Boolean(t.completed),
-          isRepeating: Boolean(t.isRepeating),
-          repeatDays: t.repeatDays || [],
-          frequency: t.frequency || (t.isRepeating ? 'daily' : 'once'),
-          priority: t.priority !== undefined ? t.priority : 'normal',
-          date: t.date || todayStr
-        }));
-        const minimalPendingReminders = compactPendingTasks.map((t: any) => ({
-          id: t.id,
-          description: t.description,
-          priority: t.priority,
-          date: t.date
-        }));
-
-        responseData.data = {
-          requestedDate,
-          requestedDay: args.day || (args.date ? 'date' : 'today'),
-          todayDate: todayStr,
-          planMode: studyData.settings?.planMode || 'foundation_cycle',
-          planGenerated: true,
-          planStatus: 'saved',
-          controlPanelStatus,
-          missedChaptersInfo,
-          todayScheduledChapters: scheduledChapters,
-          revisions: revisionsForDate,
-          scheduledRevisions: revisionsForDate,
-          pendingTasks: compactPendingTasks,
-          pendingReminders: minimalPendingReminders,
-          upcomingRecruitments: compactUpcomingExamForms,
-          upcomingExamForms: minimalExamFormsAlias,
-          upcomingRecruitmentsCount: upcomingExamForms.length,
-          generatedAt: datePlan?.generatedAt || studyData.todayPlan?.generatedAt || new Date().toISOString(),
-          summaryText
-        };
-        responseData.pendingTasks = compactPendingTasks;
-        responseData.pendingReminders = minimalPendingReminders;
+      responseData.data = unifiedSnap;
+      responseData.summary = unifiedSnap.summary;
+      responseData.completedToday = unifiedSnap.completedToday;
+      responseData.postponedToday = unifiedSnap.postponedToday;
+      responseData.pendingToday = unifiedSnap.pendingToday;
+      responseData.pendingTasks = unifiedSnap.pendingTasks;
+      responseData.pendingReminders = unifiedSnap.pendingReminders;
+      responseData.dataFetchedAt = unifiedSnap.dataFetchedAt;
+      responseData.lastSyncedAt = unifiedSnap.lastSyncedAt;
+      responseData.dataSource = unifiedSnap.dataSource;
+      responseData.syncPending = unifiedSnap.syncPending;
+      responseData.syncWarning = unifiedSnap.syncWarning;
+      if (isNotGeneratedOtherDate) responseData.message = notGeneratedMsg;
+      if (unifiedSnap.syncWarning) {
+        responseData.warnings = [...(responseData.warnings || []), unifiedSnap.syncWarning];
       }
     }
 
@@ -25265,23 +27049,34 @@ async function handleMcpToolCall(rawName: string, args: any) {
           responseData.archivedRecruitmentIds = conv.archivedTaskIds;
           responseData.message = `Upcoming Recruitment "${task.description}" marked as Applied and transferred to Applied Forms (Exam ID: ${conv.exam.id}).`;
         } else {
+          const doneNow = Date.now();
           task.status = 'Completed';
           task.completed = true;
+          task.isCompleted = true;
+          task.explicitlyUndone = false;
+          task.explicitlyUndoneAt = 0;
           task.completedDate = todayStr;
-          if (task.isRepeating) task.lastCompletedDate = todayStr;
-          task.updatedAt = Date.now();
+          task.completedAt = doneNow;
+          if (isRepeatingTaskRecord(task)) {
+            task.lastCompletedDate = todayStr;
+            if (!Array.isArray(task.completedDates)) task.completedDates = [];
+            if (!task.completedDates.includes(todayStr)) task.completedDates.push(todayStr);
+          }
+          task.updatedAt = doneNow;
           if (!studyData.dailyPlan) studyData.dailyPlan = {};
           if (!studyData.dailyPlan[todayStr]) generateServerDailyPlan(studyData, todayStr);
           const dp = studyData.dailyPlan[todayStr];
           if (dp) {
             if (!Array.isArray(dp.completedTasks)) dp.completedTasks = [];
-            if (!dp.completedTasks.some((ct: any) => ct.type === 'other' && (ct.id === task.id || ct.description === task.description))) {
-              dp.completedTasks.push({ type: 'other', description: task.description, id: task.id });
+            const tIdStr = String(task.id || '').trim();
+            if (!dp.completedTasks.some((ct: any) => ct && ct.type === 'other' && ((tIdStr && ct.id && String(ct.id).trim() === tIdStr) || (!ct.id && ct.description === task.description)))) {
+              dp.completedTasks.push({ type: 'other', description: task.description, id: task.id, completedAt: new Date(doneNow).toISOString() });
             }
           }
           matched = true;
           modified = true;
           responseData.task = task;
+          responseData.dataFetchedAt = new Date(doneNow).toISOString();
           responseData.message = `Task "${task.description}" marked as Completed.`;
         }
       }
@@ -25294,14 +27089,21 @@ async function handleMcpToolCall(rawName: string, args: any) {
             const chNameLow = String(ch.name || '').toLowerCase().trim();
             const chNameNorm = normalizeForDedup(chNameLow);
             if ((targetId && (chIdLow === targetId || chNameLow === targetId)) || (targetName && (chNameLow === targetName || chNameLow.includes(targetName) || (normTargetName && chNameNorm.includes(normTargetName))))) {
+              const doneNow = Date.now();
               ch.status = 'Completed';
               ch.completed = true;
+              ch.isPostponed = false;
+              ch.postponed = false;
               ch.immutableCompleted = true;
               delete ch.explicitlyUndone;
               delete ch.explicitlyUndoneAt;
               ch.dateCompleted = todayStr;
-              ch.completedAt = Date.now();
-              ch.updatedAt = Date.now();
+              ch.completedAt = doneNow;
+              ch.updatedAt = doneNow;
+              // Remove from postponedChapters[] when completed so App & MCP stay 100% consistent
+              if (Array.isArray(studyData.postponedChapters)) {
+                studyData.postponedChapters = studyData.postponedChapters.filter((p: any) => !(p && String(p.subjectId || '').toLowerCase() === String(s.id || '').toLowerCase() && String(p.chapterId || '').toLowerCase() === String(ch.id || '').toLowerCase()));
+              }
               recordCompletedChapterInLedgerV280(effectiveUserId, s.id, ch, todayStr);
               if (!studyData.completedChaptersLedger || typeof studyData.completedChaptersLedger !== 'object') studyData.completedChaptersLedger = {};
               const sKeyLow = String(s.id || s.name || '').toLowerCase().trim();
@@ -25315,12 +27117,14 @@ async function handleMcpToolCall(rawName: string, args: any) {
                 if (!Array.isArray(dp.completedSubjects)) dp.completedSubjects = [];
                 if (!dp.completedSubjects.includes(s.id)) dp.completedSubjects.push(s.id);
                 if (!Array.isArray(dp.completedTasks)) dp.completedTasks = [];
-                if (!dp.completedTasks.some((ct: any) => ct.chapterId === ch.id && ct.subjectId === s.id)) {
-                  dp.completedTasks.push({ type: 'chapter', subjectId: s.id, chapterId: ch.id });
+                dp.completedTasks = dp.completedTasks.filter((ct: any) => !(ct && ct.type === 'postponed_chapter' && ct.chapterId === ch.id && ct.subjectId === s.id));
+                if (!dp.completedTasks.some((ct: any) => (ct.type === 'chapter' || ct.type === 'manual_chapter') && ct.chapterId === ch.id && ct.subjectId === s.id)) {
+                  dp.completedTasks.push({ type: 'chapter', subjectId: s.id, chapterId: ch.id, completedAt: new Date(doneNow).toISOString() });
                 }
                 if (dp.tasks && dp.tasks[s.id]) {
                   dp.tasks[s.id].status = 'Completed';
                   dp.tasks[s.id].completed = true;
+                  dp.tasks[s.id].completedAt = doneNow;
                 }
               }
               ensureTodayPlanSynced(studyData);
@@ -25328,6 +27132,7 @@ async function handleMcpToolCall(rawName: string, args: any) {
               modified = true;
               responseData.chapter = ch;
               responseData.revisions = ch.revisions || [];
+              responseData.dataFetchedAt = new Date(doneNow).toISOString();
               responseData.message = `Chapter "${ch.name}" in "${s.name}" marked as Completed. Spaced revisions scheduled for ${(ch.revisions || []).map((r: any) => r.date).join(' & ') || 'none'}.`;
               break;
             }
@@ -25348,7 +27153,7 @@ async function handleMcpToolCall(rawName: string, args: any) {
       const normTargetName = normalizeForDedup(targetName);
       const rawNewDate = String(args.newDate || args.date || getIstDateStr(1)).trim();
       const newDate = parseFlexibleDate(rawNewDate) || rawNewDate || getIstDateStr(1);
-      const reason = String(args.reason || '').trim();
+      const reason = String(args.reason || args.note || args.postponeNote || '').trim();
       if (!targetId && !targetName) return toolError('MISSING_TARGET', 'taskId or chapterName is required to postpone.');
       let matched = false;
 
@@ -25362,9 +27167,14 @@ async function handleMcpToolCall(rawName: string, args: any) {
         return false;
       });
       if (task) {
+        const postpNow = Date.now();
         task.postponedFrom = task.date || todayStr;
         task.postponedTo = newDate;
+        task.newDate = newDate;
         task.isPostponed = true;
+        task.postponedAt = postpNow;
+        task.completed = false;
+        task.isCompleted = false;
         // Section 5 Issue 2: task status must remain 'Pending' (enum is Pending | Completed)
         task.status = STATUS.PENDING;
         // Section 5 Issue 1: sync date, dueDate, formStartDate, formEndDate
@@ -25376,31 +27186,111 @@ async function handleMcpToolCall(rawName: string, args: any) {
           task.formStartDate = newDate;
           task.formEndDate = newDate;
         }
-        if (reason) task.postponeReason = reason;
-        task.updatedAt = Date.now();
+        if (reason) {
+          task.postponeReason = reason;
+          task.postponeNote = reason;
+        }
+        task.updatedAt = postpNow;
+        if (studyData.dailyPlan?.[todayStr]?.completedTasks) {
+          const tIdStr = String(task.id || '').trim();
+          studyData.dailyPlan[todayStr].completedTasks = studyData.dailyPlan[todayStr].completedTasks.filter((ct: any) => !(ct && ct.type === 'other' && ((tIdStr && ct.id && String(ct.id).trim() === tIdStr) || (!ct.id && ct.description === task.description))));
+        }
         matched = true;
         modified = true;
         responseData.task = task;
+        responseData.dataFetchedAt = new Date(postpNow).toISOString();
         responseData.message = `Task "${task.description}" postponed to ${newDate} (status remains Pending).`;
       }
 
       if (!matched) {
+        // Resolve AI/manual task ID (dailyPlan[todayStr].manualTasks[].id) to real chapterId/subjectId
+        let resolvedManualChId = '';
+        let resolvedManualSubId = '';
+        const todayManuals = Array.isArray(studyData.dailyPlan?.[todayStr]?.manualTasks) ? studyData.dailyPlan[todayStr].manualTasks : [];
+        const matchedMt = targetId ? todayManuals.find((mt: any) => mt && String(mt.id || '').toLowerCase().trim() === targetId) : null;
+        if (matchedMt) {
+          resolvedManualChId = String(matchedMt.chapterId || '').toLowerCase().trim();
+          resolvedManualSubId = String(matchedMt.subjectId || '').toLowerCase().trim();
+        }
         for (const s of (studyData.subjects || [])) {
           for (const ch of (s.chapters || [])) {
             const chIdLow = String(ch.id || '').toLowerCase().trim();
+            const sIdLow = String(s.id || '').toLowerCase().trim();
             const chNameLow = String(ch.name || '').toLowerCase().trim();
             const chNameNorm = normalizeForDedup(chNameLow);
-            if ((targetId && (chIdLow === targetId || chNameLow === targetId)) || (targetName && (chNameLow === targetName || chNameLow.includes(targetName) || (normTargetName && chNameNorm.includes(normTargetName))))) {
+            const manualMatch = Boolean(resolvedManualChId && chIdLow === resolvedManualChId && (!resolvedManualSubId || sIdLow === resolvedManualSubId));
+            if (manualMatch || (targetId && (chIdLow === targetId || chNameLow === targetId)) || (targetName && (chNameLow === targetName || chNameLow.includes(targetName) || (normTargetName && chNameNorm.includes(normTargetName))))) {
+              const postpNow = Date.now();
+              const finalNote = reason || String(ch.postponeNote || ch.notes || '').trim();
               ch.status = STATUS.POSTPONED;
+              ch.completed = false;
+              ch.explicitlyUndone = false;
+              ch.explicitlyUndoneAt = 0;
+              ch.immutableCompleted = false;
               ch.newDate = newDate || '';
               ch.postponed = true;
-              if (reason) ch.postponeReason = reason;
-              ch.updatedAt = Date.now();
+              ch.isPostponed = true;
+              ch.postponedDate = todayStr;
+              ch.postponedAt = postpNow;
+              delete ch.dateCompleted;
+              if (finalNote) {
+                ch.postponeNote = finalNote;
+                ch.postponeReason = finalNote;
+                if (!ch.notes) ch.notes = finalNote;
+              }
+              ch.updatedAt = postpNow;
+              s.updatedAt = postpNow;
+              removeCompletedChapterFromLedgerV300(effectiveUserId, s.id, ch);
+              // Upsert into studyData.postponedChapters[] so Web App & MCP share exact same source of truth!
+              if (!Array.isArray(studyData.postponedChapters)) studyData.postponedChapters = [];
+              studyData.postponedChapters = studyData.postponedChapters.filter((p: any) => !(p && String(p.subjectId || '').toLowerCase() === String(s.id || '').toLowerCase() && String(p.chapterId || '').toLowerCase() === String(ch.id || '').toLowerCase()));
+              studyData.postponedChapters.push({
+                subjectId: s.id,
+                chapterId: ch.id,
+                note: finalNote,
+                newDate: newDate || '',
+                dateAdded: todayStr,
+                postponedAt: postpNow,
+                updatedAt: postpNow
+              });
+              // Sync dailyPlan[todayStr] identically to Web App savePostponement()
+              if (!studyData.dailyPlan) studyData.dailyPlan = {};
+              if (!studyData.dailyPlan[todayStr]) generateServerDailyPlan(studyData, todayStr);
+              const dp = studyData.dailyPlan[todayStr];
+              if (dp) {
+                if (dp.tasks && dp.tasks[s.id]) delete dp.tasks[s.id];
+                if (!Array.isArray(dp.completedSubjects)) dp.completedSubjects = [];
+                if (!dp.completedSubjects.includes(s.id)) dp.completedSubjects.push(s.id);
+                if (!Array.isArray(dp.completedTasks)) dp.completedTasks = [];
+                dp.completedTasks = dp.completedTasks.filter((ct: any) => !(ct && (ct.type === 'chapter' || ct.type === 'manual_chapter' || ct.type === 'postponed_chapter') && ct.subjectId === s.id && ct.chapterId === ch.id));
+                dp.completedTasks.push({
+                  type: 'postponed_chapter',
+                  subjectId: s.id,
+                  chapterId: ch.id,
+                  note: finalNote,
+                  newDate: newDate || '',
+                  postponedAt: postpNow
+                });
+                if (Array.isArray(dp.manualTasks)) {
+                  for (const mt of dp.manualTasks) {
+                    if (mt && String(mt.chapterId || '').toLowerCase() === String(ch.id || '').toLowerCase() && String(mt.subjectId || '').toLowerCase() === String(s.id || '').toLowerCase()) {
+                      mt.status = STATUS.POSTPONED;
+                      mt.completed = false;
+                      mt.newDate = newDate || '';
+                      mt.postponedDate = todayStr;
+                      mt.postponedAt = postpNow;
+                      if (finalNote) mt.note = finalNote;
+                      mt.updatedAt = postpNow;
+                    }
+                  }
+                }
+              }
               ensureTodayPlanSynced(studyData);
               matched = true;
               modified = true;
               responseData.chapter = ch;
-              responseData.message = `Chapter "${ch.name}" in "${s.name}" postponed${newDate ? ' to ' + newDate : ''}.`;
+              responseData.dataFetchedAt = new Date(postpNow).toISOString();
+              responseData.message = `Chapter "${ch.name}" in "${s.name}" postponed${newDate ? ' to ' + newDate : ''}${finalNote ? ' (' + finalNote + ')' : ''}.`;
               break;
             }
           }
@@ -26005,22 +27895,20 @@ async function handleMcpToolCall(rawName: string, args: any) {
               }]
             };
           }
-          if (!args.allowDuplicate && !args.force) {
-            return {
-              content: [{
-                type: 'text',
-                text: JSON.stringify({
-                  status: 'Duplicate',
-                  serverVersion: APP_VERSION,
-                  duplicate: true,
-                  duplicateSource: 'selected_recruitments',
-                  existingId: triageHit.match.id,
-                  selectedItem: triageHit.match,
-                  message: `Duplicate Blocked — "${triageHit.match.name}" पहले से यूज़र की Selected (चयनित भर्ती) लिस्ट में मौजूद है।`
-                })
-              }]
-            };
-          }
+          return {
+            content: [{
+              type: 'text',
+              text: JSON.stringify({
+                status: 'Duplicate',
+                serverVersion: APP_VERSION,
+                duplicate: true,
+                duplicateSource: 'selected_recruitments',
+                existingId: triageHit.match.id,
+                selectedItem: triageHit.match,
+                message: `Duplicate Blocked — "${triageHit.match.name}" पहले से यूज़र की Selected (चयनित भर्ती) लिस्ट में मौजूद है।`
+              })
+            }]
+          };
         }
       }
 
@@ -27469,13 +29357,47 @@ async function handleMcpToolCall(rawName: string, args: any) {
         responseData.message = `No subject matched "${args.subjectName}". Available subjects: ${allSubjects.map((s: any) => s.name).join(', ')}`;
         return { content: [{ type: 'text', text: JSON.stringify(responseData, null, 2) }] };
       }
-      responseData.data = filtered.map((s: any) => ({
-        id: s.id,
-        name: s.name,
-        totalChapters: (s.chapters || []).length,
-        completedChapters: (s.chapters || []).filter((c: any) => c.status === 'Completed').length,
-        chapters: s.chapters || []
-      }));
+      const reconciledSubjects = filtered.map((s: any) => {
+        const chapters = (s.chapters || []).map((c: any) => {
+          const st = resolveUnifiedChapterStateV2198(studyData, s, c, todayStr);
+          return {
+            ...c,
+            status: st.status,
+            completed: st.completed,
+            postponed: st.postponed,
+            completedToday: st.completedToday,
+            postponedToday: st.postponedToday,
+            note: st.note,
+            postponeNote: st.postponeNote,
+            newDate: st.newDate,
+            completedAt: st.completedAt,
+            postponedAt: st.postponedAt,
+            dateCompleted: st.dateCompleted,
+            postponedDate: st.postponedDate
+          };
+        });
+        const completedCount = chapters.filter((c: any) => c.completed).length;
+        const postponedCount = chapters.filter((c: any) => c.postponed).length;
+        const pendingCount = chapters.filter((c: any) => !c.completed && !c.postponed).length;
+        return {
+          id: s.id,
+          name: s.name,
+          totalChapters: chapters.length,
+          completedChapters: completedCount,
+          postponedChapters: postponedCount,
+          pendingChapters: pendingCount,
+          chapters
+        };
+      });
+      responseData.data = reconciledSubjects;
+      responseData.dataFetchedAt = new Date().toISOString();
+      responseData.lastSyncedAt = toIsoOrNullV2198(studyData.lastSyncedAt || studyData.lastUpdated || studyData.updatedAt);
+      responseData.dataSource = mcpSyncMeta.dataSource;
+      responseData.syncPending = mcpSyncMeta.syncPending;
+      responseData.syncWarning = mcpSyncMeta.syncWarning;
+      if (mcpSyncMeta.syncWarning) {
+        responseData.warnings = [...(responseData.warnings || []), mcpSyncMeta.syncWarning];
+      }
     }
 
     else if (normalizedName === 'manage_subjects_and_chapters') {
@@ -27582,9 +29504,17 @@ async function handleMcpToolCall(rawName: string, args: any) {
         removeCompletedChapterFromLedgerV300(effectiveUserId, subject.id, ch);
         ch.revisions = [];
         delete ch.immutableCompleted;
+        ch.isPostponed = false;
+        ch.postponed = false;
         ch.updatedAt = undoNow;
         subject.updatedAt = undoNow;
         delete ch.dateCompleted;
+        delete ch.postponedDate;
+        delete ch.postponedTo;
+        delete ch.postponedAt;
+        if (Array.isArray(studyData.postponedChapters)) {
+          studyData.postponedChapters = studyData.postponedChapters.filter((p: any) => !(p && String(p.subjectId || '').toLowerCase() === String(subject.id || '').toLowerCase() && String(p.chapterId || '').toLowerCase() === String(ch.id || '').toLowerCase()));
+        }
         if (studyData.dailyPlan && studyData.dailyPlan[todayStr]) {
           const dp = studyData.dailyPlan[todayStr];
           dp.completedSubjects = (dp.completedSubjects || []).filter((id: string) => id !== subject.id);
@@ -30629,7 +32559,7 @@ async function handleMcpToolCall(rawName: string, args: any) {
         studyData.selectedRecruitments.unshift(entry);
         if (srcTask && srcTask.id) {
           studyData.otherTasks = studyData.otherTasks.filter((t: any) => !t || String(t.id) !== String(srcTask.id));
-          studyData.tombstones[srcTask.id] = { id: srcTask.id, deleted: true, triage: 'selected', deletedAt: Math.max(1, nowMs - 1) };
+          studyData.tombstones[srcTask.id] = { id: srcTask.id, deleted: true, triage: 'selected', deletedAt: nowMs };
         }
         if (studyData.tombstones['triage_' + entry.id]) delete studyData.tombstones['triage_' + entry.id];
         if (studyData.tombstones['triage_selected_' + entry.id]) delete studyData.tombstones['triage_selected_' + entry.id];
@@ -30662,7 +32592,7 @@ async function handleMcpToolCall(rawName: string, args: any) {
         studyData.rejectedRecruitments.unshift(entry);
         if (srcTask && srcTask.id) {
           studyData.otherTasks = studyData.otherTasks.filter((t: any) => !t || String(t.id) !== String(srcTask.id));
-          studyData.tombstones[srcTask.id] = { id: srcTask.id, deleted: true, triage: 'rejected', deletedAt: Math.max(1, nowMs - 1) };
+          studyData.tombstones[srcTask.id] = { id: srcTask.id, deleted: true, triage: 'rejected', deletedAt: nowMs };
         }
         if (studyData.tombstones['triage_' + entry.id]) delete studyData.tombstones['triage_' + entry.id];
         if (studyData.tombstones['triage_rejected_' + entry.id]) delete studyData.tombstones['triage_rejected_' + entry.id];
@@ -30952,7 +32882,15 @@ async function handleMcpToolCall(rawName: string, args: any) {
         if (normalizeJobSectorServerV244(r?.jobSector) !== 'private') return false;
         const rn = normalizeRecruitmentExamNameForDedupV307(`${r.companyName || ''} ${r.name || ''}`);
         const rOnly = normalizeRecruitmentExamNameForDedupV307(r.name || '');
-        return (rn && rn === normTitle) || (rOnly && rOnly === normRoleOnly && String(r.companyName || '').toLowerCase() === companyName.toLowerCase());
+        if ((rn && rn === normTitle) || (rOnly && rOnly === normRoleOnly && String(r.companyName || '').toLowerCase() === companyName.toLowerCase())) return true;
+        return areRecruitmentOrExamNamesSimilarV218(
+          `${companyName} ${jobTitle}`,
+          `${r.companyName || ''} ${r.name || ''}`,
+          args.jobId || args.advtNo || '',
+          r.advtNo || '',
+          officialUrl,
+          r.officialUrl || ''
+        );
       });
       if (rejHit) {
         return toolError('REJECTED_JOB_BLOCKED', `User explicitly rejected "${rejHit.name}" (${rejHit.companyName || companyName}). Never re-add Rejected private jobs.`);
@@ -30965,10 +32903,19 @@ async function handleMcpToolCall(rawName: string, args: any) {
         return toolError('EXPIRED_JOB', `Last Date (${endIso}) has already passed.`);
       }
       if (!Array.isArray(studyData.otherTasks)) studyData.otherTasks = [];
-      const samePrivJob = (x: any, titleField: string) =>
-        x && normalizeJobSectorServerV244(x.jobSector || x.sector) === 'private' &&
-        String(x.companyName || '').toLowerCase() === companyName.toLowerCase() &&
-        normalizeRecruitmentExamNameForDedupV307(x[titleField] || x.name || '') === normRoleOnly;
+      const samePrivJob = (x: any, titleField: string) => {
+        if (!x || normalizeJobSectorServerV244(x.jobSector || x.sector) !== 'private') return false;
+        if (String(x.companyName || '').toLowerCase() === companyName.toLowerCase() &&
+          normalizeRecruitmentExamNameForDedupV307(x[titleField] || x.name || '') === normRoleOnly) return true;
+        return areRecruitmentOrExamNamesSimilarV218(
+          `${companyName} ${jobTitle}`,
+          `${x.companyName || ''} ${x[titleField] || x.name || ''}`,
+          args.jobId || args.advtNo || '',
+          x.advtNo || '',
+          officialUrl,
+          x.officialUrl || ''
+        );
+      };
       const dupHit = studyData.otherTasks.find((t: any) => t && t.isExamForm && t.status !== 'Deleted' && samePrivJob(t, 'description'));
       const selDupHit = !dupHit && (studyData.selectedRecruitments || []).find((s: any) => samePrivJob(s, 'name'));
       const appliedDupHit = !dupHit && !selDupHit && (studyData.exams || []).find((e: any) => e && !e.deleted && e.status !== 'Deleted' && samePrivJob(e, 'name'));
@@ -31422,6 +33369,290 @@ async function handleMcpToolCall(rawName: string, args: any) {
       responseData.loggedEntry = selfEntry;
       responseData.aiActivity = selfEntry;
       responseData.message = `AI activity self-reported for "${selfEntry.model}" (${selfEntry.shortName}).`;
+    } else if (normalizedName === 'get_planning_context') {
+      const targetDate = args?.date ? normalizeIstDateStr(args.date) : getIstDateStr();
+      const daysHistory = args?.daysHistory !== undefined ? Number(args.daysHistory) : 7;
+      const subjectFilters = Array.isArray(args?.subjects) ? args.subjects : [];
+      const includeCompleted = args?.includeCompleted !== undefined ? Boolean(args.includeCompleted) : true;
+      const includeInactive = Boolean(args?.includeInactive === true);
+      const ctxPayload = buildAiPlanningContextV21910(studyData, {
+        targetDateStr: targetDate,
+        daysHistory,
+        subjectFilters,
+        includeCompleted,
+        includeInactive
+      });
+      responseData.status = 'Success';
+      responseData.dataFetchedAt = new Date().toISOString();
+      responseData.lastSyncedAt = toIsoOrNullV2198(studyData?.lastSyncedAt || studyData?.lastUpdated || studyData?.updatedAt || null);
+      Object.assign(responseData, ctxPayload);
+      responseData.message = `Live planning context fetched for ${ctxPayload.targetDate}: ${ctxPayload.summary.subjectsCount} subject(s), ${ctxPayload.summary.postponedCount} postponed, ${ctxPayload.summary.revisionDueCount} revision-due, default count=${ctxPayload.summary.defaultSuggestedCount}.`;
+    } else if (normalizedName === 'preview_ai_plan') {
+      const targetDate = args?.date ? normalizeIstDateStr(args.date) : getIstDateStr();
+      const aiModelName = String(args?.aiModel || detectCanonicalAiModelV306(args, authCtx) || 'AI Assistant').trim();
+      const preview = selectAiPlanCandidatesV21910(studyData, {
+        targetDateStr: targetDate,
+        count: args?.count,
+        subjects: Array.isArray(args?.subjects) ? args.subjects : undefined,
+        includePostponed: args?.includePostponed,
+        includeRevisions: args?.includeRevisions,
+        includeTypes: Array.isArray(args?.includeTypes) ? args.includeTypes : undefined,
+        seed: args?.seed,
+        aiModel: aiModelName
+      });
+      const planNotes = args?.notes ? String(args.notes).trim() : '';
+      responseData.status = 'PREVIEW_ONLY';
+      responseData.dryRun = true;
+      responseData.saved = false;
+      responseData.requiresUserConfirmation = true;
+      responseData.dataFetchedAt = new Date().toISOString();
+      responseData.notes = planNotes;
+      Object.assign(responseData, preview);
+      responseData.message = `Preview ready for ${preview.targetDate} (${preview.selectedCount} chapter(s), NOT saved). Show this list to the user and call apply_ai_plan(confirmed=true) only after approval.`;
+    } else if (normalizedName === 'apply_ai_plan') {
+      const rules = getNormalizedAiPlanRulesV21910(studyData);
+      const isConfirmed = Boolean(args?.confirmed === true);
+      if (rules.requirePreviewConfirmation && !isConfirmed) {
+        return toolError('CONFIRMATION_REQUIRED', 'apply_ai_plan requires confirmed=true after showing preview_ai_plan to the user.', {
+          requiresUserConfirmation: true,
+          nextStep: 'Call preview_ai_plan first, get explicit user approval, then call apply_ai_plan with confirmed=true.'
+        });
+      }
+      const targetDate = args?.date ? normalizeIstDateStr(args.date) : getIstDateStr();
+      const aiModelName = String(args?.aiModel || detectCanonicalAiModelV306(args, authCtx) || 'AI Assistant').trim();
+      if (!studyData.dailyPlan || typeof studyData.dailyPlan !== 'object') studyData.dailyPlan = {};
+      if (!studyData.dailyPlan[targetDate]) {
+        studyData.dailyPlan[targetDate] = { tasks: {}, completedSubjects: [], manualTasks: [], completedTasks: [], revisions: [], removedManualTaskIds: [] };
+      }
+      const dp = studyData.dailyPlan[targetDate];
+      if (!Array.isArray(dp.manualTasks)) dp.manualTasks = [];
+      if (!Array.isArray(dp.removedManualTaskIds)) dp.removedManualTaskIds = [];
+      const replaceExistingAi = Boolean(args?.replaceExistingAi === true);
+      if (replaceExistingAi) {
+        const removedOnReplace: string[] = [];
+        dp.manualTasks = dp.manualTasks.filter((mt: any) => {
+          const shouldRemove = mt && mt.source === 'AI' && mt.status !== 'Completed' && mt.completed !== true;
+          if (shouldRemove && mt.id) removedOnReplace.push(String(mt.id));
+          return !shouldRemove;
+        });
+        if (removedOnReplace.length > 0) {
+          dp.removedManualTaskIds = Array.from(new Set([...dp.removedManualTaskIds, ...removedOnReplace])).slice(-200);
+        }
+      }
+      const explicitItems = Array.isArray(args?.items) && args.items.length > 0 ? args.items : null;
+      const rawCandidateItems = explicitItems || selectAiPlanCandidatesV21910(studyData, {
+        targetDateStr: targetDate,
+        count: args?.count,
+        subjects: Array.isArray(args?.subjects) ? args.subjects : undefined,
+        includePostponed: args?.includePostponed,
+        includeRevisions: args?.includeRevisions,
+        includeTypes: Array.isArray(args?.includeTypes) ? args.includeTypes : undefined,
+        seed: args?.seed,
+        aiModel: aiModelName
+      }).items;
+      const { existingChapterKeys, existingRevisionKeys, maxOrder } = collectExistingDayChapterKeysV21910(studyData, targetDate);
+      const addedItems: any[] = [];
+      const skippedDuplicates: any[] = [];
+      const validationErrors: any[] = [];
+      rawCandidateItems.forEach((rawIt: any, i: number) => {
+        const orderDefault = rawIt && Number.isFinite(Number(rawIt.order)) ? Number(rawIt.order) : (maxOrder + i + 1);
+        const check = validateAndNormalizeAiPlanItemV21910(
+          studyData,
+          { ...rawIt, order: orderDefault },
+          i,
+          targetDate,
+          aiModelName,
+          rules,
+          existingChapterKeys,
+          existingRevisionKeys
+        );
+        if (check.ok && check.item) {
+          dp.manualTasks.push(check.item);
+          // If this exact ID was previously removed, clear it from removedManualTaskIds so merge won't drop it
+          dp.removedManualTaskIds = dp.removedManualTaskIds.filter((rid: string) => rid !== check.item.id);
+          addedItems.push(check.item);
+        } else if (check.skippedDuplicate) {
+          skippedDuplicates.push(check.error);
+        } else {
+          validationErrors.push(check.error);
+        }
+      });
+      if (addedItems.length === 0 && validationErrors.length > 0 && skippedDuplicates.length === 0) {
+        return toolError('INVALID_PLAN_ITEMS', validationErrors.join(' | '), { validationErrors });
+      }
+      if (addedItems.length > 0 || replaceExistingAi) {
+        const nowApplyTs = Math.max(Date.now(), Number(studyData.updatedAt || 0) + 1);
+        dp.updatedAt = nowApplyTs;
+        studyData.updatedAt = nowApplyTs;
+        modified = true;
+      }
+      responseData.status = 'Success';
+      responseData.saved = addedItems.length > 0 || replaceExistingAi;
+      responseData.targetDate = targetDate;
+      responseData.confirmed = isConfirmed;
+      responseData.addedCount = addedItems.length;
+      responseData.addedItems = addedItems;
+      responseData.skippedDuplicatesCount = skippedDuplicates.length;
+      responseData.skippedDuplicates = skippedDuplicates;
+      responseData.validationErrors = validationErrors;
+      responseData.totalManualTasksForDate = dp.manualTasks.length;
+      responseData.verified = true;
+      responseData.message = `Saved ${addedItems.length} AI plan item(s) for ${targetDate}${skippedDuplicates.length > 0 ? ` (${skippedDuplicates.length} duplicate(s) blocked)` : ''}.`;
+    } else if (normalizedName === 'update_ai_plan') {
+      const targetDate = args?.date ? normalizeIstDateStr(args.date) : getIstDateStr();
+      const lookupId = String(args?.id || args?.itemId || '').trim();
+      const lookupChapterId = String(args?.chapterId || '').trim();
+      const lookupSubjectId = String(args?.subjectId || '').trim().toLowerCase();
+      const dp = studyData?.dailyPlan?.[targetDate];
+      if (!dp || !Array.isArray(dp.manualTasks) || dp.manualTasks.length === 0) {
+        return toolError('NOT_FOUND', `Date ${targetDate} के लिए कोई AI plan item नहीं मिला।`);
+      }
+      let idx = -1;
+      if (lookupId) {
+        idx = dp.manualTasks.findIndex((mt: any) => mt && String(mt.id || '') === lookupId);
+      } else if (lookupChapterId) {
+        idx = dp.manualTasks.findIndex((mt: any) => mt && mt.source === 'AI' && String(mt.chapterId || '') === lookupChapterId && (!lookupSubjectId || String(mt.subjectId || '').toLowerCase() === lookupSubjectId));
+      } else {
+        return toolError('INVALID_INPUT', 'Provide id/itemId or chapterId to identify the AI plan item.');
+      }
+      if (idx === -1) {
+        return toolError('NOT_FOUND', `Matching AI plan item not found on ${targetDate}.`);
+      }
+      const cur = dp.manualTasks[idx];
+      const rules = getNormalizedAiPlanRulesV21910(studyData);
+      const aiModelName = String(args?.aiModel || detectCanonicalAiModelV306(args, authCtx) || cur.aiModel || 'AI Assistant').trim();
+      const nextSubId = args?.newSubjectId || cur.subjectId;
+      const nextChId = args?.newChapterId || cur.chapterId;
+      let nextSub = resolveAiPlanSubjectMatchV21910(studyData, nextSubId);
+      let nextCh = nextSub ? (nextSub.chapters || []).find((c: any) => c && String(c.id || '') === String(nextChId)) : null;
+      if ((args?.newChapterId || args?.newSubjectId) && (!nextSub || !nextCh)) {
+        return toolError('INVALID_CHAPTER', `New subject/chapter (${nextSubId}/${nextChId}) Subjects page में नहीं मिला।`);
+      }
+      const nextTypeRaw = args?.type !== undefined ? String(args.type).toLowerCase().trim() : String(cur.type || 'new');
+      const nextType = ['new', 'revision', 'practice'].includes(nextTypeRaw) ? nextTypeRaw : cur.type;
+      if (nextSub && nextCh) {
+        const stNext = resolveUnifiedChapterStateV2198(studyData, nextSub, nextCh, targetDate);
+        if (stNext.completed && nextType !== 'revision' && !rules.allowCompletedAsNew) {
+          return toolError('COMPLETED_CHAPTER_BLOCKED', `"${nextCh.name}" पहले से Completed है — इसे केवल type="revision" में रखा जा सकता है।`);
+        }
+      }
+      const nowUpdTs = Math.max(Date.now(), Number(studyData.updatedAt || 0) + 1);
+      const updatedItem = {
+        ...cur,
+        subjectId: nextSub ? nextSub.id : cur.subjectId,
+        subjectName: nextSub ? nextSub.name : cur.subjectName,
+        chapterId: nextCh ? nextCh.id : cur.chapterId,
+        chapterName: nextCh ? nextCh.name : cur.chapterName,
+        title: args?.title !== undefined ? String(args.title).trim() : (args?.newChapterId && nextCh ? nextCh.name : cur.title),
+        type: nextType,
+        order: args?.order !== undefined && Number.isFinite(Number(args.order)) ? Math.max(1, Math.floor(Number(args.order))) : cur.order,
+        note: args?.note !== undefined ? String(args.note).trim() : cur.note,
+        aiModel: aiModelName,
+        source: cur.source || 'AI',
+        updatedAt: nowUpdTs
+      };
+      const moveDate = args?.newDate ? normalizeIstDateStr(args.newDate) : null;
+      if (moveDate && moveDate !== targetDate) {
+        if (!studyData.dailyPlan[moveDate]) {
+          studyData.dailyPlan[moveDate] = { tasks: {}, completedSubjects: [], manualTasks: [], completedTasks: [], revisions: [], removedManualTaskIds: [] };
+        }
+        const targetDp = studyData.dailyPlan[moveDate];
+        if (!Array.isArray(targetDp.manualTasks)) targetDp.manualTasks = [];
+        if (!Array.isArray(dp.removedManualTaskIds)) dp.removedManualTaskIds = [];
+        if (cur.id) dp.removedManualTaskIds = Array.from(new Set([...dp.removedManualTaskIds, String(cur.id)])).slice(-200);
+        dp.manualTasks.splice(idx, 1);
+        updatedItem.date = moveDate;
+        updatedItem.id = `${String(updatedItem.id || 'ai')}_mv_${moveDate.replace(/-/g, '')}`;
+        targetDp.manualTasks.push(updatedItem);
+        targetDp.updatedAt = nowUpdTs;
+      } else {
+        dp.manualTasks[idx] = updatedItem;
+      }
+      dp.updatedAt = nowUpdTs;
+      studyData.updatedAt = nowUpdTs;
+      modified = true;
+      responseData.status = 'Success';
+      responseData.updatedItem = updatedItem;
+      responseData.date = moveDate || targetDate;
+      responseData.verified = true;
+      responseData.message = `AI plan item "${updatedItem.title}" updated successfully${moveDate && moveDate !== targetDate ? ` and moved to ${moveDate}` : ''}.`;
+    } else if (normalizedName === 'remove_ai_plan_item') {
+      const targetDate = args?.date ? normalizeIstDateStr(args.date) : getIstDateStr();
+      const lookupId = String(args?.id || args?.itemId || '').trim();
+      const lookupChapterId = String(args?.chapterId || '').trim();
+      const lookupSubjectId = String(args?.subjectId || '').trim().toLowerCase();
+      const reason = String(args?.reason || '').trim();
+      const aiModelName = String(args?.aiModel || detectCanonicalAiModelV306(args, authCtx) || 'AI Assistant').trim();
+      const dp = studyData?.dailyPlan?.[targetDate];
+      if (!dp || !Array.isArray(dp.manualTasks) || dp.manualTasks.length === 0) {
+        return toolError('NOT_FOUND', `Date ${targetDate} के लिए कोई AI plan item नहीं मिला।`);
+      }
+      const matched: any[] = [];
+      dp.manualTasks = dp.manualTasks.filter((mt: any) => {
+        if (!mt) return false;
+        const isMatch = lookupId
+          ? String(mt.id || '') === lookupId
+          : (lookupChapterId && mt.source === 'AI' && String(mt.chapterId || '') === lookupChapterId && (!lookupSubjectId || String(mt.subjectId || '').toLowerCase() === lookupSubjectId));
+        if (isMatch) {
+          matched.push(mt);
+          return false;
+        }
+        return true;
+      });
+      if (matched.length === 0) {
+        return toolError('NOT_FOUND', `No matching AI plan item found to remove on ${targetDate}.`);
+      }
+      if (!Array.isArray(dp.removedManualTaskIds)) dp.removedManualTaskIds = [];
+      const removedIds = matched.map((m: any) => String(m.id || '')).filter(Boolean);
+      dp.removedManualTaskIds = Array.from(new Set([...dp.removedManualTaskIds, ...removedIds])).slice(-200);
+      const nowRmTs = Math.max(Date.now(), Number(studyData.updatedAt || 0) + 1);
+      dp.updatedAt = nowRmTs;
+      studyData.updatedAt = nowRmTs;
+      modified = true;
+      responseData.status = 'Success';
+      responseData.removedCount = matched.length;
+      responseData.removedIds = removedIds;
+      responseData.removedItems = matched;
+      responseData.reason = reason;
+      responseData.removedBy = aiModelName;
+      responseData.verified = true;
+      responseData.message = `Removed ${matched.length} AI plan item(s) from ${targetDate}. Tombstone recorded to prevent sync resurrection.`;
+    } else if (normalizedName === 'get_plan_rules') {
+      const rules = getNormalizedAiPlanRulesV21910(studyData);
+      const todayStr = getIstDateStr();
+      responseData.status = 'Success';
+      responseData.dataFetchedAt = new Date().toISOString();
+      responseData.rules = rules;
+      responseData.todayDefaultCountInfo = getAiPlanDefaultCountV21910(studyData, todayStr, rules);
+      responseData.message = `AI Daily Planning rules loaded (strategy=${rules.selectionStrategy}, revisionCycles=[${rules.revisionCycles.join(', ')}]).`;
+    } else if (normalizedName === 'set_plan_rules') {
+      if (!studyData.settings || typeof studyData.settings !== 'object') studyData.settings = {};
+      const current = getNormalizedAiPlanRulesV21910(studyData);
+      const patchObj = (args?.rules && typeof args.rules === 'object') ? { ...args.rules } : {};
+      const directKeys = [
+        'defaultCountSource', 'fallbackDefaultCount', 'maxItemsPerDay', 'selectionStrategy',
+        'prioritizePostponedWithNote', 'allowCompletedAsNew', 'allowCompletedAsRevisionPerRule',
+        'preventDuplicates', 'requirePreviewConfirmation', 'revisionCycles', 'defaultSubjects', 'extraInstructions'
+      ];
+      for (const dk of directKeys) {
+        if (args?.[dk] !== undefined) patchObj[dk] = args[dk];
+      }
+      const aiModelName = String(args?.aiModel || detectCanonicalAiModelV306(args, authCtx) || 'AI Assistant').trim();
+      const nowRuleTs = Math.max(Date.now(), Number(studyData.updatedAt || 0) + 1);
+      studyData.settings.aiPlanRules = {
+        ...current,
+        ...patchObj,
+        updatedAt: nowRuleTs,
+        updatedBy: aiModelName
+      };
+      const normalizedAfter = getNormalizedAiPlanRulesV21910(studyData);
+      studyData.settings.aiPlanRules = normalizedAfter;
+      studyData.updatedAt = nowRuleTs;
+      modified = true;
+      responseData.status = 'Success';
+      responseData.rules = normalizedAfter;
+      responseData.verified = true;
+      responseData.message = `AI Daily Planning rules updated successfully by ${aiModelName}.`;
     } else {
       return { isError: true, content: [{ type: 'text', text: `Unknown tool: ${rawName}` }] };
     }
@@ -32186,7 +34417,7 @@ app.post(['/api/mcp', '/api/mcp/sse', '/mcp', '/mcp/sse', '/sse', '/messages', '
 
     let negotiatedHttpProto = requestedProto;
     // v2.19.0: Mandatory FIRST-STEP Govt/Private separation + Full 5-Tab Official Clock + Study Alerts & Class Schedules (7-day & 14-day cycle) + Dual-Sector Career rules
-    const MCP_SERVER_INSTRUCTIONS_V229 = 'Study Tracker v2.19.7 MCP server for personal study routine (7-Day Weekly + 14-Day Routine Cycle), daily tasks, subjects, chapters, 5-Tab Official Clock (manage_clock_alarms, manage_clock_reminders, manage_clock_timers [autoStart defaults to true on add/create so timer starts immediately!], manage_clock_stopwatch, manage_clock_settings — full view/add/edit/toggle/skip_next/delete with strict NOT_FOUND/AMBIGUOUS_MATCH delete verification), separate Study Alerts & Class Schedules (manage_classmate_reminders — strict One-Shot sound & master_toggle & 14-day cycle), and strictly isolated Dual-Sector Career tracking. (Note: Today\'s Current Affairs Android widget auto-opens https://nexgenera.ai.studio/current-affairs/date/YYYY-MM-DD daily — no MCP tool needed.) MANDATORY FIRST-STEP CAREER RULE: Whenever you inspect or update Career/Jobs/Recruitments, ALWAYS follow the user\'s System Instructions ("🤖 AI Instructions" note via get_ai_instructions + live Kabir Eligibility without saving personal info to AI memory) AND call separate_govt_private_recruitments(action="fix") first if sectors were mixed. CRITICAL STUDY ALERT RULE: Create recruitment-linked Study Alerts ONLY for SELECTED Career Recruitments (Govt OR Private) — NEVER for Upcoming Recruitments (otherTasks.isExamForm) or Rejected entries! Generic personal study reminders remain allowed. ALL Reminders & Study Alerts are strict One-Shot (no looping alarm tone). STRICT SECTOR ROUTING (ZERO MIXING): Put Government Jobs + Entrance/Degree forms (SSC, Railway, Police, D.El.Ed, B.Ed, CTET, ITI, Polytechnic) ONLY in Government Jobs via add_upcoming_exam_form / manage_exams_and_ai_updates (jobSector="govt"). Put Private Company Jobs / Corporate Apprenticeships / Private Skill Programs ONLY in Private Jobs via add_private_job / manage_private_jobs (jobSector="private") with mandatory Salary/CTC and authentic official company career URLs. IMPORTANT CLOCK RULE: Never confuse Official Clock with Study Alerts & Class Schedules, and NEVER fall back to Android system clock — always use Study Tracker MCP Clock/Alert tools directly. For any career/job/entrance search, call check_job_aggregator_urls across ALL subfolders of "🤖 AI Instructions" AND search broader authentic portals across the web. Always include Salary/Pay Scale/CTC, keep Govt & Private strictly isolated, never re-add Rejected entries, and never add fee-charging private scams.';
+    const MCP_SERVER_INSTRUCTIONS_V229 = 'Study Tracker v2.19.10 MCP server for personal study routine (7-Day Weekly + 14-Day Routine Cycle), daily tasks, subjects, chapters, AI-assisted daily planning (get_plan_rules, set_plan_rules, get_planning_context, preview_ai_plan, apply_ai_plan, update_ai_plan, remove_ai_plan_item — ALWAYS read get_plan_rules + get_planning_context LIVE, call preview_ai_plan first WITHOUT saving, ask user confirmation, then call apply_ai_plan(confirmed=true) using real chapterIds and source="AI"), 5-Tab Official Clock (manage_clock_alarms, manage_clock_reminders, manage_clock_timers [autoStart defaults to true on add/create so timer starts immediately!], manage_clock_stopwatch, manage_clock_settings — full view/add/edit/toggle/skip_next/delete with strict NOT_FOUND/AMBIGUOUS_MATCH delete verification), separate Study Alerts & Class Schedules (manage_classmate_reminders — strict One-Shot sound & master_toggle & 14-day cycle), and strictly isolated Dual-Sector Career tracking. (Note: Today\'s Current Affairs Android widget auto-opens https://nexgenera.ai.studio/current-affairs/date/YYYY-MM-DD daily — no MCP tool needed.) MANDATORY FIRST-STEP CAREER RULE: Whenever you inspect or update Career/Jobs/Recruitments, ALWAYS follow the user\'s System Instructions ("🤖 AI Instructions" note via get_ai_instructions + live Kabir Eligibility without saving personal info to AI memory) AND call separate_govt_private_recruitments(action="fix") first if sectors were mixed. CRITICAL STUDY ALERT RULE: Create recruitment-linked Study Alerts ONLY for SELECTED Career Recruitments (Govt OR Private) — NEVER for Upcoming Recruitments (otherTasks.isExamForm) or Rejected entries! Generic personal study reminders remain allowed. ALL Reminders & Study Alerts are strict One-Shot (no looping alarm tone). STRICT SECTOR ROUTING (ZERO MIXING): Put Government Jobs + Entrance/Degree forms (SSC, Railway, Police, D.El.Ed, B.Ed, CTET, ITI, Polytechnic) ONLY in Government Jobs via add_upcoming_exam_form / manage_exams_and_ai_updates (jobSector="govt"). Put Private Company Jobs / Corporate Apprenticeships / Private Skill Programs ONLY in Private Jobs via add_private_job / manage_private_jobs (jobSector="private") with mandatory Salary/CTC and authentic official company career URLs. IMPORTANT CLOCK RULE: Never confuse Official Clock with Study Alerts & Class Schedules, and NEVER fall back to Android system clock — always use Study Tracker MCP Clock/Alert tools directly. For any career/job/entrance search, call check_job_aggregator_urls across ALL subfolders of "🤖 AI Instructions" AND search broader authentic portals across the web. Always include Salary/Pay Scale/CTC, keep Govt & Private strictly isolated, never re-add Rejected entries, and never add fee-charging private scams.';
 
     const writeFinalHttpRpc = (payload: any, httpStatusCode = 200) => {
       if (res.headersSent) return;
@@ -35862,26 +38093,39 @@ function enforceRecruitmentWriteShieldV291(userId: string, baseData: any, target
     }
   }
   targetData.tombstones = tombstones;
+  const targetAllTriaged = [
+    ...(Array.isArray(targetData.selectedRecruitments) ? targetData.selectedRecruitments : []),
+    ...(Array.isArray(targetData.rejectedRecruitments) ? targetData.rejectedRecruitments : [])
+  ];
+  const isAlreadyInTargetTriage = (item: any): boolean => {
+    if (!item || !item.isExamForm || targetAllTriaged.length === 0) return false;
+    const rawId = String(item.id || '').trim();
+    const title = String(item.description || item.name || item.title || '').trim();
+    return targetAllTriaged.some((tr: any) => {
+      if (!tr) return false;
+      if (rawId && (String(tr.id || '') === rawId || String(tr.sourceTaskId || '') === rawId)) return true;
+      return areRecruitmentOrExamNamesSimilarV218(title, tr.name, item.advtNo, tr.advtNo, item.officialUrl || item.url, tr.officialUrl || '');
+    });
+  };
   const isTombstoned = (item: any) => {
     if (!item || typeof item !== 'object') return true;
     if (item.deleted === true || item.status === 'Deleted') return true;
     const rawId = item.id !== undefined && item.id !== null ? String(item.id).trim() : '';
     const lowId = rawId.toLowerCase();
     const itemUp = Number(item.updatedAt || item.createdAt || 0);
-    const hit = (tb: any) => Boolean(tb && tb.deleted !== false && (tb.deleted === true || (Number(tb.deletedAt || 0) > 0 && Number(tb.deletedAt || 0) >= itemUp)));
+    const hit = (tb: any) => Boolean(tb && tb.deleted !== false && (tb.deleted === true || tb.triage === 'selected' || tb.triage === 'rejected' || (Number(tb.deletedAt || 0) > 0 && Number(tb.deletedAt || 0) >= itemUp)));
     if (rawId && (hit(tombstones[rawId]) || (lowId && hit(tombstones[lowId])))) return true;
+    if (isAlreadyInTargetTriage(item)) return true;
     const normTitle = normalizeRecruitmentExamNameForDedupV307(String(item.description || item.name || item.title || ''));
     if (normTitle && normTitle.length >= 4) {
       const titleTb = tombstones[`rec_title_${normTitle}`];
-      if (titleTb && titleTb.deleted === true && Number(titleTb.deletedAt || 0) >= itemUp) return true;
+      if (titleTb && titleTb.deleted === true && (Number(titleTb.deletedAt || 0) === 0 || Number(titleTb.deletedAt || 0) >= itemUp)) return true;
     }
     return false;
   };
-
   const baseRecs = (Array.isArray(baseData.otherTasks) ? baseData.otherTasks : []).filter((t: any) => t && t.isExamForm && !isTombstoned(t));
   const targetTasks = Array.isArray(targetData.otherTasks) ? targetData.otherTasks : [];
   const targetRecs = targetTasks.filter((t: any) => t && t.isExamForm && !isTombstoned(t));
-
   if (baseRecs.length > targetRecs.length) {
     const rMap = new Map<string, any>();
     const normSigSet = new Set<string>();
